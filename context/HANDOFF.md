@@ -1,5 +1,9 @@
 # Repository handoff
 
+## CFS layout — 2026-12-13
+
+Local work on `work` at `1dfa95d`, no PR. Vue public/cfs-lapping-node/index.html and cfs-i18n.js stack import, full-width geometry and diagram editing above auxiliary cards. No API changes. `python /tmp/check_cfs.py` (temporary Chromium layout check with worker stub, VI/EN at 390, 1280 and 1900 px) and `git diff --check` passed. Full app build and real file import remain untested. Next check the portable smoke with the app running.
+
 ## Personal PDF notes in Loading Library — 2026-10-21
 
 - Branch `main`, basefb998fb, isolated from existing libraries/calculation data. New `loads/library/notes` entry, lazy bilingual PDF shelf and existing PDF.js reader (optional title/filename props preserve standards defaults). Upload, title/description editing, metadata search, page navigation, unchanged original download and confirmed deletion. See [storage/API/backup contract](PERSONAL-PDF-NOTES.md). Supplied17/2-page PDFs used privately for acceptance; originals never copied to Git, public/ or root docs, and not preloaded into someone else's browser/account.

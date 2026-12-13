@@ -1,5 +1,10 @@
 # Repository handoff
 
+## User typography — 2026-12-13
+
+- Tested on `work` at base `1dfa95d`, reapplied to current CFS layout on `f21144a` for main Pages publication. Vue App.vue and vite.config.js add 1px to fixed UI font sizes on usage/module surfaces. Updated embedded Combo and CFS HTML styles separately.
+- From frontend/vue, npm ci, npm run typecheck and VITE_DEMO_MODE=true npm run build -- --outDir /tmp/gc-user-build --emptyOutDir succeeded (chunk size warning). Chromium demo checks measured User/Admin roots at 20/19px and no document overflow at 320/390px for home, loads, steel, concrete, section properties, wind, combo and PDF notes. structure-groups-smoke.cjs stopped at line 162 expecting “in development” on loads/wind. Review that route expectation before rerunning the full smoke.
+
 ## CFS layout — 2026-12-13
 
 Local work on `work` at `1dfa95d`, no PR. Vue public/cfs-lapping-node/index.html and cfs-i18n.js stack import, full-width geometry and diagram editing above auxiliary cards. No API changes. `python /tmp/check_cfs.py` (temporary Chromium layout check with worker stub, VI/EN at 390, 1280 and 1900 px) and `git diff --check` passed. Full app build and real file import remain untested. Next check the portable smoke with the app running.

@@ -20,6 +20,13 @@ const craneWorkspace = computed(() => moduleCode.value === 'steel/crane-beam' ||
   && new URLSearchParams(window.location.search).get('standard') === 'aisc360-10'
 ))
 const authLoading = ref(true)
+// Set the variable on the root so dialogs mounted outside #app inherit it too.
+watch([surface, user, authLoading], ([view, account, loading]) => {
+  const active = account && !loading && (view === 'usage' || view === 'module')
+  document.documentElement.style.setProperty('--user-font-increase', active ? '1px' : '0px')
+})
+onUnmounted(() => document.documentElement.style.removeProperty('--user-font-increase'))
+
 const signingIn = ref(false)
 const authErrorKey = ref('')
 const t = (key) => copy[locale.value]?.[key] ?? copy.en[key] ?? key

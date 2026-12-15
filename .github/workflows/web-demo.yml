@@ -6,6 +6,7 @@ on:
       - 'structural-platform/frontend/vue/**'
       - 'structural-platform/backend/laravel/**'
       - 'structural-platform/standards/**'
+      - 'structural-platform/packages/aisc36010-member-design/**'
       - 'structural-platform/scripts/extract_standard_outline.py'
       - 'structural-platform/scripts/extract_aisc_formula_candidates.py'
       - 'structural-platform/scripts/extract_asce710_corpus.py'
@@ -24,6 +25,7 @@ on:
     paths:
       - 'structural-platform/backend/laravel/**'
       - 'structural-platform/standards/**'
+      - 'structural-platform/packages/aisc36010-member-design/**'
       - 'structural-platform/scripts/extract_standard_outline.py'
       - 'structural-platform/scripts/extract_aisc_formula_candidates.py'
       - 'structural-platform/scripts/extract_asce710_corpus.py'
@@ -62,6 +64,10 @@ jobs:
         run: npm run typecheck
       - name: Verify geometry and AISC engineering regressions
         run: npm test
+      - name: Build and verify standalone AISC 360-10 Member Design package
+        run: |
+          node ../../packages/aisc36010-member-design/scripts/build.mjs
+          node --test ../../packages/aisc36010-member-design/tests/*.test.mjs
       - name: Verify CFS portable adapter and binary copy invariants
         run: python3 -m unittest discover -s ../../tests/cfs -v
       - name: Verify SAP2000 section summary and governing vectors

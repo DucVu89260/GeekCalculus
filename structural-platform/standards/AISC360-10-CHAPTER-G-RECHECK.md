@@ -41,6 +41,17 @@ See the original AISC Design Examples V14.0 official source:
 https://www.aisc.org/globalassets/aisc/university-programs/teaching-aids/first-semester-design-examples.pdf
 
 
+## G2.2 dimensional attachment verification (implemented)
+
+`g2StiffenerAttachment2010()` now checks explicit weld/bolt inputs: whether
+a stiffener stops short, no bearing load in that case, termination gap 4tw–6tw,
+maximum bolt pitch 305mm, intermittent weld clear spacing min(16tw,250mm),
+and single-stiffener attachment to the compression flange. The Shear engine
+records `attachment_review_basis = DIMENSIONAL_G2_2_CHECK` only after these
+checks pass. Member Compliance blocks `PASS` if enhanced kv or G3 tension
+field action used only a checkbox declaration. Full weld/bolt strength and
+concentrated-force J10 checks remain separate.
+
 ## Stiffener construction review to retain
 
 G2.2 still requires independent validation of **actual attachment**, weld termination (4tw to 6tw from web-to-flange weld for stopped short plates), single-stiffener attachment to compression flange when required, ≤305mm bolted connection spacing and intermittent weld clear spacing ≤16tw or ≤250mm. Existing `attachment_details_verified` is an engineering **declaration**, not proof that these dimensional requirements were checked by the package. A future geometry-driven welding / J10 module must be implemented before any blanket stiffener approval. Boundary stiffeners and concentrated loads require **Chapter J10** checks separately.

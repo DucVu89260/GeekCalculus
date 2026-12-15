@@ -35,6 +35,8 @@ const sourcePaths=[
  'section-properties/index.ts',
  'frontend/vue/src/steel-design/hi-section-properties.ts',
  'packages/aisc36010-member-design/src/index.mjs',
+ 'packages/aisc36010-member-design/src/materials.mjs',
+ 'packages/aisc36010-member-design/data/materials.reference.aisc36010.json',
 ];
 const sha256=x=>createHash('sha256').update(x).digest('hex');
 const inputs=Object.fromEntries(sourcePaths.map(path=>[path,sha256(readFileSync(join(root,path)))]));

@@ -27,6 +27,7 @@ const sourcePaths=[
  'standards/aisc360-10-ih-flexure.mjs',
  'standards/aisc360-10-ih-tension.mjs',
  'standards/aisc360-10-ih-shear.mjs',
+ 'standards/aisc360-10-ih-shear-formulas.mjs',
  'standards/aisc360-10-ih-compliance.mjs',
  'standards/aisc360-10-ih-source.mjs',
  'standards/aisc360-10-resistance.ts',

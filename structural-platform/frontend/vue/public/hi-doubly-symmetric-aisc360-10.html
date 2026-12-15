@@ -1772,8 +1772,10 @@ async function renderAiscReview(input,canonical,generation) {
   if(materialIssue){
    verified.warnings.push({code:'MATERIAL_SOURCE_REVIEW_REQUIRED',message:materialIssue})
    verified.member_compliance.blockers.push({key:'material_library',reason:materialIssue})
-   verified.member_compliance.status='REVIEW_REQUIRED'
-   verified.overall_status='REVIEW_REQUIRED'
+   if(verified.member_compliance.status!=='FAIL')
+    verified.member_compliance.status='REVIEW_REQUIRED'
+   if(verified.overall_status!=='FAIL')
+    verified.overall_status='REVIEW_REQUIRED'
   }
   if(generation!==sharedRequestSequence)return;
   verifiedResult=verified;

@@ -68,3 +68,36 @@ The member package can return a numerical **member strength PASS**, but NEVER a 
 - Source tracking for code revision and AISC edition; golden fixtures with real SAP model station+combo+Step details.
 - Validation of Chapter C/Appendix 8 member stability and external model analysis settings before project acceptance.
 - Isolated package build + Node test suite + Docker engine tests + frontend tests, all green; no outstanding verification caveats.
+
+## Temporary Git material reference / SAP batch (offline phase)
+
+- Git source: `packages/aisc36010-member-design/data/materials.reference.aisc36010.json`.
+- DB fallback: the **same** UI uses authenticated `/api/v1/member-design/materials` when Laravel is reachable, otherwise loads static Git JSON; no Docker.
+- `listGitReferenceMaterials()` lists reference grades, `applyGitReferenceMaterial(input, code)` injects Fy/Fu/E/G and provenance, and explicitly sets `review_required=true`.
+- Git grade mismatch of code/checksum/Fy/Fu/E/G is `INPUT_REQUIRED`, not a valid reference grade.
+- `designSymmetricIHBatch({memberInput,cases})` requires 6 concurrent signed forces, frame, combo, station and optionally step for each check; cannot claim source coverage or SAP model validity.
+
+### G2.2 dimensional stiffener detail
+
+```json
+"stiffeners": {
+  "spacing_mm": 650,
+  "layout": "PAIRED",
+  "thickness_mm": 10,
+  "width_mm": 100,
+  "attachment_details_verified": true,
+  "attachment_details": {
+    "method": "CONTINUOUS_FILLET_WELD",
+    "stopped_short_tension_flange": false,
+    "web_weld_continuity_confirmed": true
+  }
+}
+```
+
+AISC 360-10 §G2.2 rules: weld terminated **4tw–6tw** from web-to-flange
+weld toe when stopped short (and no concentrated bearing/reaction);
+single stiffener must be connected to rectangular compression flange;
+bolts ≤305mm pitch; intermittent weld clear gap ≤min(16tw,250mm).
+When this detail is missing, an enhanced shear calculation may be shown as
+a numerical comparison but Member Compliance remains `REVIEW_REQUIRED`.
+These dimensional checks **do not** verify strength of bolts/welds or J10.

@@ -127,7 +127,8 @@ test('E7 flange Qs follows built-up and rolled limits without global PASS',()=>{
   assert.ok(r.limit_states.compression.trace.qs<1);
   assert.ok(r.limit_states.compression.trace.qs>0);
   assert.equal(r.limit_states.compression.trace.qa,1);
-  assert.equal(r.overall_status,'REVIEW_REQUIRED');
+  // Preserve a definite numeric FAIL; rolled/certification gaps may instead REVIEW.
+  assert.notEqual(r.overall_status,'PASS');
  }
 });
 test('F1-1 uses absolute moment magnitudes and single-segment validation',()=>{

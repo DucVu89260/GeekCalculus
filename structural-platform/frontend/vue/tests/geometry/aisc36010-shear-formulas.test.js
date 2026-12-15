@@ -113,6 +113,7 @@ test('AISC360-10 G2.2 actual weld/bolt details enforce 4tw–6tw, 305mm, min(16t
  assert.equal(check({...welded,stopped_short_tension_flange:true,
   bearing_reaction_transmitted:true,weld_termination_distance_mm:40}).status,'REVIEW_REQUIRED');
  assert.equal(check({...welded,compression_flange_attached:false},'SINGLE_PLATE').status,'REVIEW_REQUIRED');
+ assert.equal(check({...welded,compression_flange_attached:false},'SINGLE_ANGLE').status,'REVIEW_REQUIRED');
  assert.equal(check({method:'BOLTED',stopped_short_tension_flange:false,
   compression_flange_attached:true,bolt_pitch_mm:305}).status,'PASS');
  assert.equal(check({method:'BOLTED',stopped_short_tension_flange:false,bolt_pitch_mm:305.01}).status,'REVIEW_REQUIRED');

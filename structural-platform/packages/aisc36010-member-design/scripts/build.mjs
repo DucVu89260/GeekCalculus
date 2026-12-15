@@ -29,6 +29,7 @@ const sourcePaths=[
  'standards/aisc360-10-ih-shear.mjs',
  'standards/aisc360-10-ih-shear-formulas.mjs',
  'standards/aisc360-10-ih-compliance.mjs',
+ 'standards/aisc360-10-ih-report.mjs',
  'standards/aisc360-10-ih-source.mjs',
  'standards/aisc360-10-resistance.ts',
  'standards/aisc360-10-strength-factors.json',

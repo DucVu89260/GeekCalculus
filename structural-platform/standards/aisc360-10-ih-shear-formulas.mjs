@@ -76,6 +76,55 @@ export function g3Ist2_2010({h_mm,fyw_mpa,fyst_mpa,e_mpa}){
  const rho=Math.max(1,fy/fyst);
  return {ist2_mm4:h**4*rho**1.3/40*(fy/e)**1.5,rho_st:rho,clause:'G3-5'};
 }
+/** Original 2010 AISC G2.2: geometry-driven stiffener attachment detailing.
+ * This is a local dimensional check. Actual weld/bolt resistance and
+ * concentrated bearing are still outside this member module (Chapter J).
+ */
+export function g2StiffenerAttachment2010({tw_mm,layout,details}){
+ const tw=pos(tw_mm,'tw');
+ const checks=[];
+ const check=(name,ok,message)=>checks.push({name,passed:ok,reason:ok?null:message});
+ if(!details||typeof details!=='object'||Array.isArray(details)){
+  return {status:'INPUT_REQUIRED',checks:[],reason:'Supply G2.2 attachment details; a checked confirmation box alone is insufficient.'};
+ }
+ const mode=details.method;
+ if(!['CONTINUOUS_FILLET_WELD','INTERMITTENT_FILLET_WELD','BOLTED'].includes(mode))
+  return {status:'INPUT_REQUIRED',checks:[],reason:'Attachment method must be CONTINUOUS_FILLET_WELD, INTERMITTENT_FILLET_WELD or BOLTED.'};
+ if(details.stopped_short_tension_flange===true){
+  const clearance=details.weld_termination_distance_mm;
+  check('NO_CONCENTRATED_BEARING',details.bearing_reaction_transmitted===false,
+   'A transverse stiffener stopped short of tension flange may not transmit concentrated bearing/reaction.');
+  check('G2.2_WELD_TERMINATION_4_TO_6_TW',mode==='BOLTED' ||
+   (typeof clearance==='number'&&Number.isFinite(clearance)&&clearance>=4*tw&&clearance<=6*tw),
+   'Weld to web must stop 4tw to 6tw from near toe of web-to-flange weld.');
+ }else if(details.stopped_short_tension_flange!==false){
+  check('FULL_HEIGHT_DECLARATION',false,'Explicitly identify whether stiffener stops short of tension flange.');
+ }
+ if(layout==='SINGLE_PLATE'){
+  check('SINGLE_STIFFENER_COMPRESSION_FLANGE_ATTACHED',
+    details.compression_flange_attached===true,
+    'A single stiffener on a rectangular compression flange must be attached to it.');
+ }
+ if(mode==='BOLTED'){
+  const pitch=details.bolt_pitch_mm;
+  check('G2.2_BOLT_PITCH_305',typeof pitch==='number'&&Number.isFinite(pitch)&&pitch>0&&pitch<=305,
+   'Bolts fastening stiffeners to web must have pitch no more than 305mm.');
+ }else if(mode==='INTERMITTENT_FILLET_WELD'){
+  const gap=details.clear_weld_spacing_mm;
+  check('G2.2_INTERMITTENT_WELD_CLEAR_SPACING',
+    typeof gap==='number'&&Number.isFinite(gap)&&gap>=0&&gap<=Math.min(16*tw,250),
+    'Intermittent fillet weld clear spacing must not exceed min(16tw,250mm).');
+ }else{
+  check('CONTINUOUS_WELD_CONFIRMED',details.web_weld_continuity_confirmed===true,
+   'Full weld continuity must be confirmed for a continuous fillet weld connection.');
+ }
+ const pass=checks.length>0&&checks.every(x=>x.passed);
+ return {status:pass?'PASS':'REVIEW_REQUIRED',method:mode,
+  limits:{bolt_pitch_max_mm:305,intermittent_weld_gap_max_mm:Math.min(16*tw,250),
+   weld_termination_min_mm:4*tw,weld_termination_max_mm:6*tw},
+  checks,reason:pass?null:checks.filter(x=>!x.passed).map(x=>x.reason).join(' ')};
+}
+
 /** G3-3; flange stiffener width is the actual outstand, not full plate width. */
 export function g3StiffenerSlenderness2010({b_mm,t_mm,verified_ratio=null,e_mpa,fyst_mpa}){
  const e=pos(e_mpa,'E'),fy=pos(fyst_mpa,'Fyst');

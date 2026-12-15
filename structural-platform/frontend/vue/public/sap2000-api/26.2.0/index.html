@@ -111,6 +111,47 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 .status{background:#f0ebe4;border-color:#987c62}
 #steel-review,#steel-station-summary,#steel-station-dialog,#design-summary-dialog,#steel-component-dialog{background:var(--warm-surface);color:#263745}
 
+
+/* SAP → Component picker. Visual catalog mirrors the Steel Design / Component workflow;
+   only supported Symmetric I/H AISC 360-10 can create a design job. */
+#sap-component-picker{width:min(1150px,calc(100% - 24px));max-height:min(92dvh,1000px);margin:auto;padding:0;border:1px solid #d4c9bc;border-radius:18px;overflow:auto;background:#fffcf8;color:#263745;box-shadow:0 24px 90px #122e3e55}
+#sap-component-picker::backdrop{background:#162939a6}
+.sap-picker-header{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:start;gap:14px;background:#fffcf8;border-bottom:1px solid #e5ded5;padding:22px 26px 17px}
+.sap-picker-header small{color:#64717d;letter-spacing:.04em}
+.sap-picker-header h2{margin:6px 0;color:#233c58;font-size:24px}
+.sap-picker-header p{margin:6px 0;color:#64717d;font-size:15px}
+.sap-picker-header button{flex-shrink:0}
+.sap-picker-inner{padding:22px 26px 26px}
+.sap-picker-steps{display:flex;gap:12px;margin-bottom:20px;font-weight:700;font-size:14px}
+.sap-picker-steps span{padding:8px 14px;border-radius:8px;background:#f3eee8;color:#73808a}
+.sap-picker-steps span[aria-current="step"]{background:#195f7b;color:white}
+.sap-picker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sap-picker-component{display:flex;align-items:center;gap:13px;min-height:112px;text-align:left;padding:14px 12px;border:1px solid #becbd6;border-radius:12px;background:#fff;color:#263c56;transition:background .15s ease,border-color .15s ease;position:relative}
+.sap-picker-component:enabled{cursor:pointer}
+.sap-picker-component:enabled:hover,.sap-picker-component:enabled:focus-visible{border-color:#176381;background:#edf6f7;outline:2px solid #8db8c5}
+.sap-picker-component:disabled{cursor:not-allowed;opacity:.59;background:#f8f5f1}
+.sap-picker-component .shape-icon{flex:0 0 78px;height:78px;border-radius:10px;background:#f0ece6;display:grid;place-items:center}
+.sap-picker-component svg{width:54px;height:60px;fill:none;stroke:#577fa0;stroke-width:3;stroke-linecap:square;stroke-linejoin:miter}
+.sap-picker-component strong{display:block;font-size:15px}
+.sap-picker-component small{display:block;margin-top:7px;line-height:1.4;color:#5f7080}
+.sap-picker-component .component-status{position:absolute;right:9px;top:8px;font-size:11px;color:#777}
+.sap-picker-component:enabled .component-status{color:#116b50}
+.sap-picker-standards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sap-picker-standard{min-height:100px;padding:17px;text-align:left;border:1px solid #c7d4d9;border-radius:12px;background:#fff;color:#28475b}
+.sap-picker-standard strong,.sap-picker-standard small{display:block}
+.sap-picker-standard small{margin-top:10px;color:#657785}
+.sap-picker-standard:enabled{cursor:pointer;border-color:#57949f;background:#ebf5f6}
+.sap-picker-standard:enabled:hover{background:#dceff1}
+.sap-picker-standard:disabled{opacity:.55;cursor:not-allowed}
+.sap-picker-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
+.sap-picker-footer p{font-size:13px;line-height:1.5;color:#786041;margin:0;max-width:760px}
+.sap-picker-footer .actions{margin:0}
+.sap-picker-prerequisite{padding:12px 14px;border-left:4px solid #bf7b2f;background:#fff6e9;border-radius:7px;margin:0 0 18px;font-size:14px;line-height:1.6}
+.sap-picker-flow-crumb{font-size:14px;color:#526477;margin-bottom:14px}
+.sap-picker-component:focus-visible,.sap-picker-standard:focus-visible{outline:3px solid #86b8cf;outline-offset:3px}
+@media(max-width:950px){.sap-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.sap-picker-grid,.sap-picker-standards{grid-template-columns:minmax(0,1fr)}.sap-picker-inner{padding:15px}.sap-picker-header{padding:17px}.sap-picker-component{min-height:95px}.sap-picker-component .shape-icon{height:66px;flex-basis:66px}}
+
 </style>
 </head>
 <body><main>
@@ -190,6 +231,33 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <p id="report-dashboard-status" class="dashboard-note">Chưa có kết quả; chạy Steel Design trước.</p>
 </section>
 <section class="card help" id="help-panel"><details><summary>Hướng dẫn thao tác</summary><ol><li>Mở và lưu model SAP2000 26.2.0; chạy phân tích.</li><li>Kết nối model, kiểm tra tên file, chọn Output Cases.</li><li>Chọn frame objects trong SAP2000.</li><li>Quay lại panel và bấm “Lấy nội lực cấu kiện đang chọn”.</li><li>Tải JSON/CSV hoặc tìm extreme case.</li></ol><p class="muted">Giao diện có thể mở từ GeekCalculus; dữ liệu SAP được đọc qua connector trên máy này. Chưa tính Cb và chưa gán/chỉnh sửa model.</p><p>SAP2000-API V2: <a href="API_IF_SAP26.2.0_V2.zip" download>Download Windows connector V2</a>. Extract to C:\geek_calculus\SAP2000-API. Stop the old connector and run install-web-launcher.cmd once to upgrade to V2. Then click SAP2000-API on GeekCalculus and approve the browser / Administrator prompts. Allow local-network access if requested.</p></details></section></fieldset>
+
+<dialog id="sap-component-picker" aria-labelledby="sap-picker-title">
+<header class="sap-picker-header"><div><small>STEEL DESIGN / COMPONENT / SAP2000</small><h2 id="sap-picker-title" data-vi="Chọn loại tiết diện" data-en="Choose a section type">Chọn loại tiết diện</h2><p id="sap-picker-description" data-vi="Chọn module Component để thiết kế các Frame đã xuất từ SAP2000." data-en="Select a Component module to design exported SAP2000 frames.">Chọn module Component để thiết kế các Frame đã xuất từ SAP2000.</p></div><button type="button" id="sap-picker-close" aria-label="Close">✕</button></header>
+<div class="sap-picker-inner">
+<div class="sap-picker-steps" aria-label="Component selection steps"><span id="sap-picker-step-component" aria-current="step" data-vi="1 · Loại tiết diện" data-en="1 · Section family">1 · Loại tiết diện</span><span id="sap-picker-step-standard" data-vi="2 · Tiêu chuẩn" data-en="2 · Design standard">2 · Tiêu chuẩn</span></div>
+<div id="sap-picker-prerequisite" class="sap-picker-prerequisite" role="status" hidden></div>
+<div id="sap-picker-section-stage"><div class="sap-picker-grid" id="sap-picker-component-grid"><button type="button" class="sap-picker-component" data-sap-component="symmetric_i"  aria-label="Symmetric I/H"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62 M10 62 H54"/></svg></span><span><strong>Symmetric I/H</strong><small class="sap-picker-subtitle" data-vi="Hai cánh giống nhau" data-en="Equal flanges">Hai cánh giống nhau</small></span><span class="component-status" data-vi="Có thể chọn" data-en="Available">Có thể chọn</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="crane_beam" disabled aria-label="Crane Beam"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62 M10 62 H54"/></svg></span><span><strong>Crane Beam</strong><small class="sap-picker-subtitle" data-vi="Dầm cầu trục · I/H bất đối xứng" data-en="Crane runway girder · asymmetric I/H">Dầm cầu trục · I/H bất đối xứng</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="asymmetric_i" disabled aria-label="Asymmetric I/H"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62 M10 62 H54"/></svg></span><span><strong>Asymmetric I/H</strong><small class="sap-picker-subtitle" data-vi="Hai cánh độc lập" data-en="Independent flanges">Hai cánh độc lập</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="channel" disabled aria-label="Channel"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M48 8 H17 V62 H48"/></svg></span><span><strong>Channel</strong><small class="sap-picker-subtitle" data-vi="Tiết diện U/C" data-en="U/C section">Tiết diện U/C</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="angle" disabled aria-label="Angle"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M17 8 V60 H54"/></svg></span><span><strong>Angle</strong><small class="sap-picker-subtitle" data-vi="Tiết diện góc L" data-en="L section">Tiết diện góc L</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="tee" disabled aria-label="Tee"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62"/></svg></span><span><strong>Tee</strong><small class="sap-picker-subtitle" data-vi="Tiết diện chữ T" data-en="T section">Tiết diện chữ T</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="double_angle" disabled aria-label="Double Angle"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M25 8 V61 H5 M39 8 V61 H59"/></svg></span><span><strong>Double Angle</strong><small class="sap-picker-subtitle" data-vi="Hai góc đối lưng" data-en="Back-to-back angles">Hai góc đối lưng</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="circle" disabled aria-label="Circle"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><circle cx="32" cy="35" r="25"/></svg></span><span><strong>Circle</strong><small class="sap-picker-subtitle" data-vi="Tròn đặc" data-en="Solid circle">Tròn đặc</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="chs" disabled aria-label="CHS"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><circle cx="32" cy="35" r="25"/><circle cx="32" cy="35" r="20"/></svg></span><span><strong>CHS</strong><small class="sap-picker-subtitle" data-vi="Ống tròn" data-en="Circular hollow section">Ống tròn</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
+<button type="button" class="sap-picker-component" data-sap-component="shs_rhs" disabled aria-label="RHS/SHS"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><rect x="13" y="8" width="38" height="54"/><rect x="17" y="12" width="30" height="46"/></svg></span><span><strong>RHS/SHS</strong><small class="sap-picker-subtitle" data-vi="Hộp chữ nhật / vuông" data-en="Rectangular / square hollow section">Hộp chữ nhật / vuông</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button></div></div>
+<div id="sap-picker-standard-stage" hidden>
+<p class="sap-picker-flow-crumb" id="sap-picker-breadcrumb">Component › Symmetric I/H</p>
+<div class="sap-picker-standards">
+<button type="button" class="sap-picker-standard" data-sap-standard="AISC360-10"><strong>AISC 360-10</strong><small data-vi="Mở kiểm tra Symmetric I/H theo AISC 360-10" data-en="Open Symmetric I/H check using AISC 360-10">Mở kiểm tra Symmetric I/H theo AISC 360-10</small></button>
+<button type="button" class="sap-picker-standard" disabled><strong>AISC 360-16</strong><small data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</small></button>
+<button type="button" class="sap-picker-standard" disabled><strong>AISC 360-22</strong><small data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</small></button>
+<button type="button" class="sap-picker-standard" disabled><strong>EN 1993</strong><small data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</small></button>
+</div>
+</div>
+<div class="sap-picker-footer"><p id="sap-picker-note" data-vi="Các phần tử không phải Symmetric I/H hoặc có tiết diện biến đổi chưa được xác nhận thiết kế đầy đủ. Phải kiểm tra Lx, Ly, Lb, Lz, ASD/LRFD, Cb và giả thiết DAM trước khi tính." data-en="Unsupported or nonprismatic members are not fully verified. Confirm Lx, Ly, Lb, Lz, ASD/LRFD, Cb and Direct Analysis assumptions before computing.">Các phần tử không phải Symmetric I/H hoặc có tiết diện biến đổi chưa được xác nhận thiết kế đầy đủ. Phải kiểm tra Lx, Ly, Lb, Lz, ASD/LRFD, Cb và giả thiết DAM trước khi tính.</p><div class="actions"><button type="button" id="sap-picker-back" hidden data-vi="Quay lại loại tiết diện" data-en="Back to sections">Quay lại loại tiết diện</button><button type="button" id="sap-picker-cancel" data-vi="Đóng" data-en="Close">Đóng</button></div></div>
+</div></dialog>
 <dialog id="design-summary-dialog" aria-labelledby="design-summary-dialog-title" style="width:min(1250px,96vw);max-height:90dvh;overflow:auto;border:1px solid #d0dfe8;border-radius:14px;padding:22px;color:#203544;background:#fff"><div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="design-summary-dialog-title">Steel Member Design · Summary Report</h2><button type="button" id="design-summary-close">Đóng</button></div><p class="dashboard-note">Một dòng cho mỗi Frame; D/C lớn nhất trong các combo/station đã kiểm tra. REVIEW_REQUIRED không đồng nghĩa PASS. Giá trị này do GeekCalculus tính, không phải SAP2000.</p><div id="design-summary-content" class="table-wrap"></div><div class="dashboard-controls"><button type="button" id="design-summary-to-detail">Mở Detailed Calculation</button></div></dialog>
 <dialog id="steel-station-dialog" aria-labelledby="steel-station-title"><div class="dialog-header"><h2 id="steel-station-title">Station / hình học / kết quả</h2><button id="steel-station-close" type="button">Đóng / Close</button></div><p id="steel-station-scope"></p><div id="steel-station-results" class="table-wrap"></div><p class="result-note muted">* D/C là tỷ số lớn nhất trong các kiểm tra đã tính tại dòng nội lực được hiển thị, không phải D/C do SAP xuất. Với Nonprismatic, đây chỉ là D/C tham khảo của bộ tính prismatic tại tiết diện đang xét; chưa xác nhận ổn định toàn cấu kiện biến tiết diện. Khi còn kiểm tra bị thiếu hoặc ngoài phạm vi, chưa được kết luận đạt cho toàn cấu kiện.</p></dialog>
 <dialog id="steel-station-summary" aria-labelledby="steel-station-summary-title"><div class="dialog-header"><h2 id="steel-station-summary-title">Station design · AISC 360-10</h2><button id="steel-station-summary-close" type="button">Đóng / Close</button></div><p id="steel-station-summary-status" role="status"></p><div id="steel-station-summary-body"></div><button id="steel-station-detail" type="button">Xem thuyết minh / Detailed calculation</button><p class="result-note muted">D/C web không phải D/C do SAP xuất. Nonprismatic: chỉ tham khảo tại station, chưa xác nhận ổn định toàn cấu kiện tapered. / Web D/C is not an SAP design result. Nonprismatic: station reference only; tapered-member stability is not verified.</p></dialog>
@@ -654,10 +722,10 @@ function reviewInputs(){
  const box=$('steel-review-inputs');box.replaceChildren();$('steel-force-preview').replaceChildren();preparedJob=null;jobRefs=null;
  try{
   $('steel-frame').disabled=$('steel-mode').value==='full';if($('steel-frame').disabled)$('steel-frame').value='';
-  const frame=$('steel-frame').value,frames=frame?[frame]:[...new Set((dataset?.rows||[]).map(r=>r.frame))];
+  const frame=$('steel-frame').value,frames=frame?[frame]:[...new Set((dataset?.rows||[]).map(r=>r.frame))].filter(name=>!activeComponentFrameScope||activeComponentFrameScope.has(name));
   const eligible=frames.some(f=>{const m=v2Snapshot?.members.find(m=>m.frame===f),section=v2Snapshot?.sections[m?.analysis_section];return section?.section_type?.key==='i_wide_flange'||section?.components?.some(c=>c.section_type?.key==='i_wide_flange')});
   $('steel-module').options[0].disabled=!eligible;if(!eligible)throw Error('No compatible I/H component. Read section metadata; other section families require manual review.');
-  preparedJob=prepareDesignJob({snapshot:v2Snapshot,dataset,positions:positionData,summary:sectionSummaryData,mode:$('steel-mode').value,frames:frame?[frame]:null,module:$('steel-module').value,standard:$('steel-standard').value,method:$('steel-method').value||null,lengthSource:$('steel-length-source').value,manualLengths,referenceLengthConfirmed:true});
+  preparedJob=prepareDesignJob({snapshot:v2Snapshot,dataset,positions:positionData,summary:sectionSummaryData,mode:$('steel-mode').value,frames,module:$('steel-module').value,standard:$('steel-standard').value,method:$('steel-method').value||null,lengthSource:$('steel-length-source').value,manualLengths,referenceLengthConfirmed:true});
   jobRefs={snapshot:v2Snapshot,dataset,summary:sectionSummaryData,positions:positionData};
   for(const member of preparedJob.members){
    const h=document.createElement('h3');h.textContent='Frame '+member.frame+' · '+(member.section||'—')+' · '+(member.section_type?.sap_label||'Unknown');box.append(h);
@@ -717,7 +785,9 @@ $('steel-print').onclick=()=>{
   frame.contentWindow.focus();frame.contentWindow.print();
  }catch(error){$('steel-launch-status').textContent=ui('Không mở được bản in: ','Unable to print: ')+error.message}
 };
-function openReview(mode){
+let activeComponentFrameScope=null;
+function openReview(mode,{frames=null}={}){
+ activeComponentFrameScope=Array.isArray(frames)?new Set(frames):null;
  const source=JSON.stringify([v2Snapshot?.model,v2Snapshot?.pid]);if(source!==manualSource){for(const key of Object.keys(manualLengths))delete manualLengths[key];for(const key of Object.keys(frameSettings))delete frameSettings[key];manualSource=source}
  $('steel-mode').value=mode;$('steel-method').value=v2Snapshot?.model_data?.steel_design?.design_method||'';
  const selector=$('steel-frame');selector.replaceChildren();for(const [value,label] of [['','All exported members'],...([...new Set((dataset?.rows||[]).map(r=>r.frame))].map(frame=>[frame,'Frame '+frame+' · '+(v2Snapshot?.members.find(m=>m.frame===frame)?.analysis_section||'—')]))]){const o=document.createElement('option');o.value=value;o.textContent=label;selector.append(o)}
@@ -868,7 +938,73 @@ function renderDesignDashboard(results=null,job=null){
  $('report-dashboard-status').textContent=ui('Có kết quả cho ','Results available for ')+summaries.length+' Frame.';for(const id of ['design-dashboard-review','report-dashboard-summary','report-dashboard-detailed'])$(id).disabled=!summaries.length;
 }
 window.renderDesignDashboard=renderDesignDashboard;
-$('design-dashboard-run').onclick=()=>openReview('full');
+
+/* SAP2000 -> existing Steel Design / Component / Symmetric I/H engine.
+   The dialog only selects the module/standard; calculation still uses
+   sap-steel-report.mjs -> verified AISC core with manual engineering review. */
+let sapPickerReturnFocus=null,sapPickerRequestedMode='full',sapPickerSelection=null,sapPickerEligibleFrames=[];
+function sapPickerCompatibleFrames(){
+ if(!dataset||!v2Snapshot)return [];
+ return [...new Set(dataset.rows.map(row=>row.frame))].filter(frame=>{
+  const member=v2Snapshot.members?.find(m=>m.frame===frame),section=v2Snapshot.sections?.[member?.analysis_section],d=section?.i_dimensions_mm;
+  const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
+  return section?.section_type?.key==='i_wide_flange'&&d&&[d.h,d.bf_top,d.bf_bottom,d.tf_top,d.tf_bottom,d.tw].every(positive)&&d.h>d.tf_top+d.tf_bottom&&Math.abs(d.bf_top-d.bf_bottom)<1e-6&&Math.abs(d.tf_top-d.tf_bottom)<1e-6;
+ });
+}
+function sapPickerTranslate(){
+ for(const el of $('sap-component-picker').querySelectorAll('[data-vi][data-en]'))el.textContent=el.dataset[panelLanguage];
+}
+function sapPickerStage(step){
+ const selecting=step==='component';
+ $('sap-picker-section-stage').hidden=!selecting;
+ $('sap-picker-standard-stage').hidden=selecting;
+ $('sap-picker-back').hidden=selecting;
+ $('sap-picker-step-component').setAttribute('aria-current',selecting?'step':'false');
+ $('sap-picker-step-standard').setAttribute('aria-current',selecting?'false':'step');
+ $('sap-picker-title').textContent=selecting?ui('Chọn loại tiết diện','Choose a section type'):ui('Chọn tiêu chuẩn thiết kế','Choose a design standard');
+ $('sap-picker-description').textContent=selecting?ui('Chọn module Component để thiết kế các Frame đã xuất từ SAP2000.','Choose a Component module for SAP2000 frames.'):ui('Symmetric I/H · chọn phiên bản tiêu chuẩn để chuyển sang bảng xác nhận đầu vào.','Symmetric I/H · choose the design code before reviewing input assumptions.');
+}
+function openSapComponentPicker(mode='full'){
+ sapPickerReturnFocus=document.activeElement;
+ sapPickerRequestedMode=mode;
+ sapPickerSelection=null;
+ sapPickerTranslate();
+ sapPickerStage('component');
+ const hasSource=Boolean(model&&dataset&&v2Snapshot&&dataset.model===model.model&&v2Snapshot.model===model.model&&v2Snapshot.pid===model.pid);
+ const matching=sapPickerCompatibleFrames();
+ sapPickerEligibleFrames=hasSource?matching:[];
+ $('sap-picker-prerequisite').hidden=hasSource&&matching.length>0;
+ $('sap-picker-prerequisite').textContent=!hasSource?ui('Chưa có hồ sơ và nội lực đồng bộ từ cùng một model. Hãy đọc hồ sơ cấu kiện ở tab Model và xuất nội lực ở tab Internal Forces trước khi tiếp tục.','Matching member profiles and forces are not available. Read profiles in Model and extract forces in Internal Forces first.'):matching.length?ui('Sẵn sàng kiểm tra '+matching.length+' Frame Symmetric I/H (cần xác nhận hình học, vật liệu và điều kiện giằng).','Ready to review '+matching.length+' prismatic I/H frames (geometry, material and braces require confirmation).'):ui('Không tìm thấy Frame I/H prismatic trong dữ liệu đã xuất. Chọn Frame phù hợp và đọc lại hồ sơ/nội lực.','No prismatic I/H frames found in the export. Select appropriate frames and re-read profiles/forces.');
+ $('sap-component-picker').showModal();
+ $('sap-component-picker').querySelector('[data-sap-component="symmetric_i"]').focus();
+}
+function closeSapComponentPicker(){
+ if($('sap-component-picker').open)$('sap-component-picker').close();
+ sapPickerReturnFocus?.focus?.();
+}
+$('sap-picker-close').onclick=closeSapComponentPicker;
+$('sap-picker-cancel').onclick=closeSapComponentPicker;
+$('sap-picker-back').onclick=()=>{sapPickerSelection=null;sapPickerStage('component');$('sap-component-picker').querySelector('[data-sap-component="symmetric_i"]').focus()};
+$('sap-component-picker').addEventListener('cancel',event=>{event.preventDefault();closeSapComponentPicker()});
+$('sap-component-picker').addEventListener('click',event=>{if(event.target===$('sap-component-picker'))closeSapComponentPicker()});
+for(const button of $('sap-picker-component-grid').querySelectorAll('[data-sap-component]'))button.onclick=()=>{
+ if(button.disabled||button.dataset.sapComponent!=='symmetric_i')return;
+ sapPickerSelection='symmetric_i';sapPickerStage('standard');$('sap-component-picker').querySelector('[data-sap-standard="AISC360-10"]').focus();
+};
+$('sap-component-picker').querySelector('[data-sap-standard="AISC360-10"]').onclick=()=>{
+ if(sapPickerSelection!=='symmetric_i')return;
+ const hasSource=Boolean(model&&dataset&&v2Snapshot&&dataset.model===model.model&&v2Snapshot.model===model.model&&v2Snapshot.pid===model.pid);
+ if(!hasSource){sapPickerStage('component');$('sap-picker-prerequisite').hidden=false;$('sap-picker-prerequisite').focus();return;}
+ sapPickerEligibleFrames=sapPickerCompatibleFrames();
+ if(!sapPickerEligibleFrames.length){sapPickerStage('component');$('sap-picker-prerequisite').hidden=false;return}
+ $('steel-standard').value='AISC360-10';
+ $('steel-module').value='symmetric_i';
+ $('sap-component-picker').close();
+ activateWorkspace('design');
+ openReview(sapPickerRequestedMode,{frames:sapPickerEligibleFrames});
+};
+
+$('design-dashboard-run').onclick=()=>openSapComponentPicker('full');
 $('design-dashboard-review').onclick=()=>$('steel-review').showModal();
 $('design-dashboard-forces').onclick=()=>activateWorkspace('forces');
 function openSummaryReport(){
@@ -885,7 +1021,7 @@ $('report-dashboard-summary').onclick=openSummaryReport;
 $('report-dashboard-detailed').onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};
 activateWorkspace('model');
 
-$('design-members').onclick=()=>{activateWorkspace('design');openReview('full')};$('design-summary').onclick=()=>openReview('summary');$('steel-review-close').onclick=()=>$('steel-review').close();
+$('design-members').onclick=()=>{activateWorkspace('design');openSapComponentPicker('full')};$('design-summary').onclick=()=>openReview('summary');$('steel-review-close').onclick=()=>$('steel-review').close();
 for(const id of ['steel-standard','steel-module','steel-mode','steel-frame','steel-method','steel-length-source'])$(id).onchange=reviewInputs;
 $('steel-method').onchange=reviewInputs;
 $('steel-review-json').onclick=()=>{if(!jobRefs||jobRefs.snapshot!==v2Snapshot||jobRefs.dataset!==dataset||jobRefs.summary!==sectionSummaryData||jobRefs.positions!==positionData){preparedJob=null;$('steel-review-json').disabled=true;$('steel-review-status').textContent='Dữ liệu đã đổi / Data changed. Close and reopen input review.';return}download(preparedJob,'sap-steel-design-prepared-inputs.json')};

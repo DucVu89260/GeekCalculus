@@ -1341,23 +1341,44 @@ function syncMaterialDbControls(){
  }
 }
 async function loadMemberDbMaterials(){
- const selector=document.getElementById('member-material-db'),status=document.getElementById('member-material-status')
+ const selector=document.getElementById('member-material-db')
+ const status=document.getElementById('member-material-status')
+ let origin='MATERIAL_LIBRARY_DB'
  try{
   const response=await fetch('/api/v1/member-design/materials',{credentials:'same-origin',headers:{Accept:'application/json'}})
-  if(!response.ok)throw new Error('HTTP '+response.status)
+  if(!response.ok)throw new Error('Material DB unavailable ('+response.status+')')
   const payload=await response.json()
-  if(!Array.isArray(payload.data))throw new Error('Invalid Material Library response')
-  dbMaterials=payload.data.filter(row=>row?.category==='steel'&&Number.isFinite(row?.material?.fy_mpa)
-   &&Number.isFinite(row?.material?.fu_mpa)&&Number.isFinite(row?.material?.e_mpa)&&Number.isFinite(row?.member?.g_mpa))
-  selector.replaceChildren(new Option('Select structural steel material from DB',''))
-  for(const row of dbMaterials){
-   selector.add(new Option(row.code+' · '+(row.name_en||row.name_vi)+(row.review_required?' · REVIEW SOURCE':''),String(row.material_id)))
-  }
-  status.textContent=dbMaterials.length+' steel grades loaded from DB. Select one to use Fy, Fu, E and calculated G.'
+  if(!Array.isArray(payload.data))throw new Error('Invalid DB materials response')
+  dbMaterials=payload.data
  }catch(err){
-  dbMaterials=[]
-  status.textContent='Material DB unavailable ('+err.message+'). Existing values are a MANUAL PREVIEW only, never DB-verified.'
+  // Development/offline mode: read a versioned Git JSON file. Never silently
+  // pretend these grades came from the authenticated Laravel Material Library.
+  origin='GIT_REFERENCE'
+  try{
+   const response=await fetch('./materials.reference.aisc36010.json',{cache:'no-store'})
+   if(!response.ok)throw new Error('Git catalog HTTP '+response.status)
+   const payload=await response.json()
+   if(payload.edition!=='AISC360-10'||payload.catalog_type!=='ENGINEERING_REFERENCE_ONLY'||!Array.isArray(payload.data))
+    throw new Error('Unrecognized Git material catalog edition/schema')
+   dbMaterials=payload.data
+  }catch(fallbackError){
+   dbMaterials=[]
+   status.textContent='Both Material DB and Git reference grades are unavailable: '+fallbackError.message+
+    '. Manual inputs are for numerical development only.'
+  }
  }
+ dbMaterials=dbMaterials.filter(row=>row?.category==='steel'&&Number.isFinite(row?.material?.fy_mpa)
+   &&Number.isFinite(row?.material?.fu_mpa)&&Number.isFinite(row?.material?.e_mpa)
+   &&Number.isFinite(row?.member?.g_mpa)&&Number.isFinite(row?.poisson_ratio)
+   &&Math.abs(row.member.g_mpa-row.material.e_mpa/(2*(1+row.poisson_ratio)))<=1e-8*Math.max(1,row.member.g_mpa)
+   &&row.source_kind===origin)
+ selector.replaceChildren(new Option('Select structural steel material from '+(origin==='GIT_REFERENCE'?'Git reference':'DB'),''))
+ for(const row of dbMaterials){
+  selector.add(new Option(row.code+' · '+(row.name_en||row.name_vi)+(row.review_required?' · SOURCE REVIEW':''),String(row.material_id)))
+ }
+ if(dbMaterials.length)status.textContent=origin==='GIT_REFERENCE'
+  ? dbMaterials.length+' Git reference grades loaded. DEVELOPMENT ONLY — AISC examples, not mill certificates or certified DB materials.'
+  : dbMaterials.length+' grades loaded from authenticated Material Library.'
 }
 function bindSelectedMaterial(row){
  selectedDbMaterial=row??null
@@ -1365,7 +1386,7 @@ function bindSelectedMaterial(row){
   latest.input.material={...row.material}
   latest.input.member.g_mpa=row.member.g_mpa
   latest.input.material_reference={
-   material_id:row.material_id,code:row.code,source_kind:'MATERIAL_LIBRARY_DB',
+   material_id:row.material_id,code:row.code,source_kind:row.source_kind,
    checksum:row.material_checksum,updated_at:row.material_updated_at,
    source:row.source,review_required:row.review_required,
   }
@@ -1373,7 +1394,7 @@ function bindSelectedMaterial(row){
  syncMaterialDbControls()
  updateInputs()
  const status=document.getElementById('member-material-status')
- if(row)status.textContent=row.code+' · Fy/Fu/E/G from DB · '+(row.review_required
+ if(row)status.textContent=row.code+' · Fy/Fu/E/G from '+(row.source_kind==='GIT_REFERENCE'?'Git reference':'DB')+' · '+(row.review_required
   ? 'Illustrative/unverified material source requires engineering review.'
   : 'Use the source/certificate as the design material reference.')
  markChanged({target:document.getElementById('member-material-db')})
@@ -1464,7 +1485,7 @@ function readInputs(){
    next.material_reference={
     material_id:selectedDbMaterial.material_id,code:selectedDbMaterial.code,
     checksum:selectedDbMaterial.material_checksum,updated_at:selectedDbMaterial.material_updated_at,
-    source_kind:'MATERIAL_LIBRARY_DB',source:selectedDbMaterial.source,
+    source_kind:selectedDbMaterial.source_kind,source:selectedDbMaterial.source,
     review_required:selectedDbMaterial.review_required,
    }
   }else next.material_reference=null
@@ -1690,8 +1711,10 @@ async function renderAiscReview(input,canonical,generation) {
   const model={...input,method:latest.method,member:{...input.member,...readVerifiedMember()},geometry_hash:canonical.geometry_hash};
   const verified=module.calculateIH36010(model,canonical.canonical,window.Aisc36010Resistance);
   const materialIssue=!model.material_reference?.checksum
-   ? 'Fy/Fu/E/G are manual preview values; select a grade from DB Material Library.'
-   : model.material_reference.review_required
+   ? 'Fy/Fu/E/G are manual preview values; select a source grade.'
+   : model.material_reference.source_kind==='GIT_REFERENCE'
+     ? 'Git reference material is for engineering development only; verify against mill certificate before any design approval.'
+     : model.material_reference.review_required
      ? 'Selected DB grade source is illustrative or unverified; a material certificate review is required.'
      : null
   if(materialIssue){
@@ -2209,7 +2232,12 @@ function initialiseSapComponent(){
   try{
    if(JSON.stringify(event.data).length>2000000)throw Error('Component packet too large.');
    const {validateComponentPacket}=await import('./sap-component-bridge.mjs');
-   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);if(packet.input.moment_diagram)input.moment_diagram=structuredClone(packet.input.moment_diagram);
+   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);
+   // A new SAP model packet must never inherit an unrelated selected material.
+   selectedDbMaterial=null
+   const materialSelector=document.getElementById('member-material-db')
+   if(materialSelector)materialSelector.value=''
+   input.material_reference=null;if(packet.input.moment_diagram)input.moment_diagram=structuredClone(packet.input.moment_diagram);
    sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null;
    document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true;latest.method=packet.method;
    find('calculation-mode').value='AISC36010';updateInputs();

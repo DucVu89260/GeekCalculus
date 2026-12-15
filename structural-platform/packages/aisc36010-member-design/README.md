@@ -43,6 +43,9 @@ const inputWithDbGrade = applyDbMaterial(memberInput, materialDtoFromLaravel)
 const output = await designSymmetricIH(inputWithDbGrade)
 ```
 
+In development use `listGitReferenceMaterials()` / `applyGitReferenceMaterial(input, code)`.
+The package checks code, checksum and equality of Fy/Fu/E/G to its own bundled Git JSON.
+`material_reference.source_kind=GIT_REFERENCE` always implies engineering review.
 The checksum is **provenance metadata**, not a signature proving model validity.
 An illustrative seed or a mismatch with nominal AISC E/G requires engineering
 review, never silent substitution. On GitHub Pages without authenticated backend,
@@ -65,6 +68,27 @@ console.log(report.acceptance) // never equate member PASS with verified SAP mod
 ### Input contract
 
 See [INPUT_CONTRACT.md](./INPUT_CONTRACT.md). **Do not** pass caller-supplied canonical section properties; the entry point generates them from dimensions itself. A future SAP adapter will supply *provenance*, `(frame,element,station,combo,step)`, axes, stress/geometry and six simultaneous signed force components; the package stays unaware of SAP2000.
+
+### Member design batch handoff for SAP2000
+
+`designSymmetricIHBatch({memberInput,cases})` checks **each** case using
+all six simultaneous signed actions and preserves `frame_id`, `combination`,
+`station_mm`, `step_type` and `step_num`. It reports the governing numerical
+station, but never asserts that all SAP2000 combos or stations were imported.
+It intentionally does not construct a fake simultaneous vector from independent
+envelope maxima. `acceptance.status` remains `REVIEW_REQUIRED` until model audit.
+
+### Chapter G2.2 physical attachments
+
+The shear engine now exposes dimensional controls for a stiffener's
+`attachment_details`: `method`, `stopped_short_tension_flange`,
+`bearing_reaction_transmitted`, `weld_termination_distance_mm`,
+`bolt_pitch_mm`, `clear_weld_spacing_mm`,
+`compression_flange_attached`, and `web_weld_continuity_confirmed`.
+Actual weld/bolt strength and Chapter J10 local effects remain separate.
+`attachment_details_verified=true` **alone** may allow a legacy G2 numerical
+comparison, but the full member `PASS` is blocked when enhanced kv or TFA
+relies on undeclared dimensional attachment evidence.
 
 ### Present scope and release gate
 

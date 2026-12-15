@@ -970,13 +970,31 @@ window.renderDesignDashboard=renderDesignDashboard;
    The dialog only selects the module/standard; calculation still uses
    sap-steel-report.mjs -> verified AISC core with manual engineering review. */
 let sapPickerReturnFocus=null,sapPickerRequestedMode='full',sapPickerSelection=null,sapPickerEligibleFrames=[];
-function sapPickerCompatibleFrames(){
+function sapPickerSectionCategory(section,snapshot){
+ const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
+ const keys=['h','bf_top','bf_bottom','tf_top','tf_bottom','tw'];
+ const symmetric=d=>d&&keys.every(k=>positive(d[k]))&&d.h>d.tf_top+d.tf_bottom&&Math.abs(d.bf_top-d.bf_bottom)<1e-6&&Math.abs(d.tf_top-d.tf_bottom)<1e-6;
+ if(section?.section_type?.key==='i_wide_flange')return symmetric(section.i_dimensions_mm)?'PRISMATIC_IH':null;
+ if(section?.section_type?.key!=='nonprismatic'||!section.segments?.length)return null;
+ const referenced=section.segments.flatMap(segment=>[segment.start_section,segment.end_section]);
+ if(referenced.some(name=>!symmetric(snapshot?.sections?.[name]?.i_dimensions_mm)))return null;
+ // Shape classification only. Detailed segment geometry, length, material and source assignment
+ // remain validated by stationReferenceMember in the existing report engine.
+ const all=referenced.map(name=>snapshot.sections[name].i_dimensions_mm);
+ const identical=all.every(d=>keys.every(k=>Math.abs(d[k]-all[0][k])<1e-6));
+ const depthOnly=all.every(d=>keys.filter(k=>k!=='h').every(k=>Math.abs(d[k]-all[0][k])<1e-6));
+ // Current station adapter supports constant dimensions or linearly varying depth only.
+ return identical?'NONPRISMATIC_CONSTANT_IH':depthOnly?'NONPRISMATIC_WEB_TAPERED_IH':null;
+}
+function sapPickerFrameCategories(){
  if(!dataset||!v2Snapshot)return [];
- return [...new Set(dataset.rows.map(row=>row.frame))].filter(frame=>{
-  const member=v2Snapshot.members?.find(m=>m.frame===frame),section=v2Snapshot.sections?.[member?.analysis_section],d=section?.i_dimensions_mm;
-  const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
-  return section?.section_type?.key==='i_wide_flange'&&d&&[d.h,d.bf_top,d.bf_bottom,d.tf_top,d.tf_bottom,d.tw].every(positive)&&d.h>d.tf_top+d.tf_bottom&&Math.abs(d.bf_top-d.bf_bottom)<1e-6&&Math.abs(d.tf_top-d.tf_bottom)<1e-6;
- });
+ return [...new Set(dataset.rows.map(row=>row.frame))].map(frame=>{
+  const member=v2Snapshot.members?.find(m=>m.frame===frame);
+  return {frame,category:sapPickerSectionCategory(v2Snapshot.sections?.[member?.analysis_section],v2Snapshot)};
+ }).filter(item=>item.category);
+}
+function sapPickerCompatibleFrames(){
+ return sapPickerFrameCategories().map(item=>item.frame);
 }
 function sapPickerTranslate(){
  for(const el of $('sap-component-picker').querySelectorAll('[data-vi][data-en]'))el.textContent=el.dataset[panelLanguage];
@@ -1027,7 +1045,7 @@ function updateWorkflowHandoff(){
   const notice=$('sap-picker-prerequisite');
   notice.hidden=state.ready&&sapPickerCompatibleFrames().length>0;
   notice.textContent=!state.ready?details:sapPickerCompatibleFrames().length?'':
-    ui('Không tìm thấy I/H prismatic đối xứng trong các Frame đã xuất.','No matching symmetric prismatic I/H member in the exported frames.');
+    ui('Không tìm thấy tiết diện I/H đối xứng trong các Frame đã xuất (kiểm tra cả Start/End Section của Nonprismatic).','No symmetric I/H section found in the exported frames (including Nonprismatic Start/End Sections).');
  }
 }
 window.updateWorkflowHandoff=updateWorkflowHandoff;
@@ -1101,7 +1119,8 @@ function openSapComponentPicker(mode='full'){
  const matching=sapPickerCompatibleFrames();
  sapPickerEligibleFrames=hasSource?matching:[];
  $('sap-picker-prerequisite').hidden=hasSource&&matching.length>0;
- $('sap-picker-prerequisite').textContent=!hasSource?ui('Chưa có hồ sơ và nội lực đồng bộ từ cùng một model. Hãy đọc hồ sơ cấu kiện ở tab Model và xuất nội lực ở tab Internal Forces trước khi tiếp tục.','Matching member profiles and forces are not available. Read profiles in Model and extract forces in Internal Forces first.'):matching.length?ui('Sẵn sàng kiểm tra '+matching.length+' Frame Symmetric I/H (cần xác nhận hình học, vật liệu và điều kiện giằng).','Ready to review '+matching.length+' prismatic I/H frames (geometry, material and braces require confirmation).'):ui('Không tìm thấy Frame I/H prismatic trong dữ liệu đã xuất. Chọn Frame phù hợp và đọc lại hồ sơ/nội lực.','No prismatic I/H frames found in the export. Select appropriate frames and re-read profiles/forces.');
+ const categories=sapPickerFrameCategories(),np=categories.filter(item=>item.category.startsWith('NONPRISMATIC')).length;
+ $('sap-picker-prerequisite').textContent=!hasSource?ui('Chưa có hồ sơ và nội lực đồng bộ từ cùng một model. Hãy đọc hồ sơ cấu kiện ở tab Model và xuất nội lực ở tab Internal Forces trước khi tiếp tục.','Matching member profiles and forces are not available. Read profiles in Model and extract forces in Internal Forces first.'):matching.length?ui('Đã nhận '+matching.length+' Frame I/H đối xứng, trong đó '+np+' Frame khai báo Nonprismatic. Nonprismatic chỉ có D/C tham khảo tại station; chưa xác nhận ổn định cấu kiện vát.','Found '+matching.length+' symmetric I/H frames, including '+np+' Nonprismatic assignments. Nonprismatic checks are station references only; tapered member stability is not verified.'):ui('Chưa tìm thấy thành phần I/H đối xứng trong dữ liệu đã xuất. Kiểm tra Start/End Section và hồ sơ từ SAP2000.','No compatible symmetric I/H section found. Review Start/End Sections and SAP2000 profiles.');
  $('sap-component-picker').showModal();
  updateWorkflowHandoff();
  $('sap-component-picker').querySelector('[data-sap-component="symmetric_i"]').focus();

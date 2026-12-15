@@ -168,6 +168,7 @@ body[data-workspace-tab="reports"] #report-workspace{display:block}
 <p id="report-dashboard-status" class="dashboard-note">Chưa có kết quả; chạy Steel Design trước.</p>
 </section>
 <section class="card help" id="help-panel"><details><summary>Hướng dẫn thao tác</summary><ol><li>Mở và lưu model SAP2000 26.2.0; chạy phân tích.</li><li>Kết nối model, kiểm tra tên file, chọn Output Cases.</li><li>Chọn frame objects trong SAP2000.</li><li>Quay lại panel và bấm “Lấy nội lực cấu kiện đang chọn”.</li><li>Tải JSON/CSV hoặc tìm extreme case.</li></ol><p class="muted">Giao diện có thể mở từ GeekCalculus; dữ liệu SAP được đọc qua connector trên máy này. Chưa tính Cb và chưa gán/chỉnh sửa model.</p></details></section></fieldset>
+<dialog id="design-summary-dialog" aria-labelledby="design-summary-dialog-title" style="width:min(1250px,96vw);max-height:90dvh;overflow:auto;border:1px solid #d0dfe8;border-radius:14px;padding:22px;color:#203544;background:#fff"><div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="design-summary-dialog-title">Steel Member Design · Summary Report</h2><button type="button" id="design-summary-close">Đóng</button></div><p class="dashboard-note">Một dòng cho mỗi Frame; D/C lớn nhất trong các combo/station đã kiểm tra. REVIEW_REQUIRED không đồng nghĩa PASS. Giá trị này do GeekCalculus tính, không phải SAP2000.</p><div id="design-summary-content" class="table-wrap"></div><div class="dashboard-controls"><button type="button" id="design-summary-to-detail">Mở Detailed Calculation</button></div></dialog>
 <dialog id="steel-station-dialog" aria-labelledby="steel-station-title"><div class="dialog-header"><h2 id="steel-station-title">Station / hình học / kết quả</h2><button id="steel-station-close" type="button">Đóng / Close</button></div><p id="steel-station-scope"></p><div id="steel-station-results" class="table-wrap"></div><p class="result-note muted">* D/C là tỷ số lớn nhất trong các kiểm tra đã tính tại dòng nội lực được hiển thị, không phải D/C do SAP xuất. Với Nonprismatic, đây chỉ là D/C tham khảo của bộ tính prismatic tại tiết diện đang xét; chưa xác nhận ổn định toàn cấu kiện biến tiết diện. Khi còn kiểm tra bị thiếu hoặc ngoài phạm vi, chưa được kết luận đạt cho toàn cấu kiện.</p></dialog>
 <dialog id="steel-station-summary" aria-labelledby="steel-station-summary-title"><div class="dialog-header"><h2 id="steel-station-summary-title">Station design · AISC 360-10</h2><button id="steel-station-summary-close" type="button">Đóng / Close</button></div><p id="steel-station-summary-status" role="status"></p><div id="steel-station-summary-body"></div><button id="steel-station-detail" type="button">Xem thuyết minh / Detailed calculation</button><p class="result-note muted">D/C web không phải D/C do SAP xuất. Nonprismatic: chỉ tham khảo tại station, chưa xác nhận ổn định toàn cấu kiện tapered. / Web D/C is not an SAP design result. Nonprismatic: station reference only; tapered-member stability is not verified.</p></dialog>
 <dialog id="steel-component-dialog" aria-labelledby="steel-component-title"><div class="dialog-header"><h2 id="steel-component-title">Symmetric I/H · AISC 360-10</h2><button id="steel-component-close" type="button">Đóng / Close</button></div><p id="steel-component-source"></p><iframe id="steel-component-frame" title="Steel Design Component Symmetric I/H AISC 360-10" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe></dialog>
@@ -817,7 +818,7 @@ document.querySelector('#workspace-tabs').addEventListener('keydown',event=>{
 });
 window.activateWorkspace=activateWorkspace;
 function renderDesignDashboard(results=null,job=null){
- const body=$('design-dashboard-body');body.replaceChildren();
+ const body=$('design-dashboard-body');body.replaceChildren();if($('design-summary-dialog').open)$('design-summary-dialog').close();
  if(!results||!job){designDashboardSnapshot=null;for(const id of ['design-total','design-passed','design-failed','design-pending'])$(id).textContent='0';$('design-dashboard-status').textContent=ui('Chưa có kết quả thiết kế. Đọc hồ sơ và nội lực trước khi chạy kiểm tra.','No design results. Read profiles and forces before running design.');$('report-dashboard-status').textContent=ui('Chưa có kết quả; chạy Steel Design trước.','No results; run Steel Design first.');for(const id of ['design-dashboard-review','report-dashboard-summary','report-dashboard-detailed'])$(id).disabled=true;return}
  const grouped=new Map();
  for(const group of results){
@@ -848,7 +849,17 @@ window.renderDesignDashboard=renderDesignDashboard;
 $('design-dashboard-run').onclick=()=>openReview('full');
 $('design-dashboard-review').onclick=()=>$('steel-review').showModal();
 $('design-dashboard-forces').onclick=()=>activateWorkspace('forces');
-$('report-dashboard-summary').onclick=()=>$('steel-review').showModal();
+function openSummaryReport(){
+ const dialog=$('design-summary-dialog'),container=$('design-summary-content');container.replaceChildren();
+ if(!designDashboardSnapshot?.summaries?.length)return;
+ const table=$('design-dashboard-table').querySelector('table').cloneNode(true);
+ // Summary is a report, not a navigation panel; remove repeated action buttons.
+ for(const row of table.rows)if(row.cells.length===8)row.deleteCell(7);
+ container.append(table);dialog.showModal();
+}
+$('design-summary-close').onclick=()=>$('design-summary-dialog').close();
+$('design-summary-to-detail').onclick=()=>{$('design-summary-dialog').close();$('steel-review').showModal()};
+$('report-dashboard-summary').onclick=openSummaryReport;
 $('report-dashboard-detailed').onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};
 activateWorkspace('model');
 

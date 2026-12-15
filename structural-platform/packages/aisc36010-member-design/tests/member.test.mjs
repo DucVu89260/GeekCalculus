@@ -286,3 +286,32 @@ test('multi-combination I/H batch evaluates simultaneous station vectors without
   {...checks[0],forces:{...f1,shear_y_kN:undefined}}
  ]})).status,'INPUT_REQUIRED');
 });
+
+test('Member Compliance refuses G2.2 stiffener-credit PASS without actual attachment dimensions',async()=>{
+ const base=applyGitReferenceMaterial(fixture(),'A992_G50_AISC2010_REF');
+ base.section={...base.section,h_mm:960,tw_mm:8};
+ base.forces={...base.forces,axial_kN:-50,moment_x_kNm:0,moment_y_kNm:0,shear_y_kN:600};
+ base.stiffeners={spacing_mm:650,thickness_mm:10,width_mm:100,
+   layout:'PAIRED',orientation:'PERPENDICULAR_RECTANGULAR_PLATE',
+   attachment_details_verified:true,fy_mpa:345};
+ const legacy=await designSymmetricIH(base);
+ assert.equal(legacy.member_strength.limit_states.shear_web.trace.stiffeners_used_for_kv,true);
+ assert.equal(legacy.member_strength.limit_states.stiffeners.trace.attachment_review_basis,'ENGINEER_DECLARATION_ONLY');
+ assert.ok(legacy.member_strength.member_compliance.blockers.some(x=>x.key==='stiffener_attachment'));
+ base.stiffeners.attachment_details={
+   method:'CONTINUOUS_FILLET_WELD',stopped_short_tension_flange:false,
+   web_weld_continuity_confirmed:true,
+ };
+ const detailed=await designSymmetricIH(base);
+ assert.equal(detailed.member_strength.limit_states.stiffeners.trace.attachment_review_basis,'DIMENSIONAL_G2_2_CHECK');
+ assert.equal(detailed.member_strength.limit_states.stiffeners.trace.attachment_checks.status,'PASS');
+ assert.ok(!detailed.member_strength.member_compliance.blockers.some(x=>x.key==='stiffener_attachment'));
+ assert.equal(detailed.acceptance.status,'REVIEW_REQUIRED');
+ base.stiffeners.attachment_details={
+   method:'INTERMITTENT_FILLET_WELD',stopped_short_tension_flange:false,
+   clear_weld_spacing_mm:140,
+ };
+ const bad=await designSymmetricIH(base);
+ assert.notEqual(bad.member_strength.limit_states.stiffeners.status,'CALCULATED');
+ assert.equal(bad.member_strength.limit_states.shear_web.trace.stiffeners_used_for_kv,false);
+});

@@ -1,0 +1,186 @@
+const metadata = {}
+
+export function showReport(aisc, method) {
+  const vi = document.documentElement.lang === 'vi'
+  const t = (en, vn) => vi ? vn : en
+  const dialog = document.createElement('dialog')
+  dialog.style.cssText = 'width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;margin:0'
+  const frame = document.createElement('iframe')
+  frame.title = t('Calculation report','Báo cáo tính toán')
+  frame.style.cssText = 'width:100%;height:100%;border:none;display:block'
+  dialog.append(frame)
+  document.body.append(dialog)
+  dialog.onclose = () => dialog.remove()
+  dialog.showModal()
+  const doc = frame.contentDocument
+  doc.documentElement.lang = document.documentElement.lang
+  doc.title = 'GeekCalculus - I-H - ' + method
+  doc.head.innerHTML = `<style>
+    *{box-sizing:border-box}
+    body{margin:0;color:#141921;background:#e1e6ed;font:15px "Times New Roman",serif}
+    nav{position:sticky;top:0;z-index:1;background:#f8fafc;border-bottom:1px solid #a9b5c5;display:flex;align-items:center;gap:5px;padding:7px;flex-wrap:wrap;font:13px Arial}
+    button,select,input{font:inherit;color:inherit;border:1px solid #adbacb;border-radius:3px;background:white;padding:6px}
+    button,select{cursor:pointer}button:hover{background:#edf4ff}button:disabled{opacity:.45}
+    nav input{width:54px}#close{margin-left:auto}
+    main{width:max-content;margin:auto;padding:14px 0}
+    article{width:210mm;min-height:296mm;padding:10mm;background:white;box-shadow:0 2px 12px #25334e30}
+    section{border:1px solid #a5bad7;min-height:275mm;padding:0 12mm 8mm}
+    header{display:grid;grid-template-columns:25% 26% 24% 25%;border:2px solid #2454b5;margin:-1px -12mm 20px;font:13px Arial}
+    header label,header span{border:1px solid #89a6da;padding:6px;display:flex;align-items:center;gap:4px}
+    header input{min-width:0;width:100%;border:none;padding:3px 0;font-weight:bold}
+    header b{grid-row:span 3;display:grid;place-content:center;text-align:center;color:#10498a;border-right:2px solid #2454b5;font-size:20px}
+    header small{margin-top:8px;font: bold 11px Arial;letter-spacing:1px}
+    h1{text-align:center;font-size:23px;margin:22px 0}h2{font-size:16px;text-decoration:underline;margin:17px 0 4px}
+    table{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:8px}
+    td,th{border:1px dotted #85919f;text-align:left;padding:5px;overflow-wrap:anywhere}
+    th{font-style:italic;font-weight:normal;background:#fafbfd}
+    td,strong{color:#a72926}td{font:12px/1.35 Arial}
+    .detail td{color:#202a38}.detail td:nth-last-child(2){color:#a72926}
+    .detail small,.detail a{display:block;color:#455567}
+    .detail:not(.formula) th:last-child{width:21%}
+    .formula th{width:auto!important;font-size:13px}
+    .formula th:nth-child(2){width:42%!important}
+    svg{width:208px;display:block;margin:auto}
+    p{line-height:1.4;overflow-wrap:anywhere}
+    @page{size:A4;margin:0}
+    @media print{
+      nav{display:none}body{background:white}main{padding:0;zoom:1!important}
+      article[hidden]{display:block!important}article{box-shadow:none;break-after:page}
+      article:last-child{break-after:auto}
+    }
+  </style>`
+  doc.body.innerHTML = `<nav>
+    <select aria-label="Zoom"><option value="fit">${t('Fit width','Vừa chiều rộng')}</option>
+    ${[50,75,100,125,150,200].map(n=>`<option value="${n}">${n}%</option>`).join('')}</select>
+    <button id="prev">${t('Back','Trước')}</button><input type="number" min="1" aria-label="Page"> / <output></output>
+    <button id="next">${t('Next','Sau')}</button><button id="load">${t('Design Load','Tải trọng')}</button>
+    <button id="pdf">${t('Save To PDF','Lưu PDF')}</button><button id="print">${t('Print','In')}</button>
+    <button id="close">${t('Close','Đóng')} ×</button>
+  </nav><main></main>`
+  const get = selector => doc.querySelector(selector)
+  const main = get('main')
+  const pages = []
+  const mode = aisc ? 'AISC 360-10' : t('Legacy Excel 360-05 · comparison only','Excel 360-05 · chỉ đối chiếu')
+  const status = document.querySelector('#status').textContent
+  const fields = ['Project','No.','Subject','Ref.','Company','Designer','Date']
+  const labels = vi ? ['Dự án','Số','Hạng mục','Tham chiếu','Công ty','Thiết kế','Ngày'] : fields
+  const field = i => `<label style="grid-column:span ${i===0?2:1}">${labels[i]}<input data-field="${i}"></label>`
+  let sheet
+  function page() {
+    const article = doc.createElement('article')
+    article.innerHTML = `<section><header><b>GeekCalculus<small>STEEL DESIGN · I/H</small></b>
+      ${field(0)}${field(1)}${field(2)}${field(3)}<span></span>${field(4)}${field(5)}${field(6)}</header></section>`
+    main.append(article)
+    pages.push(article)
+    sheet = article.firstChild
+    sheet.querySelectorAll('input').forEach(input=>{
+      const key = input.dataset.field
+      input.value = metadata[key] ?? (key==='6'?new Date().toLocaleDateString(vi?'vi-VN':'en-GB'):'')
+      input.oninput = ()=>{
+        metadata[key] = input.value
+        doc.querySelectorAll(`[data-field="${key}"]`).forEach(other=>other.value=input.value)
+      }
+    })
+    add('strong',mode+' · '+method+' · '+status)
+  }
+  function add(tag,text,parent=sheet) {
+    const node = doc.createElement(tag)
+    node.textContent = text
+    parent.append(node)
+    return node
+  }
+  function grid(title, entries, columns=5) {
+    add('h2',title)
+    for(let i=0;i<entries.length;i+=columns){
+      const table = add('table','')
+      const head = table.insertRow(), values = table.insertRow()
+      for(const [label,value] of entries.slice(i,i+columns)){
+        const heading = add('th',label,head)
+        if (String(value).length > 16) heading.style.width = '29%'
+        add('td',value || '—',values)
+      }
+    }
+  }
+  function inputs(title,keys) {
+    grid(title,keys.map(pair=>{
+      const [key,label] = pair
+      return [label,document.querySelector(`[data-key="${key}"]`).value]
+    }))
+  }
+  page()
+  add('h1',t('Symmetric I/H Section Design','Thiết kế tiết diện I/H đối xứng'))
+  inputs(t('Material properties','Vật liệu'),[['fy_mpa','Fy (MPa)'],['fu_mpa','Fu (MPa)'],['e_mpa','E (MPa)'],['g_mpa','G (MPa)']])
+  inputs(t('Section dimensions','Kích thước tiết diện'),[['h_mm','h (mm)'],['bf_mm','bf (mm)'],['tw_mm','tw (mm)'],['tf_mm','tf (mm)']])
+  grid(t('Section properties','Đặc trưng tiết diện'),Array.from(document.querySelectorAll('.shared-stat'),el=>{
+    const [symbol,value,unit] = el.children
+    return [symbol.textContent+' ('+unit.textContent+')',value.textContent]
+  }))
+  sheet.append(document.querySelector('.diagram svg').cloneNode(true))
+  add('p',document.querySelector('#overview').textContent)
+  page()
+  inputs(t('Design loads','Tải trọng thiết kế'),[['axial_kN','N (kN)'],['moment_x_kNm','Mx (kN·m)'],['moment_y_kNm','My (kN·m)'],['shear_x_kN','Vx (kN)'],['shear_y_kN','Vy (kN)']])
+  inputs(t('Member lengths','Chiều dài cấu kiện'),['lx_mm','ly_mm','lz_mm','lb_mm'].map(key=>[key,key.split('_')[0]+' (mm)']))
+  const full = ()=>sheet.getBoundingClientRect().height > 276*96/25.4
+  function details(title,source,formula=false) {
+    let body
+    function start(){
+      add('h2',title)
+      const table = add('table','')
+      table.className = formula?'detail formula':'detail'
+      table.append(source.tHead.cloneNode(true))
+      body = table.createTBody()
+    }
+    start()
+    for(const original of source.tBodies[0].rows){
+      const row = original.cloneNode(true)
+      row.hidden = false
+      body.append(row)
+      if(full()){
+        row.remove()
+        if (!body.rows.length) {
+          const table = body.closest('table')
+          table.previousElementSibling.remove()
+          table.remove()
+        }
+        page()
+        start()
+        body.append(row)
+      }
+    }
+  }
+  details(t('Limit state checks','Kiểm tra trạng thái giới hạn'),document.querySelector('#checkrows').closest('table'))
+  for(const warning of document.querySelectorAll(aisc?'#member-compliance-blockers > *,#warnings > *':'#warnings > *')){
+    const line = add('p',Array.from(warning.childNodes,n=>n.textContent).join(' · '))
+    if(full()){line.remove();page();sheet.append(line)}
+  }
+  for(const table of document.querySelectorAll(aisc?'.shared-table':'.step-table')){
+    const group = table.closest('details')
+    details(group.querySelector('summary strong')?.textContent || group.querySelector('summary').textContent,table,true)
+  }
+  pages.forEach((article,i)=>article.querySelector('header span').textContent = t('Sheet ','Trang ')+(i+1)+' / '+pages.length)
+  const number = get('nav input')
+  number.max = pages.length
+  get('output').value = pages.length
+  function go(index){
+    const current = Math.min(pages.length,Math.max(1,Math.round(index)||1))
+    pages.forEach((article,i)=>article.hidden=i+1!==current)
+    number.value = current
+    get('#prev').disabled = current===1
+    get('#next').disabled = current===pages.length
+    frame.contentWindow.scrollTo(0,0)
+  }
+  const zoom = get('select')
+  function scale(){
+    main.style.zoom = zoom.value==='fit'?Math.min(1,doc.documentElement.clientWidth/795):Number(zoom.value)/100
+  }
+  zoom.onchange = frame.contentWindow.onresize = scale
+  number.onchange = ()=>go(+number.value)
+  get('#prev').onclick = ()=>go(+number.value-1)
+  get('#next').onclick = ()=>go(+number.value+1)
+  get('#load').onclick = ()=>go(2)
+  get('#close').onclick = ()=>dialog.close()
+  get('#pdf').title = t('Choose Save as PDF in the print dialog','Chọn Lưu dưới dạng PDF trong hộp thoại in')
+  get('#pdf').onclick = get('#print').onclick = ()=>frame.contentWindow.print()
+  go(1)
+  scale()
+}

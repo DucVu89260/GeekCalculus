@@ -24,7 +24,7 @@ export const G2010_EQUATIONS=Object.freeze({
  'G3-3':'(b/t)st <=0.56 sqrt(E/Fyst)',
  'G3-4':'Ist>=Ist1+(Ist2-Ist1)(Vr-Vc1)/(Vc2-Vc1)',
  'G3-5':'Ist2 = h^4 rho_st^1.3/40 (Fyw/E)^1.5',
- 'G7':'Per each I flange: Aw=b tf, b=bf/2, lambda=b/tf, kv=1.2. Total two flanges.',
+ 'G7':'Each flange: Aw=bf tf; b=bf/2 for b/tf; kv=1.2; total Aw=2bf tf.',
 });
 /** Original edition G2-6; geometry gate is strict h/tw<260 when unstiffened. */
 export function g2Kv2010({h_mm,tw_mm,a_mm=null,stiffened=false}){
@@ -97,12 +97,15 @@ export function g3RequiredBoundaryIst2010({ist1_mm4,ist2_mm4,vr_kN,vc1_kN,vc2_kN
  return {required_mm4:Math.max(ist1,interpolated),interpolated_mm4:interpolated,
   interpolation_ratio:ratio,clause:'G3-4'};
 }
-/** 2010 G7: each flange resisting element has Aw=(bf/2)*tf, NOT bf*tf. */
+/** AISC 360-10 G7 and official Design Examples V14.0 G.6: each flange resisting
+ * element has Aw=bf*tf; b=bf/2 is used ONLY in the slenderness b/tf.
+ * Combined I-shaped weak-axis area is 2*bf*tf.
+ */
 export function g7IFlange2010({bf_mm,tf_mm,fy_mpa,e_mpa}){
  const bf=pos(bf_mm,'bf'),tf=pos(tf_mm,'tf'),fy=pos(fy_mpa,'Fy'),e=pos(e_mpa,'E');
  const b=bf/2,kv=1.2,cv=g2Cv2010({h_mm:b,tw_mm:tf,e_mpa:e,fy_mpa:fy,kv,fabrication:'BUILT_UP'});
- const per=0.6*fy*b*tf*cv.cv/1000;
+ const per=0.6*fy*bf*tf*cv.cv/1000;
  return {b_mm:b,lambda:b/tf,kv,cv:cv.cv,cv_clause:cv.clause,
-   aw_per_flange_mm2:b*tf,vn_per_flange_kN:per,
+   aw_per_flange_mm2:bf*tf,vn_per_flange_kN:per,
    vn_total_kN:2*per,clause:'G7/G2-1'};
 }

@@ -85,6 +85,8 @@ export function assessIHMemberCompliance(input,result) {
     ['interaction',true,states.interaction?.nominal],['shear_web',input.forces.shear_y_kN!==0,Math.abs(input.forces.shear_y_kN)],
     ['shear_flange',input.forces.shear_x_kN!==0,Math.abs(input.forces.shear_x_kN)]];
   // Connection-aware scope needs a declared hole path; gross-member scope excludes local-hole checks.
+  if(gross && n>0)
+    addBlock('tension_rupture','Gross member scope evaluates D2 gross yielding only. Positive axial tension also requires D2 net rupture, D3 shear lag / connection data. A tension member cannot receive full PASS from Ag Fy alone.');
   if(!gross&&states.net_section?.status!=='CALCULATED')addBlock('net_section',states.net_section?.reason||'Declare the critical hole path.');
   for(const key of ['flange_hole_interaction','stiffeners','tension_field_action','proportion_limits']){
     const entry=states[key];

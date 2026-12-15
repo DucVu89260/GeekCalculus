@@ -182,3 +182,37 @@ test('AISC Chapter C input evidence checklist cannot be mistaken for SAP verific
  assert.equal(report.acceptance.status,'REVIEW_REQUIRED');
  assert.equal(report.acceptance.structural_model_status,'NOT_VERIFIED');
 });
+
+test('AISC Design Examples V14.1 E.3 BUILT-UP slender flanges: independent source benchmark',async()=>{
+ // AISC V14.1 Example E.3: PL 3/8 x 10-1/2 flanges, PL 1/4 x 7-1/4 web;
+ // d=8 in, pinned both axes, L=15 ft, Fy=50ksi,E=29000ksi,G=11200ksi.
+ // Published Fe,y=65.9ksi, Fe,z=71.2ksi, kc=.743, Qs=.977,
+ // Fcr=35.8ksi, Pn=347kip, phiPn=312kip, Pn/Omega=208kip.
+ const ksi=6.894757293168361,kip=4.4482216152605,inch=25.4;
+ const i=fixture();
+ i.section={h_mm:8*inch,bf_mm:10.5*inch,tw_mm:.25*inch,tf_mm:.375*inch,
+  fabrication:'BUILT_UP',web_attachment:'WELDED'};
+ i.material={fy_mpa:50*ksi,fu_mpa:65*ksi,e_mpa:200000};
+ i.member={kx:1,ky:1,kz:1,lx_mm:180*inch,ly_mm:180*inch,
+  lz_mm:180*inch,lb_mm:180*inch,g_mpa:77200};
+ i.forces={axial_kN:-240*kip,moment_x_kNm:0,moment_y_kNm:0,
+  shear_x_kN:0,shear_y_kN:0,torsion_kNm:0};
+ const r=await designSymmetricIH(i);
+ assert.equal(r.member_strength.limit_states.compression.status,'CALCULATED');
+ assert.equal(r.member_strength.classification.axialWeb,'NONSLENDER');
+ assert.equal(r.member_strength.classification.axialFlange,'SLENDER');
+ const c=r.member_strength.limit_states.compression;
+ close(r.member_strength.classification.kc,.743,.005);
+ close(c.trace.qs,.977,.003);
+ close(c.trace.qa,1);
+ close(c.trace.fey_mpa/ksi,65.9,.005);
+ close(c.trace.fez_mpa/ksi,71.2,.025);
+ close(c.trace.governing_fcr_mpa/ksi,35.8,.005);
+ close(c.nominal/kip,347,.007);
+ close(c.available/kip,312,.007);
+ const asd=structuredClone(i);asd.method='ASD';asd.analysis.forces_method='ASD';
+ asd.forces.axial_kN=-160*kip;
+ const ar=await designSymmetricIH(asd);
+ close(ar.member_strength.limit_states.compression.available/kip,208,.007);
+ assert.equal(ar.acceptance.status,'REVIEW_REQUIRED');
+});

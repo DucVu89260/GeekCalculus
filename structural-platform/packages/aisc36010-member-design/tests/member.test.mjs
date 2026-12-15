@@ -219,23 +219,24 @@ test('AISC Design Examples V14.1 E.3 BUILT-UP slender flanges: independent sourc
 
 test('Member package inherits Fy/Fu/E/G from a Laravel DB material snapshot, not client fields',async()=>{
  const input=fixture();
+ const nu=200000/(2*77200)-1
  const row={
   material_id:31,code:'steel-test-aisc',category:'steel',
   source_kind:'MATERIAL_LIBRARY_DB',material_checksum:'a'.repeat(64),
   material_updated_at:'2026-12-15T00:00:00+07:00',
   material:{fy_mpa:345,fu_mpa:450,e_mpa:200000},
-  member:{g_mpa:200000/(2*1.3)},poisson_ratio:0.3,
+  member:{g_mpa:77200},poisson_ratio:nu,
   source:'Certified test grade',review_required:false,
  };
  const m=applyDbMaterial({...input,material:{fy_mpa:100,fu_mpa:200,e_mpa:100000},member:{...input.member,g_mpa:1000}},row);
  assert.deepEqual(m.material,{fy_mpa:345,fu_mpa:450,e_mpa:200000});
- close(m.member.g_mpa,76923.07692307692);
+ close(m.member.g_mpa,77200);
  assert.equal(m.material_reference.material_id,31);
  assert.equal(auditMemberInput(m).notes.some(x=>x.code==='MANUAL_MATERIAL_PREVIEW_ONLY'),false);
  const result=await designSymmetricIH(m);
  assert.equal(result.acceptance.structural_model_status,'NOT_VERIFIED');
  assert.equal(result.member_strength.limit_states.compression.status,'CALCULATED');
- assert.throws(()=>applyDbMaterial(input,{...row,member:{g_mpa:77200}}),/inconsistent/);
+ assert.throws(()=>applyDbMaterial(input,{...row,member:{g_mpa:76923}}),/inconsistent/);
  assert.throws(()=>applyDbMaterial(input,{...row,material_checksum:'invalid'}),/resolved steel material/);
  const illustrative=applyDbMaterial(input,{...row,review_required:true});
  assert.equal(auditMemberInput(illustrative).status,'REVIEW_REQUIRED');

@@ -30,9 +30,9 @@ class MemberDesignMaterialApiTest extends TestCase
         $material = Material::where('category', 'steel')->firstOrFail();
         $response = $this->getJson('/api/v1/member-design/materials/'.$material->id)->assertOk()
             ->assertJsonPath('data.code', $material->code)
-            ->assertJsonPath('data.material.fy_mpa', (float) $material->properties['yield_strength'])
-            ->assertJsonPath('data.material.fu_mpa', (float) $material->properties['ultimate_strength'])
-            ->assertJsonPath('data.material.e_mpa', (float) $material->properties['elastic_modulus'])
+            ->assertJsonPath('data.material.fy_mpa', (int) $material->properties['yield_strength'])
+            ->assertJsonPath('data.material.fu_mpa', (int) $material->properties['ultimate_strength'])
+            ->assertJsonPath('data.material.e_mpa', (int) $material->properties['elastic_modulus'])
             ->assertJsonPath('data.member.g_mpa',
                 (float) $material->properties['elastic_modulus'] / (2 * (1 + (float) $material->properties['poisson_ratio'])))
             ->assertJsonPath('data.source_kind', 'MATERIAL_LIBRARY_DB')

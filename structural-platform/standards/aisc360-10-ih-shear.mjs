@@ -37,7 +37,7 @@ export const FORMULAS = Object.freeze({
   'G3-3': { clause: 'G3.3', expression: '(b/t)st≤0.56√(E/Fyst)', applies: 'Stiffener slenderness requirement for §G3 tension-field action.', source: 'physical 126 / printed 16.1-70' },
   'G3-4': { clause: 'G3.3', expression: 'Ist≥Ist1+(Ist2−Ist1)[(Vr−Vc1)/(Vc2−Vc1)]', applies: 'Boundary-stiffener rigidity interpolation for the adjacent panels bounding a tension-field panel; requires valid Vc1, Vc2, Vr and positive interpolation range.', source: 'physical 126 / printed 16.1-70' },
   'G3-5': { clause: 'G3.3', expression: 'Ist2=h⁴ρst^1.3/40·(Fyw/E)^1.5; ρst=max(Fyw/Fyst,1)', applies: 'Upper stiffener rigidity value used by the §G3.4 interpolation.', source: 'physical 127 / printed 16.1-71' },
-  'G7': { clause: 'G7', expression: 'weak-axis shear without torsion; for each flange Vn=0.6FyAwCv, Aw=(bf/2) tf, h/tw=(bf/2)/tf, kv=1.2; sum two flanges', applies: 'Weak-axis shear in doubly symmetric I/H sections only when torsion is explicitly zero; torsion and other section types are outside this branch.', source: 'physical 128 / printed 16.1-72' },
+  'G7': { clause: 'G7', expression: 'weak-axis shear without torsion; for each flange Vn=0.6FyAwCv, Aw=bf tf per flange, b=bf/2 only for b/tf, kv=1.2; sum two flanges', applies: 'Weak-axis shear in doubly symmetric I/H sections only when torsion is explicitly zero; torsion and other section types are outside this branch.', source: 'physical 128 / printed 16.1-72' },
 });
 
 const status = (id, code, reason, extra = {}) => ({ id, status: code, reason, ...extra });

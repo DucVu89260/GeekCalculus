@@ -11,5 +11,6 @@
   "aisc360-10-ih-compliance.mjs",
   "aisc360-10-ih-source.mjs",
   "sap-steel-report.mjs",
-  "materials.reference.aisc36010.json"
+  "materials.reference.aisc36010.json",
+  "aisc360-10-ih-report.mjs"
 ]

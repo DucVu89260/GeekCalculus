@@ -1,0 +1,50 @@
+# GeekCalculus — AISC 360-10 Symmetric I/H member design package
+
+Status: **engineering verification release candidate; NOT approved for construction design**.
+
+## Why this package exists
+
+A standalone calculation API for a **prismatic, sharp-corner, doubly symmetric I/H built up from continuously welded plates**. Vue/HTML, SAP2000 API, Excel and Laravel must call the SAME engine; never reimplement strength equations in an adapter.
+
+The build brings in these authoritative code paths:
+
+- `section-properties/index.ts` and its H/I bridge: A, Ix, Iy, Sx, Sy, Zx, Zy, rx, ry, J and Cw.
+- `standards/aisc360-10-verified-hi.mjs`: B4, E3/E4/E7, F2/F3/F5/F6, H1.
+- `standards/aisc360-10-ih-flexure.mjs`: F4.
+- `standards/aisc360-10-ih-tension.mjs`: D2/D3, net-section related F13/H4 checks.
+- `standards/aisc360-10-ih-shear.mjs`: G2/G3/G7.
+- `standards/aisc360-10-ih-compliance.mjs`: classification of declared analysis basis and member checks.
+- `standards/aisc360-10-resistance.ts`: exact edition-based ASD/LRFD factors.
+
+### Build — no second codebase
+
+From `structural-platform` after the frontend `npm ci`:
+
+```bash
+node packages/aisc36010-member-design/scripts/build.mjs
+node --test packages/aisc36010-member-design/tests/*.test.mjs
+```
+
+Distribute **only** `packages/aisc36010-member-design/dist/` once the release gate is satisfied. This directory contains a self-contained `index.mjs` and SHA-256 manifest. Source remains tracked in GitHub and can be rebuilt. The source PDF is a reference, not distributable package content.
+
+### Runtime API (no SAP2000 installed)
+
+```js
+import { auditMemberInput, designSymmetricIH, cbF11 } from './dist/index.mjs'
+const audit = auditMemberInput(input)  // check before any strength calculation
+const report = await designSymmetricIH(input)
+console.log(report.section_properties.canonical, report.member_strength?.limit_states)
+console.log(report.acceptance) // never equate member PASS with verified SAP model
+```
+
+### Input contract
+
+See [INPUT_CONTRACT.md](./INPUT_CONTRACT.md). **Do not** pass caller-supplied canonical section properties; the entry point generates them from dimensions itself. A future SAP adapter will supply *provenance*, `(frame,element,station,combo,step)`, axes, stress/geometry and six simultaneous signed force components; the package stays unaware of SAP2000.
+
+### Present scope and release gate
+
+- Caller explicitly chooses `ASD` or `LRFD`; no factoring or silent conversion of loads.
+- Current explicit Cb input is `{mode:'CONSERVATIVE'}` or `{mode:'QUARTER_POINTS', mmax,ma,mb,mc,ends_braced:true,same_case:true,segment_maximum_confirmed:true}`. Later SAP2000 will provide exact same-case moment extrema/quarter points; Cb calculation remains **F1-1**.
+- The local `member_strength.member_compliance.status` and the package `acceptance.status` are **not the same claim**. `acceptance.status` remains `REVIEW_REQUIRED` until independent analysis/combination and design-station verification.
+- Rolled flanges with fillets, non-prismatic members, members with significant torsion, net-section weld/bolt details outside the declared scope, concentrated-force design, fatigue, seismic detailing and other unmodeled mechanisms need independent checks.
+- Every production formula path must be reproduced with AISC V14.0 example(s), intermediate numerical traces and accepted tolerances before a 1.0 release. See `engineering/AISC36010_SAP2000_MEMBER_VERIFICATION_MATRIX.md`.

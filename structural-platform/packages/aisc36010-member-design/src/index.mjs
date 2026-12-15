@@ -10,6 +10,7 @@
 import { calculateHISectionProperties } from '../../../frontend/vue/src/steel-design/hi-section-properties.ts';
 import { calculateIH36010, classifyI, cbF11, FORMULAS, REFERENCE } from '../../../standards/aisc360-10-verified-hi.mjs';
 import { availableStrength, getFactor, allFactors } from '../../../standards/aisc360-10-resistance.ts';
+export { listGitReferenceMaterials, applyGitReferenceMaterial } from './materials.mjs';
 
 export { classifyI, cbF11, FORMULAS, REFERENCE, availableStrength, getFactor, allFactors };
 
@@ -75,9 +76,12 @@ export function auditMemberInput(input) {
   return {status:'INPUT_REQUIRED',blockers:[{path:'input',code:'OBJECT_REQUIRED',severity:'BLOCKER'}],limitations:[],notes:[]};
  if(!['LRFD','ASD'].includes(input.method))blockers.push({path:'method',code:'DESIGN_METHOD_REQUIRED',severity:'BLOCKER'});
  const source=input.material_reference;
- if(source?.source_kind!=='MATERIAL_LIBRARY_DB'||!source?.checksum){
+ if(source?.source_kind==='GIT_REFERENCE'){
+  limitations.push({path:'material_reference',code:'GIT_REFERENCE_GRADE_ONLY',
+   explanation:'This material is stored in Git for development. It is not a production DB grade or verified mill certificate.'});
+ }else if(source?.source_kind!=='MATERIAL_LIBRARY_DB'||!source?.checksum){
   notes.push({path:'material_reference',code:'MANUAL_MATERIAL_PREVIEW_ONLY',
-   explanation:'Resolve Fy, Fu, E and derived G from authenticated Material Library API before design review.'});
+   explanation:'Select a Git reference material for development or resolve an authenticated Material Library grade for production.'});
  }else if(source.review_required===true){
   limitations.push({path:'material_reference',code:'DB_MATERIAL_SOURCE_REVIEW_REQUIRED',
    explanation:'Illustrative or unverified DB material source must be checked against material certificates.'});

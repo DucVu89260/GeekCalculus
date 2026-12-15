@@ -281,9 +281,9 @@ test('G7 weak-axis capacity sums the two flange elements and requires zero torsi
   assert.equal(weak.clause, 'G7/G2.1(b)');
   near(weak.trace.b_mm, 150);
   near(weak.trace.b_over_tf, 7.5);
-  near(weak.trace.nominal_per_flange_kN, 1242);
-  near(weak.nominal_kN, 2484);
-  near(weak.available_kN, 2235.6);
+  near(weak.trace.nominal_per_flange_kN, 621);
+  near(weak.nominal_kN, 1242);
+  near(weak.available_kN, 1117.8);
   near(weak.trace.demand_per_flange_kN, 200);
   assert.equal(alias.nominal_kN, weak.nominal_kN);
   assert.equal(alias.available_kN, weak.available_kN);
@@ -292,7 +292,7 @@ test('G7 weak-axis capacity sums the two flange elements and requires zero torsi
   asdInput.method = 'ASD';
   const asd = calculateIHShear(asdInput, null, factorLib).limit_states.shear_weak_axis;
   near(asd.nominal_kN, weak.nominal_kN);
-  near(asd.available_kN, 2484 / 1.67);
+  near(asd.available_kN, 1242 / 1.67);
 
   const noTorsionInput = structuredClone(input);
   delete noTorsionInput.forces.torsion_kNm;

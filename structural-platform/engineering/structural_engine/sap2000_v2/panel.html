@@ -982,7 +982,8 @@ function sapPickerSectionCategory(section,snapshot){
  const all=referenced.map(name=>snapshot.sections[name].i_dimensions_mm);
  const identical=all.every(d=>keys.every(k=>Math.abs(d[k]-all[0][k])<1e-6));
  const depthOnly=all.every(d=>keys.filter(k=>k!=='h').every(k=>Math.abs(d[k]-all[0][k])<1e-6));
- return identical?'NONPRISMATIC_CONSTANT_IH':depthOnly?'NONPRISMATIC_WEB_TAPERED_IH':'NONPRISMATIC_COMPLEX_IH';
+ // Current station adapter supports constant dimensions or linearly varying depth only.
+ return identical?'NONPRISMATIC_CONSTANT_IH':depthOnly?'NONPRISMATIC_WEB_TAPERED_IH':null;
 }
 function sapPickerFrameCategories(){
  if(!dataset||!v2Snapshot)return [];

@@ -61,15 +61,7 @@ export function g2StiffenerMinimum2010({a_mm,h_mm,tw_mm}){
  return {ist_required_mm4:b*tw**3*j,b_mm:b,j,a_over_h:aspect,clause:'G2-7/G2-8'};
 }
 /** G3-1/G3-2, only after G3.1 + stiffener eligibility passes. */
-export function g3Nominal2010({fy_mpa,d_mm,tw_mm,h_mm,a_mm,kv,cv}){
- const fy=pos(fy_mpa,'Fy'),d=pos(d_mm,'d'),tw=pos(tw_mm,'tw');
- const h=pos(h_mm,'h'),a=pos(a_mm,'a'),k=pos(kv,'kv'),c=pos(cv,'Cv');
- if(c>1+1e-9)throw new RangeError('Cv cannot exceed 1');
- const threshold=1.10*Math.sqrt(k*200000/fy);
- // E is required: do not hardcode AISC E. Method below uses explicitly supplied E.
- throw new Error('g3Nominal2010 requires e_mpa: use g3NominalWithE2010');
-}
-export function g3NominalWithE2010({fy_mpa,e_mpa,d_mm,tw_mm,h_mm,a_mm,kv,cv}){
+export function g3Nominal2010({fy_mpa,e_mpa,d_mm,tw_mm,h_mm,a_mm,kv,cv}){
  const fy=pos(fy_mpa,'Fy'),e=pos(e_mpa,'E'),d=pos(d_mm,'d'),tw=pos(tw_mm,'tw');
  const h=pos(h_mm,'h'),a=pos(a_mm,'a'),k=pos(kv,'kv'),c=pos(cv,'Cv');
  if(c>1+1e-9)throw new RangeError('Cv cannot exceed 1');

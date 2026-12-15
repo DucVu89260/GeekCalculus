@@ -104,7 +104,7 @@ export function assessIHMemberCompliance(input,result) {
   }
   const failed=checks.some(c=>c.status==='FAIL');
   const utilization=Math.max(0,...checks.map(c=>c.utilization).filter(Number.isFinite));
-  return {status:blockers.length?'REVIEW_REQUIRED':failed?'FAIL':'PASS',scope:gross?'GROSS_SECTION_MEMBER_STRENGTH':'MEMBER_STRENGTH_WITHIN_DECLARED_SCOPE',
+  return {status:failed?'FAIL':blockers.length?'REVIEW_REQUIRED':'PASS',scope:gross?'GROSS_SECTION_MEMBER_STRENGTH':'MEMBER_STRENGTH_WITHIN_DECLARED_SCOPE',
     summary:gross?'Gross-section built-up I/H member strength at the entered forces, with external Direct Analysis assumed.':'AISC 360-10 supported member-strength checks at the declared governing section/load combination; external frame analysis and out-of-scope checks remain the engineer’s responsibility.',
     source:STABILITY_SOURCE,checks,blockers,utilization,
     approval_basis:gross?'Gross member calculations with an external Direct Analysis assumption; no SAP model or connection approval.':'Numerical capacities and explicit user declarations; not an automatic certification of the structural model or complete project.'};

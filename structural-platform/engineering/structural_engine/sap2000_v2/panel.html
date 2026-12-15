@@ -350,7 +350,7 @@ function renderResults(){renderPositionNotice();$('results').replaceChildren();$
  const tr=$('results').lastElementChild;tr.dataset.section=members.get(r.frame)?.section||'—';tr.classList.add('section-band-'+sectionBands.get(tr.dataset.section));tr.classList.toggle('interpolated',sample?.method==='linear');if(sample?.method==='linear')tr.title='Nội suy tuyến tính từ record '+sample.source_record_ids.join(' → ')+'; trọng số '+sample.weight;}
 
  $('snapshot').textContent=dataset.model+' · '+rows.length+ui(' dòng · ',' rows · ')+new Date(dataset.extracted_at).toLocaleString(panelLanguage==='en'?'en-GB':'vi-VN')+' · kN / m / kN.m';$('page').textContent=rows.length?(start+1)+'–'+Math.min(start+pageSize,rows.length)+' / '+rows.length+ui(' dòng (gốc SAP ',' rows (original SAP ')+dataset.rows.length+')':ui('0 dòng phù hợp / tổng ','0 matching rows / total ')+dataset.rows.length;syncButtons();}
-function clearResults(){renderDesignDashboard(null,null);if($('extreme-member-picker').open)$('extreme-member-picker').close();dataset=null;positionData=null;page=0;clearExtremes();populateFilters();renderMemberInfo([]);renderResults();renderCases()}
+function clearResults(){window.renderDesignDashboard?.(null,null);if($('extreme-member-picker').open)$('extreme-member-picker').close();dataset=null;positionData=null;page=0;clearExtremes();populateFilters();renderMemberInfo([]);renderResults();renderCases()}
 function download(content,name,type='application/json'){const blob=content instanceof Blob?content:new Blob([JSON.stringify(content,null,2)],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function selectedInstance(){return instances.find(item=>String(item.pid)===$('instance').value&&item.available)}
 function resetModel(){clearV2Snapshot();caseAnchor=null;model=null;cases=[];chosen.clear();clearResults();$('detected-pid').textContent='Chưa xác định';$('filename').textContent='Chưa kết nối';$('modelpath').textContent='';$('modelstate').textContent='—';$('frames').textContent='Chưa đọc lựa chọn.';renderCases()}
@@ -384,7 +384,7 @@ $('selection').onclick=()=>run(async()=>{const result=await api('/selection');if
 $('extract').onclick=()=>run(async()=>{
  clearResults();message(ui('Đang trích xuất nội lực… Giữ nguyên model cho đến khi hoàn tất.','Extracting forces… Keep the model unchanged until completion.'));
  const output_cases=cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
- dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});renderResults();activateWorkspace('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
+ dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});renderResults();window.activateWorkspace?.('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
 });
 $('position-json').onclick=()=>download(positionData,'sap2000-position-samples.json');
 $('json').onclick=()=>download(dataset,'sap2000-forces.json');
@@ -626,6 +626,7 @@ import {calculateReport,comboMomentDiagram,reviewLtbSegment,summarizeMissingResu
 let reportGeneration=0,reportRows=null,reportJobForPrint=null,designDiagnostics=null;const frameSettings=Object.create(null);
 let preparedJob=null,jobRefs=null,manualSource=null;const manualLengths=Object.create(null);
 function reviewInputs(){
+ renderDesignDashboard(null,null);
  reportGeneration++;reportRows=null;reportJobForPrint=null;designDiagnostics=null;$('steel-source-diagnostics').replaceChildren();$('steel-diagnostics-json').disabled=true;for(const id of ['steel-station-dialog','steel-station-summary'])if($(id).open)$(id).close();$('steel-report-results').replaceChildren();$('steel-report-missing').replaceChildren();$('steel-report-status').textContent=ui('Đầu vào đã đổi — kiểm tra lại các tổ hợp.','Inputs changed — recalculate selected combinations.');
  const box=$('steel-review-inputs');box.replaceChildren();$('steel-force-preview').replaceChildren();preparedJob=null;jobRefs=null;
  try{
@@ -814,6 +815,7 @@ document.querySelector('#workspace-tabs').addEventListener('keydown',event=>{
  let next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
  event.preventDefault();buttons[next].focus();activateWorkspace(buttons[next].dataset.workspace);
 });
+window.activateWorkspace=activateWorkspace;
 function renderDesignDashboard(results=null,job=null){
  const body=$('design-dashboard-body');body.replaceChildren();
  if(!results||!job){designDashboardSnapshot=null;for(const id of ['design-total','design-passed','design-failed','design-pending'])$(id).textContent='0';$('design-dashboard-status').textContent=ui('Chưa có kết quả thiết kế. Đọc hồ sơ và nội lực trước khi chạy kiểm tra.','No design results. Read profiles and forces before running design.');$('report-dashboard-status').textContent=ui('Chưa có kết quả; chạy Steel Design trước.','No results; run Steel Design first.');for(const id of ['design-dashboard-review','report-dashboard-summary','report-dashboard-detailed'])$(id).disabled=true;return}
@@ -842,6 +844,7 @@ function renderDesignDashboard(results=null,job=null){
  designDashboardSnapshot={summaries};$('design-dashboard-status').textContent=summaries.length+ui(' Frame có kết quả từ ',' frames with results from ')+results.length+ui(' nhóm Frame/Combo. Chỉ đánh giá các tổ hợp/station có trong lần kiểm tra này.',' Frame/Combo groups. Only the combinations/stations in this run are evaluated.');
  $('report-dashboard-status').textContent=ui('Có kết quả cho ','Results available for ')+summaries.length+' Frame.';for(const id of ['design-dashboard-review','report-dashboard-summary','report-dashboard-detailed'])$(id).disabled=!summaries.length;
 }
+window.renderDesignDashboard=renderDesignDashboard;
 $('design-dashboard-run').onclick=()=>openReview('full');
 $('design-dashboard-review').onclick=()=>$('steel-review').showModal();
 $('design-dashboard-forces').onclick=()=>activateWorkspace('forces');

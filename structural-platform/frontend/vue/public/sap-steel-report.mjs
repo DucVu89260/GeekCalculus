@@ -29,14 +29,31 @@ export function summarizeMissingResults(group){
 export function comboMomentDiagram(dataset,row,member,options={},sourceRows=null){
  if(options.cbMode==='CONSERVATIVE')return {mode:'CONSERVATIVE',source:{frame:row.frame,case:row.output_case,step:row.step_type,step_num:row.step_num}};
  if(options.cantilever===true)return {mode:'QUARTER_POINTS',is_unbraced_cantilever:true,source:{frame:row.frame,case:row.output_case,step:row.step_type,step_num:row.step_num,basis:'User-declared unbraced free-end cantilever; F1-1 Cb=1.'}};
+ // F1-1 requires Mmax over the COMPLETE unbraced segment, not merely the
+ // largest magnitude among a few exported SAP output stations.
+ // The exporter cannot prove intervening extrema from discrete force rows.
+ if(options.cbStationCoverageConfirmed!==true)throw Error(
+  'Cb F1-1: confirm the complete same-case segment moment diagram and all interior extrema; otherwise choose Cb=1.');
  const segment=reviewLtbSegment(member,options);if(segment.status!=='READY')throw Error(segment.reason);
  const {start,end}=segment;
  if(row.station_m<start-1e-6||row.station_m>end+1e-6)throw Error('Station nằm ngoài đoạn LTB đang kiểm tra.');
- const source=sourceRows??dataset.rows.filter(r=>key(r)===key({...row,output_case:row.output_case}));
+ const source=sourceRows??dataset.rows.filter(r=>key(r)===key(row));
+ if(!source.length || source.some(r=>r.frame!==row.frame || r.case_kind!==row.case_kind ||
+    r.output_case!==row.output_case || r.step_type!==row.step_type || r.step_num!==row.step_num ||
+    r.concurrency!=='concurrent'))
+  throw Error('Cb F1-1: source stations must all be concurrent from the same frame, combo and analysis step.');
  const x=[...new Set(source.map(r=>r.station))].sort((a,b)=>a-b);
  function sample(target){
   const exact=source.filter(r=>Math.abs(r.station-target)<=Math.max(1e-6,(end-start)*1e-8));
-  if(exact.length)return {station:target,value:exact.reduce((a,b)=>Math.abs(a.M3)>=Math.abs(b.M3)?a:b).M3,method:'SAP_original',ids:exact.map(r=>r.record_id)};
+  if(exact.length){
+   const m=exact[0].M3;
+   if(exact.some(r=>!Number.isFinite(r.M3) ||
+    Math.abs(r.M3-m)>1e-7*Math.max(1,Math.abs(r.M3),Math.abs(m))))
+    throw Error('Cb F1-1: discontinuous or conflicting moments at a shared station; split the segment and verify local axes.');
+   return {station:target,value:m,method:'SAP_original',ids:exact.map(r=>r.record_id)};
+  }
+  if(options.cbPiecewiseLinearVerified!==true)
+   throw Error('Cb F1-1: an exact SAP station is missing at an end/quarter point. Linear interpolation of a curved moment diagram is not permitted without a verified piecewise-linear moment field. Choose Cb=1.');
   const lo=x.filter(v=>v<target).at(-1),hi=x.find(v=>v>target);
   if(lo==null||hi==null)throw Error('Thiếu station kẹp mốc Cb; không ngoại suy.');
   const left=source.filter(r=>r.station===lo),right=source.filter(r=>r.station===hi);
@@ -112,7 +129,7 @@ export async function calculateReport(job,dataset,optionsFor,factors,onProgress=
    if(segment.status==='INPUT_REQUIRED')throw Error(segment.reason);
    // This row-level guard must precede the cache: a prior in-segment row cannot authorize another station.
    if(segment.status==='READY'&&(row.station_m<segment.start-1e-6||row.station_m>segment.end+1e-6))throw Error('Station nằm ngoài đoạn LTB đang kiểm tra.');
-   const diagramKey=JSON.stringify([key(row),options.segmentStart,options.segmentEnd,options.cbMode,options.endsBraced,options.cantilever]);
+   const diagramKey=JSON.stringify([key(row),options.segmentStart,options.segmentEnd,options.cbMode,options.endsBraced,options.cantilever,options.cbStationCoverageConfirmed,options.cbPiecewiseLinearVerified]);
    if(!diagramCache.has(diagramKey))diagramCache.set(diagramKey,comboMomentDiagram(dataset,row,member,options,sources.get(key(row))||[]));
    diagram=diagramCache.get(diagramKey);cb=cbF11(diagram);if(cb.value==null)throw Error(cb.reason);
   }catch(error){cbReason=error.message;cb=null}

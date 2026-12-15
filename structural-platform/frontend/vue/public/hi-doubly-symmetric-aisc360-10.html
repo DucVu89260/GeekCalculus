@@ -228,6 +228,10 @@ body{line-height:1.55}
 #calculation-mode{width:100%;max-width:100%;min-width:0;min-height:44px;padding:8px}
 .sectiontitle{flex-wrap:wrap}
 #sap-import{white-space:normal}
+.material-db-picker{border:1px solid #c6d8e3;background:#eef6fa;border-radius:8px;padding:12px}
+.material-db-picker .field{grid-column:1/-1}
+.material-db-picker select{width:100%;min-height:42px}
+.material-db-notice{font-size:12px;color:#895e16;grid-column:1/-1;line-height:1.6;margin:2px}
 </style><script defer src="./test-environment.js"></script>
 </head><body>
 <div class="shell">
@@ -287,7 +291,13 @@ body{line-height:1.55}
 <label class="confirmation"><input type="checkbox" data-section="section" data-key="web_clear_height_verified"><span>I verified this rolled clear web height from the applicable profile source.</span></label></div>
 <p class="checkmsg">This calculator currently develops the Built-up section family. Hot-rolled sections are pending.</p></div>
 <div class="tab-panel hidden" id="member" role="tabpanel"><div class="sectiontitle"><h3>Material and member parameters</h3><span>External Direct Analysis · AISC 360-10</span></div>
-<div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200,000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
+<div class="formgrid material-db-picker">
+<label class="field"><span>Material Grade · Material Library (DB)</span>
+<select id="member-material-db" aria-label="Structural steel material from database">
+<option value="">Select steel grade from Material Library</option></select></label>
+<p class="material-db-notice" id="member-material-status" role="status">Connecting to Material Library…</p>
+</div>
+<div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>Value from DB (nominal AISC reference E = 200,000 MPa).</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
 <div class="fieldset-caption">Member and unbraced lengths</div><div class="formgrid" data-section="member"><label class="field"><span>Major-axis length <em>Lx · mm</em></span><input type="number" step="any" data-key="lx_mm"></label><label class="field"><span>Unbraced length <em>Lb · mm</em></span><input type="number" step="any" data-key="lb_mm"></label></div>
 <div class="fieldset-caption">AISC 360-10 · E2/E3/E4 · independent restraint lengths</div>
 <p class="checkmsg">External Direct Analysis uses Kx = Ky = Kz = 1 under C3. Lx, Ly, Lz and Lb are independent restraint lengths; see the calculation notes below.</p>
@@ -297,7 +307,7 @@ body{line-height:1.55}
  <label class="field"><span>Ly · compression minor axis <em>mm</em></span><input id="aisc-ly" data-key="ly_mm" type="number" min="0" step="any"></label>
  <label class="field"><span>Kz · E4</span><input id="aisc-kz" data-key="kz" type="number" min="0" step="any"></label>
  <label class="field"><span>Lz · torsional unbraced length <em>mm</em></span><input id="aisc-lz" data-key="lz_mm" type="number" min="0" step="any"></label>
- <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77,200 MPa.</small></label>
+ <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>G = E / [2(1+ν)] from DB (nominal AISC reference G = 77,200 MPa).</small></label>
 </div>
 </div>
 <div class="tab-panel hidden" id="forces" role="tabpanel"><div class="sectiontitle"><h3>Design actions at the current section</h3><span>Manual input · explicit units and signs</span><button class="btn mini pending-integration" id="sap-import" type="button" disabled aria-disabled="true" title="Future API: import forces, section geometry and moment diagrams for AISC Cb or the selected standard's corresponding factor">Connect SAP2000 API · pending</button></div>

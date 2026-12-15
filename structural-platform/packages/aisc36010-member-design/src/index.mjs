@@ -84,10 +84,17 @@ export async function designSymmetricIH(input) {
   ...basis,status:'INPUT_REQUIRED',section_properties:null,member_strength:null,
   acceptance:{status:'INPUT_REQUIRED',reason:'Required member input is missing/invalid; no resistance calculated.'}
  };
- const geometry=await calculateHISectionProperties({
-  h_mm:input.section.h_mm,bf_mm:input.section.bf_mm,
-  tw_mm:input.section.tw_mm,tf_mm:input.section.tf_mm,
- });
+ let geometry;
+ try {
+  geometry=await calculateHISectionProperties({
+   h_mm:input.section.h_mm,bf_mm:input.section.bf_mm,
+   tw_mm:input.section.tw_mm,tf_mm:input.section.tf_mm,
+  });
+ }catch(error){
+  return {...basis,status:'INPUT_REQUIRED',section_properties:null,member_strength:null,
+   acceptance:{status:'INPUT_REQUIRED',
+    reason:'Canonical Section Properties rejected the supplied section geometry: '+String(error?.message||error)}};
+ }
  const factorLibrary={availableStrength,getFactor};
  let member;
  try {

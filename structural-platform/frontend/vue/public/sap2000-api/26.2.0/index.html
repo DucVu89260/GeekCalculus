@@ -1097,7 +1097,7 @@ function openSapComponentPicker(mode='full'){
  sapPickerSelection=null;
  sapPickerTranslate();
  sapPickerStage('component');
- const hasSource=Boolean(model&&dataset&&v2Snapshot&&dataset.model===model.model&&v2Snapshot.model===model.model&&v2Snapshot.pid===model.pid);
+ const hasSource=workflowSourcesCurrent();
  const matching=sapPickerCompatibleFrames();
  sapPickerEligibleFrames=hasSource?matching:[];
  $('sap-picker-prerequisite').hidden=hasSource&&matching.length>0;
@@ -1121,7 +1121,7 @@ for(const button of $('sap-picker-component-grid').querySelectorAll('[data-sap-c
 };
 $('sap-component-picker').querySelector('[data-sap-standard="AISC360-10"]').onclick=()=>{
  if(sapPickerSelection!=='symmetric_i')return;
- const hasSource=Boolean(model&&dataset&&v2Snapshot&&dataset.model===model.model&&v2Snapshot.model===model.model&&v2Snapshot.pid===model.pid);
+ const hasSource=workflowSourcesCurrent();
  if(!hasSource){sapPickerStage('component');$('sap-picker-prerequisite').hidden=false;$('sap-picker-prerequisite').focus();return;}
  sapPickerEligibleFrames=sapPickerCompatibleFrames();
  if(!sapPickerEligibleFrames.length){sapPickerStage('component');$('sap-picker-prerequisite').hidden=false;return}

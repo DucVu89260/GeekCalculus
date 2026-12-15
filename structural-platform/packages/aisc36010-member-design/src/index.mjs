@@ -24,6 +24,30 @@ export const PACKAGE_CONTRACT=Object.freeze({
  released:false,
 });
 
+/**
+ * Adapter for Laravel GET /api/v1/member-design/materials/:id.
+ * This does not make DB calls. Laravel remains the trusted resolver of record ID;
+ * a future SAP bridge calls the authenticated backend before this function.
+ */
+export function applyDbMaterial(input,record){
+ if(!record||record.source_kind!=='MATERIAL_LIBRARY_DB'||record.category!=='steel'||
+  !Number.isInteger(record.material_id)||record.material_id<=0 ||
+  typeof record.material_checksum!=='string'||!/^[a-f0-9]{64}$/.test(record.material_checksum))
+  throw new TypeError('Expected a resolved steel material DTO from the authenticated Material Library API.');
+ const m=record.material??{},g=record.member?.g_mpa;
+ if(![m.fy_mpa,m.fu_mpa,m.e_mpa,g,record.poisson_ratio].every(x=>typeof x==='number'&&Number.isFinite(x)) ||
+    m.fy_mpa<=0||m.fu_mpa<m.fy_mpa||m.e_mpa<=0||g<=0||
+    Math.abs(g-m.e_mpa/(2*(1+record.poisson_ratio)))>1e-9*Math.max(1,g))
+  throw new RangeError('DB material DTO contains inconsistent Fy/Fu/E/G/Poisson properties.');
+ return {...input,material:{fy_mpa:m.fy_mpa,fu_mpa:m.fu_mpa,e_mpa:m.e_mpa},
+  member:{...(input?.member||{}),g_mpa:g},
+  material_reference:{material_id:record.material_id,code:record.code,
+   source_kind:record.source_kind,checksum:record.material_checksum,
+   updated_at:record.material_updated_at,source:record.source,
+   review_required:record.review_required===true},
+ };
+}
+
 const isFiniteNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const pos=v=>isFiniteNumber(v)&&v>0;
 const requirePositive=(issues,obj,field,group)=>{if(!pos(obj?.[field]))issues.push({path:group+'.'+field,code:'MISSING_OR_INVALID_POSITIVE',severity:'BLOCKER'});};
@@ -50,6 +74,14 @@ export function auditMemberInput(input) {
  if(!input||typeof input!=='object'||Array.isArray(input))
   return {status:'INPUT_REQUIRED',blockers:[{path:'input',code:'OBJECT_REQUIRED',severity:'BLOCKER'}],limitations:[],notes:[]};
  if(!['LRFD','ASD'].includes(input.method))blockers.push({path:'method',code:'DESIGN_METHOD_REQUIRED',severity:'BLOCKER'});
+ const source=input.material_reference;
+ if(source?.source_kind!=='MATERIAL_LIBRARY_DB'||!source?.checksum){
+  notes.push({path:'material_reference',code:'MANUAL_MATERIAL_PREVIEW_ONLY',
+   explanation:'Resolve Fy, Fu, E and derived G from authenticated Material Library API before design review.'});
+ }else if(source.review_required===true){
+  limitations.push({path:'material_reference',code:'DB_MATERIAL_SOURCE_REVIEW_REQUIRED',
+   explanation:'Illustrative or unverified DB material source must be checked against material certificates.'});
+ }
  const {section,material,member,forces}=input;
  for(const key of ['h_mm','bf_mm','tw_mm','tf_mm'])requirePositive(blockers,section,key,'section');
  if(pos(section?.h_mm)&&pos(section?.tf_mm)&&section.h_mm<=2*section.tf_mm)

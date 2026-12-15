@@ -232,6 +232,20 @@ body{line-height:1.55}
 .material-db-picker .field{grid-column:1/-1}
 .material-db-picker select{width:100%;min-height:42px}
 .material-db-notice{font-size:12px;color:#895e16;grid-column:1/-1;line-height:1.6;margin:2px}
+.member-report-dialog{border:1px solid #ccdbe5;border-radius:12px;width:min(700px,94vw);max-height:91vh;padding:0;box-shadow:0 18px 70px #0c29455c;color:#24435a}
+.member-report-dialog::backdrop{background:#11263fb3}
+.report-modal-head{display:flex;justify-content:space-between;gap:14px;padding:18px 21px;background:#f5f9fb;border-bottom:1px solid #dbe5ec}
+.report-modal-head small{color:#17858c;letter-spacing:.12em;text-transform:uppercase;font-size:12px;font-weight:800}
+.report-modal-head h2{font-size:23px;margin:4px 0;color:#153a55}
+.report-modal-head p{font-size:13px;color:#6d869a;margin:0}
+.report-modal-head .btn{align-self:start;font-size:22px;padding:3px 11px}
+.report-modal-body{padding:18px 21px;overflow:auto;max-height:61vh}
+.report-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.report-modal-grid input,.report-modal-grid select{width:100%;font-size:14px}
+.report-modal-caution{font-size:12px;line-height:1.6;background:#fff7e7;color:#825d2a;padding:10px;border-left:3px solid #bd8b39}
+.report-modal-error{font-size:13px;color:#b43131;line-height:1.5}
+.report-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:15px 21px;border-top:1px solid #dae5ec;background:#fbfcfd}
+@media(max-width:550px){.report-modal-grid{grid-template-columns:1fr}.report-modal-actions{flex-direction:column}}
 </style><script defer src="./test-environment.js"></script>
 </head><body>
 <div class="shell">
@@ -265,8 +279,31 @@ body{line-height:1.55}
 
  <div class="tag"><span class="dot"></span> AISC 360-10 · MEMBER CHECK</div>
  </div></header>
-<main class="page"><div class="intro"><div><h1>H/I Doubly Symmetric</h1><p>AISC 360-10 member strength · symmetric welded I/H scope · LRFD / ASD</p></div><div class="intro-actions"><div class="language-switch" role="group" aria-label="Language"><button type="button" data-locale="vi" lang="vi" aria-pressed="false" title="Tiếng Việt">VN</button><button type="button" data-locale="en" lang="en" aria-pressed="true" title="English">ENG</button></div><button class="btn" id="preset" type="button">↺ &nbsp; Sample inputs</button><button class="btn" id="import" type="button">↥ &nbsp; Import JSON</button><button class="btn" id="export" type="button">↧ &nbsp; Export inputs & results</button><input type="file" accept=".json,application/json" id="file" class="hidden"></div></div>
+<main class="page"><div class="intro"><div><h1>H/I Doubly Symmetric</h1><p>AISC 360-10 member strength · symmetric welded I/H scope · LRFD / ASD</p></div><div class="intro-actions"><div class="language-switch" role="group" aria-label="Language"><button type="button" data-locale="vi" lang="vi" aria-pressed="false" title="Tiếng Việt">VN</button><button type="button" data-locale="en" lang="en" aria-pressed="true" title="English">ENG</button></div><button class="btn" id="preset" type="button">↺ &nbsp; Sample inputs</button><button class="btn" id="import" type="button">↥ &nbsp; Import JSON</button><button class="btn" id="export" type="button">↧ &nbsp; Export inputs & results</button><button class="btn primary" id="member-report-open" type="button">▤ &nbsp; Member Report · PDF</button><input type="file" accept=".json,application/json" id="file" class="hidden"></div></div>
 
+<dialog class="member-report-dialog" id="member-report-dialog" aria-labelledby="member-report-title">
+ <div class="report-modal-head"><div><small>GeekCalculus · AISC 360-10</small><h2 id="member-report-title">Member Design Report</h2>
+ <p>Professional A4 calculation sheet · source-linked checks · current engine result only</p></div>
+ <button type="button" class="btn" id="member-report-close" aria-label="Close report settings">×</button></div>
+ <div class="report-modal-body">
+  <div class="formgrid report-modal-grid">
+   <label class="field"><span>Report type</span><select id="report-variant"><option value="summary">Summary · compact calculation sheet</option><option value="detailed" selected>Detailed · formulas, parameters and traces</option></select></label>
+   <label class="field"><span>Language / Ngôn ngữ</span><select id="report-language"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>
+   <label class="field"><span>Project / Công trình</span><input type="text" id="report-project" maxlength="120" placeholder="Project title"></label>
+   <label class="field"><span>Job number / Mã hồ sơ</span><input type="text" id="report-job" maxlength="60" placeholder="GC-2026-001"></label>
+   <label class="field"><span>Member ID / Ký hiệu cấu kiện</span><input type="text" id="report-member" maxlength="80" placeholder="C1 / B1"></label>
+   <label class="field"><span>Revision</span><input type="text" id="report-revision" maxlength="24" value="R0"></label>
+   <label class="field"><span>Calculated by / Người tính</span><input type="text" id="report-prepared" maxlength="80"></label>
+   <label class="field"><span>Checked by / Người kiểm</span><input type="text" id="report-checked" maxlength="80"></label>
+  </div>
+  <p class="report-modal-caution">REPORT STATUS: The calculation result is reproduced exactly from the current Member Design engine. A numerical PASS is not verification of the structural model, load combinations, connections or material certificates. Git reference materials remain REVIEW REQUIRED.</p>
+  <p id="member-report-error" class="report-modal-error" role="alert" hidden></p>
+ </div>
+ <div class="report-modal-actions">
+  <button class="btn" id="member-report-html" type="button">↧ &nbsp; Download HTML</button>
+  <button class="btn primary" id="member-report-preview" type="button">▤ &nbsp; Preview / Print / Save PDF</button>
+ </div>
+</dialog>
 <div class="design-method-panel"><label for="calculation-mode"><strong>Calculation source</strong></label> <select id="calculation-mode"><option value="AISC36010">AISC 360-10 · member checks</option><option value="LEGACY">Legacy Excel 360-05 · reference only</option></select><p id="primary-scope">Gross-section built-up I/H member strength using the selected ASD/LRFD method.</p></div>
 <div class="workspace" id="results-start"><section class="card" id="input-card"><header class="cardhead"><h2>01 &nbsp; Input Parameters</h2><small>Units: mm / MPa / kN / kN·m</small></header>
 <fieldset class="design-method-panel" aria-label="Design method">
@@ -2182,6 +2219,82 @@ document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEvent
 }))
 find('run').addEventListener('click',run);find('preset').addEventListener('click',reset)
 find('calculation-mode').addEventListener('change',run);
+
+/**
+ * Member Report: views the SAME approved engine snapshot used in Calculation
+ * Results. No independent formulas/calculation logic in the PDF/HTML exporter.
+ * Print->Save as PDF uses browser's A4 vector print engine, no Docker dependency.
+ */
+const memberReportDialog=find('member-report-dialog')
+find('member-report-open').addEventListener('click',()=>{
+ if(!isAiscMode()){
+  find('error').textContent='Member Design Report supports AISC 360-10 only. Legacy Excel reference cannot be exported as a design report.'
+  find('error').style.display='block';return
+ }
+ const language=document.querySelector('[data-locale][aria-pressed="true"]')?.dataset.locale
+ if(['vi','en'].includes(language))find('report-language').value=language
+ if(sapComponentPacket&&!find('report-member').value.trim())
+  find('report-member').value=sapComponentPacket.source?.frame||''
+ find('member-report-error').hidden=true
+ memberReportDialog.showModal()
+})
+find('member-report-close').addEventListener('click',()=>memberReportDialog.close())
+memberReportDialog.addEventListener('click',event=>{
+ if(event.target===memberReportDialog)memberReportDialog.close()
+})
+function memberReportMeta(){
+ const field=id=>find(id).value.trim()
+ return {project:field('report-project'),jobNo:field('report-job'),
+  member:field('report-member'),revision:field('report-revision'),
+  preparedBy:field('report-prepared'),checkedBy:field('report-checked')}
+}
+async function makeMemberReport(){
+ if(!isAiscMode())throw new Error('Report is only available for the AISC360-10 Member Design engine.')
+ if(latest.changed||!verifiedResult||!sharedResult?.canonical)await run()
+ await currentCalculation
+ if(!verifiedResult||!sharedResult?.canonical||latest.changed)
+  throw new Error('AISC member calculation is not current. Correct inputs and press Calculate.')
+ const module=await import('./aisc360-10-ih-report.mjs')
+ const input=structuredClone(latest.input),result=structuredClone(verifiedResult)
+ const geometry=structuredClone(sharedResult.canonical)
+ return module.renderIHMemberReport({
+  input,result,canonical:geometry,meta:memberReportMeta(),
+  mode:find('report-variant').value,locale:find('report-language').value,
+  generatedAt:new Date().toISOString(),
+  sapSource:sapComponentPacket?{...sapComponentPacket.source,user_edited:sapComponentEdited}:null,
+ })
+}
+function failMemberReport(error){
+ const message=find('member-report-error')
+ message.textContent='Report export unavailable: '+(error?.message||String(error))
+ message.hidden=false
+}
+function memberReportFileName(){
+ const id=find('report-member').value.trim().replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,48)||'Symmetric_IH'
+ return 'GeekCalculus_'+id+'_AISC360-10_'+find('report-variant').value+'.html'
+}
+find('member-report-html').addEventListener('click',async()=>{
+ try{
+  find('member-report-error').hidden=true
+  const html=await makeMemberReport()
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
+  const a=document.createElement('a');a.href=url;a.download=memberReportFileName()
+  document.body.append(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+ }catch(error){failMemberReport(error)}
+})
+find('member-report-preview').addEventListener('click',async()=>{
+ // Open synchronously during user click; avoids blocked popup after async module calculation.
+ const tab=window.open('','_blank')
+ if(!tab){failMemberReport(new Error('Popup blocked. Allow popups or select Download HTML.'));return}
+ try{
+  find('member-report-error').hidden=true
+  tab.document.write('<!doctype html><html><body><p>Preparing Member Design Report…</p></body></html>')
+  const html=await makeMemberReport()
+  tab.document.open();tab.document.write(html);tab.document.close()
+  tab.focus()
+ }catch(error){tab.close();failMemberReport(error)}
+})
 find('export').addEventListener('click',async()=>{
   if(latest.changed || (isAiscMode()?!verifiedResult:!latest.result)) await run();
   await currentCalculation;

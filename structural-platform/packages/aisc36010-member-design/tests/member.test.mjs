@@ -315,3 +315,15 @@ test('Member Compliance refuses G2.2 stiffener-credit PASS without actual attach
  assert.notEqual(bad.member_strength.limit_states.stiffeners.status,'CALCULATED');
  assert.equal(bad.member_strength.limit_states.shear_web.trace.stiffeners_used_for_kv,false);
 });
+
+test('Full I/H tension member cannot PASS on D2 gross yielding without net section and D3 shear lag',async()=>{
+ const m=applyGitReferenceMaterial(fixture(),'A992_G50_AISC2010_REF');
+ m.forces={...m.forces,axial_kN:400,moment_x_kNm:0,moment_y_kNm:0,
+   shear_x_kN:0,shear_y_kN:0};
+ const r=await designSymmetricIH(m);
+ assert.equal(r.member_strength.limit_states.tension.status,'CALCULATED');
+ assert.equal(r.member_strength.limit_states.tension.clause,'D2-1');
+ assert.equal(r.member_strength.member_compliance.status,'REVIEW_REQUIRED');
+ assert.ok(r.member_strength.member_compliance.blockers.some(x=>x.key==='tension_rupture'));
+ assert.equal(r.acceptance.status,'REVIEW_REQUIRED');
+});

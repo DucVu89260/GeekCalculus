@@ -177,8 +177,8 @@ return `<style>
 .kv{border-bottom:1px solid #e7edf1;padding:4px 0 7px;min-width:0}
 .illustration{border:1px solid #e1e8ee;background:#f8fbfd;text-align:center;padding:6px 3px}
 .section-diagram{max-width:175px;width:100%;height:165px}
-table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}
-th{background:#eff4f7;color:#34536b;text-align:left;padding:7px 6px;font-size:9px;letter-spacing:.15px;border-bottom:1px solid #bfcfdc}
+table{width:100%;border-collapse:collapse;font-size:10.6px;table-layout:fixed}
+th{background:#eff4f7;color:#34536b;text-align:left;padding:7px 6px;font-size:9.5px;letter-spacing:.15px;border-bottom:1px solid #bfcfdc}
 td{padding:7px 6px;border-bottom:1px solid #e3eaf0;vertical-align:top;overflow-wrap:anywhere}
 tr:nth-child(even){background:#fbfcfd}
 th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -221,6 +221,15 @@ export function renderIHMemberReport({input,result,canonical,meta={},mode='summa
  const materialRows=pairs({...mat,g_mpa:member.g_mpa},[['Fy','fy_mpa','MPa'],['Fu','fu_mpa','MPa'],['E','e_mpa','MPa'],['G','g_mpa','MPa']]);
  const properties=pairs(canonical,[['A','area_mm2','mm²'],['Ix','ix_mm4','mm⁴'],['Iy','iy_mm4','mm⁴'],['Sx','sx_mm3','mm³'],['Sy','sy_mm3','mm³'],['Zx','zx_mm3','mm³'],['Zy','zy_mm3','mm³'],['rx','rx_mm','mm'],['ry','ry_mm','mm'],['J','torsion_constant_j_mm4','mm⁴'],['Cw','warping_constant_cw_mm6','mm⁶']]);
  const lengths=pairs(member,[['Kx','kx',''],['Ky','ky',''],['Kz','kz',''],['Lx','lx_mm','mm'],['Ly','ly_mm','mm'],['Lz','lz_mm','mm'],['Lb','lb_mm','mm']]);
+ const classification=result.classification??{};
+ const classificationRows=[
+  {label:'B4.1a · Axial flange',value:classification.axialFlange??'—'},
+  {label:'B4.1a · Axial web',value:classification.axialWeb??'—'},
+  {label:'B4.1b · Flexural flange',value:classification.flexureFlange??'—'},
+  {label:'B4.1b · Flexural web',value:classification.flexureWeb??'—'},
+  {label:'Major-axis chapter',value:classification.flexureChapter??'—'},
+  {label:'λf',value:classification.lf},{label:'λw',value:classification.lw},{label:'kc',value:classification.kc},
+ ];
  const actionRows=pairs(forces,[['N (+tension)','axial_kN','kN'],['Mx','moment_x_kNm','kN·m'],['My','moment_y_kNm','kN·m'],['Vx','shear_x_kN','kN'],['Vy','shear_y_kN','kN'],['T','torsion_kNm','kN·m']]);
  const summaryKeys=['compression','tension','major_flexure','minor_flexure','shear_web','shear_flange','interaction','stiffeners','tension_field_action','proportion_limits','flange_hole_interaction'];
  const summary=model.statuses.filter(x=>summaryKeys.includes(x.key));
@@ -251,11 +260,12 @@ export function renderIHMemberReport({input,result,canonical,meta={},mode='summa
   '<div class="title">'+h(t.report)+'</div><div class="subtitle">'+h(t.code)+': '+h(REFERENCE)+' · '+h(t.member)+': '+h(meta.member||'I/H Doubly Symmetric')+'</div>'+
   '<div class="header-grid">'+metaRows.map(([label,val])=>'<div><span>'+h(label)+'</span><strong>'+h(val)+'</strong></div>').join('')+'</div>'+
   '<div class="label">01 · '+h(t.summary)+'</div>'+
-  '<div class="statusbar"><div><div class="micro">'+h(t.result)+' · '+h(t.scope)+'</div><div class="flag '+(model.overall==='FAIL'?'fail':'')+'">'+h(model.overall)+'</div></div>'+
+  '<div class="statusbar"><div><div class="micro">'+h(t.result)+' · '+h(t.scope)+'</div><div class="flag '+(model.overall==='FAIL'?'fail':'')+'">'+h(model.overall)+'</div><div class="micro">Member strength (numerical): '+h(model.numericStatus)+'</div></div>'+
   '<div style="text-align:right"><div class="micro">Maximum reported D/C</div><div class="big">'+f(model.governing,3)+'</div></div></div>'+
   '<div class="notice"><b>'+h(t.review)+'</b><br>'+h(t.notApproval)+'</div>'+
   '<div class="grid2"><div><div class="label">02 · '+h(t.sections)+'</div>'+labelRow(materialRows)+
   '<div class="label">'+h(t.geometry)+'</div>'+labelRow(geometryRows)+
+  '<div style="font-size:9px;color:#72889a;margin-top:5px">Section sketch is schematic, not to scale.</div>'+
   '</div><div class="illustration">'+sectionDiagram(input)+'</div></div>'+
   '<div class="label">03 · '+h(t.actions)+'</div>'+labelRow(actionRows)+
   '<div class="label">04 · '+h(t.checks)+'</div>'+
@@ -272,6 +282,7 @@ export function renderIHMemberReport({input,result,canonical,meta={},mode='summa
   '<div class="notice">'+h(t.cert)+'</div>'+
   '<div class="label">'+h(t.inputs)+'</div>'+labelRow(lengths)+
   '<div class="label">SECTION PROPERTIES · CANONICAL</div>'+labelRow(properties)+
+  '<div class="label">B4.1 · SECTION SLENDERNESS / CLASSIFICATION</div>'+labelRow(classificationRows)+
   '<div class="label">CODE LIMIT STATES · '+h(REFERENCE)+'</div>'+
   list.map((x,i)=>{
    const expressions=formulaList(x.row);

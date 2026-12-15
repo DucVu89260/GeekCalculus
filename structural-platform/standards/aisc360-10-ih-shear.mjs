@@ -1,6 +1,6 @@
 import {
  g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,g3Nominal2010,g3Ist2_2010,
- g3StiffenerSlenderness2010,g3RequiredBoundaryIst2010,g7IFlange2010,
+ g3StiffenerSlenderness2010,g3RequiredBoundaryIst2010,g2StiffenerAttachment2010,g7IFlange2010,
 } from './aisc360-10-ih-shear-formulas.mjs';
 
 /**
@@ -180,7 +180,10 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
   }
   if (!inertia.ok) return { ok: false, reason: inertia.reason };
   const min = requiredStiffenerInertia(a, h, tw);
-  const attachmentVerified = raw.attachment_details_verified === true;
+  const detailing=raw.attachment_details
+    ? g2StiffenerAttachment2010({tw_mm:tw,layout:raw.layout,details:raw.attachment_details})
+    : null;
+  const attachmentVerified=raw.attachment_details_verified===true && (!detailing||detailing.status==='PASS');
   const inertiaPass = inertia.inertia_mm4 + 1e-9 >= min.required_mm4;
   let g3 = null;
   if (requireG3) {
@@ -208,12 +211,14 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
     layout: inertia.layout,
     orientation: inertia.orientation,
     attachment_details_verified: attachmentVerified,
+    attachment_review_basis: detailing?'DIMENSIONAL_G2_2_CHECK':'ENGINEER_DECLARATION_ONLY',
+    attachment_checks:detailing,
     required_inertia_mm4: min.required_mm4,
     required_inertia_trace: min,
     inertia_passes_g2_2: inertiaPass,
     g2_2_passes: g2Pass,
     g3_3: g3,
-    reason: !attachmentVerified ? 'Verify all applicable §G2.2 stiffener attachment and connection-spacing details.'
+    reason: !attachmentVerified ? (detailing?.reason??'Verify all applicable §G2.2 stiffener attachment and connection-spacing details.')
       : !inertiaPass ? 'Actual stiffener inertia is below the §G2.2 minimum.'
         : requireG3 && !g3.passes ? 'Stiffener width-to-thickness ratio exceeds §G3.3.' : null,
   };

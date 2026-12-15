@@ -19,7 +19,7 @@ Status **2026-12-15**, engineering audit of current GeekCalculus main code. All 
 | F6 | minor bending yielding and FLB | Sy,Zy, bf/tf, Fy,E | Yes | Yes | Yes (compact) | No | No | AISC F.5 official published W catalog benchmark |
 | F13/H4 | flange holes + axial/tension interaction | top/bottom net flange, hole path, Fu, signed M | Restricted | Yes | Partial | No | No | hole/stagger/mixed flexure check before approved connection-aware scope |
 | G2/G3 | Cv, kv, shear, stiffener and tension field | Vy,a/h, Ist, end-panels, bounding stiffener, Fy | Yes | Yes | Partial | No | No | official AISC G.* shear and stiffener detailed examples |
-| G7 | weak-axis shear by two flanges | Vx, geometry, explicit torsion | Yes | Yes | Partial | No | No | official G.6 worked benchmark |
+| G7 | weak-axis shear of two complete flange plates; b=bf/2 only for slenderness | Vx, bf, tf, Fy, E, zero torsion | Yes | Yes | Yes | G.6 equation benchmark only | No | rolled W21×48 end-to-end requires rolled fillet property module |
 | H1 | biaxial N–M interactions | simultaneous Pr, Mrx, Mry and all available strengths | Yes | Yes | Yes (compression + bending) | No | No | AISC H.1A/H.1B identical station/combination |
 | J10, seismic AISC341, fatigue | concentrated force/fatigue/seismic checks | actual wheel/patch loads, load history, framing type | Out of package | No | No | No | No | separate modules or explicit not-applicable |
 
@@ -60,3 +60,12 @@ Sources: AISC 360-10 Specification (original June 22, 2010), AISC Design Example
 The `tests/member.test.mjs` E.3 benchmark comes from AISC Design Examples V14.1 reproduced with annotated SI values in: https://indico.cern.ch/event/656087/contributions/2672716/attachments/1510724/2356459/example_of_application_of_AISI_360_10_and_parallel__with_EC3.pdf . Dimensions in the AISC example are PL 3/8×10-1/2 flanges and PL 1/4×7-1/4 clear web, full depth 8 in, L=15 ft pinned, Fy=50ksi. The third-party file adds EC3 red annotations; only the AISC numeric equations and units are used as the benchmark.
 
 Independent 2010 AISC hand values: `A≈9.69 in²`, `Iy≈72.4 in⁴`, `kc≈0.743`, `Fe,y≈65.9ksi`, `Fe,z≈71.2ksi`, `Qs≈0.977`, `Qa=1`, `Fcr≈35.8ksi`, `Pn≈347 kip`, `φPn≈312 kip`, `Pn/Ω≈208 kip`. The package test uses exact 25.4mm/in and ksi↔MPa conversion, and compares at tolerances consistent with the original example's published rounding. This verifies **one E7 flange branch**, not the full E7 slender web Qa implementation.
+
+## Offline Git reference-grade workflow and engineering release review
+
+- Temporary file `packages/aisc36010-member-design/data/materials.reference.aisc36010.json` contains A992 and A36 **reference only** grades from original AISC worked examples. Runtime does not need a Docker database. Production material selection should later use authenticated Laravel.
+- `designSymmetricIHBatch()` checks separate simultaneous six-component member forces for each combination/station; it never fabricates concurrent forces from independent envelope maxima.
+- The G7 source has been **re-corrected** against original AISC Design Examples V14.0 **G.6**: each flange shear element uses `Aw=bf tf`; both flanges `Aw=2 bf tf`; `b=bf/2` only defines the slenderness `b/tf`.
+- G2.2 attachment details now have explicit weld/bolt dimensional checks. A legacy `attachment_details_verified` boolean may produce a numerical shear branch but cannot give global member `PASS` when stiffener-enhanced kv or TFA depends on it.
+- Gross tensile yielding D2-1 alone **never** grants a full-member tension PASS without net fracture D2-2 and D3 connection transfer. Definite numerical FAIL is displayed even if other verification blockers remain.
+- Still **NOT VERIFIED v1.0**: E7 slender web (Qa), F4/F5 and G3 detailed independent AISC examples, physical weld/bolt resistance, Chapter J10 concentrated loads, and SAP2000 model/station/code-edition parity.

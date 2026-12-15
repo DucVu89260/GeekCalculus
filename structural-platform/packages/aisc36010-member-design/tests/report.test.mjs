@@ -51,7 +51,8 @@ test('A4 Summary and Detailed reports render the SAME AISC member engine result,
   data.result.limit_states.major_flexure.nominal,
   data.result.limit_states.shear_web.nominal
  ])assert.ok(value>0);
- assert.equal(reportModel({...data,meta}).overall,data.result.member_compliance.status);
+ assert.equal(reportModel({...data,meta}).overall,'REVIEW_REQUIRED');
+ assert.equal(reportModel({...data,meta}).numericStatus,data.result.member_compliance.status);
 });
 test('report is language-switchable, printable and input-escaped',async()=>{
  const data=await build();

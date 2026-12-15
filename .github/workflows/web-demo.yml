@@ -66,6 +66,8 @@ jobs:
         run: python3 -m unittest discover -s ../../tests/cfs -v
       - name: Verify SAP2000 section summary and governing vectors
         run: node --test ../../tests/sap2000-section-summary.test.cjs
+      - name: Verify SAP2000 Model → Forces → Steel Design handoff
+        run: node --test ../../tests/sap2000-workflow-handoff.test.cjs
       - name: Build GitHub Pages demo
         run: npm run build -- --outDir ../../../docs --emptyOutDir
         env:

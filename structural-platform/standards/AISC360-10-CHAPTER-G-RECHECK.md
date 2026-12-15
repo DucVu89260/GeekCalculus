@@ -20,22 +20,26 @@ Public source: https://design.medeek.com/resources/DOCUMENTS/AISC_360-10.pdf . A
 | G3-1/G3-2 | `0.6FyAw` or `0.6FyAw[Cv+(1-Cv)/(1.15√(1+(a/h)²))]` | as above | Only credit after G3.1 and G3.3/G3.4 conditions |
 | G3-3 | `(b/t)st≤0.56√(E/Fyst)` | stiffener width/thickness/Fyst | Need separate stiffener grade, do not silently assume same as web |
 | G3-4/G3-5 | `Ist≥Ist1+(Ist2−Ist1)(Vr−Vc1)/(Vc2−Vc1)` with `Ist2=h⁴ρst^1.3/40 (Fyw/E)^1.5` | left/right panel loads, resistances, stiffener Fy | Use **minimum** adjacent available capacities and **maximum** demands; no TFA if outside Vc1–Vc2 |
-| G7 | **Each** flange shear element `Aw=b tf`, `b=bf/2`, `h/tw=b/tf`, `kv=1.2`. Total for I is **2 flange elements** | bf,tf,Fy,E; **torsion = 0** | AISC G2.1(b) Cv; φ=0.9/Ω=1.67. **Not** 2 × (bf tf) |
+| G7 | **Each full flange** `Aw=bf tf`; `b=bf/2` ONLY for `b/tf`; `kv=1.2`; total `Aw=2bf tf` | bf,tf,Fy,E; torsion = 0 | AISC 360-10 G7/G2.1(b), confirmed by official AISC Design Examples V14.0 G.6 |
 
-### Critical error found and fixed — G7
+### G7 re-audit — original source and worked-example correction
 
-Prior code incorrectly used `Aw=bf tf` per flange and then multiplied it by two. For an I-section where Cv=1, **the old weak-axis nominal shear resistance was exactly twice the correct value**.
+**AISC Design Examples V14.0, Example G.6 (W21×48)** clearly gives for the two shear resisting flanges:
+`Aw=2 bf tf = 2×8.14×0.430 = 7.00 in²`.
+It uses `b=bf/2` ONLY to compute the slenderness `b/tf`, not the per-flange area.
+The previous patch that substituted `Aw=(bf/2)tf` **incorrectly halved the real available weak-axis shear strength**. This has been reversed, and official G.6 is the golden regression.
 
-Independent example `bf=300mm, tf=20mm, Fy=345 MPa, E=200000MPa`:
+For the example `bf=300 mm, tf=20 mm, Fy=345 MPa, E=200,000 MPa, Cv=1`:
+- `Aw per flange = 300×20 = 6,000 mm²`.
+- `Vn per flange = 0.6×345×6,000/1,000 = 1,242 kN`.
+- `Vn for two full flanges = 2,484 kN`.
+- `φVn = 0.90×2,484 = 2,235.6 kN` (LRFD).
+- `Vn/Ω = 2,484/1.67 ≈ 1,487.4 kN` (ASD).
 
-- `b=bf/2=150mm`, `lambda=150/20=7.5`; `Cv=1` (kv=1.2).
-- `Aw per shear-resisting element=150×20=3000mm²`.
-- `Vn per flange = 0.6×345×3000/1000 = 621kN`.
-- `Vn for two flange elements = 1242kN`.
-- `φVn=0.90×1242=1117.8kN` (LRFD).
-- `Vn/Ω=1242/1.67≈743.7kN` (ASD).
+This is a normative **correction of the preceding audit**, not an optional adjustment.
+See the original AISC Design Examples V14.0 official source:
+https://www.aisc.org/globalassets/aisc/university-programs/teaching-aids/first-semester-design-examples.pdf
 
-All original 2010 Chapter G formulas are now delegated by `aisc360-10-ih-shear.mjs` to `aisc360-10-ih-shear-formulas.mjs`. The extraction is independently regression-tested in `frontend/vue/tests/geometry/aisc36010-shear-formulas.test.js`, and the older shear tests are updated for G7.
 
 ## Stiffener construction review to retain
 

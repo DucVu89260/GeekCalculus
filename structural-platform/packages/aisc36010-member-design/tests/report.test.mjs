@@ -44,7 +44,7 @@ test('A4 Summary and Detailed reports render the SAME AISC member engine result,
  assert.match(detail,/Substitution \/ intermediate results/);
  assert.match(detail,/SECTION PROPERTIES/);
  assert.match(detail,/Fcr/);
- assert.match(detail,/Calculate/i);
+ assert.match(detail,/Detailed Calculations/);
  assert.ok(detail.length>summary.length+1200);
  for(const value of [
   data.result.limit_states.compression.nominal,

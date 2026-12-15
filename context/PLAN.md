@@ -264,3 +264,6 @@ Branch `feature/seismic-load-asce7-10`, updated Issue #25 + `docs/seismic-load-a
 
 ## HSS 360-10 member checks
 Vue Component CHS and RHS/SHS, design thickness, canonical section core, standards D/E/F/G/H branches, LRFD/ASD, printable report. Check hand fixtures, edge conditions and bilingual browser flows. Unfilled uniform tubes, H3 torsion with scalar H3-6 limits, external stability analysis. Sharp RHS properties remain estimates. No whole-member approval.
+
+## Five solid and open profiles
+Add Channel, Angle, Tee, Double Angle and solid Circle to Steel Component using canonical geometry, separate 2010 strength rules, shared report and explicit unverified branches. Verify hand examples, scope exclusions, UI and PDF outputs without changing existing geometries.

@@ -1,0 +1,20 @@
+# Preliminary member checks for five profiles
+
+Source checked against [ANSI/AISC 360-10, June 22, 2010](https://design.medeek.com/resources/DOCUMENTS/AISC_360-10.pdf). The 609-page PDF has SHA-256 1dfc3260a458490a2c0ac999d571771f016f7697e0d46063c60163968d925250. Printed page references use prefix 16.1. No original PDF is included.
+
+The entry point calculateOpen accepts one LRFD or ASD combination. Units are mm, MPa, kN and kN·m. Positive N means tension. Positive Mx and My compress the top and right, respectively. Use external Chapter C analysis. Loads act through the shear center or twist is restrained. Verify support restraints per F1. Properties come from the shared geometry engine. Open sections use sharp corners and thin-wall approximations. Use independent catalog checks and engineering review before design. JSON includes input, geometry hash, scope, individual checks and formula traces. No CSI conversion or project persistence.
+
+| Scope | PDF | Printed | Implementation and boundaries |
+|---|---|---|---|
+| All | 70–73, 82–83, 89–91 | 14–17, 26–27, 33–35 | B4 width definitions and Tables B4.1a/b, D2 yielding and rupture with externally determined D3 effective area, E3 flexural buckling. No inferred net area. E = 200000 and G = 77200 MPa. |
+| Channel | 90–91, 96–99, 102–104, 111–112 | 34–35, 40–43, 46–48, 55–56 | E4-5 relabelled to the horizontal symmetry axis. E7 flange reduction only. Slender webs block compression. F2 compact major-axis only with Cb=1, F6 minor-axis including local buckling. |
+| Angle | 92–93, 96–98, 116–118 | 36–37, 40–42, 60–62 | Pinned concentric or E5(a) individual, connected through same leg, welded or at least two bolts at each end, without transverse loading. E7 single angle Qs. Reject E5(a) outside length or leg-ratio limits. Above b/t=20 E4-6 needs separate analysis. F10 geometric-axis restraint or equal-leg unrestrained uniaxial bending without compression, Cb=1. No principal-axis combined check. |
+| Tee | 90–91, 96–98, 114–115 | 34–35, 40–42, 58–59 | E4-2/3 or E7 with E4-5, no warping term. F9 in symmetry plane with flange at top, local buckling of flange or stem and compression anywhere for the negative LTB coefficient. |
+| Double angle | 90–91, 93–95, 114–118 | 34–35, 37–39, 58–62 | Separated identical angles with rigid back links, vertical toes up. E6 modifies y slenderness for connector shear, K=1 for component spacing. Verify slip-resistant end conditions and detailing externally. Slender pairs excluded in compression. F9 with F10.3 local checks. |
+| Solid circle | 119, 129–130, 135 | 63, 73–74, 79 | F11-1 with 1.6My cap, resultant bending and H1. Elastic peak transverse shear shown separately. For applied torque H3-8 elastic shear yielding screen only. Chapter G capacity and full torsion remain unresolved. |
+| Shear | 123–124, 127–128 | 67–68, 71–72 | Unstiffened G2 web, G4 leg, G7 flange with zero torsion. Double angles assume equal share. No openings, postbuckling or tension field action. |
+| Interaction | 132, 135 | 76, 79 | For channel and in-plane tee or pair bending show the triangle-inequality upper bound of H2 stress ratios. An upper bound above unity warrants signed point checks. No H2 approval. Nonzero torque blocks interaction. H3.3 and connections need separate assessment. |
+
+## Checks
+
+Run npm test in frontend/vue. Tests in aisc36010-open.test.js compare to hand expressions within 1e-8 times max(1, absolute expected value). A 100 mm round has S=πD³/32, r=D/4. The 200×80×8×10 channel has Ag=3040 mm², Zx=(80×200²−72×180²)/4 and web area 1600 mm². A single 80×80×10 angle has Ag=1500 mm² and leg shear area 800 mm². Pair checks use the independently specified E6 correction and twice the single area. Reversing Mx on the 140×120×8×10 tee switches the F9 yield cap and LTB sign. Tests include scope rejection, signs, units, E5 and E6, slender elements, method factors and KaTeX rendering. Run tests/open-member-smoke.cjs with OPEN_BASE_URL set to a demo root. These checks are regression evidence only. A full independent design review remains outstanding.

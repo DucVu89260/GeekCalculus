@@ -5,9 +5,10 @@ import CraneBeamView from './CraneBeamView.vue'
 import { SECTION_PROFILES } from '../sectional-properties/catalog.js'
 import { moduleHref } from '../modules'
 
+import { openNames } from './memberProfiles'
 const HssDesign = defineAsyncComponent(() => import('./HssDesign.vue'))
-const hollow = computed(() => ['chs','shs_rhs'].includes(selectedId.value))
-const hssOpen = ref(false)
+const member = computed(() => ['chs','shs_rhs',...Object.keys(openNames)].includes(selectedId.value))
+const memberOpen = ref(false)
 const props = defineProps({ locale: { type: String, required: true } })
 
 const craneStandalone = new URLSearchParams(window.location.search).get('component') === 'crane-beam' && new URLSearchParams(window.location.search).get('standard') === 'aisc360-10'
@@ -23,10 +24,10 @@ const designStandards = [
   { code: 'en1993', label: 'EN 1993', ready: false },
 ]
 async function selectSection(componentId, event) {
-  hssOpen.value = false
+  memberOpen.value = false
   selectedId.value = componentId
   craneStandardOpen.value = false
-  if (!hollow.value && componentId !== 'symmetric_i' && componentId !== 'crane_beam') {
+  if (!member.value && componentId !== 'symmetric_i' && componentId !== 'crane_beam') {
     standardsDialogOpen.value = false
     return
   }
@@ -42,8 +43,8 @@ function closeStandardsDialog() {
 function openDesignStandard(code) {
   if (code !== 'aisc360-10') return
   standardsDialogOpen.value = false
-  if (hollow.value) {
-    hssOpen.value = true
+  if (member.value) {
+    memberOpen.value = true
     return
   }
   if (selectedId.value === 'crane_beam') {
@@ -64,7 +65,7 @@ const text = {
     crane_beam: 'Dầm cầu trục · I/H bất đối xứng', symmetric_i: 'Hai cánh giống nhau', asymmetric_i: 'Cánh trên và dưới độc lập', channel: 'Tiết diện U/C', angle: 'Tiết diện góc L', tee: 'Tiết diện chữ T', double_angle: 'Hai góc đối lưng', circle: 'Tròn đặc', chs: 'Ống tròn', shs_rhs: 'Hộp chữ nhật / vuông' },
   en: { title: 'Choose a section type', description: 'Choose a member family to open its workspace.', pending: 'This feature is in development.',
     chooseStandard: 'Choose design standard', standardDescription: 'Select a standard for the component calculation workspace.', preview: 'Under verification · Phase 1', comingSoon: 'Coming soon', dismiss: 'Close', previewNote: 'AISC 360-10 currently opens an AISC 360-05 Excel parity preview; it is not a code-verified design tool.',
-    crane_beam: 'Crane runway girder · Asymmetric I/H', symmetric_i: 'Equal flanges', asymmetric_i: 'Independent upper and lower flanges', channel: 'U/C section', angle: 'L section', tee: 'T section', double_angle: 'Back-to-back angles', circle: 'Solid circle', chs: 'Circular hollow section', shs_rhs: 'Rectangular / square hollow section' },
+    crane_beam: 'Crane runway girder · Asymmetric I/H', symmetric_i: 'Equal flanges', asymmetric_i: 'Independent upper and lower flanges', channel: 'U/C section', angle: 'L section', tee: 'T section', double_angle: 'Back-to-back angles', circle: 'Solid circle', chs: 'Circular member section', shs_rhs: 'Rectangular / square member section' },
 }
 const t = key => text[props.locale]?.[key] ?? text.en[key]
 const definitions = [
@@ -101,12 +102,12 @@ const selected = computed(() => components.find(component => component.id === se
             <span aria-hidden="true">{{ standard.ready ? '→' : '○' }}</span>
           </button>
         </div>
-        <p class="steel-standards-warning">{{ hollow ? (locale==='vi' ? 'Kiểm tra tiết diện rỗng · LRFD và ASD · Cần thẩm tra' : 'Hollow sections · LRFD and ASD · Review required') : selectedId === 'crane_beam' ? 'AISC 360-10 ASD · Bản chuyển thể Excel đang được kiểm chứng. Những điều kiện chưa đối chiếu sẽ hiển thị NOT VERIFIED.' : t('previewNote') }}</p>
+        <p class="steel-standards-warning">{{ member ? (locale==='vi' ? 'Kiểm tra cấu kiện · LRFD và ASD · Cần thẩm tra' : 'Member checks · LRFD and ASD · Review required') : selectedId === 'crane_beam' ? 'AISC 360-10 ASD · Bản chuyển thể Excel đang được kiểm chứng. Những điều kiện chưa đối chiếu sẽ hiển thị NOT VERIFIED.' : t('previewNote') }}</p>
       </section>
     </div>
     <CraneBeamView v-if="selectedId === 'crane_beam' && craneStandardOpen && !standardsDialogOpen" :locale="locale" />
-    <HssDesign v-if="hollow && hssOpen" :key="selectedId" :profile="selectedId" :locale="locale" />
-    <section v-if="!hollow && selected && selected.id !== 'symmetric_i' && selected.id !== 'crane_beam'" class="steel-component-workspace" :data-component="selected.id" :aria-label="selected.title" aria-live="polite">
+    <HssDesign v-if="member && memberOpen" :key="selectedId" :profile="selectedId" :locale="locale" />
+    <section v-if="!member && selected && selected.id !== 'symmetric_i' && selected.id !== 'crane_beam'" class="steel-component-workspace" :data-component="selected.id" :aria-label="selected.title" aria-live="polite">
       <span class="steel-component-workspace-image" aria-hidden="true"><SectionGeometrySketch :profile-id="selected.id" :dimensions="selected.profile.default_dimensions" :locale="locale" thumbnail /></span>
       <div><h3>{{ selected.title }}</h3><p>{{ t('pending') }}</p></div>
     </section>

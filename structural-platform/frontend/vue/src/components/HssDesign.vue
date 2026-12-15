@@ -2,32 +2,40 @@
 import { computed, ref, reactive, watch, onMounted, nextTick } from 'vue'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
+import { openNames, openSettings } from './memberProfiles'
+import { calculateOpen } from '../../../../standards/aisc360-10-open'
 import { calculateHss, hssEquations } from '../../../../standards/aisc360-10-hss'
 import SectionGeometrySketch from './SectionGeometrySketch.vue'
 
 const props = defineProps({ profile: String, locale: String })
 const tr = (en, vi) => (props.locale === 'vi' ? vi : en)
 const round = props.profile === 'chs'
-const name = round ? 'CHS' : 'RHS / SHS'
-const form = reactive({
-  profile: props.profile,
-  method: 'LRFD',
-  fabrication: 'ERW',
-  ...(round ? { diameter: 219.1, lv: 2000, length: 4000 } : { width: 200, height: 300 }),
-  tn: 10,
-  fy: 345,
-  fu: 450,
-  ae: '',
-  klx: 4000,
-  kly: 4000,
-  n: -300,
-  mx: 20,
-  my: 10,
-  vx: 12,
-  vy: 30,
-  torque: 0,
-})
-const fields = computed(() => [
+const open = Boolean(openNames[props.profile])
+const settings = computed(() => (open ? openSettings(props.profile, tr) : null))
+const name = open ? openNames[props.profile] : round ? 'CHS' : 'RHS / SHS'
+const form = reactive(
+  open
+    ? settings.value.initial
+    : {
+        profile: props.profile,
+        method: 'LRFD',
+        fabrication: 'ERW',
+        ...(round ? { diameter: 219.1, lv: 2000, length: 4000 } : { width: 200, height: 300 }),
+        tn: 10,
+        fy: 345,
+        fu: 450,
+        ae: '',
+        klx: 4000,
+        kly: 4000,
+        n: -300,
+        mx: 20,
+        my: 10,
+        vx: 12,
+        vy: 30,
+        torque: 0,
+      },
+)
+const hollowFields = computed(() => [
   ...(round
     ? [['diameter', 'D', 'mm', tr('Outside diameter', 'Đường kính ngoài')]]
     : [
@@ -50,6 +58,16 @@ const fields = computed(() => [
   ...['x', 'y'].map((a) => ['v' + a, 'V' + a, 'kN', tr('Shear force', 'Lực cắt')]),
   ['torque', 'T', 'kN·m', tr('Torque', 'Mô men xoắn')],
 ])
+const fields = computed(() =>
+  open
+    ? [
+        ...settings.value.fields,
+        ...hollowFields.value.filter(([k]) =>
+          ['fy', 'fu', 'ae', 'n', 'mx', 'my', 'vx', 'vy', 'torque'].includes(k),
+        ),
+      ]
+    : hollowFields.value,
+)
 const target = ref(),
   result = ref(null),
   error = ref(''),
@@ -77,7 +95,7 @@ async function calculate() {
   const input = { ...form }
   for (const key of ['ae', 'fu']) if (input[key] === '') delete input[key]
   try {
-    const value = await calculateHss(input)
+    const value = await (open ? calculateOpen(input) : calculateHss(input))
     if (id === version) result.value = value
   } catch (e) {
     if (id === version) error.value = e.message
@@ -94,13 +112,13 @@ const fmt = (n) =>
 const pct = (n) => (n == null ? '—' : (100 * n).toFixed(2) + '%')
 const math = computed(() =>
   result.value
-    ? hssEquations(result.value).map(([id, tex]) => [
+    ? (open ? result.value.equations : hssEquations(result.value)).map(([id, tex]) => [
         id,
         katex.renderToString(tex, { throwOnError: false, displayMode: true }),
       ])
     : [],
 )
-const symbols = computed(() => [
+const hollowSymbols = computed(() => [
   ['Ag', 'mm²', tr('Gross area', 'Diện tích nguyên')],
   ['t', 'mm', tr('Design wall thickness', 'Chiều dày thiết kế')],
   ...(form.torque !== 0
@@ -123,6 +141,24 @@ const symbols = computed(() => [
         ['be / Se', 'mm / mm³', tr('Effective flange width / modulus', 'Bề rộng cánh / mô đun hữu hiệu')],
       ]),
 ])
+const symbols = computed(() =>
+  open
+    ? [
+        ...hollowSymbols.value.filter(([k]) =>
+          ['Ag', 'S / Z', 'r', 'Fe / Fcr', 'Q', 'Pr / Pc', 'Mr / Mc'].includes(k),
+        ),
+        ['J', 'mm⁴', tr('Torsion constant', 'Hằng số xoắn')],
+        ...(props.profile === 'circle'
+          ? []
+          : [
+              ['Cv', '—', tr('Shear coefficient', 'Hệ số cắt')],
+              ['H', '—', tr('Flexural constant', 'Hằng số uốn')],
+              ['Cw', 'mm⁶', tr('Warping constant', 'Hằng số vênh')],
+            ]),
+        ...fields.value.map(([, s, u, title]) => [s, u, title]),
+      ]
+    : hollowSymbols.value,
+)
 const labels = {
   bt: 'b/t',
   ht: 'h/t',
@@ -182,7 +218,24 @@ function download() {
         <button v-if="report" @click="print">{{ tr('Print / Save PDF', 'In / Lưu PDF') }}</button>
       </nav>
     </header>
-    <p class="note">
+    <p class="note" v-if="open">
+      {{
+        tr(
+          'Preliminary checks · Chapter C analysis, connection design and full torsion verification excluded.',
+          'Kiểm tra sơ bộ · Chưa xét phân tích Chương C, thiết kế liên kết và kiểm tra xoắn đầy đủ.',
+        )
+      }}
+      {{
+        profile === 'circle'
+          ? ''
+          : tr(
+              'Sharp corners, thin-wall properties. Positive Mx / My compress top / right.',
+              'Góc vuông, đặc trưng thành mỏng. Mx / My dương nén phía trên / phải.',
+            )
+      }}
+      {{ settings.note }}
+    </p>
+    <p class="note" v-else>
       {{
         tr(
           'Review required · Uniform unfilled walls. External Chapter C analysis and E4 verification required. Connections excluded.',
@@ -207,7 +260,7 @@ function download() {
             'Nhập một tổ hợp đúng phương pháp đã chọn. Không tự quy đổi tải. Để trống Ae nếu chưa biết.',
           )
         }}
-        E = 200 000 MPa.
+        E = 200 000 MPa. <span v-if="open">G = 77 200 MPa.</span>
       </p>
       <div class="fields">
         <label
@@ -217,7 +270,15 @@ function download() {
             <option>ASD</option>
           </select></label
         >
-        <label
+        <label v-for="o in settings?.options" :key="o.key"
+          >{{ o.title }}
+          <select v-model="form[o.key]" :name="o.key">
+            <option v-for="[value, title] in o.choices" :key="String(value)" :value="value">
+              {{ title }}
+            </option>
+          </select>
+        </label>
+        <label v-if="!open"
           >{{ tr('Fabrication', 'Chế tạo')
           }}<select v-model="form.fabrication" name="fabrication">
             <option>ERW</option>
@@ -250,7 +311,13 @@ function download() {
           <label>{{ tr('Project', 'Dự án') }}<input v-model="project" /></label
           ><label>{{ tr('Designer', 'Thiết kế') }}<input v-model="designer" /></label>
         </div>
-        <h3>01　{{ tr('Design inputs', 'Dữ liệu thiết kế') }} · E = 200 000 MPa</h3>
+        <h3>
+          01　{{ tr('Design inputs', 'Dữ liệu thiết kế') }} · E = 200 000 MPa
+          <span v-if="open">· G = 77 200 MPa</span>
+        </h3>
+        <p v-for="o in settings?.options" :key="o.key">
+          {{ o.title }} · {{ o.choices.find(([v]) => v === form[o.key])?.[1] }}
+        </p>
         <div class="grid">
           <div v-for="[key, s, u, title] in fields" :key="key">
             {{ title }}<strong>{{ s }} = {{ fmt(result.input[key]) }} {{ u }}</strong>
@@ -258,7 +325,8 @@ function download() {
         </div>
       </div>
       <h3>
-        02　{{ tr('Calculation results', 'Kết quả tính toán') }} · {{ form.method }} · {{ form.fabrication }}
+        02　{{ tr('Calculation results', 'Kết quả tính toán') }} · {{ form.method }}
+        <span v-if="!open">· {{ form.fabrication }}</span>
       </h3>
       <div class="overview">
         <SectionGeometrySketch
@@ -267,12 +335,20 @@ function download() {
           :locale="locale"
         />
         <div>
-          <small>{{ result.status }} · {{ result.interaction?.clause || 'H1 / H3 · REVIEW_REQUIRED' }}</small>
+          <small>{{ result.status }} · {{ result.interaction?.clause || 'REVIEW_REQUIRED' }}</small>
           <strong data-hss-ratio>{{ pct(result.interaction?.ratio) }}</strong>
-          <p>{{ tr('Combined actions', 'Tương tác nội lực') }}</p>
+          <p>
+            {{
+              open && profile === 'angle'
+                ? tr('Single action', 'Nội lực đơn')
+                : open && profile !== 'circle'
+                  ? tr('Upper bound, verify signed H2 stresses', 'Cận trên, cần kiểm tra dấu ứng suất H2')
+                  : tr('Combined actions', 'Tương tác nội lực')
+            }}
+          </p>
         </div>
       </div>
-      <p v-if="form.torque !== 0">
+      <p v-if="!open && form.torque !== 0">
         {{
           tr(
             'For Tr/Tc ≤ 20% use H1. For RHS torsion, h is the longer flat wall.',
@@ -280,7 +356,7 @@ function download() {
           )
         }}
       </p>
-      <p v-if="form.torque !== 0" class="note">
+      <p v-if="!open && form.torque !== 0" class="note">
         H3 ·
         {{
           tr(
@@ -289,8 +365,17 @@ function download() {
           )
         }}
       </p>
+      <p v-if="open && result.rows.some((r) => r.demand > 0 && r.ratio === null)" class="note">
+        {{ tr('Checks unavailable for the applied loads', 'Chưa tính được các kiểm tra có tải') }} ·
+        {{
+          result.rows
+            .filter((r) => r.demand > 0 && r.ratio === null)
+            .map((r) => r.id + ' (' + r.clause + ')')
+            .join(', ')
+        }}
+      </p>
       <p v-if="!result.interaction" class="note">
-        H1 / H3 ·
+        {{ open ? 'H' : 'H1 / H3' }} ·
         {{
           tr(
             'Interaction unavailable. Check scope and required inputs.',
@@ -332,15 +417,16 @@ function download() {
             'Rupture requires Fu and D3 effective net area Ae',
             'Kéo đứt cần Fu và diện tích thực hữu hiệu Ae theo D3',
           )
-        }}　Pc · {{ tr('Flexural buckling only', 'Chỉ xét mất ổn định uốn') }}
+        }}　Pc ·
+        {{ open ? tr('Compression', 'Chịu nén') : tr('Flexural buckling only', 'Chỉ xét mất ổn định uốn') }}
       </p>
       <h3>03　{{ tr('Section and calculation details', 'Tiết diện và thuyết minh tính toán') }}</h3>
       <p v-if="result.outside" class="note">E7-19 / F8 · D/t ≥ 0.45E/Fy</p>
-      <p>
+      <p v-if="profile !== 'circle'">
         B4.1a · {{ tr('Compression', 'Nén') }} ·
         {{ result.slender ? classes('slender') : tr('Nonslender', 'Không mảnh') }}
       </p>
-      <div v-for="a in [result.x, result.y]" :key="a.axis" class="axis">
+      <div v-for="a in open ? [] : [result.x, result.y]" :key="a.axis" class="axis">
         <b
           >M{{ a.axis }} · {{ round ? 'D/t' : tr('Flange', 'Cánh') }} {{ classes(a.flange) }}
           {{ a.web ? ' · ' + tr('Web', 'Bụng') + ' ' + classes(a.web) : '' }}</b
@@ -353,11 +439,19 @@ function download() {
       <div class="grid">
         <template v-for="(v, k) in result.trace" :key="k"
           ><div v-if="v != null">
-            {{ labels[k] || k }}<strong>{{ fmt(v) }}</strong>
+            {{
+              profile === 'angle' && ['kx', 'ky'].includes(k)
+                ? k === 'kx'
+                  ? 'KL/r'
+                  : 'KL/r · E5'
+                : profile === 'circle' && k === 'mx'
+                  ? 'Mr/Mc'
+                  : labels[k] || k
+            }}<strong>{{ fmt(v) }}</strong>
           </div></template
         >
       </div>
-      <p v-if="!round">
+      <p v-if="!open && !round">
         {{
           tr(
             'For My, swap b and h. For Vx use b, for Vy use h.',

@@ -659,3 +659,6 @@ Based on main 82100fb. Vue public hi-report-math.mjs typesets existing formula s
 
 ## AISC 360-10 hollow members
 main based on 919e65c. SteelComponentMenu and HssDesign.vue use standards/aisc360-10-hss.ts with the canonical core. See standards/AISC36010_HSS_REVIEW.md for evidence and unsupported conditions. Vue npm run typecheck, npm test (207 passed), demo build and node tests/hss-smoke.cjs passed locally. Check Pages after publication. Next independent review should compare actual rounded RHS manufacturer properties and E4 applicability. This is a preliminary component tool, without SAP handoff or whole-member approval.
+
+## Five additional Steel Design profiles
+main based on 7e1ba67. SteelComponentMenu opens the shared report in HssDesign.vue with memberProfiles.js and standards/aisc360-10-open.ts. Scope, source, limits and hand checks in standards/AISC36010_OPEN_REVIEW.md. Local Vue typecheck, 214 npm tests, demo build, open-member-smoke and hss-smoke passed on Chromium. Check Pages after push. Next independent validation should prioritize H2 point stresses, E4-6 and actual connector layouts. No whole-member approval.

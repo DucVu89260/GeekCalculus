@@ -653,3 +653,6 @@ Publication: implementation commit `61dc2d6` pushed to `feature/seismic-load-asc
 ## Symmetric I/H report viewer
 Based on main e2228aa. Report available in the top toolbar and beside Calculation. Vue public hi-doubly-symmetric-aisc360-10.html opens hi-report.mjs with current results. Updated SAP component asset list and refreshed its public copies. No calculation changes. Report fields live in memory. PDF uses the browser print dialog.
 Vue npm run typecheck and npm run build passed. Chromium hi-report-smoke, hi-bilingual-smoke and hi-aisc-primary-smoke passed against local production output (HI_PUBLISHED_DIR set to build directory). Node sap-steel-handoff passed 31 tests. Checked print pagination on sample AISC and legacy data. Next check target printer margins and long project titles before publication. Publication via GitHub Pages.
+
+## I/H report typography
+Based on main 82100fb. Vue public hi-report-math.mjs typesets existing formula strings with MathML and supplies a bilingual notation appendix. hi-report.mjs adds a Symbols shortcut and pagination. Updated SAP asset manifest and generated public mirror. No solver changes. Production build, hi-report-smoke (Chromium, AISC EN and Legacy VI) and sample print layouts checked. Textual conditions and raw substitutions retain source wording. Check other browsers' MathML fonts when available.

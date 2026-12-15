@@ -10,6 +10,7 @@
 import { calculateHISectionProperties } from '../../../frontend/vue/src/steel-design/hi-section-properties.ts';
 import { calculateIH36010, classifyI, cbF11, FORMULAS, REFERENCE } from '../../../standards/aisc360-10-verified-hi.mjs';
 import { availableStrength, getFactor, allFactors } from '../../../standards/aisc360-10-resistance.ts';
+import { listGitReferenceMaterials } from './materials.mjs';
 export { listGitReferenceMaterials, applyGitReferenceMaterial } from './materials.mjs';
 
 export { classifyI, cbF11, FORMULAS, REFERENCE, availableStrength, getFactor, allFactors };
@@ -77,6 +78,13 @@ export function auditMemberInput(input) {
  if(!['LRFD','ASD'].includes(input.method))blockers.push({path:'method',code:'DESIGN_METHOD_REQUIRED',severity:'BLOCKER'});
  const source=input.material_reference;
  if(source?.source_kind==='GIT_REFERENCE'){
+  const record=listGitReferenceMaterials().find(r=>r.code===source.code);
+  if(!record||record.material_checksum!==source.checksum||
+      !['fy_mpa','fu_mpa','e_mpa'].every(k=>input.material?.[k]===record.material[k])||
+      input.member?.g_mpa!==record.member.g_mpa){
+    blockers.push({path:'material_reference',code:'GIT_REFERENCE_TAMPER_OR_INPUT_MISMATCH',
+      severity:'BLOCKER',reason:'Grade code/checksum/Fy/Fu/E/G differs from the Git reference source.'});
+  }
   limitations.push({path:'material_reference',code:'GIT_REFERENCE_GRADE_ONLY',
    explanation:'This material is stored in Git for development. It is not a production DB grade or verified mill certificate.'});
  }else if(source?.source_kind!=='MATERIAL_LIBRARY_DB'||!source?.checksum){

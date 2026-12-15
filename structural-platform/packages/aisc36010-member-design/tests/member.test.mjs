@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { designSymmetricIH,auditMemberInput,applyDbMaterial,cbF11,PACKAGE_CONTRACT } from '../dist/index.mjs';
+import { designSymmetricIH,designSymmetricIHBatch,auditMemberInput,applyDbMaterial,applyGitReferenceMaterial,listGitReferenceMaterials,cbF11,PACKAGE_CONTRACT } from '../dist/index.mjs';
 const close=(a,b,tolerance=1e-6)=>assert.ok(
  Number.isFinite(a)&&Math.abs(a-b)<=tolerance*Math.max(1,Math.abs(a),Math.abs(b)),
  `Expected ${a} to match independent reference ${b}`);
@@ -240,4 +240,49 @@ test('Member package inherits Fy/Fu/E/G from a Laravel DB material snapshot, not
  assert.throws(()=>applyDbMaterial(input,{...row,material_checksum:'invalid'}),/resolved steel material/);
  const illustrative=applyDbMaterial(input,{...row,review_required:true});
  assert.equal(auditMemberInput(illustrative).status,'REVIEW_REQUIRED');
+});
+
+test('temporary Git material catalogue supplies Fy/Fu/E/G and never certifies a member design',async()=>{
+ const list=listGitReferenceMaterials();
+ assert.equal(list.length,2);
+ assert.equal(list.every(x=>x.source_kind==='GIT_REFERENCE'&&x.review_required===true),true);
+ const common=fixture(),input=applyGitReferenceMaterial(common,'A992_G50_AISC2010_REF');
+ assert.equal(input.material.fy_mpa,345);
+ assert.equal(input.material.fu_mpa,450);
+ assert.equal(input.material.e_mpa,200000);
+ assert.equal(input.member.g_mpa,77200);
+ assert.equal(auditMemberInput(input).status,'REVIEW_REQUIRED');
+ const check=await designSymmetricIH(input);
+ assert.equal(check.acceptance.status,'REVIEW_REQUIRED');
+ assert.equal(check.acceptance.structural_model_status,'NOT_VERIFIED');
+ const altered=structuredClone(input);altered.material.fy_mpa=500;
+ const audit=auditMemberInput(altered);
+ assert.equal(audit.status,'INPUT_REQUIRED');
+ assert.ok(audit.blockers.some(x=>x.code==='GIT_REFERENCE_TAMPER_OR_INPUT_MISMATCH'));
+ assert.throws(()=>applyGitReferenceMaterial(common,'NOT_IN_GIT'),/not found/);
+});
+test('multi-combination I/H batch evaluates simultaneous station vectors without artificial envelopes',async()=>{
+ const base=applyGitReferenceMaterial(fixture(),'A992_G50_AISC2010_REF');
+ const f1={...base.forces,axial_kN:-130,moment_x_kNm:80,moment_y_kNm:10};
+ const f2={...base.forces,axial_kN:-420,moment_x_kNm:520,moment_y_kNm:100};
+ const checks=[
+  {frame_id:'FR-01',combination:'COMBO-1',station_mm:1000,step_type:'',step_num:0,forces:f1},
+  {frame_id:'FR-01',combination:'COMBO-2',station_mm:1500,step_type:'',step_num:0,forces:f2},
+ ];
+ const output=await designSymmetricIHBatch({memberInput:base,cases:checks});
+ assert.equal(output.evaluated_cases,2);
+ assert.equal(output.checked_simultaneous_vectors,true);
+ assert.equal(output.governing.combination,'COMBO-2');
+ assert.equal(output.governing.station_mm,1500);
+ assert.equal(output.governing.provenance_verified,false);
+ assert.equal(output.acceptance.structural_model_status,'NOT_VERIFIED');
+ assert.equal(output.cases[0].result.section_properties.geometry_hash,output.cases[1].result.section_properties.geometry_hash);
+ assert.deepEqual(output.cases[0].result.member_strength.limit_states.interaction.trace,
+  (await designSymmetricIH({...base,forces:f1})).member_strength.limit_states.interaction.trace);
+ assert.equal((await designSymmetricIHBatch({memberInput:base,cases:[
+  checks[0],{...checks[0],combination:'COMBO-1'}
+ ]})).status,'INPUT_REQUIRED');
+ assert.equal((await designSymmetricIHBatch({memberInput:base,cases:[
+  {...checks[0],forces:{...f1,shear_y_kN:undefined}}
+ ]})).status,'INPUT_REQUIRED');
 });

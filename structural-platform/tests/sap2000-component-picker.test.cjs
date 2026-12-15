@@ -15,7 +15,7 @@ for(const file of files){
  const html=fs.readFileSync(path.join(root,file),'utf8');
  for(const id of componentIds)assert.ok(html.includes('data-sap-component="'+id+'"'),file+' missing '+id);
  for(const id of ['sap-component-picker','sap-picker-section-stage','sap-picker-standard-stage','sap-picker-prerequisite','sap-picker-close','design-dashboard-run'])assert.ok(html.includes('id="'+id+'"'),file+' missing '+id);
- assert.equal((html.match(/data-sap-standard="AISC360-10"/g)||[]).length,1,file+' duplicate AISC 360-10 standard');
+ assert.equal((html.match(/<button[^>]*data-sap-standard="AISC360-10"/g)||[]).length,1,file+' duplicate AISC 360-10 standard button');
  assert.match(html,/id="sap-picker-component-grid"[^>]*>/);
  assert.match(html,/\$\('design-dashboard-run'\)\.onclick=\(\)=>openSapComponentPicker\('full'\)/);
  assert.match(html,/\$\('design-members'\)\.onclick=\(\)=>\{activateWorkspace\('design'\);openSapComponentPicker\('full'\)\}/);

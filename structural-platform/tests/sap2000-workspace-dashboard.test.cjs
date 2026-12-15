@@ -14,7 +14,7 @@ for(const file of files){
  const html=fs.readFileSync(path.join(root,file),'utf8');
  const has=(text)=>assert.ok(html.includes(text),file+' missing '+text);
  for(const tab of ['model','forces','design','reports'])has('data-workspace="'+tab+'"');
- for(const id of ['design-dashboard-run','design-dashboard-body','design-total','design-passed','design-failed','design-pending','report-dashboard-summary','report-dashboard-detailed'])has('id="'+id+'"');
+ for(const id of ['design-dashboard-run','design-dashboard-body','design-total','design-passed','design-failed','design-pending','report-dashboard-summary','report-dashboard-detailed','design-summary-dialog','design-summary-content'])has('id="'+id+'"');
  has('window.renderDesignDashboard?.(null,null)');
  has('window.activateWorkspace?.(\'forces\')');
  has('renderDesignDashboard(results,reportJob)');
@@ -22,6 +22,7 @@ for(const file of files){
  has('!e.group.incomplete&&!e.governing.reference');
  has('e.governing.result?.member_compliance?.status===\'PASS\'');
  has('activateWorkspace(\'design\')');
+ has('function openSummaryReport()');
  has("document.querySelector('#workspace-tabs').addEventListener('keydown'");
  assert.equal((html.match(/id="design-dashboard-body"/g)||[]).length,1,file+' duplicate summary table');
 }

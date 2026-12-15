@@ -1,5 +1,6 @@
 import {
- g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,g3Nominal2010,g3Ist2_2010,g7IFlange2010,
+ g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,g3Nominal2010,g3Ist2_2010,
+ g3StiffenerSlenderness2010,g3RequiredBoundaryIst2010,g7IFlange2010,
 } from './aisc360-10-ih-shear-formulas.mjs';
 
 /**
@@ -192,8 +193,10 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
     }
     const ratio = inertia.width_thickness_ratio;
     if (!hasNumber(ratio) || ratio <= 0) return { ok: false, reason: 'G3.3 needs a positive stiffener width-to-thickness ratio.' };
-    const limit = 0.56 * Math.sqrt(e / fyst);
-    g3 = { ratio, limit, passes: ratio <= limit, fyst_mpa: fyst };
+    g3 = {...g3StiffenerSlenderness2010({
+      b_mm:ratio*positive(raw.thickness_mm,'stiffener.thickness_mm'),
+      t_mm:raw.thickness_mm,e_mpa:e,fyst_mpa:fyst,
+    }),fyst_mpa:fyst};
   }
   const g2Pass = attachmentVerified && inertiaPass;
   return {
@@ -474,9 +477,12 @@ function evaluateTensionField({ input, section, material, web, webResult, method
         vr_kN: vr, vc1_kN: vc1, vc2_kN: vc2, ratio, ist1_mm4: ist1, ist2_mm4: ist2,
       };
     }
-    const interpolation = Math.max(0, ratio);
-    const interpolated = ist1 + (ist2 - ist1) * interpolation;
-    const required = Math.max(ist1, interpolated);
+    const checked=g3RequiredBoundaryIst2010({
+      ist1_mm4:ist1,ist2_mm4:ist2,vr_kN:vr,vc1_kN:vc1,vc2_kN:vc2,
+    });
+    const interpolation = checked.interpolation_ratio;
+    const interpolated = checked.interpolated_mm4;
+    const required = checked.required_mm4;
     const actual = boundaryInfo[index].inertia_mm4;
     const ok = actual + 1e-9 >= required;
     return {

@@ -141,8 +141,14 @@ export function reportModel({input,result,canonical,meta={}}={}){
     status:statusFor(key,row,input.forces)}));
  const blockers=(result.member_compliance.blockers??[]).filter(x=>x?.reason).map(x=>({key:x.key,reason:x.reason}));
  const warnings=(result.warnings??[]).filter(x=>x&&typeof x==='object').map(x=>({code:x.code??'',message:x.message??x.reason??''}));
- return {statuses,blockers,warnings,
-  overall:result.member_compliance.status||result.overall_status||'REVIEW_REQUIRED',
+ const provenance=input.material_reference??{};
+ const numericStatus=result.member_compliance.status||result.overall_status||'REVIEW_REQUIRED';
+ const materialUnverified=provenance.source_kind==='GIT_REFERENCE'||provenance.review_required===true||
+  !provenance.material_id||!provenance.checksum;
+ const disposition=numericStatus==='FAIL'?'FAIL':materialUnverified?'REVIEW_REQUIRED':
+  numericStatus==='PASS'?'REVIEW_REQUIRED':numericStatus;
+ return {statuses,blockers,warnings,numericStatus,materialUnverified,
+  overall:disposition,
   project:meta.project??'',member:meta.member??'',method:result.mode,
   source:input.material_reference?.source_kind??'MANUAL',
   governing:Number.isFinite(result.member_compliance.utilization)?result.member_compliance.utilization:null,

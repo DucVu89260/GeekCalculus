@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PersonalPdfNoteController;
 use App\Http\Controllers\MemberForceController;
+use App\Http\Controllers\MemberDesignMaterialController;
 use App\Http\Controllers\StandardsController;
 use App\Http\Controllers\StandardsReviewController;
 use App\Http\Controllers\ComboGeneratorWorkspaceController;
@@ -42,6 +43,12 @@ Route::middleware('web')->group(function () {
             Route::post('/calculate', [\App\Http\Controllers\SeismicController::class, 'calculate']);
             Route::get('/runs/{id}', [\App\Http\Controllers\SeismicController::class, 'run'])->whereNumber('id');
         });
+        // Source of truth for AISC member material Fy, Fu, E and derived G.
+        // Authentication is required; SAP adapters must resolve the ID server-side.
+        Route::get('/v1/member-design/materials', [MemberDesignMaterialController::class, 'index'])
+            ->middleware('throttle:60,1');
+        Route::get('/v1/member-design/materials/{material}', [MemberDesignMaterialController::class, 'show'])
+            ->whereNumber('material')->middleware('throttle:60,1');
         Route::get('/v1/standards', [StandardsController::class, 'index']);
         Route::get('/v1/standards/{code}', [StandardsController::class, 'show']);
         Route::get('/v1/standards/{code}/clauses', [StandardsController::class, 'clauses']);

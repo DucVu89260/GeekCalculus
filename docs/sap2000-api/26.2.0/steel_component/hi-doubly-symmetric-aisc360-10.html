@@ -261,7 +261,7 @@ body{line-height:1.55}
 
  <div class="tag"><span class="dot"></span> AISC 360-10 · MEMBER CHECK</div>
  </div></header>
-<main class="page"><div class="intro"><div><h1>H/I Doubly Symmetric</h1><p>AISC 360-10 member strength · symmetric welded I/H scope · LRFD / ASD</p></div><div class="intro-actions"><div class="language-switch" role="group" aria-label="Language"><button type="button" data-locale="vi" lang="vi" aria-pressed="false" title="Tiếng Việt">VN</button><button type="button" data-locale="en" lang="en" aria-pressed="true" title="English">ENG</button></div><button class="btn" id="preset" type="button">↺ &nbsp; Sample inputs</button><button class="btn" id="import" type="button">↥ &nbsp; Import JSON</button><button class="btn" id="export" type="button">↧ &nbsp; Export inputs & results</button><input type="file" accept=".json,application/json" id="file" class="hidden"></div></div>
+<main class="page"><div class="intro"><div><h1>H/I Doubly Symmetric</h1><p>AISC 360-10 member strength · symmetric welded I/H scope · LRFD / ASD</p></div><div class="intro-actions"><div class="language-switch" role="group" aria-label="Language"><button type="button" data-locale="vi" lang="vi" aria-pressed="false" title="Tiếng Việt">VN</button><button type="button" data-locale="en" lang="en" aria-pressed="true" title="English">ENG</button></div><button class="btn" id="preset" type="button">↺ &nbsp; Sample inputs</button><button class="btn" id="import" type="button">↥ &nbsp; Import JSON</button><button type="button" class="btn primary" id="report-top">Report</button><button class="btn" id="export" type="button">↧ &nbsp; Export inputs & results</button><input type="file" accept=".json,application/json" id="file" class="hidden"></div></div>
 
 <div class="design-method-panel"><label for="calculation-mode"><strong>Calculation source</strong></label> <select id="calculation-mode"><option value="AISC36010">AISC 360-10 · member checks</option><option value="LEGACY">Legacy Excel 360-05 · reference only</option></select><p id="primary-scope">Gross-section built-up I/H member strength using the selected ASD/LRFD method.</p></div>
 <div class="workspace" id="results-start"><section class="card" id="input-card"><header class="cardhead"><h2>01 &nbsp; Input Parameters</h2><small>Units: mm / MPa / kN / kN·m</small></header>
@@ -356,7 +356,7 @@ body{line-height:1.55}
   </div>
  </fieldset>
 </div>
-<div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
+<div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn" type="button" id="report-view">Report</button><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
 <section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>02 &nbsp; Calculation Results</h2><small id="calc-info">Browser · not saved to DB</small></header>
 <div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3><div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
@@ -571,6 +571,7 @@ const HI_TRANSLATIONS = {
   "Expand all": "Mở tất cả",
   "Collapse all": "Thu gọn",
   "Copy formulas": "Sao chép công thức",
+  "Report": "Báo cáo",
   "Print / Save PDF": "In / Lưu PDF",
   "Calculation steps index": "Danh mục các bước tính",
   "Calculation index": "Mục lục tính toán",
@@ -2021,6 +2022,17 @@ document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEvent
   : 'LRFD: sử dụng nội lực từ tổ hợp tải trọng LRFD/factored. KHÔNG tự quy đổi nội lực ASD.'
  run()
 }))
+find('report-top').addEventListener('click',()=>find('report-view').click())
+find('report-view').addEventListener('click',async()=>{
+  const {showReport}=await import('./hi-report.mjs')
+  if(latest.changed || !verifiedResult) await run()
+  await currentCalculation
+  if(latest.changed || !sharedResult || (isAiscMode()?!verifiedResult:!latest.result)){
+    find('error').scrollIntoView({block:'center'})
+    return
+  }
+  showReport(isAiscMode(),latest.method)
+})
 find('run').addEventListener('click',run);find('preset').addEventListener('click',reset)
 find('calculation-mode').addEventListener('change',run);
 find('export').addEventListener('click',async()=>{

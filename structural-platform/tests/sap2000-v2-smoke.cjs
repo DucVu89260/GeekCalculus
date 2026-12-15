@@ -49,6 +49,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   await page.selectOption('#profile-category','SteelA')
   await page.locator('#profile-detail summary').filter({hasText:/^normalized$/}).click()
   await page.waitForFunction(()=>/Fy_MPa\s*345/.test(document.querySelector('#profile-detail').textContent))
+  const openComponentReview=async()=>{await page.click('#design-members');await page.click('#sap-component-picker [data-sap-component="symmetric_i"]');await page.click('#sap-component-picker [data-sap-standard="AISC360-10"]')}
   const downloadJson=async(button)=>{const pending=page.waitForEvent('download');await page.click(button);return JSON.parse(await fs.readFile(await (await pending).path(),'utf8'))}
   const basic=await downloadJson('#profile-json')
   assert.equal(basic.sections.NP1.components[0].section_type.key,'i_wide_flange')
@@ -130,7 +131,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   }
   await page.selectOption('#extreme-position','all')
   await page.click('#section-summary');await page.waitForFunction(()=>document.querySelectorAll('#section-summary-results tr').length===12&&!document.querySelector('#controls').disabled)
-  await page.click('#design-members');await page.locator('#steel-review').waitFor({state:'visible'})
+  await page.click('#design-members');await page.locator('#sap-component-picker').waitFor({state:'visible'})
+  assert.equal(await page.locator('#sap-component-picker [data-sap-component]').count(),10)
+  assert.equal(await page.locator('#sap-component-picker [data-sap-component="asymmetric_i"]').isDisabled(),true)
+  await page.click('#sap-component-picker [data-sap-component="symmetric_i"]')
+  assert.equal(await page.locator('#sap-picker-standard-stage').isVisible(),true)
+  await page.click('#sap-component-picker [data-sap-standard="AISC360-10"]')
+  await page.locator('#steel-review').waitFor({state:'visible'})
   assert.match(await page.locator('#steel-review-title').textContent(),/AISC 360-10/)
   assert.equal(await page.locator('#steel-map-confirmed').isVisible(),false)
   assert.equal(await page.locator('#steel-unstiffened-confirmed').isChecked(),true)
@@ -241,7 +248,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   await page.click('#steel-review-close')
   // Constant+linear absolute segments exercise the same mapping as the supplied MB1 example.
   await page.evaluate(()=>{const s=v2Snapshot.sections.NP1.segments[0];v2Snapshot.sections.NP1.segments=[{...s,end_section:s.start_section,length:3,length_type:2},{...s,length:9,length_type:2}]});
-  await page.click('#design-members');await page.selectOption('#steel-length-source','manual');await page.selectOption('#steel-method','LRFD');await page.selectOption('#steel-cb-mode','CONSERVATIVE');
+  await openComponentReview();await page.selectOption('#steel-length-source','manual');await page.selectOption('#steel-method','LRFD');await page.selectOption('#steel-cb-mode','CONSERVATIVE');
   for(const [key,value] of [['major','2'],['minor','2'],['ltb','4']]){const input=page.getByRole('spinbutton',{name:'F2 '+key+' m',exact:true});await input.fill(value);await input.press('Tab')}
   await page.getByRole('spinbutton',{name:'F2 Lz m',exact:true}).fill('2.2');await page.getByRole('spinbutton',{name:'F2 Lz m',exact:true}).press('Tab');
   await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));
@@ -255,7 +262,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   assert.match(await page.locator('#steel-station-summary-status').textContent(),/THAM KHẢO/);
   assert.equal(await page.locator('#steel-station-detail').isDisabled(),true);
   await page.click('#steel-station-summary-close');await page.click('#steel-station-close');await page.click('#steel-review-close');
-  await page.evaluate(()=>{delete v2Snapshot.members.find(m=>m.frame==='F1').data.design_overwrites});await page.click('#design-members');await page.waitForFunction(()=>document.querySelector('#steel-length-status').textContent.startsWith('Đã đọc.')&&v2Snapshot.members.every(m=>Array.isArray(m.data.design_overwrites)));await page.selectOption('#steel-length-source','hybrid');assert.match(await page.locator('#steel-report-inputs').textContent(),/SAP ratio 1 ×/);await page.click('#steel-review-close');
+  await page.evaluate(()=>{delete v2Snapshot.members.find(m=>m.frame==='F1').data.design_overwrites});await openComponentReview();await page.waitForFunction(()=>document.querySelector('#steel-length-status').textContent.startsWith('Đã đọc.')&&v2Snapshot.members.every(m=>Array.isArray(m.data.design_overwrites)));await page.selectOption('#steel-length-source','hybrid');assert.match(await page.locator('#steel-report-inputs').textContent(),/SAP ratio 1 ×/);await page.click('#steel-review-close');
   await page.click('#profile-capabilities');await page.waitForFunction(()=>document.querySelector('#profile-target').value==='@capabilities'&&!document.querySelector('#controls').disabled)
   const caps=await downloadJson('#profile-capabilities-json');assert.ok(caps.data.length>60)
   await page.locator('#profile-panel > details > summary').click();await page.click('#profile-tables')

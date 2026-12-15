@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+ G2010_EQUATIONS,g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,
+ g3Nominal2010,g3Ist2_2010,g7IFlange2010,
+} from '../../../../standards/aisc360-10-ih-shear-formulas.mjs'
+const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b)),`expected ${a} ≈ ${b}`)
+test('the original 2010 G2-3/-4/-5 boundaries are equation-by-equation',()=>{
+ assert.equal(G2010_EQUATIONS['G2-1'],'Vn=0.6 Fy (d tw) Cv')
+ const e=200000,fy=345,kv=5,base={e_mpa:e,fy_mpa:fy,kv}
+ const low=1.10*Math.sqrt(kv*e/fy),high=1.37*Math.sqrt(kv*e/fy)
+ const atLow=g2Cv2010({...base,h_mm:low*10,tw_mm:10})
+ assert.equal(atLow.clause,'G2-3');near(atLow.cv,1)
+ const middle=g2Cv2010({...base,h_mm:(low+high)*5,tw_mm:10})
+ assert.equal(middle.clause,'G2-4');near(middle.cv,2*low/(low+high))
+ const atHigh=g2Cv2010({...base,h_mm:high*10,tw_mm:10})
+ assert.equal(atHigh.clause,'G2-4');near(atHigh.cv,low/high)
+ const elastic=g2Cv2010({...base,h_mm:(high+15)*10,tw_mm:10})
+ assert.equal(elastic.clause,'G2-5')
+ near(elastic.cv,1.51*kv*e/(fy*(high+15)**2))
+})
+test('G2-1 uses d*tw not clear h*tw, with separate rolled G2.1a factors',()=>{
+ const cv=g2Cv2010({h_mm:770,tw_mm:8,e_mpa:200000,fy_mpa:345,kv:5})
+ const vn=g2Nominal2010({d_mm:800,tw_mm:8,fy_mpa:345,cv:cv.cv})
+ near(vn.aw_mm2,6400)
+ near(vn.vn_kN,.6*345*800*8*cv.cv/1000)
+ const rolled=g2Cv2010({h_mm:450,tw_mm:10,e_mpa:200000,fy_mpa:345,fabrication:'ROLLED'})
+ assert.equal(rolled.clause,'G2-2')
+ assert.equal(rolled.factor_key,'SHEAR_ROLLED_G21A')
+ assert.equal(rolled.cv,1)
+})
+test('G2-6 kv and G2-7/-8 plate stiffener inertia use exact thresholds',()=>{
+ const a=750,h=770,tw=8,lambda=h/tw
+ const actual=g2Kv2010({h_mm:h,tw_mm:tw,a_mm:a,stiffened:true})
+ near(actual.kv,5+5/(a/h)**2)
+ const minimum=g2StiffenerMinimum2010({a_mm:a,h_mm:h,tw_mm:tw})
+ near(minimum.ist_required_mm4,a*tw**3*Math.max(.5,2.5/(a/h)**2-2))
+ assert.equal(g2Kv2010({h_mm:h,tw_mm:tw}).kv,5)
+ assert.throws(()=>g2Kv2010({h_mm:780,tw_mm:3}),/h\/tw<260/)
+ assert.equal(g2Kv2010({h_mm:h,tw_mm:tw,a_mm:3.01*h,stiffened:true}).kv,5)
+ assert.equal(g2Kv2010({h_mm:h,tw_mm:tw,a_mm:(260/lambda)**2*h+1,stiffened:true}).kv,5)
+})
+test('G3-1/G3-2 and G3-5 are independent source equations',()=>{
+ const e=200000,fy=345,d=800,tw=8,h=770,a=750
+ const kv=g2Kv2010({h_mm:h,tw_mm:tw,a_mm:a,stiffened:true}).kv
+ const cv=g2Cv2010({h_mm:h,tw_mm:tw,e_mpa:e,fy_mpa:fy,kv}).cv
+ const g3=g3Nominal2010({fy_mpa:fy,e_mpa:e,d_mm:d,tw_mm:tw,h_mm:h,a_mm:a,kv,cv})
+ const expected=0.6*fy*d*tw/1000*(cv+(1-cv)/(1.15*Math.sqrt(1+(a/h)**2)))
+ near(g3.vn_kN,expected)
+ assert.equal(g3.clause,'G3-2')
+ const ist2=g3Ist2_2010({h_mm:h,fyw_mpa:fy,fyst_mpa:250,e_mpa:e})
+ near(ist2.rho_st,345/250)
+ near(ist2.ist2_mm4,h**4*(345/250)**1.3/40*(fy/e)**1.5)
+})
+test('G7 weak axis: bf/2*tf for EACH flange, not bf*tf; LRFD and ASD',()=>{
+ const b=300,tf=20,fy=345
+ const r=g7IFlange2010({bf_mm:b,tf_mm:tf,fy_mpa:fy,e_mpa:200000})
+ near(r.aw_per_flange_mm2,3000)
+ near(r.vn_per_flange_kN,621)
+ near(r.vn_total_kN,1242)
+ near(.90*r.vn_total_kN,1117.8)
+ near(r.vn_total_kN/1.67,1242/1.67)
+ assert.equal(r.clause,'G7/G2-1')
+ assert.equal(r.cv,1)
+})

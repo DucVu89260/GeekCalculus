@@ -52,10 +52,76 @@ main{max-width:none;width:100%;padding:0 14px}.layout{grid-template-columns:minm
 #steel-launch-settings{margin:18px 0;padding:14px;border:1px solid var(--edge);border-radius:10px}#steel-launch-settings>label{display:block;margin:10px 0}#steel-component-dialog{margin:auto;width:98vw;max-width:1800px;height:95dvh;max-height:95dvh;padding:14px;border:1px solid var(--edge);border-radius:12px;color:inherit;background:#fff}#steel-component-dialog::backdrop{background:#102b3cb3}#steel-component-dialog .dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px}#steel-component-dialog h2{font-size:20px;margin:0}#steel-component-source{font-size:14px;overflow-wrap:anywhere}#steel-component-frame{display:block;width:100%;height:calc(100% - 95px);border:1px solid var(--edge)}
 #steel-review{width:min(1400px,96vw);max-height:94dvh;overflow:auto;margin:auto;padding:20px;color:inherit;background:#fff}#steel-review::backdrop{background:#102b3cb3}#steel-review>.dialog-header{position:sticky;top:0;background:white;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px}#steel-review h2{margin:0;font-size:23px}.report-basis{padding:12px;background:#edf5f8;border-left:4px solid var(--accent);line-height:1.6}.report-section{margin:20px 0;padding-top:10px;border-top:1px solid var(--line)}.report-section h3{color:var(--accent);font-size:19px}#steel-report-inputs input{width:105px;min-width:80px}#steel-report-inputs td{white-space:normal;min-width:125px}#steel-report-inputs label{display:block}#steel-report-results table{table-layout:fixed;width:100%;min-width:1100px;font-size:13px}#steel-report-results th,#steel-report-results td{white-space:normal;overflow-wrap:anywhere;padding:8px}#steel-report-results th:first-child{width:95px}#steel-report-results th:nth-child(2){width:170px}#steel-report-results th:last-child{width:170px}.report-diagnostics{margin-top:20px;font-size:14px}#steel-review .table-wrap{max-height:50vh}
 #steel-station-dialog,#steel-station-summary{width:min(1280px,96vw);max-height:92dvh;margin:auto;padding:20px;border:1px solid var(--edge);border-radius:14px;overflow:auto;background:white;color:inherit}#steel-station-dialog::backdrop,#steel-station-summary::backdrop{background:#102b3cb3}#steel-station-dialog>.dialog-header,#steel-station-summary>.dialog-header{position:sticky;top:-20px;background:white;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:3}#steel-station-summary h2{font-size:21px;margin:0;overflow-wrap:anywhere}#steel-station-summary h3{color:var(--accent);font-size:18px;margin-top:24px}#steel-station-summary-body td{white-space:normal;overflow-wrap:anywhere}#steel-station-summary-body .table-wrap{max-height:none}#steel-station-summary-body pre{max-height:250px;overflow:auto}.station-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.station-metrics>p{flex:1;min-width:130px;margin:0;padding:16px;background:#edf5f8;border-radius:10px}.station-metrics strong{display:block;font-size:25px;margin-top:6px}.station-metrics .exceeded{background:#fff0ef;color:#a52020}
+
+/* Task-oriented workspace: one primary job at a time, existing API controls retained. */
+.workspace-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 18px;padding:8px;background:#e5edf2;border:1px solid #d0dfe8;border-radius:14px}
+.workspace-tabs button{border:1px solid transparent;background:transparent;color:#31566c;font-weight:700;min-height:44px;padding:10px 17px;border-radius:9px}
+.workspace-tabs button[aria-selected="true"]{background:#185f7b;color:#fff;box-shadow:0 2px 8px #123b4b25}
+.workspace-tabs button:focus-visible{outline:3px solid #55a8d4;outline-offset:2px}
+.workspace-intro{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+.workspace-intro p{margin:3px 0;font-size:15px;color:#536278}
+.workspace-pane{margin:0 0 18px}
+#design-workspace,#report-workspace{display:none}
+body[data-workspace-tab="model"] .layout{grid-template-columns:minmax(255px,340px) minmax(0,1fr);grid-template-areas:"connection connection" "outputs selected"}
+body[data-workspace-tab="model"] .forces{display:none}
+body[data-workspace-tab="forces"] .layout{display:block}
+body[data-workspace-tab="forces"] .layout>.connection,body[data-workspace-tab="forces"] .layout>.outputs,body[data-workspace-tab="forces"] .layout>.selected{display:none}
+body[data-workspace-tab="design"] .layout,body[data-workspace-tab="reports"] .layout{display:none}
+body[data-workspace-tab="design"] #design-workspace{display:block}
+body[data-workspace-tab="reports"] #report-workspace{display:block}
+#design-workspace .dashboard-controls,#report-workspace .dashboard-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0 16px}
+#design-workspace .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.dashboard-metric{background:#f0f6f9;border:1px solid #d9e6ed;border-radius:10px;padding:14px}
+.dashboard-metric small{display:block;font-size:13px;color:#526a7b;margin-bottom:8px}
+.dashboard-metric strong{font-size:27px;font-variant-numeric:tabular-nums}
+.dashboard-metric[data-kind="fail"] strong{color:#b02525}
+.dashboard-metric[data-kind="pass"] strong{color:#126244}
+#design-dashboard-table{max-height:640px}
+#design-dashboard-table th,#design-dashboard-table td{font-variant-numeric:tabular-nums}
+#design-dashboard-table td:last-child{white-space:normal}
+#design-dashboard-table button{padding:6px 9px;font-size:13px}
+.design-state{font-weight:700}
+.design-state[data-state="PASS"]{color:#126244}
+.design-state[data-state="FAIL"]{color:#ae3030}
+.design-state[data-state="REVIEW_REQUIRED"]{color:#a06400}
+.dashboard-note{font-size:14px;color:#526278;line-height:1.6}
+#report-workspace .report-choice{border:1px solid #d9e6ed;background:#f5f9fb;border-radius:10px;padding:18px;margin-top:12px}
+@media(max-width:850px){body[data-workspace-tab="model"] .layout{display:block}#design-workspace .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-tabs button{flex:1 1 45%}}
+@media(max-width:510px){#design-workspace .dashboard-metrics{grid-template-columns:1fr 1fr} .dashboard-metric strong{font-size:23px}}
+
+
+/* Warm-neutral workspace palette sampled from the user reference image (#EAE4DD),
+   lightened to #F4F0EA for a calmer engineering work surface. */
+:root{background:#f4f0ea;color:#263745;--warm-canvas:#f4f0ea;--warm-surface:#fffcf8;--warm-subtle:#f7f2ec;--warm-line:#e5ded5}
+html,body{background:var(--warm-canvas);color:#263745}
+.card{background:var(--warm-surface);border-color:var(--warm-line);box-shadow:0 2px 8px #6b59410d}
+.workspace-tabs{background:#eee7df;border-color:#e3d9cf}
+.workspace-tabs button:not([aria-selected="true"]){color:#435969}
+.workspace-tabs button:hover:not([aria-selected="true"]){background:#e2d9cf;color:#244356}
+.dashboard-metric,#design-workspace .dashboard-metric{background:var(--warm-subtle);border-color:var(--warm-line)}
+#report-workspace .report-choice{background:var(--warm-subtle);border-color:var(--warm-line)}
+.connection .info,.v2-groups label,.extreme-member-picker,.v2-tree{background:var(--warm-subtle);border-color:var(--warm-line)}
+.table-wrap{background:var(--warm-surface);border-color:var(--warm-line)}
+thead th,th{background:#eee8e0;color:#284456}
+tbody tr:nth-child(even){background:#fcf9f5}
+.forces #results tr.section-band-0{background:#f5f0e9}
+.forces #results tr.section-band-1{background:#fff8ed}
+input[type=password],input[type=search],select{background:#fffdfa;border-color:#cabfb4}
+.status{background:#f0ebe4;border-color:#987c62}
+#steel-review,#steel-station-summary,#steel-station-dialog,#design-summary-dialog,#steel-component-dialog{background:var(--warm-surface);color:#263745}
+
 </style>
 </head>
 <body><main>
 <header><div class="panel-topbar"><h1 id="sap-title">SAP2000-API V2</h1><div class="panel-language" role="group" aria-label="VI / EN"><button id="lang-vi" type="button">VI</button><button id="lang-en" type="button">EN</button></div></div><p id="sap-compatibility" style="font-weight:700;margin:0 0 8px">Compatible with SAP2000v26.2.0</p><div class="badge">API_IF_SAP26.2.0_V2 · SAP2000 26.2.0 · .NET / PID · build 2026.10.20-v2-segments.1 · Panel V2</div><p class="panel-subtitle">Xuất nội lực cấu kiện</p><p class="muted">Chọn cấu kiện trong SAP2000, sau đó quay lại đây để lấy nội lực. Đơn vị: kN · m · kN.m; giữ nguyên trục local SAP2000.</p></header>
+
+<nav class="workspace-tabs" id="workspace-tabs" role="tablist" aria-label="SAP2000 workflow">
+<button type="button" role="tab" data-workspace="model" aria-selected="true">1 · Model &amp; Selection</button>
+<button type="button" role="tab" data-workspace="forces" aria-selected="false">2 · Internal Forces</button>
+<button type="button" role="tab" data-workspace="design" aria-selected="false">3 · Steel Member Design</button>
+<button type="button" role="tab" data-workspace="reports" aria-selected="false">4 · Reports</button>
+</nav>
+<div class="workspace-intro" id="workspace-intro"><div><strong id="workspace-heading">Model &amp; Selection</strong><p id="workspace-description">Kết nối model, chọn Case/Combo và đọc hồ sơ cấu kiện.</p></div><span id="workspace-context" class="muted">Chưa kết nối model</span></div>
 <div id="status" class="status" role="status" aria-live="polite">Đang chờ kết nối SAP2000 trên máy này.</div>
 <fieldset id="controls" aria-label="Bảng xuất nội lực SAP2000"><div class="layout">
 <section class="card connection" id="connection-panel"><h2>1. Kết nối model</h2>
@@ -101,7 +167,29 @@ main{max-width:none;width:100%;padding:0 14px}.layout{grid-template-columns:minm
 <div class="table-wrap"><table><thead><tr><th>Nhóm</th><th>Thành phần</th><th>Cực trị</th><th>Giá trị có dấu<br><small>(kN / kN·m)</small></th><th>|Giá trị|<br><small>(kN / kN·m)</small></th><th>Frame</th><th>Tiết diện</th><th>Case / Combo</th><th>Step</th><th>Element</th><th>x local 1<br><small>(m)</small></th><th>x/L</th><th>Vị trí</th><th>Nguồn</th><th>Bộ lực / Đồng hạng</th></tr></thead><tbody id="extreme-results"></tbody></table></div>
 <div class="actions"><button id="extreme-prev">Trước</button><span id="extreme-page">0 dòng</span><button id="extreme-next">Sau</button></div></section><section id="section-summary-panel" aria-labelledby="section-summary-title"><h3 id="section-summary-title">4.3. Tổng hợp cực trị theo Tiết diện</h3><p class="result-note muted">Summary xét cả 6 thành phần tại vị trí đã chọn, độc lập với bộ lọc thành phần ở bảng chi tiết. Mỗi hàng giữ bộ lực tại đúng dòng chi phối; envelope/modal không phải bộ lực đồng thời để thiết kế liên kết.</p><div class="actions"><button id="section-summary" type="button" class="primary">Tạo Summary theo Section</button><button id="section-summary-more" type="button" aria-expanded="false">Xem thêm M2 / V3 / T ▾</button><button id="design-summary" type="button">Kiểm tra nhanh từ Summary</button><button id="section-summary-json" type="button">Tải Summary JSON</button></div><p id="section-summary-status" class="result-note" role="status"></p><p id="section-summary-missing" class="result-note position-warning"></p><div class="table-wrap"><table><thead id="section-summary-head"></thead><tbody id="section-summary-results"></tbody></table></div><div class="actions"><button id="section-summary-prev" type="button">Trước</button><span id="section-summary-page">0 dòng</span><button id="section-summary-next" type="button">Sau</button></div></section>
 </section>
-</div><section class="card help" id="help-panel"><details><summary>Hướng dẫn thao tác</summary><ol><li>Mở và lưu model SAP2000 26.2.0; chạy phân tích.</li><li>Kết nối model, kiểm tra tên file, chọn Output Cases.</li><li>Chọn frame objects trong SAP2000.</li><li>Quay lại panel và bấm “Lấy nội lực cấu kiện đang chọn”.</li><li>Tải JSON/CSV hoặc tìm extreme case.</li></ol><p class="muted">Giao diện có thể mở từ GeekCalculus; dữ liệu SAP được đọc qua connector trên máy này. Chưa tính Cb và chưa gán/chỉnh sửa model.</p></details></section></fieldset>
+</div>
+<section class="card workspace-pane" id="design-workspace" aria-label="Steel Member Design">
+<h2>Steel Member Design · AISC 360-10</h2>
+<p class="dashboard-note">Bảng tổng hợp theo Frame, lấy D/C lớn nhất trong các tổ hợp/station đã kiểm tra. Kết quả chỉ được kết luận PASS khi phạm vi kiểm tra đã xác nhận đầy đủ.</p>
+<div class="dashboard-controls"><button type="button" class="primary" id="design-dashboard-run">Thiết lập và chạy Steel Design</button><button type="button" id="design-dashboard-review" disabled>Xem bảng kết quả / Thuyết minh</button><button type="button" id="design-dashboard-forces">Quay lại nội lực</button></div>
+<div class="dashboard-metrics" aria-label="Design results overview">
+<div class="dashboard-metric"><small>Frames có kết quả</small><strong id="design-total">0</strong></div>
+<div class="dashboard-metric" data-kind="pass"><small>PASS (đầy đủ)</small><strong id="design-passed">0</strong></div>
+<div class="dashboard-metric" data-kind="fail"><small>FAIL (đã xác định)</small><strong id="design-failed">0</strong></div>
+<div class="dashboard-metric"><small>REVIEW / chưa đủ</small><strong id="design-pending">0</strong></div>
+</div>
+<p id="design-dashboard-status" class="result-note" role="status">Chưa có kết quả Steel Design. Đọc hồ sơ và nội lực trước khi chạy kiểm tra.</p>
+<div class="table-wrap" id="design-dashboard-table"><table><thead><tr><th>Frame</th><th>Section</th><th>Max D/C*</th><th>Combo chi phối</th><th>Station (m)</th><th>Trạng thái</th><th>Phạm vi</th><th>Chi tiết</th></tr></thead><tbody id="design-dashboard-body"></tbody></table></div>
+<p class="dashboard-note">* D/C do GeekCalculus tính, không phải SAP2000 design D/C. Các dòng Nonprismatic chỉ có giá trị tham khảo; kiểm tra còn thiếu hoặc ngoài phạm vi được hiển thị REVIEW_REQUIRED, không tự công bố PASS. FAIL chỉ thể hiện kết quả vượt giới hạn đã tính.</p>
+</section>
+<section class="card workspace-pane" id="report-workspace" aria-label="Design Reports">
+<h2>Summary &amp; Detailed Reports</h2><p class="dashboard-note">Chọn mức thuyết minh từ cùng kết quả Steel Design đã tính. Không tính lại công thức chỉ để đổi cách trình bày.</p>
+<div class="report-choice"><strong>Summary Report</strong><p>Kết quả D/C theo Frame/Combo, station chi phối, các sức kháng chính và phạm vi kiểm tra.</p><button type="button" id="report-dashboard-summary" disabled>Xem Summary Report</button></div>
+<div class="report-choice"><strong>Detailed Calculation</strong><p>Mở bảng kết quả, chọn station và bấm Xem chi tiết để mở thuyết minh từ lõi Symmetric I/H hiện có; có thể in/lưu PDF.</p><button type="button" id="report-dashboard-detailed" disabled>Xem Detailed Calculation</button></div>
+<p id="report-dashboard-status" class="dashboard-note">Chưa có kết quả; chạy Steel Design trước.</p>
+</section>
+<section class="card help" id="help-panel"><details><summary>Hướng dẫn thao tác</summary><ol><li>Mở và lưu model SAP2000 26.2.0; chạy phân tích.</li><li>Kết nối model, kiểm tra tên file, chọn Output Cases.</li><li>Chọn frame objects trong SAP2000.</li><li>Quay lại panel và bấm “Lấy nội lực cấu kiện đang chọn”.</li><li>Tải JSON/CSV hoặc tìm extreme case.</li></ol><p class="muted">Giao diện có thể mở từ GeekCalculus; dữ liệu SAP được đọc qua connector trên máy này. Chưa tính Cb và chưa gán/chỉnh sửa model.</p></details></section></fieldset>
+<dialog id="design-summary-dialog" aria-labelledby="design-summary-dialog-title" style="width:min(1250px,96vw);max-height:90dvh;overflow:auto;border:1px solid #d0dfe8;border-radius:14px;padding:22px;color:#203544;background:#fff"><div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="design-summary-dialog-title">Steel Member Design · Summary Report</h2><button type="button" id="design-summary-close">Đóng</button></div><p class="dashboard-note">Một dòng cho mỗi Frame; D/C lớn nhất trong các combo/station đã kiểm tra. REVIEW_REQUIRED không đồng nghĩa PASS. Giá trị này do GeekCalculus tính, không phải SAP2000.</p><div id="design-summary-content" class="table-wrap"></div><div class="dashboard-controls"><button type="button" id="design-summary-to-detail">Mở Detailed Calculation</button></div></dialog>
 <dialog id="steel-station-dialog" aria-labelledby="steel-station-title"><div class="dialog-header"><h2 id="steel-station-title">Station / hình học / kết quả</h2><button id="steel-station-close" type="button">Đóng / Close</button></div><p id="steel-station-scope"></p><div id="steel-station-results" class="table-wrap"></div><p class="result-note muted">* D/C là tỷ số lớn nhất trong các kiểm tra đã tính tại dòng nội lực được hiển thị, không phải D/C do SAP xuất. Với Nonprismatic, đây chỉ là D/C tham khảo của bộ tính prismatic tại tiết diện đang xét; chưa xác nhận ổn định toàn cấu kiện biến tiết diện. Khi còn kiểm tra bị thiếu hoặc ngoài phạm vi, chưa được kết luận đạt cho toàn cấu kiện.</p></dialog>
 <dialog id="steel-station-summary" aria-labelledby="steel-station-summary-title"><div class="dialog-header"><h2 id="steel-station-summary-title">Station design · AISC 360-10</h2><button id="steel-station-summary-close" type="button">Đóng / Close</button></div><p id="steel-station-summary-status" role="status"></p><div id="steel-station-summary-body"></div><button id="steel-station-detail" type="button">Xem thuyết minh / Detailed calculation</button><p class="result-note muted">D/C web không phải D/C do SAP xuất. Nonprismatic: chỉ tham khảo tại station, chưa xác nhận ổn định toàn cấu kiện tapered. / Web D/C is not an SAP design result. Nonprismatic: station reference only; tapered-member stability is not verified.</p></dialog>
 <dialog id="steel-component-dialog" aria-labelledby="steel-component-title"><div class="dialog-header"><h2 id="steel-component-title">Symmetric I/H · AISC 360-10</h2><button id="steel-component-close" type="button">Đóng / Close</button></div><p id="steel-component-source"></p><iframe id="steel-component-frame" title="Steel Design Component Symmetric I/H AISC 360-10" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe></dialog>
@@ -284,7 +372,7 @@ function renderResults(){renderPositionNotice();$('results').replaceChildren();$
  const tr=$('results').lastElementChild;tr.dataset.section=members.get(r.frame)?.section||'—';tr.classList.add('section-band-'+sectionBands.get(tr.dataset.section));tr.classList.toggle('interpolated',sample?.method==='linear');if(sample?.method==='linear')tr.title='Nội suy tuyến tính từ record '+sample.source_record_ids.join(' → ')+'; trọng số '+sample.weight;}
 
  $('snapshot').textContent=dataset.model+' · '+rows.length+ui(' dòng · ',' rows · ')+new Date(dataset.extracted_at).toLocaleString(panelLanguage==='en'?'en-GB':'vi-VN')+' · kN / m / kN.m';$('page').textContent=rows.length?(start+1)+'–'+Math.min(start+pageSize,rows.length)+' / '+rows.length+ui(' dòng (gốc SAP ',' rows (original SAP ')+dataset.rows.length+')':ui('0 dòng phù hợp / tổng ','0 matching rows / total ')+dataset.rows.length;syncButtons();}
-function clearResults(){if($('extreme-member-picker').open)$('extreme-member-picker').close();dataset=null;positionData=null;page=0;clearExtremes();populateFilters();renderMemberInfo([]);renderResults();renderCases()}
+function clearResults(){window.renderDesignDashboard?.(null,null);if($('extreme-member-picker').open)$('extreme-member-picker').close();dataset=null;positionData=null;page=0;clearExtremes();populateFilters();renderMemberInfo([]);renderResults();renderCases()}
 function download(content,name,type='application/json'){const blob=content instanceof Blob?content:new Blob([JSON.stringify(content,null,2)],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function selectedInstance(){return instances.find(item=>String(item.pid)===$('instance').value&&item.available)}
 function resetModel(){clearV2Snapshot();caseAnchor=null;model=null;cases=[];chosen.clear();clearResults();$('detected-pid').textContent='Chưa xác định';$('filename').textContent='Chưa kết nối';$('modelpath').textContent='';$('modelstate').textContent='—';$('frames').textContent='Chưa đọc lựa chọn.';renderCases()}
@@ -318,7 +406,7 @@ $('selection').onclick=()=>run(async()=>{const result=await api('/selection');if
 $('extract').onclick=()=>run(async()=>{
  clearResults();message(ui('Đang trích xuất nội lực… Giữ nguyên model cho đến khi hoàn tất.','Extracting forces… Keep the model unchanged until completion.'));
  const output_cases=cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
- dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});renderResults();const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
+ dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});renderResults();window.activateWorkspace?.('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
 });
 $('position-json').onclick=()=>download(positionData,'sap2000-position-samples.json');
 $('json').onclick=()=>download(dataset,'sap2000-forces.json');
@@ -560,6 +648,7 @@ import {calculateReport,comboMomentDiagram,reviewLtbSegment,summarizeMissingResu
 let reportGeneration=0,reportRows=null,reportJobForPrint=null,designDiagnostics=null;const frameSettings=Object.create(null);
 let preparedJob=null,jobRefs=null,manualSource=null;const manualLengths=Object.create(null);
 function reviewInputs(){
+ renderDesignDashboard(null,null);
  reportGeneration++;reportRows=null;reportJobForPrint=null;designDiagnostics=null;$('steel-source-diagnostics').replaceChildren();$('steel-diagnostics-json').disabled=true;for(const id of ['steel-station-dialog','steel-station-summary'])if($(id).open)$(id).close();$('steel-report-results').replaceChildren();$('steel-report-missing').replaceChildren();$('steel-report-status').textContent=ui('Đầu vào đã đổi — kiểm tra lại các tổ hợp.','Inputs changed — recalculate selected combinations.');
  const box=$('steel-review-inputs');box.replaceChildren();$('steel-force-preview').replaceChildren();preparedJob=null;jobRefs=null;
  try{
@@ -713,7 +802,7 @@ $('steel-run-report').onclick=async()=>{
   const optionsByIndex=reportJob.cases.map(row=>structuredClone(reportOptions(reportJob.members.find(m=>m.frame===row.frame),row)));
   const optionsByRow=new Map(reportJob.cases.map((row,i)=>[row,optionsByIndex[i]]));
   const results=await calculateReport(reportJob,dataset,(member,row)=>optionsByRow.get(row),window.Aisc36010Resistance,(done,total)=>{if(generation===reportGeneration)$('steel-report-status').textContent=ui('Đang kiểm tra ','Calculating ')+done+' / '+total});
-  if(generation!==reportGeneration||jobRefs.dataset!==dataset||jobRefs.snapshot!==v2Snapshot)return;reportRows=results;reportJobForPrint=reportJob;
+  if(generation!==reportGeneration||jobRefs.dataset!==dataset||jobRefs.snapshot!==v2Snapshot)return;reportRows=results;reportJobForPrint=reportJob;renderDesignDashboard(results,reportJob);activateWorkspace('design');$('steel-review').close();
   const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');tableRow(head,['Frame / Section','Case / Combo','Step / x (m)','P (kN)','V2 (kN)','M3 (kN·m)','Cb','H1 D/C','D/C / tham khảo*','Số station','Trạng thái / phạm vi','Chi tiết'].map(reportText));
   for(const group of results){const item=group.governing,row=reportJob.cases[item.index],member=preparedJob.members.find(m=>m.frame===row.frame),r=item.result,ratio=r?.limit_states.interaction?.nominal;
    tableRow(body,[row.frame+' · '+member.section,row.output_case+' · '+row.case_kind,row.step_type+' '+row.step_num+' / '+displayForce(row.station_m),displayForce(row.forces.P),displayForce(row.forces.V2),displayForce(row.forces.M3),item.cb?.value==null?'—':displayForce(item.cb.value),Number.isFinite(ratio)?displayForce(ratio):'—',item.calculated_utilization==null?'—':displayForce(item.calculated_utilization),group.rows.filter(r=>r.utilization!=null).length+' / '+group.coverage+(group.missing_positions?.length?' + '+group.missing_positions.length+ui(' mốc thiếu',' missing points'):''),item.reference&&item.calculated_utilization!=null?reportText('D/C tham khảo · Nonprismatic'):group.incomplete?reportText('Cần đối chiếu / ngoài phạm vi'):r?.member_compliance.status||item.reason]);
@@ -727,7 +816,75 @@ $('steel-report-status').textContent=results.length+ui(' nhóm Frame/Combo · D/
 };
 $('steel-e4-use-lb').onclick=()=>{for(const member of preparedJob?.members||[]){frameSettings[member.frame]??={};frameSettings[member.frame].lzSource='lb'}reviewInputs()};
 $('steel-read-lengths').onclick=()=>run(async()=>{if(!model||!dataset||!v2Snapshot||model.model!==dataset.model||v2Snapshot.model!==dataset.model)throw Error('Read snapshot and forces from the same model first.');const original=dataset,source=v2Snapshot,currentModel=model;$('steel-read-lengths').disabled=true;const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('steel-length-status').textContent=ui('Đang đọc overwrites / chiều dài…','Reading overwrites / lengths…');try{const result=await api('/snapshot',{expected_model:model.model,frames,groups:[...new Set([...(v2Snapshot.requested_groups||[]),'sections','materials','geometry','design_setup','design_overwrites'])],output_cases:[]});if(dataset!==original||v2Snapshot!==source||model!==currentModel||result.model!==model.model||result.pid!==model.pid)throw Error('Source changed while reading lengths; reopen the report.');v2Snapshot=result;renderV2Targets();reviewInputs();$('steel-length-status').textContent=ui('Đã đọc. Giá trị Program Determined vẫn cần xác nhận / nhập tay.','Read complete. Program Determined values still need confirmation / manual input.')}catch(error){$('steel-length-status').textContent=error.message;throw error}finally{$('steel-read-lengths').disabled=false}});
-$('design-members').onclick=()=>openReview('full');$('design-summary').onclick=()=>openReview('summary');$('steel-review-close').onclick=()=>$('steel-review').close();
+
+/* Workspace navigation and member-level governing D/C dashboard.
+   Uses the existing verified reportRows: no parallel strength calculations. */
+let workspaceTab='model';
+let designDashboardSnapshot=null;
+function activateWorkspace(tab){
+ if(!['model','forces','design','reports'].includes(tab))return;
+ workspaceTab=tab;document.body.dataset.workspaceTab=tab;
+ for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.setAttribute('aria-selected',String(button.dataset.workspace===tab));
+ const titles={model:['Model & Selection','Kết nối model, chọn Case/Combo và đọc hồ sơ cấu kiện.'],forces:['Internal Forces','Xuất nội lực, lọc station và xác định bộ lực đồng thời.'],design:['Steel Member Design','Tổng hợp D/C theo Frame, combo và station chi phối.'],reports:['Reports','Xem Summary hoặc thuyết minh chi tiết từ kết quả đã tính.']};
+ $('workspace-heading').textContent=titles[tab][0];$('workspace-description').textContent=titles[tab][1];
+ $('workspace-context').textContent=model?.filename||ui('Chưa kết nối model','No connected model');
+ for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.tabIndex=button.dataset.workspace===tab?0:-1;
+}
+for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.addEventListener('click',()=>activateWorkspace(button.dataset.workspace));
+document.querySelector('#workspace-tabs').addEventListener('keydown',event=>{
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ const buttons=[...document.querySelectorAll('#workspace-tabs [data-workspace]')],i=buttons.findIndex(b=>b.dataset.workspace===workspaceTab);
+ let next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
+ event.preventDefault();buttons[next].focus();activateWorkspace(buttons[next].dataset.workspace);
+});
+window.activateWorkspace=activateWorkspace;
+function renderDesignDashboard(results=null,job=null){
+ const body=$('design-dashboard-body');body.replaceChildren();if($('design-summary-dialog').open)$('design-summary-dialog').close();
+ if(!results||!job){designDashboardSnapshot=null;for(const id of ['design-total','design-passed','design-failed','design-pending'])$(id).textContent='0';$('design-dashboard-status').textContent=ui('Chưa có kết quả thiết kế. Đọc hồ sơ và nội lực trước khi chạy kiểm tra.','No design results. Read profiles and forces before running design.');$('report-dashboard-status').textContent=ui('Chưa có kết quả; chạy Steel Design trước.','No results; run Steel Design first.');for(const id of ['design-dashboard-review','report-dashboard-summary','report-dashboard-detailed'])$(id).disabled=true;return}
+ const grouped=new Map();
+ for(const group of results){
+  const governing=group.governing,source=job.cases[governing?.index];if(!source)continue;
+  const frame=String(source.frame),item=grouped.get(frame)||{frame,section:preparedJob?.members.find(m=>m.frame===frame)?.section||'—',entries:[]};
+  item.entries.push({group,source,governing});grouped.set(frame,item);
+ }
+ const counters={PASS:0,FAIL:0,REVIEW_REQUIRED:0};
+ const summaries=[...grouped.values()].map(item=>{
+  const scored=item.entries.filter(e=>Number.isFinite(e.governing?.calculated_utilization));
+  const critical=[...scored].sort((a,b)=>b.governing.calculated_utilization-a.governing.calculated_utilization)[0]||item.entries[0];
+  const fail=scored.some(e=>e.governing.calculated_utilization>1||e.governing?.result?.member_compliance?.status==='FAIL');
+  const complete=item.entries.every(e=>!e.group.incomplete&&!e.governing.reference&&e.governing.result?.member_compliance?.status==='PASS'&&Number.isFinite(e.governing.calculated_utilization));
+  const state=fail?'FAIL':complete?'PASS':'REVIEW_REQUIRED';counters[state]++;
+  return {...item,critical,state,dc:scored.length?Math.max(...scored.map(e=>e.governing.calculated_utilization)):null,checked:item.entries.length,issues:item.entries.filter(e=>e.group.incomplete||e.governing.reference||e.governing.result?.member_compliance?.status!=='PASS').length};
+ }).sort((a,b)=>({FAIL:0,REVIEW_REQUIRED:1,PASS:2}[a.state]-{FAIL:0,REVIEW_REQUIRED:1,PASS:2}[b.state])||(b.dc??-1)-(a.dc??-1));
+ for(const item of summaries){
+  const row=document.createElement('tr'),columns=[item.frame,item.section,item.dc==null?'—':displayForce(item.dc),item.critical.source.output_case,displayForce(item.critical.source.station_m),item.state,item.checked+' combo/step'+(item.issues?' · '+item.issues+' cần rà soát':'')];
+  for(const value of columns){const td=document.createElement('td');td.textContent=value;row.append(td)}
+  row.children[5].className='design-state';row.children[5].dataset.state=item.state;
+  const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent=ui('Xem kết quả','View results');button.onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};td.append(button);row.append(td);body.append(row);
+ }
+ $('design-total').textContent=String(summaries.length);$('design-passed').textContent=String(counters.PASS);$('design-failed').textContent=String(counters.FAIL);$('design-pending').textContent=String(counters.REVIEW_REQUIRED);
+ designDashboardSnapshot={summaries};$('design-dashboard-status').textContent=summaries.length+ui(' Frame có kết quả từ ',' frames with results from ')+results.length+ui(' nhóm Frame/Combo. Chỉ đánh giá các tổ hợp/station có trong lần kiểm tra này.',' Frame/Combo groups. Only the combinations/stations in this run are evaluated.');
+ $('report-dashboard-status').textContent=ui('Có kết quả cho ','Results available for ')+summaries.length+' Frame.';for(const id of ['design-dashboard-review','report-dashboard-summary','report-dashboard-detailed'])$(id).disabled=!summaries.length;
+}
+window.renderDesignDashboard=renderDesignDashboard;
+$('design-dashboard-run').onclick=()=>openReview('full');
+$('design-dashboard-review').onclick=()=>$('steel-review').showModal();
+$('design-dashboard-forces').onclick=()=>activateWorkspace('forces');
+function openSummaryReport(){
+ const dialog=$('design-summary-dialog'),container=$('design-summary-content');container.replaceChildren();
+ if(!designDashboardSnapshot?.summaries?.length)return;
+ const table=$('design-dashboard-table').querySelector('table').cloneNode(true);
+ // Summary is a report, not a navigation panel; remove repeated action buttons.
+ for(const row of table.rows)if(row.cells.length===8)row.deleteCell(7);
+ container.append(table);dialog.showModal();
+}
+$('design-summary-close').onclick=()=>$('design-summary-dialog').close();
+$('design-summary-to-detail').onclick=()=>{$('design-summary-dialog').close();$('steel-review').showModal()};
+$('report-dashboard-summary').onclick=openSummaryReport;
+$('report-dashboard-detailed').onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};
+activateWorkspace('model');
+
+$('design-members').onclick=()=>{activateWorkspace('design');openReview('full')};$('design-summary').onclick=()=>openReview('summary');$('steel-review-close').onclick=()=>$('steel-review').close();
 for(const id of ['steel-standard','steel-module','steel-mode','steel-frame','steel-method','steel-length-source'])$(id).onchange=reviewInputs;
 $('steel-method').onchange=reviewInputs;
 $('steel-review-json').onclick=()=>{if(!jobRefs||jobRefs.snapshot!==v2Snapshot||jobRefs.dataset!==dataset||jobRefs.summary!==sectionSummaryData||jobRefs.positions!==positionData){preparedJob=null;$('steel-review-json').disabled=true;$('steel-review-status').textContent='Dữ liệu đã đổi / Data changed. Close and reopen input review.';return}download(preparedJob,'sap-steel-design-prepared-inputs.json')};

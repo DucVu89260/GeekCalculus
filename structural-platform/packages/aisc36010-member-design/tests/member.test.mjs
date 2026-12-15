@@ -120,3 +120,48 @@ test('dist/ can run outside the repository without SAP, browser or Laravel depen
   assert.equal(manifest.release_status,'NOT_CERTIFIED_FOR_CONSTRUCTION');
  }finally{rmSync(temp,{recursive:true,force:true})}
 });
+
+test('AISC F2-2 and F2-4 LTB branches independently interpolate and cap Mp',async()=>{
+ const input=fixture(),base=await designSymmetricIH(input),p=base.section_properties.canonical;
+ const fy=345,e=200000,sx=p.sx_mm3,zx=p.zx_mm3,ho=input.section.h_mm-input.section.tf_mm;
+ const rts=Math.sqrt(Math.sqrt(p.iy_mm4*p.warping_constant_cw_mm6)/sx);
+ const q=p.torsion_constant_j_mm4/(sx*ho);
+ const lp=1.76*p.ry_mm*Math.sqrt(e/fy),fl=.7*fy;
+ const lr=1.95*rts*e/fl*Math.sqrt(q+Math.sqrt(q*q+6.76*(fl/e)**2));
+ assert.ok(lr>lp);
+ const mp=fy*zx,mr=fl*sx;
+ const branch=structuredClone(input);branch.member.lb_mm=(lp+lr)/2;
+ const mid=(await designSymmetricIH(branch)).member_strength.limit_states.major_flexure;
+ assert.equal(mid.status,'CALCULATED');assert.equal(mid.trace.ltb_clause,'F2-2');
+ const expectedInelastic=Math.min(mp,mp-(mp-mr)*(branch.member.lb_mm-lp)/(lr-lp))/1e6;
+ close(mid.nominal,expectedInelastic);
+ branch.member.lb_mm=lr*1.5;
+ const elastic=(await designSymmetricIH(branch)).member_strength.limit_states.major_flexure;
+ assert.equal(elastic.status,'CALCULATED');assert.match(elastic.trace.ltb_clause,/F2-3/);
+ const sq=(branch.member.lb_mm/rts)**2;
+ const fcr=Math.PI**2*e/sq*Math.sqrt(1+.078*q*sq);
+ const expectedElastic=Math.min(mp,fcr*sx)/1e6;
+ close(elastic.nominal,expectedElastic);
+ assert.ok(elastic.nominal<mid.nominal);
+});
+test('AISC G2 gross welded web shear and H1-1b interaction match independent arithmetic',async()=>{
+ const r=await designSymmetricIH(fixture()),lim=r.member_strength.limit_states;
+ const expectedVn=.6*345*800*24/1000;
+ assert.equal(lim.shear_web.status,'CALCULATED');
+ close(lim.shear_web.nominal,expectedVn);
+ close(lim.shear_web.available,.9*expectedVn);
+ const p=lim.compression.available, mx=lim.major_flexure.available,my=lim.minor_flexure.available;
+ assert.ok(300/p<.2);
+ const expected=300/(2*p)+250/mx+40/my;
+ close(lim.interaction.nominal,expected);
+ close(lim.interaction.nominal,.39496144628889296,1e-5);
+});
+test('AISC V14.0 worked F.1-2B evaluates published F2-2 yielding/LTB strength (imperial)',()=>{
+ // This is an independent equation benchmark using published W18×50 catalogue
+ // inputs; the BUILT_UP-only package must NOT pretend to support rolled fillets.
+ const Fy=50,Sx=88.9,Mp=5050,lb=11.7,lp=5.83,lr=16.9,cb=1.01;
+ const mn=Math.min(Mp,cb*(Mp-(Mp-.7*Fy*Sx)*(lb-lp)/(lr-lp)));
+ close(mn/12,339,0.006);
+ close(.9*mn/12,305,0.006);
+ close(mn/12/1.67,203,0.006);
+});

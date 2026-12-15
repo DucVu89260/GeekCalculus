@@ -31,6 +31,22 @@ const requireFinite=(issues,obj,field,group)=>{if(!isFiniteNumber(obj?.[field]))
 
 export function auditMemberInput(input) {
  const blockers=[],limitations=[],notes=[];
+ const externalDirectAnalysisChecklist=[
+  'second_order_global_confirmed',
+  'member_p_delta_confirmed',
+  'imperfections_confirmed',
+  'reduced_stiffness_confirmed',
+  'all_loads_confirmed',
+  'bracing_confirmed',
+ ];
+ const analysis_missing=externalDirectAnalysisChecklist.filter(k=>input?.analysis?.[k]!==true);
+ if(input?.method==='ASD'&&input?.analysis?.asd_scaling_confirmed!==true)
+  analysis_missing.push('asd_scaling_confirmed');
+ if(input?.analysis?.forces_method!==input?.method)
+  analysis_missing.push('forces_method_matches_design_method');
+ if(typeof input?.analysis?.evidence!=='string'||input.analysis.evidence.trim().length<10)
+  analysis_missing.push('analysis_evidence');
+
  if(!input||typeof input!=='object'||Array.isArray(input))
   return {status:'INPUT_REQUIRED',blockers:[{path:'input',code:'OBJECT_REQUIRED',severity:'BLOCKER'}],limitations:[],notes:[]};
  if(!['LRFD','ASD'].includes(input.method))blockers.push({path:'method',code:'DESIGN_METHOD_REQUIRED',severity:'BLOCKER'});
@@ -68,8 +84,8 @@ export function auditMemberInput(input) {
  } else blockers.push({path:'moment_diagram.mode',code:'EXPLICIT_CB_BASIS_REQUIRED',severity:'BLOCKER'});
  if(input.compliance?.other_limit_states_confirmed===true)
   notes.push({path:'compliance',code:'USER_DECLARATIONS_DO_NOT_VERIFY_SAP_MODEL'});
- if(blockers.length)return {status:'INPUT_REQUIRED',blockers,limitations,notes};
- return {status:limitations.length?'REVIEW_REQUIRED':'READY_FOR_MEMBER_STRENGTH',blockers,limitations,notes};
+ if(blockers.length)return {status:'INPUT_REQUIRED',blockers,limitations,notes,analysis_missing};
+ return {status:limitations.length?'REVIEW_REQUIRED':'READY_FOR_MEMBER_STRENGTH',blockers,limitations,notes,analysis_missing};
 }
 
 /**

@@ -52,14 +52,14 @@ test('G3-1/G3-2 and G3-5 are independent source equations',()=>{
  near(ist2.rho_st,345/250)
  near(ist2.ist2_mm4,h**4*(345/250)**1.3/40*(fy/e)**1.5)
 })
-test('G7 weak axis: bf/2*tf for EACH flange, not bf*tf; LRFD and ASD',()=>{
+test('G7 weak axis: bf*tf for each flange, b=bf/2 only for slenderness; LRFD and ASD',()=>{
  const b=300,tf=20,fy=345
  const r=g7IFlange2010({bf_mm:b,tf_mm:tf,fy_mpa:fy,e_mpa:200000})
- near(r.aw_per_flange_mm2,3000)
- near(r.vn_per_flange_kN,621)
- near(r.vn_total_kN,1242)
- near(.90*r.vn_total_kN,1117.8)
- near(r.vn_total_kN/1.67,1242/1.67)
+ near(r.aw_per_flange_mm2,6000)
+ near(r.vn_per_flange_kN,1242)
+ near(r.vn_total_kN,2484)
+ near(.90*r.vn_total_kN,2235.6)
+ near(r.vn_total_kN/1.67,2484/1.67)
  assert.equal(r.clause,'G7/G2-1')
  assert.equal(r.cv,1)
 })

@@ -1,3 +1,4 @@
+import {typeset, glossary} from './hi-report-math.mjs'
 const metadata = {}
 
 export function showReport(aisc, method) {
@@ -39,7 +40,19 @@ export function showReport(aisc, method) {
     .detail small,.detail a{display:block;color:#455567}
     .detail:not(.formula) th:last-child{width:21%}
     .formula th{width:auto!important;font-size:13px}
-    .formula th:nth-child(2){width:42%!important}
+    .formula th:nth-child(2){width:46%!important}
+    .formula th:nth-child(3){width:22%!important}
+    .formula td:nth-child(3){font-variant-numeric:tabular-nums;font-size:11px}
+    .formula td{padding:8px 5px}
+    math{font:17px "Cambria Math","Latin Modern Math",math; margin:5px 0;color:#132f52}
+    .shared-substitution,.sub-line{display:block;border-top:1px solid #dee5ee;margin-top:7px;padding-top:5px;color:#47596e;font:12px/1.45 Arial}
+    .glossary th:nth-child(2){width:55%}
+    .glossary th:first-child{width:29%}
+    .glossary td:nth-child(2){color:#182a42}
+    .glossary td:last-child{text-align:center}
+    .glossary math{margin:0;font-size:16px}
+    .formula th,.glossary th{background:#e9eff7;color:#17375c;font:bold 12px Arial}
+    .formula tr:nth-child(even),.glossary tr:nth-child(even){background:#f8fafc}
     svg{width:208px;display:block;margin:auto}
     p{line-height:1.4;overflow-wrap:anywhere}
     @page{size:A4;margin:0}
@@ -54,6 +67,7 @@ export function showReport(aisc, method) {
     ${[50,75,100,125,150,200].map(n=>`<option value="${n}">${n}%</option>`).join('')}</select>
     <button id="prev">${t('Back','Trước')}</button><input type="number" min="1" aria-label="Page"> / <output></output>
     <button id="next">${t('Next','Sau')}</button><button id="load">${t('Design Load','Tải trọng')}</button>
+    <button id="symbols">${t('Symbols','Ký hiệu')}</button>
     <button id="pdf">${t('Save To PDF','Lưu PDF')}</button><button id="print">${t('Print','In')}</button>
     <button id="close">${t('Close','Đóng')} ×</button>
   </nav><main></main>`
@@ -126,7 +140,7 @@ export function showReport(aisc, method) {
     function start(){
       add('h2',title)
       const table = add('table','')
-      table.className = formula?'detail formula':'detail'
+      table.className = formula?'detail formula':source.className==='glossary'?'detail glossary':'detail'
       table.append(source.tHead.cloneNode(true))
       body = table.createTBody()
     }
@@ -134,7 +148,12 @@ export function showReport(aisc, method) {
     for(const original of source.tBodies[0].rows){
       const row = original.cloneNode(true)
       row.hidden = false
+      if(formula) typeset(row)
       body.append(row)
+      for(const math of row.querySelectorAll('math')){
+        const width=math.clientWidth || math.getBoundingClientRect().width
+        if(math.scrollWidth>width+1)math.style.fontSize=(16*width/math.scrollWidth)+'px'
+      }
       if(full()){
         row.remove()
         if (!body.rows.length) {
@@ -157,6 +176,11 @@ export function showReport(aisc, method) {
     const group = table.closest('details')
     details(group.querySelector('summary strong')?.textContent || group.querySelector('summary').textContent,table,true)
   }
+  page()
+  const symbolsPage=pages.length
+  const index=glossary(doc,aisc,t)
+  index.className='glossary'
+  details(t('Notation · Symbols and units','Bảng tổng hợp ký hiệu và đơn vị'),index)
   pages.forEach((article,i)=>article.querySelector('header span').textContent = t('Sheet ','Trang ')+(i+1)+' / '+pages.length)
   const number = get('nav input')
   number.max = pages.length
@@ -178,6 +202,7 @@ export function showReport(aisc, method) {
   get('#prev').onclick = ()=>go(+number.value-1)
   get('#next').onclick = ()=>go(+number.value+1)
   get('#load').onclick = ()=>go(2)
+  get('#symbols').onclick = ()=>go(symbolsPage)
   get('#close').onclick = ()=>dialog.close()
   get('#pdf').title = t('Choose Save as PDF in the print dialog','Chọn Lưu dưới dạng PDF trong hộp thoại in')
   get('#pdf').onclick = get('#print').onclick = ()=>frame.contentWindow.print()

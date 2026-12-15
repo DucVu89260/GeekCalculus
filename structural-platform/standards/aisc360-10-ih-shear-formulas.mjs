@@ -76,6 +76,25 @@ export function g3Ist2_2010({h_mm,fyw_mpa,fyst_mpa,e_mpa}){
  const rho=Math.max(1,fy/fyst);
  return {ist2_mm4:h**4*rho**1.3/40*(fy/e)**1.5,rho_st:rho,clause:'G3-5'};
 }
+/** G3-3; flange stiffener width is the actual outstand, not full plate width. */
+export function g3StiffenerSlenderness2010({b_mm,t_mm,e_mpa,fyst_mpa}){
+ const b=pos(b_mm,'bst'),t=pos(t_mm,'tst'),e=pos(e_mpa,'E'),fy=pos(fyst_mpa,'Fyst');
+ const limit=0.56*Math.sqrt(e/fy),ratio=b/t;
+ return {ratio,limit,passes:ratio<=limit,clause:'G3-3'};
+}
+/** G3-4: Vr=max(adjacent demands), Vc1/Vc2=min(adjacent strengths).
+ * Interpolation cannot be used outside the capacity range.
+ */
+export function g3RequiredBoundaryIst2010({ist1_mm4,ist2_mm4,vr_kN,vc1_kN,vc2_kN}){
+ const ist1=pos(ist1_mm4,'Ist1'),ist2=pos(ist2_mm4,'Ist2');
+ const vr=pos(vr_kN,'Vr'),v1=pos(vc1_kN,'Vc1'),v2=pos(vc2_kN,'Vc2');
+ if(v2<=v1)throw new RangeError('G3-4 requires Vc2>Vc1 to credit tension-field action');
+ if(vr>v2+1e-9)throw new RangeError('G3-4: Vr exceeds Vc2');
+ const ratio=Math.max(0,(vr-v1)/(v2-v1));
+ const interpolated=ist1+(ist2-ist1)*ratio;
+ return {required_mm4:Math.max(ist1,interpolated),interpolated_mm4:interpolated,
+  interpolation_ratio:ratio,clause:'G3-4'};
+}
 /** 2010 G7: each flange resisting element has Aw=(bf/2)*tf, NOT bf*tf. */
 export function g7IFlange2010({bf_mm,tf_mm,fy_mpa,e_mpa}){
  const bf=pos(bf_mm,'bf'),tf=pos(tf_mm,'tf'),fy=pos(fy_mpa,'Fy'),e=pos(e_mpa,'E');

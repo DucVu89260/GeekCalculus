@@ -73,6 +73,8 @@ test('nonprismatic review includes child geometry without inventing intermediate
 
 const loadComponent=()=>import('../frontend/vue/public/sap-component-bridge.mjs')
 const approvals={lz_m:2.2,mappingConfirmed:true,builtUpConfirmed:true,damConfirmed:true,cbOneConfirmed:true,unstiffenedConfirmed:true}
+// These are synthetic, fully-known linear moment functions, not generic SAP station samples.
+const verifiedCb={cbStationCoverageConfirmed:true,cbPiecewiseLinearVerified:true}
 test('component transfer has explicit axis/unit mapping and independent lengths, no strength formulas',async()=>{
  const {prepareDesignJob}=await load(),{prepareSymmetricComponent,validateComponentPacket}=await loadComponent()
  const job=prepareDesignJob(fixtures()),before=JSON.stringify(job),packet=prepareSymmetricComponent(job,0,approvals)
@@ -93,16 +95,16 @@ test('component blocks missing confirmations, lengths, nonconcurrent/tapered/asy
 
 test('Cb diagram stays in one signed combo/step and uses full segment stations',async()=>{
  const {comboMomentDiagram}=await import('../frontend/vue/public/sap-steel-report.mjs')
- const row={frame:'1',case_kind:'combination',output_case:'ULS',step_type:'',step_num:0,station_m:5}
+ const row={frame:'1',case_kind:'combination',output_case:'ULS',step_type:'',step_num:0,station_m:5,concurrency:'concurrent'}
  const source=(id,x,m,extra={})=>({...row,record_id:id,element:'E',station:x,M3:m,...extra})
  const dataset={rows:[source('a',0,-100),source('b',10,0),source('foreign',5,9999,{output_case:'WIND'}),source('step',5,8888,{step_num:1})]}
  const member={length:{value:10},unbraced_lengths:{ltb:{value:10}}}
- const diagram=comboMomentDiagram(dataset,row,member,{segmentStart:0,segmentEnd:10,endsBraced:true})
+ const diagram=comboMomentDiagram(dataset,row,member,{...verifiedCb,segmentStart:0,segmentEnd:10,endsBraced:true})
  assert.equal(diagram.mmax,100);assert.equal(diagram.ma,-75);assert.equal(diagram.mb,-50);assert.equal(diagram.mc,-25)
  const {cbF11}=await import('../standards/aisc360-10-verified-hi.mjs');assert.ok(Math.abs(cbF11(diagram).value-5/3)<1e-12)
  assert.deepEqual(diagram.source.source_record_ids,['a','b'])
- assert.throws(()=>comboMomentDiagram({rows:[source('b',10,0)]},row,member,{segmentStart:0,segmentEnd:10,endsBraced:true}),/không ngoại suy/)
- assert.throws(()=>comboMomentDiagram(dataset,row,member,{segmentStart:0,segmentEnd:5,endsBraced:true}),/khác Lb/)
+ assert.throws(()=>comboMomentDiagram({rows:[source('b',10,0)]},row,member,{...verifiedCb,segmentStart:0,segmentEnd:10,endsBraced:true}),/không ngoại suy/)
+ assert.throws(()=>comboMomentDiagram(dataset,row,member,{...verifiedCb,segmentStart:0,segmentEnd:5,endsBraced:true}),/khác Lb/)
 })
 
 test('report ranks calculated shear as well as H1 without combining vectors',async()=>{
@@ -111,7 +113,7 @@ test('report ranks calculated shear as well as H1 without combining vectors',asy
  f.dataset.rows=[a,{...a,record_id:'high-shear',station:10,V2:1e6}]
  const job=prepareDesignJob({...f,frames:['1'],lengthSource:'manual',manualLengths:{'1':{major:5,minor:5,ltb:10}}})
  const fs=require('node:fs'),vm=require('node:vm'),factors=vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../frontend/vue/public/aisc360-10-resistance.js'),'utf8')+';Aisc36010Resistance')
- const report=await calculateReport(job,f.dataset,()=>({lz_m:5,segmentStart:0,segmentEnd:10,endsBraced:true,unstiffenedConfirmed:true}),factors)
+ const report=await calculateReport(job,f.dataset,()=>({lz_m:5,...verifiedCb,segmentStart:0,segmentEnd:10,endsBraced:true,unstiffenedConfirmed:true}),factors)
  assert.equal(report.length,1);assert.equal(report[0].coverage,2)
  assert.equal(report[0].governing.packet.source.record_id,'high-shear')
  assert.equal(report[0].governing.packet.input.forces.shear_y_kN,1e6)
@@ -120,8 +122,8 @@ test('report ranks calculated shear as well as H1 without combining vectors',asy
 
 test('zero/reversed moments and cantilever retain combo-specific Cb basis',async()=>{
  const {comboMomentDiagram}=await import('../frontend/vue/public/sap-steel-report.mjs'),{cbF11}=await import('../standards/aisc360-10-verified-hi.mjs')
- const row={frame:'F',case_kind:'combination',output_case:'C',step_type:'Min',step_num:0,station_m:2}
- const member={length:{value:4},unbraced_lengths:{ltb:{value:4}}},options={segmentStart:0,segmentEnd:4,endsBraced:true}
+ const row={frame:'F',case_kind:'combination',output_case:'C',step_type:'Min',step_num:0,station_m:2,concurrency:'concurrent'}
+ const member={length:{value:4},unbraced_lengths:{ltb:{value:4}}},options={...verifiedCb,segmentStart:0,segmentEnd:4,endsBraced:true}
  const source=scale=>({rows:[{...row,station:0,record_id:'a',element:'E',M3:-100*scale},{...row,station:4,record_id:'b',element:'E',M3:100*scale}]})
  for(const scale of [1,-1,2])assert.ok(Math.abs(cbF11(comboMomentDiagram(source(scale),row,member,options)).value-25/11)<1e-12)
  assert.equal(cbF11(comboMomentDiagram(source(0),row,member,options)).value,1)
@@ -212,17 +214,17 @@ test('report retains independent combo Cb when Lz or section mapping prevents D/
  const {prepareDesignJob}=await load(),{calculateReport}=await import('../frontend/vue/public/sap-steel-report.mjs');
  const f=fixtures();f.positions=null;const a=f.dataset.rows[0];f.dataset.rows=[a,{...a,record_id:'end',station:10,M3:0}];
  const job=prepareDesignJob({...f,frames:['1'],lengthSource:'manual',manualLengths:{'1':{major:5,minor:5,ltb:10}}});
- let report=await calculateReport(job,f.dataset,()=>({segmentStart:0,segmentEnd:10,endsBraced:true}),{});
+ let report=await calculateReport(job,f.dataset,()=>({...verifiedCb,segmentStart:0,segmentEnd:10,endsBraced:true}),{});
  assert.ok(Math.abs(report[0].governing.cb.value-5/3)<1e-12);
  assert.equal(report[0].governing.calculated_utilization,null);assert.equal(report[0].governing.metric_reasons.Cb,null);assert.match(report[0].governing.metric_reasons.H1,/Lz/);
  const unsupported=structuredClone(job);unsupported.members[0].section_type.key='channel';
- report=await calculateReport(unsupported,f.dataset,()=>({lz_m:5,segmentStart:0,segmentEnd:10,endsBraced:true}),{});
+ report=await calculateReport(unsupported,f.dataset,()=>({...verifiedCb,lz_m:5,segmentStart:0,segmentEnd:10,endsBraced:true}),{});
  assert.ok(Math.abs(report[0].governing.cb.value-5/3)<1e-12);assert.match(report[0].governing.metric_reasons.DC,/section family/);
 });
 test('report explains unavailable Cb and never supplies one for a nonconcurrent vector',async()=>{
  const {prepareDesignJob}=await load(),{calculateReport}=await import('../frontend/vue/public/sap-steel-report.mjs');
  const f=fixtures();f.positions=null;const job=prepareDesignJob({...f,frames:['1']});
- let report=await calculateReport(job,f.dataset,()=>({lz_m:5,segmentStart:0,segmentEnd:5,endsBraced:true}),{});
+ let report=await calculateReport(job,f.dataset,()=>({...verifiedCb,lz_m:5,segmentStart:0,segmentEnd:5,endsBraced:true}),{});
  assert.equal(report[0].governing.cb,null);assert.match(report[0].governing.metric_reasons.Cb,/không ngoại suy/);assert.ok(report[0].governing.metric_reasons.H1);
  job.cases[0].concurrency='nonconcurrent';report=await calculateReport(job,f.dataset,()=>({lz_m:5,cbMode:'CONSERVATIVE'}),{});
  assert.equal(report[0].governing.cb,null);assert.match(report[0].governing.metric_reasons.Cb,/nonconcurrent/);
@@ -254,7 +256,7 @@ test('cached diagrams never authorize stations outside the chosen LTB segment, i
   const f=fixtures(),a=f.dataset.rows[0];f.positions=null;
   f.dataset.rows=stations.map(station=>({...a,record_id:'station-'+station,station,V2:station===8?1e6:2,M3:10-station}));
   const job=prepareDesignJob({...f,frames:['1'],lengthSource:'manual',manualLengths:{'1':{major:5,minor:5,ltb:4}}});
-  const [group]=await calculateReport(job,f.dataset,()=>({...approvals,lz_m:5,segmentStart:2,segmentEnd:6,endsBraced:true}),factors);
+  const [group]=await calculateReport(job,f.dataset,()=>({...approvals,...verifiedCb,lz_m:5,segmentStart:2,segmentEnd:6,endsBraced:true}),factors);
   assert.equal(group.coverage,6);assert.equal(group.incomplete,true);
   for(const record of group.rows){const x=job.cases[record.index].station_m;if(x>=2&&x<=6){assert.ok(Number.isFinite(record.utilization));assert.ok(record.cb)}else{assert.equal(record.utilization,null);assert.equal(record.cb,null);assert.match(record.metric_reasons.Cb,/ngoài đoạn/)}}
   assert.ok([2,4,6].includes(job.cases[group.governing.index].station_m));
@@ -293,17 +295,17 @@ test('missing SAP maximum-length overwrites allow explicit manual fallback for a
 test('F1-1 Mmax includes exported off-quarter peaks and conservative discontinuity ties',async()=>{
  const {comboMomentDiagram}=await import('../frontend/vue/public/sap-steel-report.mjs');
  const {cbF11}=await import('../standards/aisc360-10-verified-hi.mjs');
- const row={frame:'F',case_kind:'combination',output_case:'W',step_type:'Step',step_num:2,station_m:1};
+ const row={frame:'F',case_kind:'combination',output_case:'W',step_type:'Step',step_num:2,station_m:1,concurrency:'concurrent'};
  const source=(id,x,m)=>({...row,record_id:id,element:'E',station:x,M3:m});
  const rows=[source('s',0,0),source('peak',1,-100),source('a',2,0),source('b',4,0),source('c',6,0),source('e',8,0)];
- const member={length:{value:8},unbraced_lengths:{ltb:{value:8}}},options={segmentStart:0,segmentEnd:8,endsBraced:true};
+ const member={length:{value:8},unbraced_lengths:{ltb:{value:8}}},options={...verifiedCb,segmentStart:0,segmentEnd:8,endsBraced:true};
  const diagram=comboMomentDiagram({rows},row,member,options);
  assert.equal(diagram.mmax,100);assert.equal(cbF11(diagram).value,5);
  assert.ok(diagram.source.source_record_ids.includes('peak'));
- // A jump at MA keeps both source records; the larger magnitude reduces Cb.
- const tied=comboMomentDiagram({rows:[...rows,source('jump',2,-50)]},row,member,options);
- assert.equal(tied.ma,-50);assert.equal(tied.mmax,100);assert.ok(Math.abs(cbF11(tied).value-25/8)<1e-12);
- assert.deepEqual(tied.source.samples[1].ids,['a','jump']);
+ // A shared station with conflicting element-end moments is a discontinuity.
+ // Never splice the values into one Cb moment diagram without reviewing axes and segments.
+ assert.throws(()=>comboMomentDiagram({rows:[...rows,source('jump',2,-50)]},row,member,options),
+  /conflicting moments at a shared station/);
 });
 
 

@@ -1331,6 +1331,53 @@ function calculate(input, designMethod = 'LRFD') {
 
 
 const latest = { input: structuredClone(fixture), result: null, changed: false, method:'LRFD' }
+let dbMaterials=[]
+let selectedDbMaterial=null
+function syncMaterialDbControls(){
+ const lock=Boolean(selectedDbMaterial)
+ for(const node of document.querySelectorAll('[data-section="material"] input,[data-section="member"] input[data-key="g_mpa"]')){
+  node.readOnly=lock
+  node.setAttribute('aria-readonly',String(lock))
+ }
+}
+async function loadMemberDbMaterials(){
+ const selector=document.getElementById('member-material-db'),status=document.getElementById('member-material-status')
+ try{
+  const response=await fetch('/api/v1/member-design/materials',{credentials:'same-origin',headers:{Accept:'application/json'}})
+  if(!response.ok)throw new Error('HTTP '+response.status)
+  const payload=await response.json()
+  if(!Array.isArray(payload.data))throw new Error('Invalid Material Library response')
+  dbMaterials=payload.data.filter(row=>row?.category==='steel'&&Number.isFinite(row?.material?.fy_mpa)
+   &&Number.isFinite(row?.material?.fu_mpa)&&Number.isFinite(row?.material?.e_mpa)&&Number.isFinite(row?.member?.g_mpa))
+  selector.replaceChildren(new Option('Select structural steel material from DB',''))
+  for(const row of dbMaterials){
+   selector.add(new Option(row.code+' · '+(row.name_en||row.name_vi)+(row.review_required?' · REVIEW SOURCE':''),String(row.material_id)))
+  }
+  status.textContent=dbMaterials.length+' steel grades loaded from DB. Select one to use Fy, Fu, E and calculated G.'
+ }catch(err){
+  dbMaterials=[]
+  status.textContent='Material DB unavailable ('+err.message+'). Existing values are a MANUAL PREVIEW only, never DB-verified.'
+ }
+}
+function bindSelectedMaterial(row){
+ selectedDbMaterial=row??null
+ if(row){
+  latest.input.material={...row.material}
+  latest.input.member.g_mpa=row.member.g_mpa
+  latest.input.material_reference={
+   material_id:row.material_id,code:row.code,source_kind:'MATERIAL_LIBRARY_DB',
+   checksum:row.material_checksum,updated_at:row.material_updated_at,
+   source:row.source,review_required:row.review_required,
+  }
+ }else latest.input.material_reference=null
+ syncMaterialDbControls()
+ updateInputs()
+ const status=document.getElementById('member-material-status')
+ if(row)status.textContent=row.code+' · Fy/Fu/E/G from DB · '+(row.review_required
+  ? 'Illustrative/unverified material source requires engineering review.'
+  : 'Use the source/certificate as the design material reference.')
+ markChanged({target:document.getElementById('member-material-db')})
+}
 const sapComponentNonce=new URLSearchParams(location.search).get('sap_component');
 const sapComponentMode=Boolean(sapComponentNonce);let sapComponentPacket=null,sapComponentEdited=false;
 const find = id => document.getElementById(id)
@@ -1351,10 +1398,7 @@ function syncAnalysisUi(){
   node.readOnly=direct;node.setAttribute('aria-readonly',String(direct))
   if(direct)node.value='1'
  }
- for(const [id,value] of [['aisc-e','200000'],['aisc-g','77200']]){
-  const node=find(id);if(!node)continue
-  node.readOnly=direct;node.setAttribute('aria-readonly',String(direct));if(direct)node.value=value
- }
+ syncMaterialDbControls()
 }
 function syncGeometryUi(){
  const rolled=find('aisc-fabrication')?.value==='ROLLED'
@@ -1413,6 +1457,17 @@ function readInputs(){
     }else value=node.value
     next[block.dataset.section][node.dataset.key] = value
   }))
+  if(selectedDbMaterial){
+   // The server response, not the browser number fields, owns Fy, Fu, E, G.
+   next.material={...selectedDbMaterial.material}
+   next.member.g_mpa=selectedDbMaterial.member.g_mpa
+   next.material_reference={
+    material_id:selectedDbMaterial.material_id,code:selectedDbMaterial.code,
+    checksum:selectedDbMaterial.material_checksum,updated_at:selectedDbMaterial.material_updated_at,
+    source_kind:'MATERIAL_LIBRARY_DB',source:selectedDbMaterial.source,
+    review_required:selectedDbMaterial.review_required,
+   }
+  }else next.material_reference=null
   next.assessment={scope:'GROSS_MEMBER',force_source:'MANUAL'}
   next.analysis={method:'DIRECT',forces_method:document.querySelector('input[name="design-method"]:checked')?.value||'LRFD'}
   next.stiffeners.inertia_axis_verified=!!document.querySelector('[data-key="inertia_axis_verified"]')?.checked
@@ -1634,6 +1689,17 @@ async function renderAiscReview(input,canonical,generation) {
   if(generation!==sharedRequestSequence)return;
   const model={...input,method:latest.method,member:{...input.member,...readVerifiedMember()},geometry_hash:canonical.geometry_hash};
   const verified=module.calculateIH36010(model,canonical.canonical,window.Aisc36010Resistance);
+  const materialIssue=!model.material_reference?.checksum
+   ? 'Fy/Fu/E/G are manual preview values; select a grade from DB Material Library.'
+   : model.material_reference.review_required
+     ? 'Selected DB grade source is illustrative or unverified; a material certificate review is required.'
+     : null
+  if(materialIssue){
+   verified.warnings.push({code:'MATERIAL_SOURCE_REVIEW_REQUIRED',message:materialIssue})
+   verified.member_compliance.blockers.push({key:'material_library',reason:materialIssue})
+   verified.member_compliance.status='REVIEW_REQUIRED'
+   verified.overall_status='REVIEW_REQUIRED'
+  }
   if(generation!==sharedRequestSequence)return;
   verifiedResult=verified;
   renderMemberCompliance(verified);
@@ -1813,6 +1879,9 @@ function run(){
  return currentCalculation;
 }
 function reset(){
+ selectedDbMaterial=null
+ const selector=document.getElementById('member-material-db')
+ if(selector)selector.value=''
  latest.input=structuredClone(fixture)
  find('ack-reset-note')?.classList.remove('visible')
  document.querySelector('input[name="design-method"][value="LRFD"]').checked=true
@@ -2110,7 +2179,11 @@ find('file').addEventListener('change',async event=>{
     if(file.size>1_000_000)throw new Error('JSON file is too large (maximum 1 MB).')
     const data=JSON.parse(await file.text());const input=data.input||data
     const imported=sanitizeImportedInput(input)
+    selectedDbMaterial=null
+    const selector=document.getElementById('member-material-db')
+    if(selector)selector.value=''
     latest.input=imported
+    latest.input.material_reference=null
     const savedMethod=data.meta?.design_method ?? data.result?.design_method ?? data.result?.mode ?? 'LRFD'
     if(!['LRFD','ASD'].includes(savedMethod))throw new Error('Design method must be LRFD or ASD.')
     if(data.meta?.mode==='LEGACY_EXCEL_PARITY')find('calculation-mode').value='LEGACY'
@@ -2147,6 +2220,12 @@ function initialiseSapComponent(){
  });
 }
 if(sapComponentMode)initialiseSapComponent();else reset()
+const materialSelector=document.getElementById('member-material-db')
+materialSelector?.addEventListener('change',()=>{
+ const row=dbMaterials.find(item=>String(item.material_id)===materialSelector.value)
+ bindSelectedMaterial(row)
+})
+void loadMemberDbMaterials()
 
 </script><a href="./#/modules/steel" style="position:fixed;z-index:20;right:18px;bottom:18px;background:#1d405f;color:white;padding:11px 17px;border-radius:10px;text-decoration:none;box-shadow:0 5px 15px #172b4655;font-weight:700;font-size:16px">← Steel Design / Symmetric I/H</a>
 <script>

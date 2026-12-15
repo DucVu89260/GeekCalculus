@@ -151,6 +151,18 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 @media(max-width:950px){.sap-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.sap-picker-grid,.sap-picker-standards{grid-template-columns:minmax(0,1fr)}.sap-picker-inner{padding:15px}.sap-picker-header{padding:17px}.sap-picker-component{min-height:95px}.sap-picker-component .shape-icon{height:66px;flex-basis:66px}}
 
+
+/* Explicit, source-bound handoff between Model → Forces → Design.
+   Buttons do not invent combo selections or re-use results from another model. */
+.sap-handoff{margin:14px 0;padding:14px 16px;border:1px solid #e0d6cb;border-left:4px solid #24677e;border-radius:10px;background:#f8f3ed;line-height:1.5}
+.sap-handoff strong{display:block;margin:0 0 5px;color:#294658}
+.sap-handoff p{margin:4px 0 10px;font-size:14px;white-space:normal}
+.sap-handoff .actions{margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:center}
+.sap-handoff button{font-size:14px}
+#sap-picker-prepare-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
+#sap-picker-prepare-actions[hidden]{display:none}
+#sap-picker-prerequisite[hidden]{display:none}
+
 </style>
 </head>
 <body><main>
@@ -177,11 +189,21 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 </div><div class="info"><div><small>PID đã kết nối</small><strong id="detected-pid">Chưa xác định</strong></div><div><small>File đang hoạt động</small><strong id="filename">Chưa kết nối</strong><small id="modelpath"></small></div><div><small>Trạng thái</small><strong id="modelstate">—</strong></div></div></div></section>
 
 <section class="card outputs" id="outputs-panel"><h2>2. Output Cases &amp; Combos</h2><label for="search">Tìm case / combination</label><input type="search" id="search" placeholder="Nhập tên…"><label for="case-kind">Loại output</label><select id="case-kind"><option value="">Case &amp; Combo</option><option value="case">Chỉ Load Cases</option><option value="combination">Chỉ Load Combinations</option></select><div class="actions"><button id="select-all">Chọn các mục đang hiển thị</button><button id="select-none">Bỏ chọn tất cả</button></div><p id="case-count" class="muted">0 mục được chọn</p><p class="result-note muted">Chọn mục đầu, giữ Shift rồi bấm mục cuối để chọn cả dải đang hiển thị. Giữ Shift và bỏ chọn để bỏ cả dải.</p><div id="cases" class="cases" tabindex="0" aria-label="Danh sách Case và Combo, có thể cuộn ngang"></div><div id="case-preview" role="status" aria-live="polite"></div></section>
-<section class="card selected" id="selected-panel"><h2>3. Cấu kiện đã chọn</h2>
+
+<div class="sap-handoff" id="workflow-model-handoff" aria-live="polite">
+<strong data-vi="Bước 1 → 2 · Chuẩn bị dữ liệu từ SAP2000" data-en="Step 1 → 2 · Prepare SAP2000 data">Bước 1 → 2 · Chuẩn bị dữ liệu từ SAP2000</strong>
+<p id="workflow-model-state">Chọn Case/Combo để đưa sang Internal Forces và Steel Member Design.</p>
+<div class="actions"><button id="workflow-model-continue" type="button" class="primary">Tiếp tục → Đọc hồ sơ &amp; nội lực</button></div>
+</div><section class="card selected" id="selected-panel"><h2>3. Cấu kiện đã chọn</h2>
 
 <section class="profiles" id="profile-panel"><p class="muted">Đọc hồ sơ từ các frame đang chọn trong SAP2000. V2 chỉ đọc dữ liệu, không chạy analysis/design và không gán hoặc sửa model.</p><div class="v2-group-sections" id="profile-groups"></div><div class="actions"><button id="profile-defaults" type="button">Nhóm cơ bản</button><button id="profile-all" type="button">Chọn đủ các nhóm</button><button id="profile-none" type="button">Bỏ chọn tất cả</button></div><p class="result-note muted">Overwrites và kết quả theo nhiều case có thể đọc lâu. Chọn tối đa 200 frame cho mỗi hồ sơ. Nội lực lấy riêng ở mục 4; hồ sơ V2 không đọc lặp tải, nội lực hay chuyển vị.</p><div class="actions"><button id="profile-read" type="button" class="primary">Đọc hồ sơ cấu kiện</button><button id="design-members" type="button">Kiểm tra Steel Design</button><button id="profile-json" type="button">Tải hồ sơ JSON</button><button id="profile-capabilities" type="button">Kiểm tra getter trong DLL</button><button id="profile-capabilities-json" type="button">Tải khả năng DLL JSON</button></div><p id="profile-status" class="result-note" role="status"></p><div class="v2-selector"><label>Đối tượng dữ liệu<select id="profile-target"></select></label><label>Nhóm / Thuộc tính<select id="profile-category"></select></label></div><div id="profile-engineering-summary"></div><div id="profile-detail" class="v2-detail"></div><details><summary>Database Tables · Đọc bảng SAP</summary><p class="result-note muted">Bảng dùng lựa chọn hiển thị hiện tại của SAP, độc lập checkbox Case/Combo của panel. Đọc raw table không đồng nghĩa dữ liệu đã phù hợp để thiết kế.</p><button id="profile-tables" type="button">Quét bảng có sẵn</button><label>Bảng SAP<select id="profile-table"></select></label><label>Số record tối đa<input id="profile-table-limit" type="number" min="1" max="50000" value="5000"></label><div class="actions"><button id="profile-table-read" type="button">Đọc bảng</button><button id="profile-table-json" type="button">Tải bảng JSON</button></div><p id="profile-table-status" class="result-note"></p><div class="table-wrap"><table><thead id="profile-table-head"></thead><tbody id="profile-table-body"></tbody></table></div></details></section>
 </section>
-<section class="card forces" id="forces-panel"><h2>4. Kết quả nội lực</h2><div class="selection-grid"><div><p class="muted">Quay sang SAP2000 và chọn một hoặc nhiều frame objects.</p><button id="selection">Đọc lựa chọn hiện tại</button><p id="frames" class="frames">Chưa đọc lựa chọn.</p></div><div><button id="extract" class="primary">Lấy nội lực cấu kiện đang chọn</button><p id="force-readiness" class="muted" role="status"></p><p><small>Lệnh xuất đọc lại lựa chọn SAP2000 tại thời điểm bấm. Không thao tác model khi đang xuất.</small></p></div></div><h3 id="force-filter-title">4.1. Lọc nội lực</h3><p id="snapshot" class="result-note">Chưa có dữ liệu xuất.</p><div class="actions"><button id="json">Tải dữ liệu JSON</button><button id="csv">Xuất liên kết CSV</button><button id="position-json">Tải vị trí / nội suy JSON</button></div><p class="muted result-note">Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.</p>
+<section class="card forces" id="forces-panel"><h2>4. Kết quả nội lực</h2>
+<div class="sap-handoff" id="workflow-force-handoff" aria-live="polite">
+<strong data-vi="Bước 2 → 3 · Dữ liệu thiết kế" data-en="Step 2 → 3 · Design data">Bước 2 → 3 · Dữ liệu thiết kế</strong>
+<p id="workflow-force-state">Chưa có dữ liệu đồng bộ.</p>
+<div class="actions"><button id="workflow-force-prepare" type="button" class="primary">Đồng bộ hồ sơ &amp; nội lực</button><button id="workflow-force-cases" type="button">Chọn Case/Combo ở bước 1</button><button id="workflow-force-design" type="button">Tiếp tục → Steel Member Design</button></div>
+</div><div class="selection-grid"><div><p class="muted">Quay sang SAP2000 và chọn một hoặc nhiều frame objects.</p><button id="selection">Đọc lựa chọn hiện tại</button><p id="frames" class="frames">Chưa đọc lựa chọn.</p></div><div><button id="extract" class="primary">Lấy nội lực cấu kiện đang chọn</button><p id="force-readiness" class="muted" role="status"></p><p><small>Lệnh xuất đọc lại lựa chọn SAP2000 tại thời điểm bấm. Không thao tác model khi đang xuất.</small></p></div></div><h3 id="force-filter-title">4.1. Lọc nội lực</h3><p id="snapshot" class="result-note">Chưa có dữ liệu xuất.</p><div class="actions"><button id="json">Tải dữ liệu JSON</button><button id="csv">Xuất liên kết CSV</button><button id="position-json">Tải vị trí / nội suy JSON</button></div><p class="muted result-note">Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.</p>
 <div class="result-filters" aria-label="Bộ lọc bảng nội lực">
 <label>Cấu kiện<select id="filter-frame" aria-label="Lọc cấu kiện"><option value="">Tất cả</option></select></label>
 <label>Section<select id="filter-section" aria-label="Lọc section"><option value="">Tất cả</option></select></label>
@@ -211,6 +233,11 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 </div>
 <section class="card workspace-pane" id="design-workspace" aria-label="Steel Member Design">
 <h2>Steel Member Design · AISC 360-10</h2>
+<div class="sap-handoff" id="workflow-design-handoff" aria-live="polite">
+<strong data-vi="Nguồn dữ liệu từ Model &amp; Internal Forces" data-en="Source data from Model &amp; Internal Forces">Nguồn dữ liệu từ Model &amp; Internal Forces</strong>
+<p id="workflow-design-state">Chưa có dữ liệu đồng bộ.</p>
+<div class="actions"><button id="workflow-design-prepare" type="button">Lấy dữ liệu từ SAP2000</button><button id="workflow-design-cases" type="button">Quay về chọn Case/Combo</button></div>
+</div>
 <p class="dashboard-note">Bảng tổng hợp theo Frame, lấy D/C lớn nhất trong các tổ hợp/station đã kiểm tra. Kết quả chỉ được kết luận PASS khi phạm vi kiểm tra đã xác nhận đầy đủ.</p>
 <div class="dashboard-controls"><button type="button" class="primary" id="design-dashboard-run">Thiết lập và chạy Steel Design</button><button type="button" id="design-dashboard-review" disabled>Xem bảng kết quả / Thuyết minh</button><button type="button" id="design-dashboard-forces">Quay lại nội lực</button></div>
 <div class="dashboard-metrics" aria-label="Design results overview">
@@ -236,6 +263,7 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <div class="sap-picker-inner">
 <div class="sap-picker-steps" aria-label="Component selection steps"><span id="sap-picker-step-component" aria-current="step" data-vi="1 · Loại tiết diện" data-en="1 · Section family">1 · Loại tiết diện</span><span id="sap-picker-step-standard" data-vi="2 · Tiêu chuẩn" data-en="2 · Design standard">2 · Tiêu chuẩn</span></div>
 <div id="sap-picker-prerequisite" class="sap-picker-prerequisite" role="status" hidden></div>
+<div id="sap-picker-prepare-actions" hidden><button type="button" id="sap-picker-prepare" class="primary">Đọc hồ sơ &amp; nội lực từ SAP2000</button><button type="button" id="sap-picker-choose-cases">Chọn Case/Combo ở bước 1</button></div>
 <div id="sap-picker-section-stage"><div class="sap-picker-grid" id="sap-picker-component-grid"><button type="button" class="sap-picker-component" data-sap-component="symmetric_i"  aria-label="Symmetric I/H"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62 M10 62 H54"/></svg></span><span><strong>Symmetric I/H</strong><small class="sap-picker-subtitle" data-vi="Hai cánh giống nhau" data-en="Equal flanges">Hai cánh giống nhau</small></span><span class="component-status" data-vi="Có thể chọn" data-en="Available">Có thể chọn</span></button>
 <button type="button" class="sap-picker-component" data-sap-component="crane_beam" disabled aria-label="Crane Beam"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62 M10 62 H54"/></svg></span><span><strong>Crane Beam</strong><small class="sap-picker-subtitle" data-vi="Dầm cầu trục · I/H bất đối xứng" data-en="Crane runway girder · asymmetric I/H">Dầm cầu trục · I/H bất đối xứng</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
 <button type="button" class="sap-picker-component" data-sap-component="asymmetric_i" disabled aria-label="Asymmetric I/H"><span class="shape-icon"><svg viewBox="0 0 64 70" aria-hidden="true"><path d="M10 8 H54 M32 8 V62 M10 62 H54"/></svg></span><span><strong>Asymmetric I/H</strong><small class="sap-picker-subtitle" data-vi="Hai cánh độc lập" data-en="Independent flanges">Hai cánh độc lập</small></span><span class="component-status" data-vi="Chờ phát triển" data-en="Pending">Chờ phát triển</span></button>
@@ -355,7 +383,7 @@ function syncButtons(){
  $('extreme-prev').disabled=!extremeData||extremePage===0;
  $('extreme-next').disabled=!extremeData||(extremePage+1)*pageSize>=(extremeData.data.length*3);
  $('prev').disabled=!dataset||page===0;
- $('next').disabled=!dataset||(page+1)*pageSize>=filteredRows().length;syncV2Buttons();
+ $('next').disabled=!dataset||(page+1)*pageSize>=filteredRows().length;syncV2Buttons();window.updateWorkflowHandoff?.();
 }
 async function run(fn){if(busy)return;busy=true;$('controls').disabled=true;try{await fn()}catch(error){message(error.message,true)}finally{busy=false;$('controls').disabled=false;syncButtons()}}
 async function api(path,payload,raw=false,method=payload?'POST':'GET'){
@@ -474,7 +502,7 @@ $('selection').onclick=()=>run(async()=>{const result=await api('/selection');if
 $('extract').onclick=()=>run(async()=>{
  clearResults();message(ui('Đang trích xuất nội lực… Giữ nguyên model cho đến khi hoàn tất.','Extracting forces… Keep the model unchanged until completion.'));
  const output_cases=cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
- dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});renderResults();window.activateWorkspace?.('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
+ dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});window.noteSapWorkflowExtraction?.(output_cases,dataset);renderResults();window.activateWorkspace?.('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
 });
 $('position-json').onclick=()=>download(positionData,'sap2000-position-samples.json');
 $('json').onclick=()=>download(dataset,'sap2000-forces.json');
@@ -963,6 +991,106 @@ function sapPickerStage(step){
  $('sap-picker-title').textContent=selecting?ui('Chọn loại tiết diện','Choose a section type'):ui('Chọn tiêu chuẩn thiết kế','Choose a design standard');
  $('sap-picker-description').textContent=selecting?ui('Chọn module Component để thiết kế các Frame đã xuất từ SAP2000.','Choose a Component module for SAP2000 frames.'):ui('Symmetric I/H · chọn phiên bản tiêu chuẩn để chuyển sang bảng xác nhận đầu vào.','Symmetric I/H · choose the design code before reviewing input assumptions.');
 }
+
+/* Cross-tab data contract. The existing connector endpoints are reused verbatim:
+   selection → snapshot (profile) → frame-forces (same cases) → position-samples.
+   No default case/combo is ever silently added. */
+let workflowExportSignature=null;
+const workflowSelectedCases=()=>cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
+const workflowSignature=()=>JSON.stringify(workflowSelectedCases().map(c=>[c.kind,c.name]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+function workflowSourcesCurrent(){
+ if(!model||!dataset||!v2Snapshot||!workflowExportSignature)return false;
+ if(model.model!==dataset.model||model.model!==v2Snapshot.model||model.pid!==v2Snapshot.pid)return false;
+ if(workflowExportSignature!==workflowSignature())return false;
+ const forceFrames=[...new Set((dataset.rows||[]).map(row=>row.frame))];
+ return forceFrames.length>0&&forceFrames.every(frame=>v2Snapshot.members?.some(member=>member.frame===frame));
+}
+function workflowState(){
+ const n=workflowSelectedCases().length,frames=[...new Set((dataset?.rows||[]).map(row=>row.frame))],ready=workflowSourcesCurrent();
+ return {connected:Boolean(model),cases:n,frames,profile:!!v2Snapshot,force:!!dataset,ready};
+}
+function updateWorkflowHandoff(){
+ const state=workflowState(),details=!state.connected?ui('Chưa kết nối SAP2000. Hãy hoàn tất kết nối model tại bước 1.','No SAP2000 model connected. Connect a model in step 1.'):
+ !state.cases?ui('Chưa chọn Case/Combo. Chọn các tổ hợp cần kiểm tra trong danh sách Output Cases & Combos ở bước 1.','No Case/Combo selected. Choose the output combinations in step 1.'):
+ state.ready?ui('Đã đồng bộ ','Synchronized ')+state.frames.length+' Frame · '+state.cases+' Case/Combo · '+(model.filename||model.model)+'.':
+ ui('Đã chọn ','Selected ')+state.cases+ui(' Case/Combo; cần đọc hồ sơ và xuất nội lực đồng thời để chuyển sang thiết kế.',' Case/Combo. Read profiles and extract forces for the design workflow.');
+ for(const id of ['workflow-model-state','workflow-force-state','workflow-design-state'])$(id).textContent=details;
+ for(const id of ['workflow-model-continue','workflow-force-prepare','workflow-design-prepare','sap-picker-prepare'])$(id).disabled=!state.connected||!state.cases||busy;
+ $('workflow-force-design').disabled=!state.ready;
+ $('workflow-model-continue').textContent=state.ready?ui('Tiếp tục → Internal Forces','Continue → Internal Forces'):ui('Tiếp tục → Đọc hồ sơ & nội lực','Continue → Read profiles & forces');
+ $('workflow-force-cases').hidden=state.cases>0;
+ $('workflow-design-cases').hidden=state.cases>0;
+ $('sap-picker-prepare-actions').hidden=state.ready;
+ $('sap-picker-prepare').hidden=state.ready;
+ $('sap-picker-choose-cases').hidden=state.cases>0;
+ if($('sap-component-picker').open){
+  const notice=$('sap-picker-prerequisite');
+  notice.hidden=state.ready&&sapPickerCompatibleFrames().length>0;
+  notice.textContent=!state.ready?details:sapPickerCompatibleFrames().length?'':
+    ui('Không tìm thấy I/H prismatic đối xứng trong các Frame đã xuất.','No matching symmetric prismatic I/H member in the exported frames.');
+ }
+}
+window.updateWorkflowHandoff=updateWorkflowHandoff;
+window.noteSapWorkflowExtraction=(output,forceData)=>{
+ if(forceData?.model!==model?.model)return;
+ workflowExportSignature=JSON.stringify(output.map(c=>[c.kind,c.name]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+ updateWorkflowHandoff();
+};
+function workflowGoToCases(){if($('sap-component-picker').open)$('sap-component-picker').close();activateWorkspace('model');$('search').focus()}
+for(const id of ['workflow-force-cases','workflow-design-cases','sap-picker-choose-cases'])$(id).onclick=workflowGoToCases;
+async function prepareWorkflowData(target='forces'){
+ const state=workflowState();
+ if(!state.connected||!state.cases){workflowGoToCases();message(ui('Chọn model và ít nhất một Case/Combo trước khi xuất nội lực.','Choose a model and at least one Case/Combo before extracting forces.'),true);return;}
+ if(state.ready){
+  if(target==='design'){activateWorkspace('design');if(!$('sap-component-picker').open)openSapComponentPicker('full')}
+  else activateWorkspace(target);
+  return;
+ }
+ if(busy)return;
+ const expected={model:model.model,pid:model.pid},outputCases=workflowSelectedCases(),signature=workflowSignature();
+ await run(async()=>{
+  const say=(vi,en)=>{message(ui(vi,en));$('workflow-force-state').textContent=ui(vi,en);$('workflow-design-state').textContent=ui(vi,en)};
+  say('Đang đọc lựa chọn Frame từ SAP2000…','Reading selected frames from SAP2000…');
+  const picked=await api('/selection');
+  if(picked.model!==expected.model||picked.pid!==expected.pid||!picked.frames?.length)throw Error(ui('Chọn ít nhất một Frame trong SAP2000 rồi thử lại.','Select at least one frame in SAP2000 and try again.'));
+  const chosenFrames=[...new Set(picked.frames)].sort();
+  const selectedGroups=[...new Set([...v2SelectedGroups,'identity','sections','materials','geometry','assignments','modifiers','design_setup','design_overwrites'])];
+  say('Đang đọc vật liệu, hình học và thông số thiết kế cho '+chosenFrames.length+' Frame…','Reading materials, geometry and design parameters for '+chosenFrames.length+' frames…');
+  const snapshot=await api('/snapshot',{expected_model:expected.model,frames:chosenFrames,groups:selectedGroups,output_cases:[]});
+  if(snapshot.model!==expected.model||snapshot.pid!==expected.pid)throw Error(ui('Model/PID đã thay đổi khi đọc hồ sơ.','Model/PID changed while reading profiles.'));
+  if(chosenFrames.some(frame=>!snapshot.members?.some(member=>member.frame===frame)))throw Error(ui('Thiếu hồ sơ cho một số Frame đã chọn.','Profile data is missing for some selected frames.'));
+  const secondPick=await api('/selection');
+  if(secondPick.model!==expected.model||secondPick.pid!==expected.pid||JSON.stringify([...new Set(secondPick.frames||[])].sort())!==JSON.stringify(chosenFrames))throw Error(ui('Lựa chọn Frame đã đổi trong SAP2000. Hãy giữ nguyên lựa chọn rồi thử lại.','Frame selection changed during extraction. Keep it unchanged and try again.'));
+  say('Đang xuất nội lực theo '+outputCases.length+' Case/Combo đã chọn…','Extracting forces for '+outputCases.length+' selected Case/Combo…');
+  const forces=await api('/frame-forces',{output_cases:outputCases,expected_model:expected.model});
+  if(forces.model!==expected.model||!Array.isArray(forces.rows)||!forces.rows.length)throw Error(ui('Không có nội lực cho các Frame/Case đã chọn. Kiểm tra Analysis và Output Cases.','No forces for the selected frames/cases. Verify analysis and output availability.'));
+  if(forces.rows.some(row=>!chosenFrames.includes(row.frame)))throw Error(ui('Kết quả nội lực không khớp tập Frame đã chọn.','Force result members differ from selected frames.'));
+  say('Đang đọc station và chuẩn bị dữ liệu cho Steel Design…','Reading stations and preparing design data…');
+  const positions=await api('/position-samples',{dataset:forces});
+  if(positions.model!==expected.model)throw Error(ui('Dữ liệu station không thuộc model đang kết nối.','Station data belongs to a different model.'));
+  if(model?.model!==expected.model||model?.pid!==expected.pid||workflowSignature()!==signature)throw Error(ui('Model hoặc Case/Combo đã đổi khi đang xuất.','Model or Case/Combo selection changed while exporting.'));
+  // Commit only after all requests pass, so the next tab cannot see a half-filled handoff.
+  clearResults();v2Snapshot=snapshot;dataset=forces;positionData=positions;page=0;workflowExportSignature=signature;
+  renderV2Targets();populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();
+  $('frames').textContent=chosenFrames.length+' Frame: '+chosenFrames.join(', ');
+  $('profile-status').textContent=chosenFrames.length+ui(' Frame · Đã đồng bộ hồ sơ cho thiết kế.',' frames · Design profiles synchronized.');
+  message(ui('Đã đồng bộ hồ sơ và nội lực từ cùng model, '+outputCases.length+' Case/Combo.','Profiles and forces synchronized from the same model, '+outputCases.length+' Case/Combo.'));
+  updateWorkflowHandoff();
+  activateWorkspace(target);
+  if(target==='design'&&$('sap-component-picker').open){
+   sapPickerEligibleFrames=sapPickerCompatibleFrames();
+   updateWorkflowHandoff();
+  }
+ });
+ updateWorkflowHandoff();
+}
+$('workflow-model-continue').onclick=()=>prepareWorkflowData('forces');
+$('workflow-force-prepare').onclick=()=>prepareWorkflowData('forces');
+$('workflow-design-prepare').onclick=()=>prepareWorkflowData('design');
+$('sap-picker-prepare').onclick=()=>prepareWorkflowData('design');
+$('workflow-force-design').onclick=()=>{activateWorkspace('design');openSapComponentPicker('full')};
+updateWorkflowHandoff();
+
 function openSapComponentPicker(mode='full'){
  sapPickerReturnFocus=document.activeElement;
  sapPickerRequestedMode=mode;
@@ -975,6 +1103,7 @@ function openSapComponentPicker(mode='full'){
  $('sap-picker-prerequisite').hidden=hasSource&&matching.length>0;
  $('sap-picker-prerequisite').textContent=!hasSource?ui('Chưa có hồ sơ và nội lực đồng bộ từ cùng một model. Hãy đọc hồ sơ cấu kiện ở tab Model và xuất nội lực ở tab Internal Forces trước khi tiếp tục.','Matching member profiles and forces are not available. Read profiles in Model and extract forces in Internal Forces first.'):matching.length?ui('Sẵn sàng kiểm tra '+matching.length+' Frame Symmetric I/H (cần xác nhận hình học, vật liệu và điều kiện giằng).','Ready to review '+matching.length+' prismatic I/H frames (geometry, material and braces require confirmation).'):ui('Không tìm thấy Frame I/H prismatic trong dữ liệu đã xuất. Chọn Frame phù hợp và đọc lại hồ sơ/nội lực.','No prismatic I/H frames found in the export. Select appropriate frames and re-read profiles/forces.');
  $('sap-component-picker').showModal();
+ updateWorkflowHandoff();
  $('sap-component-picker').querySelector('[data-sap-component="symmetric_i"]').focus();
 }
 function closeSapComponentPicker(){

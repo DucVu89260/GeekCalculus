@@ -1,0 +1,19 @@
+{
+  "name": "@geekcalculus/aisc36010-member-design",
+  "version": "0.1.0-rc.0",
+  "private": true,
+  "type": "module",
+  "description": "AISC 360-10 doubly symmetric built-up I/H member design kernel (source-package RC)",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": "./dist/index.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test tests/*.test.mjs"
+  }
+}

@@ -70,10 +70,23 @@ export function assessIHMemberCompliance(input,result) {
   if(!gross&&c.envelope_confirmed!==true)addBlock('envelope','Confirm all critical locations/combinations were evaluated and these simultaneous section forces represent the governing member check.');
   if(!gross&&c.other_limit_states_confirmed!==true)addBlock('other_limit_states','Connections, brace design, local concentrated-force effects (J10), fatigue and serviceability must be verified separately or explicitly inapplicable.');
   if(input.forces.torsion_kNm!==0)addBlock('torsion','Explicit zero torsion is required in the supported H1/G7 scope; nonzero torsion needs Chapter H3 checks.');
+  // Calculating Ist is not the same as proving G2.2 attachment detailing.
+  // Preserve legacy numerical shear results for comparison, but prevent the
+  // complete member from receiving PASS until real weld/bolt dimensions pass.
+  if(states.shear_web?.trace?.stiffeners_used_for_kv===true &&
+     states.stiffeners?.trace?.attachment_review_basis!=='DIMENSIONAL_G2_2_CHECK')
+   addBlock('stiffener_attachment','Stiffener-enhanced kv relies on G2.2 details; supply weld/bolt and clearance dimensions, not only attachment_details_verified=true.');
+  const boundaryStiffeners=states.tension_field_action?.trace?.bounding_stiffeners;
+  if(states.tension_field_action?.status==='CALCULATED'&&Array.isArray(boundaryStiffeners) &&
+     boundaryStiffeners.some(x=>x.attachment_review_basis!=='DIMENSIONAL_G2_2_CHECK'))
+   addBlock('tfa_boundary_attachment','G3 credit requires both bounding stiffeners to have actual G2.2 weld/bolt dimensional verification.');
+
   const demanded=[['compression',n<0,-n],['tension',n>0,n],['major_flexure',mx!==0,Math.abs(mx)],['minor_flexure',my!==0,Math.abs(my)],
     ['interaction',true,states.interaction?.nominal],['shear_web',input.forces.shear_y_kN!==0,Math.abs(input.forces.shear_y_kN)],
     ['shear_flange',input.forces.shear_x_kN!==0,Math.abs(input.forces.shear_x_kN)]];
   // Connection-aware scope needs a declared hole path; gross-member scope excludes local-hole checks.
+  if(gross && n>0)
+    addBlock('tension_rupture','Gross member scope evaluates D2 gross yielding only. Positive axial tension also requires D2 net rupture, D3 shear lag / connection data. A tension member cannot receive full PASS from Ag Fy alone.');
   if(!gross&&states.net_section?.status!=='CALCULATED')addBlock('net_section',states.net_section?.reason||'Declare the critical hole path.');
   for(const key of ['flange_hole_interaction','stiffeners','tension_field_action','proportion_limits']){
     const entry=states[key];
@@ -91,7 +104,7 @@ export function assessIHMemberCompliance(input,result) {
   }
   const failed=checks.some(c=>c.status==='FAIL');
   const utilization=Math.max(0,...checks.map(c=>c.utilization).filter(Number.isFinite));
-  return {status:blockers.length?'REVIEW_REQUIRED':failed?'FAIL':'PASS',scope:gross?'GROSS_SECTION_MEMBER_STRENGTH':'MEMBER_STRENGTH_WITHIN_DECLARED_SCOPE',
+  return {status:failed?'FAIL':blockers.length?'REVIEW_REQUIRED':'PASS',scope:gross?'GROSS_SECTION_MEMBER_STRENGTH':'MEMBER_STRENGTH_WITHIN_DECLARED_SCOPE',
     summary:gross?'Gross-section built-up I/H member strength at the entered forces, with external Direct Analysis assumed.':'AISC 360-10 supported member-strength checks at the declared governing section/load combination; external frame analysis and out-of-scope checks remain the engineer’s responsibility.',
     source:STABILITY_SOURCE,checks,blockers,utilization,
     approval_basis:gross?'Gross member calculations with an external Direct Analysis assumption; no SAP model or connection approval.':'Numerical capacities and explicit user declarations; not an automatic certification of the structural model or complete project.'};

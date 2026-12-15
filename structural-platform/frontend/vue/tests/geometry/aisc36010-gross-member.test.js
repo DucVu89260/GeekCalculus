@@ -23,7 +23,10 @@ test('gross ASD/LRFD capacities and biaxial H1 match independent hand calculatio
   near(r.limit_states.tension.available,lrfd?1803.384:2003.76/1.67);
   const eta=200/(lrfd?1803.384:2003.76/1.67)/2+100/(lrfd?208.268496:231.40944/1.67)+10/(lrfd?43.288668:48.09852/1.67);
   near(r.limit_states.interaction.nominal,eta);
-  assert.equal(r.overall_status,lrfd?'PASS':'FAIL');
+  // Gross D2 yielding alone cannot certify a tensile member without D2 net
+  // rupture and D3 shear lag. Keep the computed hand H1 utilization visible.
+  assert.equal(r.overall_status,lrfd?'REVIEW_REQUIRED':'FAIL');
+  assert.ok(r.member_compliance.blockers.some(x=>x.key==='tension_rupture'));
   assert.equal(r.member_compliance.scope,'GROSS_SECTION_MEMBER_STRENGTH');
   assert.equal(r.analysis_basis.analysis.status,'ASSUMED');
   assert.equal(r.analysis_basis.analysis.trace.model_verified,false);

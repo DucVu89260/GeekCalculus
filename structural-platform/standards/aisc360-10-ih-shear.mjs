@@ -1,3 +1,8 @@
+import {
+ g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,g3Nominal2010,g3Ist2_2010,
+ g3StiffenerSlenderness2010,g3RequiredBoundaryIst2010,g2StiffenerAttachment2010,g7IFlange2010,
+} from './aisc360-10-ih-shear-formulas.mjs';
+
 /**
  * ANSI/AISC 360-10 Chapter G shear checks for doubly symmetric I/H sections.
  *
@@ -32,7 +37,7 @@ export const FORMULAS = Object.freeze({
   'G3-3': { clause: 'G3.3', expression: '(b/t)st≤0.56√(E/Fyst)', applies: 'Stiffener slenderness requirement for §G3 tension-field action.', source: 'physical 126 / printed 16.1-70' },
   'G3-4': { clause: 'G3.3', expression: 'Ist≥Ist1+(Ist2−Ist1)[(Vr−Vc1)/(Vc2−Vc1)]', applies: 'Boundary-stiffener rigidity interpolation for the adjacent panels bounding a tension-field panel; requires valid Vc1, Vc2, Vr and positive interpolation range.', source: 'physical 126 / printed 16.1-70' },
   'G3-5': { clause: 'G3.3', expression: 'Ist2=h⁴ρst^1.3/40·(Fyw/E)^1.5; ρst=max(Fyw/Fyst,1)', applies: 'Upper stiffener rigidity value used by the §G3.4 interpolation.', source: 'physical 127 / printed 16.1-71' },
-  'G7': { clause: 'G7', expression: 'weak-axis shear without torsion; for each flange Vn=0.6FyAwCv, Aw=bf tf, h/tw=(bf/2)/tf, kv=1.2', applies: 'Weak-axis shear in doubly symmetric I/H sections only when torsion is explicitly zero; torsion and other section types are outside this branch.', source: 'physical 128 / printed 16.1-72' },
+  'G7': { clause: 'G7', expression: 'weak-axis shear without torsion; for each flange Vn=0.6FyAwCv, Aw=bf tf per flange, b=bf/2 only for b/tf, kv=1.2; sum two flanges', applies: 'Weak-axis shear in doubly symmetric I/H sections only when torsion is explicitly zero; torsion and other section types are outside this branch.', source: 'physical 128 / printed 16.1-72' },
 });
 
 const status = (id, code, reason, extra = {}) => ({ id, status: code, reason, ...extra });
@@ -104,41 +109,25 @@ function webHeight(section, depth, flangeThickness) {
 }
 
 function webCv({ fabrication, h, tw, e, fy, kv }) {
-  const ratio = h / tw;
-  if (fabrication === 'ROLLED' && ratio <= 2.24 * Math.sqrt(e / fy)) {
-    return { cv: 1, branch: 'G2.1(a)', threshold: 2.24 * Math.sqrt(e / fy), lower_threshold: null, upper_threshold: null, ratio };
-  }
-  const root = Math.sqrt(kv * e / fy);
-  const lower = 1.10 * root;
-  const upper = 1.37 * root;
-  if (ratio <= lower) return { cv: 1, branch: 'G2-3', threshold: lower, lower_threshold: lower, upper_threshold: upper, ratio };
-  if (ratio <= upper) {
-    return { cv: lower / ratio, branch: 'G2-4', threshold: upper, lower_threshold: lower, upper_threshold: upper, ratio };
-  }
-  return { cv: 1.51 * kv * e / (fy * ratio ** 2), branch: 'G2-5', threshold: upper, lower_threshold: lower, upper_threshold: upper, ratio };
+ const x=g2Cv2010({fabrication,h_mm:h,tw_mm:tw,e_mpa:e,fy_mpa:fy,kv});
+ return {cv:x.cv,branch:x.factor_key==='SHEAR_ROLLED_G21A'?'G2.1(a)':x.clause,
+  threshold:x.clause==='G2-2'?2.24*Math.sqrt(e/fy):x.clause==='G2-5'?x.upper:x.clause==='G2-4'?x.upper:x.lower,
+  lower_threshold:x.lower,upper_threshold:x.upper,ratio:x.lambda};
 }
 
-function webKv(h, tw, a, stiffened) {
-  const slenderness = h / tw;
-  if (!stiffened) {
-    if (slenderness >= 260) {
-      return { ok: false, reason: 'G2.1 gives kv=5 without transverse stiffeners only for h/tw<260.' };
-    }
-    return { ok: true, kv: 5, branch: 'UNSTIFFENED_KV_5', aOverH: null };
-  }
-  const clearSpacing = positive(a, 'stiffeners.spacing_mm');
-  const ratio = clearSpacing / h;
-  let kv = 5 + 5 / ratio ** 2;
-  const upperAspect = (260 / slenderness) ** 2;
-  if (ratio > 3 || ratio > upperAspect) kv = 5;
-  return { ok: true, kv, branch: 'G2-6', aOverH: ratio, kv5_condition_aspect: upperAspect };
+function webKv(h,tw,a,stiffened) {
+ try{
+  const r=g2Kv2010({h_mm:h,tw_mm:tw,a_mm:a,stiffened});
+  return {ok:true,kv:r.kv,branch:stiffened?'G2-6':'UNSTIFFENED_KV_5',
+   aOverH:r.a_over_h,kv5_condition_aspect:r.aspect_limit};
+ }catch(err){
+  return {ok:false,reason:err instanceof Error?err.message:String(err)};
+ }
 }
 
-function requiredStiffenerInertia(a, h, tw) {
-  const ratio = positive(a, 'panel clear spacing a') / positive(h, 'web clear height h');
-  const j = Math.max(0.5, 2.5 / ratio ** 2 - 2);
-  const b = Math.min(a, h);
-  return { required_mm4: b * tw ** 3 * j, b_mm: b, j, aOverH: ratio };
+function requiredStiffenerInertia(a,h,tw) {
+ const r=g2StiffenerMinimum2010({a_mm:a,h_mm:h,tw_mm:tw});
+ return {required_mm4:r.ist_required_mm4,b_mm:r.b_mm,j:r.j,aOverH:r.a_over_h};
 }
 
 function stiffenerInertia(raw, webThickness) {
@@ -191,7 +180,10 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
   }
   if (!inertia.ok) return { ok: false, reason: inertia.reason };
   const min = requiredStiffenerInertia(a, h, tw);
-  const attachmentVerified = raw.attachment_details_verified === true;
+  const detailing=raw.attachment_details
+    ? g2StiffenerAttachment2010({tw_mm:tw,layout:raw.layout,details:raw.attachment_details})
+    : null;
+  const attachmentVerified=raw.attachment_details_verified===true && (!detailing||detailing.status==='PASS');
   const inertiaPass = inertia.inertia_mm4 + 1e-9 >= min.required_mm4;
   let g3 = null;
   if (requireG3) {
@@ -204,8 +196,9 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
     }
     const ratio = inertia.width_thickness_ratio;
     if (!hasNumber(ratio) || ratio <= 0) return { ok: false, reason: 'G3.3 needs a positive stiffener width-to-thickness ratio.' };
-    const limit = 0.56 * Math.sqrt(e / fyst);
-    g3 = { ratio, limit, passes: ratio <= limit, fyst_mpa: fyst };
+    g3 = {...g3StiffenerSlenderness2010({
+      verified_ratio:ratio,e_mpa:e,fyst_mpa:fyst,
+    }),fyst_mpa:fyst};
   }
   const g2Pass = attachmentVerified && inertiaPass;
   return {
@@ -218,12 +211,14 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
     layout: inertia.layout,
     orientation: inertia.orientation,
     attachment_details_verified: attachmentVerified,
+    attachment_review_basis: detailing?'DIMENSIONAL_G2_2_CHECK':'ENGINEER_DECLARATION_ONLY',
+    attachment_checks:detailing,
     required_inertia_mm4: min.required_mm4,
     required_inertia_trace: min,
     inertia_passes_g2_2: inertiaPass,
     g2_2_passes: g2Pass,
     g3_3: g3,
-    reason: !attachmentVerified ? 'Verify all applicable §G2.2 stiffener attachment and connection-spacing details.'
+    reason: !attachmentVerified ? (detailing?.reason??'Verify all applicable §G2.2 stiffener attachment and connection-spacing details.')
       : !inertiaPass ? 'Actual stiffener inertia is below the §G2.2 minimum.'
         : requireG3 && !g3.passes ? 'Stiffener width-to-thickness ratio exceeds §G3.3.' : null,
   };
@@ -237,15 +232,14 @@ function panelStrength({ a, web, section, material, method, stiffenerIsValid, fa
   if (!kvResult.ok) return { ok: false, reason: kvResult.reason };
   const cvResult = webCv({ fabrication: section.fabrication, h, tw, e, fy, kv: kvResult.kv });
   const aw = d * tw;
-  const nominalG2 = 0.6 * fy * aw * cvResult.cv / 1000;
+  const nominalG2 = g2Nominal2010({d_mm:d,tw_mm:tw,fy_mpa:fy,cv:cvResult.cv}).vn_kN;
   const rolledException = cvResult.branch === 'G2.1(a)';
   const g2Key = rolledException ? 'SHEAR_ROLLED_G21A' : 'SHEAR_GENERAL';
   const g2Factor = factored(nominalG2, method, g2Key, factorLib);
   const g3Threshold = 1.10 * Math.sqrt(kvResult.kv * e / fy);
-  const nominalG3 = slenderness <= g3Threshold
-    ? 0.6 * fy * aw / 1000
-    : 0.6 * fy * aw * (cvResult.cv + (1 - cvResult.cv) /
-        (1.15 * Math.sqrt(1 + (a / h) ** 2))) / 1000;
+  const nominalG3 = g3Nominal2010({
+    fy_mpa:fy,e_mpa:e,d_mm:d,tw_mm:tw,h_mm:h,a_mm:a,kv:kvResult.kv,cv:cvResult.cv,
+  }).vn_kN;
   const g3Factor = factored(nominalG3, method, 'SHEAR_GENERAL', factorLib);
   return {
     ok: true,
@@ -461,7 +455,7 @@ function evaluateTensionField({ input, section, material, web, webResult, method
     const rho = Math.max(fy / fyst, 1);
     return {
       rho_st: rho,
-      ist2_mm4: h ** 4 * rho ** 1.3 / 40 * (fy / e) ** 1.5,
+      ist2_mm4: g3Ist2_2010({h_mm:h,fyw_mpa:fy,fyst_mpa:fyst,e_mpa:e}).ist2_mm4,
       fyst_mpa: fyst,
     };
   });
@@ -487,9 +481,12 @@ function evaluateTensionField({ input, section, material, web, webResult, method
         vr_kN: vr, vc1_kN: vc1, vc2_kN: vc2, ratio, ist1_mm4: ist1, ist2_mm4: ist2,
       };
     }
-    const interpolation = Math.max(0, ratio);
-    const interpolated = ist1 + (ist2 - ist1) * interpolation;
-    const required = Math.max(ist1, interpolated);
+    const checked=g3RequiredBoundaryIst2010({
+      ist1_mm4:ist1,ist2_mm4:ist2,vr_kN:vr,vc1_kN:vc1,vc2_kN:vc2,
+    });
+    const interpolation = checked.interpolation_ratio;
+    const interpolated = checked.interpolated_mm4;
+    const required = checked.required_mm4;
     const actual = boundaryInfo[index].inertia_mm4;
     const ok = actual + 1e-9 >= required;
     return {
@@ -629,7 +626,7 @@ function evaluateG2({ input, section, material, web, method, factorLib, demand }
   const cvResult = special ? { cv: 1, branch: 'G2.1(a)', threshold: 2.24 * Math.sqrt(e / fy), ratio: hOverTw }
     : webCv({ fabrication: section.fabrication, h, tw, e, fy, kv: kvResult.kv });
   const aw = d * tw;
-  const nominal = 0.6 * fy * aw * cvResult.cv / 1000;
+  const nominal = g2Nominal2010({d_mm:d,tw_mm:tw,fy_mpa:fy,cv:cvResult.cv}).vn_kN;
   const key = special ? 'SHEAR_ROLLED_G21A' : 'SHEAR_GENERAL';
   const factor = factored(nominal, method, key, factorLib);
   const shear = shearEntry({
@@ -711,13 +708,10 @@ function evaluateWeakAxis({ section, material, method, factorLib, demand, torsio
   }
   const { bf_mm: bf, tf_mm: tf } = section;
   const { fy_mpa: fy, e_mpa: e } = material;
-  const b = bf / 2;
-  const lambda = b / tf;
-  const kv = 1.2;
-  const cvResult = webCv({ fabrication: 'BUILT_UP', h: b, tw: tf, e, fy, kv });
-  const awPerFlange = bf * tf;
-  const nominalPerFlange = 0.6 * fy * awPerFlange * cvResult.cv / 1000;
-  const nominal = 2 * nominalPerFlange;
+  const reference = g7IFlange2010({bf_mm:bf,tf_mm:tf,fy_mpa:fy,e_mpa:e});
+  const {b_mm:b,lambda,kv,aw_per_flange_mm2:awPerFlange,
+    vn_per_flange_kN:nominalPerFlange,vn_total_kN:nominal}=reference;
+  const cvResult={cv:reference.cv,branch:reference.cv_clause,threshold:null};
   const factor = factored(nominal, method, 'SHEAR_GENERAL', factorLib);
   const result = shearEntry({
     id: 'SHEAR_WEAK_AXIS', demand, nominal, factor,

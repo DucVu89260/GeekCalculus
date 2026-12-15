@@ -228,6 +228,24 @@ body{line-height:1.55}
 #calculation-mode{width:100%;max-width:100%;min-width:0;min-height:44px;padding:8px}
 .sectiontitle{flex-wrap:wrap}
 #sap-import{white-space:normal}
+.material-db-picker{border:1px solid #c6d8e3;background:#eef6fa;border-radius:8px;padding:12px}
+.material-db-picker .field{grid-column:1/-1}
+.material-db-picker select{width:100%;min-height:42px}
+.material-db-notice{font-size:12px;color:#895e16;grid-column:1/-1;line-height:1.6;margin:2px}
+.member-report-dialog{border:1px solid #ccdbe5;border-radius:12px;width:min(700px,94vw);max-height:91vh;padding:0;box-shadow:0 18px 70px #0c29455c;color:#24435a}
+.member-report-dialog::backdrop{background:#11263fb3}
+.report-modal-head{display:flex;justify-content:space-between;gap:14px;padding:18px 21px;background:#f5f9fb;border-bottom:1px solid #dbe5ec}
+.report-modal-head small{color:#17858c;letter-spacing:.12em;text-transform:uppercase;font-size:12px;font-weight:800}
+.report-modal-head h2{font-size:23px;margin:4px 0;color:#153a55}
+.report-modal-head p{font-size:13px;color:#6d869a;margin:0}
+.report-modal-head .btn{align-self:start;font-size:22px;padding:3px 11px}
+.report-modal-body{padding:18px 21px;overflow:auto;max-height:61vh}
+.report-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.report-modal-grid input,.report-modal-grid select{width:100%;font-size:14px}
+.report-modal-caution{font-size:12px;line-height:1.6;background:#fff7e7;color:#825d2a;padding:10px;border-left:3px solid #bd8b39}
+.report-modal-error{font-size:13px;color:#b43131;line-height:1.5}
+.report-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:15px 21px;border-top:1px solid #dae5ec;background:#fbfcfd}
+@media(max-width:550px){.report-modal-grid{grid-template-columns:1fr}.report-modal-actions{flex-direction:column}}
 </style><script defer src="./test-environment.js"></script>
 </head><body>
 <div class="shell">
@@ -261,8 +279,31 @@ body{line-height:1.55}
 
  <div class="tag"><span class="dot"></span> AISC 360-10 · MEMBER CHECK</div>
  </div></header>
-<main class="page"><div class="intro"><div><h1>H/I Doubly Symmetric</h1><p>AISC 360-10 member strength · symmetric welded I/H scope · LRFD / ASD</p></div><div class="intro-actions"><div class="language-switch" role="group" aria-label="Language"><button type="button" data-locale="vi" lang="vi" aria-pressed="false" title="Tiếng Việt">VN</button><button type="button" data-locale="en" lang="en" aria-pressed="true" title="English">ENG</button></div><button class="btn" id="preset" type="button">↺ &nbsp; Sample inputs</button><button class="btn" id="import" type="button">↥ &nbsp; Import JSON</button><button class="btn" id="export" type="button">↧ &nbsp; Export inputs & results</button><input type="file" accept=".json,application/json" id="file" class="hidden"></div></div>
+<main class="page"><div class="intro"><div><h1>H/I Doubly Symmetric</h1><p>AISC 360-10 member strength · symmetric welded I/H scope · LRFD / ASD</p></div><div class="intro-actions"><div class="language-switch" role="group" aria-label="Language"><button type="button" data-locale="vi" lang="vi" aria-pressed="false" title="Tiếng Việt">VN</button><button type="button" data-locale="en" lang="en" aria-pressed="true" title="English">ENG</button></div><button class="btn" id="preset" type="button">↺ &nbsp; Sample inputs</button><button class="btn" id="import" type="button">↥ &nbsp; Import JSON</button><button class="btn" id="export" type="button">↧ &nbsp; Export inputs & results</button><button class="btn primary" id="member-report-open" type="button">▤ &nbsp; Member Report · PDF</button><input type="file" accept=".json,application/json" id="file" class="hidden"></div></div>
 
+<dialog class="member-report-dialog" id="member-report-dialog" aria-labelledby="member-report-title">
+ <div class="report-modal-head"><div><small>GeekCalculus · AISC 360-10</small><h2 id="member-report-title">Member Design Report</h2>
+ <p>Professional A4 calculation sheet · source-linked checks · current engine result only</p></div>
+ <button type="button" class="btn" id="member-report-close" aria-label="Close report settings">×</button></div>
+ <div class="report-modal-body">
+  <div class="formgrid report-modal-grid">
+   <label class="field"><span>Report type</span><select id="report-variant"><option value="summary">Summary · compact calculation sheet</option><option value="detailed" selected>Detailed · formulas, parameters and traces</option></select></label>
+   <label class="field"><span>Language / Ngôn ngữ</span><select id="report-language"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>
+   <label class="field"><span>Project / Công trình</span><input type="text" id="report-project" maxlength="120" placeholder="Project title"></label>
+   <label class="field"><span>Job number / Mã hồ sơ</span><input type="text" id="report-job" maxlength="60" placeholder="GC-2026-001"></label>
+   <label class="field"><span>Member ID / Ký hiệu cấu kiện</span><input type="text" id="report-member" maxlength="80" placeholder="C1 / B1"></label>
+   <label class="field"><span>Revision</span><input type="text" id="report-revision" maxlength="24" value="R0"></label>
+   <label class="field"><span>Calculated by / Người tính</span><input type="text" id="report-prepared" maxlength="80"></label>
+   <label class="field"><span>Checked by / Người kiểm</span><input type="text" id="report-checked" maxlength="80"></label>
+  </div>
+  <p class="report-modal-caution">REPORT STATUS: The calculation result is reproduced exactly from the current Member Design engine. A numerical PASS is not verification of the structural model, load combinations, connections or material certificates. Git reference materials remain REVIEW REQUIRED.</p>
+  <p id="member-report-error" class="report-modal-error" role="alert" hidden></p>
+ </div>
+ <div class="report-modal-actions">
+  <button class="btn" id="member-report-html" type="button">↧ &nbsp; Download HTML</button>
+  <button class="btn primary" id="member-report-preview" type="button">▤ &nbsp; Preview / Print / Save PDF</button>
+ </div>
+</dialog>
 <div class="design-method-panel"><label for="calculation-mode"><strong>Calculation source</strong></label> <select id="calculation-mode"><option value="AISC36010">AISC 360-10 · member checks</option><option value="LEGACY">Legacy Excel 360-05 · reference only</option></select><p id="primary-scope">Gross-section built-up I/H member strength using the selected ASD/LRFD method.</p></div>
 <div class="workspace" id="results-start"><section class="card" id="input-card"><header class="cardhead"><h2>01 &nbsp; Input Parameters</h2><small>Units: mm / MPa / kN / kN·m</small></header>
 <fieldset class="design-method-panel" aria-label="Design method">
@@ -287,7 +328,13 @@ body{line-height:1.55}
 <label class="confirmation"><input type="checkbox" data-section="section" data-key="web_clear_height_verified"><span>I verified this rolled clear web height from the applicable profile source.</span></label></div>
 <p class="checkmsg">This calculator currently develops the Built-up section family. Hot-rolled sections are pending.</p></div>
 <div class="tab-panel hidden" id="member" role="tabpanel"><div class="sectiontitle"><h3>Material and member parameters</h3><span>External Direct Analysis · AISC 360-10</span></div>
-<div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200,000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
+<div class="formgrid material-db-picker">
+<label class="field"><span>Material Grade · Material Library (DB)</span>
+<select id="member-material-db" aria-label="Structural steel material from database">
+<option value="">Select steel grade from Material Library</option></select></label>
+<p class="material-db-notice" id="member-material-status" role="status">Connecting to Material Library…</p>
+</div>
+<div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>Value from DB (nominal AISC reference E = 200,000 MPa).</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
 <div class="fieldset-caption">Member and unbraced lengths</div><div class="formgrid" data-section="member"><label class="field"><span>Major-axis length <em>Lx · mm</em></span><input type="number" step="any" data-key="lx_mm"></label><label class="field"><span>Unbraced length <em>Lb · mm</em></span><input type="number" step="any" data-key="lb_mm"></label></div>
 <div class="fieldset-caption">AISC 360-10 · E2/E3/E4 · independent restraint lengths</div>
 <p class="checkmsg">External Direct Analysis uses Kx = Ky = Kz = 1 under C3. Lx, Ly, Lz and Lb are independent restraint lengths; see the calculation notes below.</p>
@@ -297,7 +344,7 @@ body{line-height:1.55}
  <label class="field"><span>Ly · compression minor axis <em>mm</em></span><input id="aisc-ly" data-key="ly_mm" type="number" min="0" step="any"></label>
  <label class="field"><span>Kz · E4</span><input id="aisc-kz" data-key="kz" type="number" min="0" step="any"></label>
  <label class="field"><span>Lz · torsional unbraced length <em>mm</em></span><input id="aisc-lz" data-key="lz_mm" type="number" min="0" step="any"></label>
- <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77,200 MPa.</small></label>
+ <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>G = E / [2(1+ν)] from DB (nominal AISC reference G = 77,200 MPa).</small></label>
 </div>
 </div>
 <div class="tab-panel hidden" id="forces" role="tabpanel"><div class="sectiontitle"><h3>Design actions at the current section</h3><span>Manual input · explicit units and signs</span><button class="btn mini pending-integration" id="sap-import" type="button" disabled aria-disabled="true" title="Future API: import forces, section geometry and moment diagrams for AISC Cb or the selected standard's corresponding factor">Connect SAP2000 API · pending</button></div>
@@ -331,6 +378,34 @@ body{line-height:1.55}
   <div class="subform"><h4>G2.2 attachment detail review</h4>
    <p class="contract-note">Verify weld termination 4–6tw clear of the web weld toe; single plates attach to the compression flange; bolted spacing ≤305 mm; intermittent weld gaps ≤min(16tw, 250 mm), as applicable.</p>
    <label class="confirmation"><input type="checkbox" data-section="stiffeners" data-key="attachment_details_verified"><span>I reviewed the applicable G2.2 weld, attachment, bolt-spacing and intermittent-weld details.</span></label>
+   <div class="formgrid" id="stiffener-dimensional-gates">
+    <label class="field"><span>Web attachment method — G2.2</span>
+     <select id="stiffener-detail-method">
+      <option value="">Select attachment method (required to credit detailed stiffeners)</option>
+      <option value="CONTINUOUS_FILLET_WELD">Continuous fillet weld</option>
+      <option value="INTERMITTENT_FILLET_WELD">Intermittent fillet weld</option>
+      <option value="BOLTED">Bolted</option>
+     </select></label>
+    <label class="field"><span>Stops short of tension flange</span>
+     <select id="stiffener-detail-short"><option value="">Confirm full-height / stopped short</option>
+      <option value="false">No — full height</option><option value="true">Yes — stopped short</option>
+     </select></label>
+    <label class="field"><span>Bearing/reaction transmitted by this stiffener</span>
+     <select id="stiffener-detail-bearing"><option value="">Select yes/no</option>
+      <option value="false">No</option><option value="true">Yes</option>
+     </select></label>
+    <label class="field"><span>Weld termination from web-to-flange toe (mm)</span>
+     <input id="stiffener-detail-termination" type="number" min="0" step="any" placeholder="4tw–6tw for stopped short"></label>
+    <label class="field"><span>Bolt pitch (mm)</span>
+     <input id="stiffener-detail-bolt-pitch" type="number" min="0" step="any" placeholder="≤ 305 mm"></label>
+    <label class="field"><span>Clear distance between intermittent welds (mm)</span>
+     <input id="stiffener-detail-weld-gap" type="number" min="0" step="any" placeholder="≤ min(16tw,250 mm)"></label>
+   </div>
+   <label class="confirmation"><input id="stiffener-detail-weld-continuity" type="checkbox">
+    <span>Continuous web fillet weld is confirmed (only for continuous-weld option).</span></label>
+   <label class="confirmation"><input id="stiffener-detail-compression" type="checkbox">
+    <span>Single plate stiffener is attached to the rectangular compression flange (G2.2).</span></label>
+   <p class="contract-note">Actual weld/bolt strength, bearing and concentrated loads still require Chapter J design. Missing dimensional checks cause member REVIEW_REQUIRED.</p>
   </div>
  </fieldset>
  <fieldset class="contract-group"><legend>Optional G3 tension-field action</legend>
@@ -1321,6 +1396,74 @@ function calculate(input, designMethod = 'LRFD') {
 
 
 const latest = { input: structuredClone(fixture), result: null, changed: false, method:'LRFD' }
+let dbMaterials=[]
+let selectedDbMaterial=null
+function syncMaterialDbControls(){
+ const lock=Boolean(selectedDbMaterial)
+ for(const node of document.querySelectorAll('[data-section="material"] input,[data-section="member"] input[data-key="g_mpa"]')){
+  node.readOnly=lock
+  node.setAttribute('aria-readonly',String(lock))
+ }
+}
+async function loadMemberDbMaterials(){
+ const selector=document.getElementById('member-material-db')
+ const status=document.getElementById('member-material-status')
+ let origin='MATERIAL_LIBRARY_DB'
+ try{
+  const response=await fetch('/api/v1/member-design/materials',{credentials:'same-origin',headers:{Accept:'application/json'}})
+  if(!response.ok)throw new Error('Material DB unavailable ('+response.status+')')
+  const payload=await response.json()
+  if(!Array.isArray(payload.data))throw new Error('Invalid DB materials response')
+  dbMaterials=payload.data
+ }catch(err){
+  // Development/offline mode: read a versioned Git JSON file. Never silently
+  // pretend these grades came from the authenticated Laravel Material Library.
+  origin='GIT_REFERENCE'
+  try{
+   const response=await fetch('./materials.reference.aisc36010.json',{cache:'no-store'})
+   if(!response.ok)throw new Error('Git catalog HTTP '+response.status)
+   const payload=await response.json()
+   if(payload.edition!=='AISC360-10'||payload.catalog_type!=='ENGINEERING_REFERENCE_ONLY'||!Array.isArray(payload.data))
+    throw new Error('Unrecognized Git material catalog edition/schema')
+   dbMaterials=payload.data
+  }catch(fallbackError){
+   dbMaterials=[]
+   status.textContent='Both Material DB and Git reference grades are unavailable: '+fallbackError.message+
+    '. Manual inputs are for numerical development only.'
+  }
+ }
+ dbMaterials=dbMaterials.filter(row=>row?.category==='steel'&&Number.isFinite(row?.material?.fy_mpa)
+   &&Number.isFinite(row?.material?.fu_mpa)&&Number.isFinite(row?.material?.e_mpa)
+   &&Number.isFinite(row?.member?.g_mpa)&&Number.isFinite(row?.poisson_ratio)
+   &&Math.abs(row.member.g_mpa-row.material.e_mpa/(2*(1+row.poisson_ratio)))<=1e-8*Math.max(1,row.member.g_mpa)
+   &&row.source_kind===origin)
+ selector.replaceChildren(new Option('Select structural steel material from '+(origin==='GIT_REFERENCE'?'Git reference':'DB'),''))
+ for(const row of dbMaterials){
+  selector.add(new Option(row.code+' · '+(row.name_en||row.name_vi)+(row.review_required?' · SOURCE REVIEW':''),String(row.material_id)))
+ }
+ if(dbMaterials.length)status.textContent=origin==='GIT_REFERENCE'
+  ? dbMaterials.length+' Git reference grades loaded. DEVELOPMENT ONLY — AISC examples, not mill certificates or certified DB materials.'
+  : dbMaterials.length+' grades loaded from authenticated Material Library.'
+}
+function bindSelectedMaterial(row){
+ selectedDbMaterial=row??null
+ if(row){
+  latest.input.material={...row.material}
+  latest.input.member.g_mpa=row.member.g_mpa
+  latest.input.material_reference={
+   material_id:row.material_id,code:row.code,source_kind:row.source_kind,
+   checksum:row.material_checksum,updated_at:row.material_updated_at,
+   source:row.source,review_required:row.review_required,
+  }
+ }else latest.input.material_reference=null
+ syncMaterialDbControls()
+ updateInputs()
+ const status=document.getElementById('member-material-status')
+ if(row)status.textContent=row.code+' · Fy/Fu/E/G from '+(row.source_kind==='GIT_REFERENCE'?'Git reference':'DB')+' · '+(row.review_required
+  ? 'Illustrative/unverified material source requires engineering review.'
+  : 'Use the source/certificate as the design material reference.')
+ markChanged({target:document.getElementById('member-material-db')})
+}
 const sapComponentNonce=new URLSearchParams(location.search).get('sap_component');
 const sapComponentMode=Boolean(sapComponentNonce);let sapComponentPacket=null,sapComponentEdited=false;
 const find = id => document.getElementById(id)
@@ -1341,10 +1484,7 @@ function syncAnalysisUi(){
   node.readOnly=direct;node.setAttribute('aria-readonly',String(direct))
   if(direct)node.value='1'
  }
- for(const [id,value] of [['aisc-e','200000'],['aisc-g','77200']]){
-  const node=find(id);if(!node)continue
-  node.readOnly=direct;node.setAttribute('aria-readonly',String(direct));if(direct)node.value=value
- }
+ syncMaterialDbControls()
 }
 function syncGeometryUi(){
  const rolled=find('aisc-fabrication')?.value==='ROLLED'
@@ -1378,6 +1518,17 @@ function updateInputs(){
   find('tfa-enabled').checked=Boolean(tfa.enabled)
   find('tfa-inputs').classList.toggle('hidden',!tfa.enabled)
   const same=document.querySelector('[data-same-boundaries]');if(same)same.checked=Boolean(tfa.same_boundaries_confirmed)
+  const dimensions=latest.input.stiffeners.attachment_details||{}
+  for(const [id,val] of [
+   ['stiffener-detail-method',dimensions.method??''],
+   ['stiffener-detail-short',dimensions.stopped_short_tension_flange===true?'true':dimensions.stopped_short_tension_flange===false?'false':''],
+   ['stiffener-detail-bearing',dimensions.bearing_reaction_transmitted===true?'true':dimensions.bearing_reaction_transmitted===false?'false':''],
+   ['stiffener-detail-termination',dimensions.weld_termination_distance_mm??''],
+   ['stiffener-detail-bolt-pitch',dimensions.bolt_pitch_mm??''],
+   ['stiffener-detail-weld-gap',dimensions.clear_weld_spacing_mm??''],
+  ])find(id).value=val
+  find('stiffener-detail-weld-continuity').checked=dimensions.web_weld_continuity_confirmed===true
+  find('stiffener-detail-compression').checked=dimensions.compression_flange_attached===true
   syncGeometryUi()
   syncAnalysisUi()
   syncStiffenerUi()
@@ -1403,10 +1554,34 @@ function readInputs(){
     }else value=node.value
     next[block.dataset.section][node.dataset.key] = value
   }))
+  if(selectedDbMaterial){
+   // The server response, not the browser number fields, owns Fy, Fu, E, G.
+   next.material={...selectedDbMaterial.material}
+   next.member.g_mpa=selectedDbMaterial.member.g_mpa
+   next.material_reference={
+    material_id:selectedDbMaterial.material_id,code:selectedDbMaterial.code,
+    checksum:selectedDbMaterial.material_checksum,updated_at:selectedDbMaterial.material_updated_at,
+    source_kind:selectedDbMaterial.source_kind,source:selectedDbMaterial.source,
+    review_required:selectedDbMaterial.review_required,
+   }
+  }else next.material_reference=null
   next.assessment={scope:'GROSS_MEMBER',force_source:'MANUAL'}
   next.analysis={method:'DIRECT',forces_method:document.querySelector('input[name="design-method"]:checked')?.value||'LRFD'}
   next.stiffeners.inertia_axis_verified=!!document.querySelector('[data-key="inertia_axis_verified"]')?.checked
   next.stiffeners.attachment_details_verified=!!document.querySelector('[data-key="attachment_details_verified"]')?.checked
+  const detailMethod=find('stiffener-detail-method').value
+  const detailNum=id=>{const value=find(id).value.trim();return value===''?null:Number(value)}
+  const detailBool=id=>{const value=find(id).value;return value==='true'?true:value==='false'?false:null}
+  next.stiffeners.attachment_details=detailMethod?{
+   method:detailMethod,
+   stopped_short_tension_flange:detailBool('stiffener-detail-short'),
+   bearing_reaction_transmitted:detailBool('stiffener-detail-bearing'),
+   weld_termination_distance_mm:detailNum('stiffener-detail-termination'),
+   bolt_pitch_mm:detailNum('stiffener-detail-bolt-pitch'),
+   clear_weld_spacing_mm:detailNum('stiffener-detail-weld-gap'),
+   web_weld_continuity_confirmed:find('stiffener-detail-weld-continuity').checked,
+   compression_flange_attached:find('stiffener-detail-compression').checked,
+  }:null
   const boolSelect=node=>node.value==='true'?true:node.value==='false'?false:null
   const panelPosition=find('tfa-panel-position').value
   next.tension_field_action.enabled=find('tfa-enabled').checked
@@ -1624,6 +1799,21 @@ async function renderAiscReview(input,canonical,generation) {
   if(generation!==sharedRequestSequence)return;
   const model={...input,method:latest.method,member:{...input.member,...readVerifiedMember()},geometry_hash:canonical.geometry_hash};
   const verified=module.calculateIH36010(model,canonical.canonical,window.Aisc36010Resistance);
+  const materialIssue=!model.material_reference?.checksum
+   ? 'Fy/Fu/E/G are manual preview values; select a source grade.'
+   : model.material_reference.source_kind==='GIT_REFERENCE'
+     ? 'Git reference material is for engineering development only; verify against mill certificate before any design approval.'
+     : model.material_reference.review_required
+     ? 'Selected DB grade source is illustrative or unverified; a material certificate review is required.'
+     : null
+  if(materialIssue){
+   verified.warnings.push({code:'MATERIAL_SOURCE_REVIEW_REQUIRED',message:materialIssue})
+   verified.member_compliance.blockers.push({key:'material_library',reason:materialIssue})
+   if(verified.member_compliance.status!=='FAIL')
+    verified.member_compliance.status='REVIEW_REQUIRED'
+   if(verified.overall_status!=='FAIL')
+    verified.overall_status='REVIEW_REQUIRED'
+  }
   if(generation!==sharedRequestSequence)return;
   verifiedResult=verified;
   renderMemberCompliance(verified);
@@ -1803,6 +1993,9 @@ function run(){
  return currentCalculation;
 }
 function reset(){
+ selectedDbMaterial=null
+ const selector=document.getElementById('member-material-db')
+ if(selector)selector.value=''
  latest.input=structuredClone(fixture)
  find('ack-reset-note')?.classList.remove('visible')
  document.querySelector('input[name="design-method"][value="LRFD"]').checked=true
@@ -2014,6 +2207,9 @@ document.querySelectorAll('[data-key]').forEach(el=>el.addEventListener(el.tagNa
  markChanged(event)
 }))
 document.querySelectorAll('[data-panel-key],[data-connected-element],[data-same-boundaries]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',markChanged))
+for(const node of document.querySelectorAll('#stiffener-dimensional-gates input,#stiffener-dimensional-gates select,#stiffener-detail-weld-continuity,#stiffener-detail-compression'))
+ node.addEventListener(node.tagName==='SELECT'||node.type==='checkbox'?'change':'input',markChanged)
+
 document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEventListener('change',event=>{
  invalidateAcknowledgments()
  document.getElementById('method-explanation').textContent=event.target.value==='ASD'
@@ -2023,6 +2219,82 @@ document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEvent
 }))
 find('run').addEventListener('click',run);find('preset').addEventListener('click',reset)
 find('calculation-mode').addEventListener('change',run);
+
+/**
+ * Member Report: views the SAME approved engine snapshot used in Calculation
+ * Results. No independent formulas/calculation logic in the PDF/HTML exporter.
+ * Print->Save as PDF uses browser's A4 vector print engine, no Docker dependency.
+ */
+const memberReportDialog=find('member-report-dialog')
+find('member-report-open').addEventListener('click',()=>{
+ if(!isAiscMode()){
+  find('error').textContent='Member Design Report supports AISC 360-10 only. Legacy Excel reference cannot be exported as a design report.'
+  find('error').style.display='block';return
+ }
+ const language=document.querySelector('[data-locale][aria-pressed="true"]')?.dataset.locale
+ if(['vi','en'].includes(language))find('report-language').value=language
+ if(sapComponentPacket&&!find('report-member').value.trim())
+  find('report-member').value=sapComponentPacket.source?.frame||''
+ find('member-report-error').hidden=true
+ memberReportDialog.showModal()
+})
+find('member-report-close').addEventListener('click',()=>memberReportDialog.close())
+memberReportDialog.addEventListener('click',event=>{
+ if(event.target===memberReportDialog)memberReportDialog.close()
+})
+function memberReportMeta(){
+ const field=id=>find(id).value.trim()
+ return {project:field('report-project'),jobNo:field('report-job'),
+  member:field('report-member'),revision:field('report-revision'),
+  preparedBy:field('report-prepared'),checkedBy:field('report-checked')}
+}
+async function makeMemberReport(){
+ if(!isAiscMode())throw new Error('Report is only available for the AISC360-10 Member Design engine.')
+ if(latest.changed||!verifiedResult||!sharedResult?.canonical)await run()
+ await currentCalculation
+ if(!verifiedResult||!sharedResult?.canonical||latest.changed)
+  throw new Error('AISC member calculation is not current. Correct inputs and press Calculate.')
+ const module=await import('./aisc360-10-ih-report.mjs')
+ const input=structuredClone(latest.input),result=structuredClone(verifiedResult)
+ const geometry=structuredClone(sharedResult.canonical)
+ return module.renderIHMemberReport({
+  input,result,canonical:geometry,meta:memberReportMeta(),
+  mode:find('report-variant').value,locale:find('report-language').value,
+  generatedAt:new Date().toISOString(),
+  sapSource:sapComponentPacket?{...sapComponentPacket.source,user_edited:sapComponentEdited}:null,
+ })
+}
+function failMemberReport(error){
+ const message=find('member-report-error')
+ message.textContent='Report export unavailable: '+(error?.message||String(error))
+ message.hidden=false
+}
+function memberReportFileName(){
+ const id=find('report-member').value.trim().replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,48)||'Symmetric_IH'
+ return 'GeekCalculus_'+id+'_AISC360-10_'+find('report-variant').value+'.html'
+}
+find('member-report-html').addEventListener('click',async()=>{
+ try{
+  find('member-report-error').hidden=true
+  const html=await makeMemberReport()
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
+  const a=document.createElement('a');a.href=url;a.download=memberReportFileName()
+  document.body.append(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+ }catch(error){failMemberReport(error)}
+})
+find('member-report-preview').addEventListener('click',async()=>{
+ // Open synchronously during user click; avoids blocked popup after async module calculation.
+ const tab=window.open('','_blank')
+ if(!tab){failMemberReport(new Error('Popup blocked. Allow popups or select Download HTML.'));return}
+ try{
+  find('member-report-error').hidden=true
+  tab.document.write('<!doctype html><html><body><p>Preparing Member Design Report…</p></body></html>')
+  const html=await makeMemberReport()
+  tab.document.open();tab.document.write(html);tab.document.close()
+  tab.focus()
+ }catch(error){tab.close();failMemberReport(error)}
+})
 find('export').addEventListener('click',async()=>{
   if(latest.changed || (isAiscMode()?!verifiedResult:!latest.result)) await run();
   await currentCalculation;
@@ -2100,7 +2372,11 @@ find('file').addEventListener('change',async event=>{
     if(file.size>1_000_000)throw new Error('JSON file is too large (maximum 1 MB).')
     const data=JSON.parse(await file.text());const input=data.input||data
     const imported=sanitizeImportedInput(input)
+    selectedDbMaterial=null
+    const selector=document.getElementById('member-material-db')
+    if(selector)selector.value=''
     latest.input=imported
+    latest.input.material_reference=null
     const savedMethod=data.meta?.design_method ?? data.result?.design_method ?? data.result?.mode ?? 'LRFD'
     if(!['LRFD','ASD'].includes(savedMethod))throw new Error('Design method must be LRFD or ASD.')
     if(data.meta?.mode==='LEGACY_EXCEL_PARITY')find('calculation-mode').value='LEGACY'
@@ -2118,7 +2394,7 @@ function initialiseSapComponent(){
  const style=document.createElement('style');style.textContent='.sap-component a[href="./#/modules/steel"]{display:none}#sap-component-origin{padding:14px;margin-bottom:16px;border:1px solid #82a9b7;background:#edf7fa;overflow-wrap:anywhere}';document.head.append(style);
  const banner=document.createElement('p');banner.id='sap-component-origin';banner.setAttribute('role','status');banner.textContent='Waiting for confirmed SAP2000 input. No example values or results loaded.';document.querySelector('.page').prepend(banner);
  for(const node of document.querySelectorAll('[data-key]')){if(node.type==='checkbox')node.checked=false;else node.value=''}
- for(const id of ['preset','import','file','calculation-mode','run','export'])find(id).disabled=true;
+ for(const id of ['preset','import','file','calculation-mode','run','export','member-report-open'])find(id).disabled=true;
  for(const node of document.querySelectorAll('input[name="design-method"]'))node.disabled=true;
  renderPrimaryPending('Waiting for reviewed SAP input; no example calculation.');find('dirtytext').textContent='Waiting for SAP input.';
  window.addEventListener('message',async event=>{
@@ -2126,17 +2402,28 @@ function initialiseSapComponent(){
   try{
    if(JSON.stringify(event.data).length>2000000)throw Error('Component packet too large.');
    const {validateComponentPacket}=await import('./sap-component-bridge.mjs');
-   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);if(packet.input.moment_diagram)input.moment_diagram=structuredClone(packet.input.moment_diagram);
+   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);
+   // A new SAP model packet must never inherit an unrelated selected material.
+   selectedDbMaterial=null
+   const materialSelector=document.getElementById('member-material-db')
+   if(materialSelector)materialSelector.value=''
+   input.material_reference=null;if(packet.input.moment_diagram)input.moment_diagram=structuredClone(packet.input.moment_diagram);
    sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null;
    document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true;latest.method=packet.method;
    find('calculation-mode').value='AISC36010';updateInputs();
    const source=packet.source;banner.textContent='SAP2000 · Frame '+source.frame+' · '+source.section+' · '+source.case+' · '+source.step_type+' '+source.step_num+' · x='+source.station_m+' m · '+packet.method+' | '+source.mapping+' | Cb='+packet.source.Cb.value+' ('+packet.source.Cb.source+'); nominal AISC E/G; no stiffener/TFA credit. Review inputs and press Calculate. Values remain editable; export retains source.';
    find('cb1-note').textContent='Cb = '+packet.source.Cb.value+' · '+packet.source.Cb.source+' · same case/step/LTB segment. Editing inputs requires recomputing the source-bound Cb.';if(packet.input.moment_diagram?.mode==='QUARTER_POINTS'&&!packet.input.moment_diagram.is_unbraced_cantilever){const d=packet.input.moment_diagram;find('cb1-note').textContent+=' · Mmax='+d.mmax+'; MA='+d.ma+'; MB='+d.mb+'; MC='+d.mc+' kN·m · '+packet.source.case+' / '+packet.source.step_type+' '+packet.source.step_num;}find('sap-import').textContent='SAP2000 · input loaded';find('sap-import').title='Confirmed source recorded above; no automatic model verification.';
-   find('run').disabled=false;find('export').disabled=false;renderPrimaryPending('SAP input loaded. Review and calculate; no result yet.');find('dirtytext').textContent='SAP input loaded. Review and calculate.';if(packet.autoCalculate===true)await run();
-  }catch(error){find('run').disabled=true;find('export').disabled=true;sapComponentPacket=null;banner.textContent='SAP component input rejected: '+error.message;renderPrimaryPending(banner.textContent)}
+   find('run').disabled=false;find('export').disabled=false;find('member-report-open').disabled=false;renderPrimaryPending('SAP input loaded. Review and calculate; no result yet.');find('dirtytext').textContent='SAP input loaded. Review and calculate.';if(packet.autoCalculate===true)await run();
+  }catch(error){find('run').disabled=true;find('export').disabled=true;find('member-report-open').disabled=true;sapComponentPacket=null;banner.textContent='SAP component input rejected: '+error.message;renderPrimaryPending(banner.textContent)}
  });
 }
 if(sapComponentMode)initialiseSapComponent();else reset()
+const materialSelector=document.getElementById('member-material-db')
+materialSelector?.addEventListener('change',()=>{
+ const row=dbMaterials.find(item=>String(item.material_id)===materialSelector.value)
+ bindSelectedMaterial(row)
+})
+void loadMemberDbMaterials()
 
 </script><a href="./#/modules/steel" style="position:fixed;z-index:20;right:18px;bottom:18px;background:#1d405f;color:white;padding:11px 17px;border-radius:10px;text-decoration:none;box-shadow:0 5px 15px #172b4655;font-weight:700;font-size:16px">← Steel Design / Symmetric I/H</a>
 <script>

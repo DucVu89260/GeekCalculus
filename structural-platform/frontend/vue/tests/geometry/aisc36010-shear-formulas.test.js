@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
  G2010_EQUATIONS,g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,
- g3Nominal2010,g3Ist2_2010,g7IFlange2010,
+ g3Nominal2010,g3Ist2_2010,g3StiffenerSlenderness2010,g3RequiredBoundaryIst2010,g7IFlange2010,
 } from '../../../../standards/aisc360-10-ih-shear-formulas.mjs'
 const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b)),`expected ${a} ≈ ${b}`)
 test('the original 2010 G2-3/-4/-5 boundaries are equation-by-equation',()=>{
@@ -62,4 +62,28 @@ test('G7 weak axis: bf/2*tf for EACH flange, not bf*tf; LRFD and ASD',()=>{
  near(r.vn_total_kN/1.67,1242/1.67)
  assert.equal(r.clause,'G7/G2-1')
  assert.equal(r.cv,1)
+})
+
+test('2010 G3-3/G3-4 stiffener dimension and adjacent-panel interpolation',()=>{
+ const check=g3StiffenerSlenderness2010({b_mm:80,t_mm:10,e_mpa:200000,fyst_mpa:345})
+ near(check.ratio,8)
+ near(check.limit,.56*Math.sqrt(200000/345))
+ assert.equal(check.passes,true)
+ assert.equal(g3StiffenerSlenderness2010({
+   verified_ratio:30,e_mpa:200000,fyst_mpa:345,
+ }).passes,false)
+ const r=g3RequiredBoundaryIst2010({ist1_mm4:100,ist2_mm4:400,
+   vr_kN:150,vc1_kN:100,vc2_kN:200})
+ near(r.interpolation_ratio,.5)
+ near(r.required_mm4,250)
+ const noIncrease=g3RequiredBoundaryIst2010({
+   ist1_mm4:100,ist2_mm4:400,vr_kN:0,vc1_kN:100,vc2_kN:200,
+ })
+ near(noIncrease.required_mm4,100)
+ assert.throws(()=>g3RequiredBoundaryIst2010({
+   ist1_mm4:100,ist2_mm4:400,vr_kN:220,vc1_kN:100,vc2_kN:200,
+ }),/exceeds Vc2/)
+ assert.throws(()=>g3RequiredBoundaryIst2010({
+   ist1_mm4:100,ist2_mm4:400,vr_kN:150,vc1_kN:200,vc2_kN:200,
+ }),/Vc2>Vc1/)
 })

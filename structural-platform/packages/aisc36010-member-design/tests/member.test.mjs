@@ -98,3 +98,25 @@ test('separate analysis/geometry/loads contract does not let section PASS imply 
  assert.equal(report.status,'REVIEW_REQUIRED');
  assert.equal(report.acceptance.status,'REVIEW_REQUIRED');
 });
+
+test('dist/ can run outside the repository without SAP, browser or Laravel dependencies',async()=>{
+ const {mkdtempSync,copyFileSync,readFileSync,rmSync} = await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {pathToFileURL,fileURLToPath}=await import('node:url');
+ const {createHash}=await import('node:crypto');
+ const here=fileURLToPath(new URL('../dist/',import.meta.url));
+ const temp=mkdtempSync(join(tmpdir(),'gc-aisc36010-'));
+ try{
+  copyFileSync(join(here,'index.mjs'),join(temp,'index.mjs'));
+  const lib=await import(pathToFileURL(join(temp,'index.mjs')).href+'?isolation=1');
+  assert.equal(lib.PACKAGE_CONTRACT.edition,'ANSI/AISC 360-10 (2010)');
+  const out=await lib.designSymmetricIH(fixture());
+  assert.ok(out.member_strength?.limit_states.major_flexure.nominal>0);
+  assert.equal(out.acceptance.structural_model_status,'NOT_VERIFIED');
+  const manifest=JSON.parse(readFileSync(join(here,'manifest.json'),'utf8'));
+  const digest=createHash('sha256').update(readFileSync(join(temp,'index.mjs'))).digest('hex');
+  assert.equal(manifest.bundle_sha256,digest);
+  assert.equal(manifest.release_status,'NOT_CERTIFIED_FOR_CONSTRUCTION');
+ }finally{rmSync(temp,{recursive:true,force:true})}
+});

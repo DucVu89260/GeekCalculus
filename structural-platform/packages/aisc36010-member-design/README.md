@@ -49,8 +49,7 @@ review, never silent substitution. On GitHub Pages without authenticated backend
 the material values remain an explicitly UNVERIFIED manual preview.
 
 The revised Chapter G reference equations (G2/G3/G7) live in the independent
-`standards/aisc360-10-ih-shear-formulas.mjs` module. The previous G7 mistake
-(double-counting half-flange area) is corrected and covered by boundary tests.
+`standards/aisc360-10-ih-shear-formulas.mjs` module. The G7 source-vs-code re-audit restored **Aw=bf*tf per flange**, total **2bf*tf**, while b=bf/2 controls only slenderness. This is proved by official AISC Design Examples V14.0 G.6.
 See `standards/AISC360-10-CHAPTER-G-RECHECK.md`.
 
 ### Runtime API (no SAP2000 installed)

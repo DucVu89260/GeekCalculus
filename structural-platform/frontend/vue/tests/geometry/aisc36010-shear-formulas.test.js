@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
- G2010_EQUATIONS,g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,
+ G2010_EQUATIONS,g2Kv2010,g2Cv2010,g2Nominal2010,g2StiffenerMinimum2010,g2StiffenerAttachment2010,
  g3Nominal2010,g3Ist2_2010,g3StiffenerSlenderness2010,g3RequiredBoundaryIst2010,g7IFlange2010,
 } from '../../../../standards/aisc360-10-ih-shear-formulas.mjs'
 const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b)),`expected ${a} ≈ ${b}`)
@@ -97,4 +97,28 @@ test('OFFICIAL AISC Design Examples V14.0 G.6: W21x48 weak-axis shear, two full 
  near(r.vn_total_kN/4.4482216152605,210,.003)
  near(.9*r.vn_total_kN/4.4482216152605,189,.003)
  near(r.vn_total_kN/1.67/4.4482216152605,126,.003)
+});
+
+test('AISC360-10 G2.2 actual weld/bolt details enforce 4tw–6tw, 305mm, min(16tw,250mm)',()=>{
+ const welded={method:'CONTINUOUS_FILLET_WELD',stopped_short_tension_flange:false,
+  web_weld_continuity_confirmed:true,compression_flange_attached:true};
+ const check=(details,layout='PAIRED')=>g2StiffenerAttachment2010({tw_mm:8,layout,details});
+ assert.equal(check(welded).status,'PASS');
+ assert.equal(check({...welded,stopped_short_tension_flange:true,
+  bearing_reaction_transmitted:false,weld_termination_distance_mm:32}).status,'PASS');
+ assert.equal(check({...welded,stopped_short_tension_flange:true,
+  bearing_reaction_transmitted:false,weld_termination_distance_mm:48}).status,'PASS');
+ assert.equal(check({...welded,stopped_short_tension_flange:true,
+  bearing_reaction_transmitted:false,weld_termination_distance_mm:49}).status,'REVIEW_REQUIRED');
+ assert.equal(check({...welded,stopped_short_tension_flange:true,
+  bearing_reaction_transmitted:true,weld_termination_distance_mm:40}).status,'REVIEW_REQUIRED');
+ assert.equal(check({...welded,compression_flange_attached:false},'SINGLE_PLATE').status,'REVIEW_REQUIRED');
+ assert.equal(check({method:'BOLTED',stopped_short_tension_flange:false,
+  compression_flange_attached:true,bolt_pitch_mm:305}).status,'PASS');
+ assert.equal(check({method:'BOLTED',stopped_short_tension_flange:false,bolt_pitch_mm:305.01}).status,'REVIEW_REQUIRED');
+ assert.equal(check({method:'INTERMITTENT_FILLET_WELD',stopped_short_tension_flange:false,
+  clear_weld_spacing_mm:128}).status,'PASS');
+ assert.equal(check({method:'INTERMITTENT_FILLET_WELD',stopped_short_tension_flange:false,
+  clear_weld_spacing_mm:128.001}).status,'REVIEW_REQUIRED');
+ assert.equal(check(null).status,'INPUT_REQUIRED');
 });

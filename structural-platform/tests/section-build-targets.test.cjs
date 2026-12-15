@@ -60,7 +60,7 @@ test('browser target builds UI adapters without generating Python or reusable-li
   const dir = workspace(t, true)
   build(dir, 'browser')
   for (const output of ['section-properties/dist/calculator.mjs', 'frontend/vue/public/hi-section-properties-core.mjs',
-    'frontend/vue/public/aisc360-10-resistance.js', 'frontend/vue/public/aisc360-10-verified-hi.mjs', 'frontend/vue/public/materials.reference.aisc36010.json']) {
+    'frontend/vue/public/aisc360-10-resistance.js', 'frontend/vue/public/aisc360-10-verified-hi.mjs', 'frontend/vue/public/materials.reference.aisc36010.json', 'frontend/vue/public/aisc360-10-ih-report.mjs']) {
     assert.ok(existsSync(path.join(dir, output)), output)
   }
   assert.equal(existsSync(path.join(dir, 'engineering')), false)

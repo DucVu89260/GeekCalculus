@@ -27,6 +27,32 @@ node --test packages/aisc36010-member-design/tests/*.test.mjs
 
 Distribute **only** `packages/aisc36010-member-design/dist/` once the release gate is satisfied. This directory contains a self-contained `index.mjs` and SHA-256 manifest. Source remains tracked in GitHub and can be rebuilt. The source PDF is a reference, not distributable package content.
 
+### Material properties — single existing DB authority
+
+In production, `Fy`, `Fu`, `E` and derived `G` come from the Laravel `materials` table, **not** hardcoded inputs:
+`GET /api/v1/member-design/materials` or `GET /api/v1/member-design/materials/{id}` (both authenticated).
+The server maps `properties.yield_strength`, `ultimate_strength`, `elastic_modulus`, `poisson_ratio`;
+`G=E/[2(1+ν)]`, and returns record ID, source, `updated_at`, checksum and review flag.
+
+The calculation kernel remains pure and stateless. The backend or SAP adapter
+retrieves the authenticated record, then passes it through:
+
+```js
+import { applyDbMaterial, designSymmetricIH } from './dist/index.mjs'
+const inputWithDbGrade = applyDbMaterial(memberInput, materialDtoFromLaravel)
+const output = await designSymmetricIH(inputWithDbGrade)
+```
+
+The checksum is **provenance metadata**, not a signature proving model validity.
+An illustrative seed or a mismatch with nominal AISC E/G requires engineering
+review, never silent substitution. On GitHub Pages without authenticated backend,
+the material values remain an explicitly UNVERIFIED manual preview.
+
+The revised Chapter G reference equations (G2/G3/G7) live in the independent
+`standards/aisc360-10-ih-shear-formulas.mjs` module. The previous G7 mistake
+(double-counting half-flange area) is corrected and covered by boundary tests.
+See `standards/AISC360-10-CHAPTER-G-RECHECK.md`.
+
 ### Runtime API (no SAP2000 installed)
 
 ```js

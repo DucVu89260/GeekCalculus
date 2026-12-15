@@ -165,3 +165,20 @@ test('AISC V14.0 worked F.1-2B evaluates published F2-2 yielding/LTB strength (i
  close(.9*mn/12,305,0.006);
  close(mn/12/1.67,203,0.006);
 });
+
+test('AISC Chapter C input evidence checklist cannot be mistaken for SAP verification',async()=>{
+ const input=fixture();
+ const preliminary=auditMemberInput(input);
+ for(const key of ['second_order_global_confirmed','member_p_delta_confirmed',
+  'imperfections_confirmed','reduced_stiffness_confirmed','all_loads_confirmed',
+  'bracing_confirmed','analysis_evidence'])
+  assert.ok(preliminary.analysis_missing.includes(key));
+ for(const k of ['second_order_global_confirmed','member_p_delta_confirmed',
+  'imperfections_confirmed','reduced_stiffness_confirmed','all_loads_confirmed','bracing_confirmed'])
+  input.analysis[k]=true;
+ input.analysis.evidence='Fixture-only external analytical declarations';
+ assert.deepEqual(auditMemberInput(input).analysis_missing,[]);
+ const report=await designSymmetricIH(input);
+ assert.equal(report.acceptance.status,'REVIEW_REQUIRED');
+ assert.equal(report.acceptance.structural_model_status,'NOT_VERIFIED');
+});

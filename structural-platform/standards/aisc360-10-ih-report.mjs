@@ -64,7 +64,7 @@ const demandMap=(key,forces)=>{
  case 'minor_flexure':return numbers(my)?Math.abs(my):null;
  case 'shear_web':return numbers(vy)?Math.abs(vy):null;
  case 'shear_flange':return numbers(vx)?Math.abs(vx):null;
- case 'interaction':return 1;
+ case 'interaction':return null;
  default:return null;
  }
 };
@@ -237,7 +237,9 @@ export function renderIHMemberReport({input,result,canonical,meta={},mode='summa
  ];
  const sourceRows=[{label:t.source,value:material.code?material.code+' ('+(material.source_kind??'')+')':'MANUAL / UNVERIFIED'},
   {label:'AISC edition',value:REFERENCE},{label:t.scope,value:result.member_compliance.scope??result.assessment_scope??'—'},
-  {label:'Cb',value:input.moment_diagram?.mode==='CONSERVATIVE'?'1.0 · F1-1':input.moment_diagram?.mode??'NOT CONFIRMED'}];
+  {label:'Cb · F1-1',value:numbers(result.limit_states.major_flexure?.trace?.cb)
+   ? f(result.limit_states.major_flexure.trace.cb,3)+' · '+(result.limit_states.major_flexure.trace.cb_source??'verified source')
+   : input.moment_diagram?.mode==='CONSERVATIVE'?'1.0 · conservative':'NOT CONFIRMED'}];
  const main='<article class="report">'+
   '<div class="r-head"><div class="logo">Geek<b>Calculus</b><div class="micro">STRUCTURAL ENGINEERING</div></div><div class="micro">MEMBER CHECK · '+h(model.method)+'</div></div>'+
   '<div class="title">'+h(t.report)+'</div><div class="subtitle">'+h(t.code)+': '+h(REFERENCE)+' · '+h(t.member)+': '+h(meta.member||'I/H Doubly Symmetric')+'</div>'+

@@ -10,8 +10,8 @@ Status **2026-12-15**, engineering audit of current GeekCalculus main code. All 
 | B4.1b | λp/λr flexure, compact/noncompact/slender | geometry, Fy, E, FL, kc, section type | Yes | Yes | Yes | No | No | Align actual clear web and flange geometry with SAP |
 | C1–C3 | P-Δ, P-δ, imperfections, reduced stiffness, DAM K factors | model, analysis, notional loads, 0.8τb, K, ASD scaling | External declaration | Partial | No | No | No | **Model analysis cannot be verified by member engine** |
 | D2–D3 | FyAg, FuAe, An, U and connection load transfer | Fu/Fy, net hole paths, U/connection geometry | Restricted | Yes | Partial | No | No | Stagger/slot/connection holes outside validated gross scope |
-| E3/E4 | Fe,x Fe,y Fe,z; Fcr; Pn | Ix,Iy,Cw,J, Kx/Lx,Ky/Ly,Kz/Lz,G | Yes | Yes | Yes | No | No | AISC E.1/E.4 official full-input benchmark |
-| E7 | Qs Qa effective width and E7 compression | Fy,E,kc, web + flange b/t, K, Cw/J | Yes | Yes | Partial | No | No | AISC V14.1 E.2/E.3 source numbers |
+| E3/E4 | Fe,x Fe,y Fe,z; Fcr; Pn | Ix,Iy,Cw,J, Kx/Lx,Ky/Ly,Kz/Lz,G | Yes | Yes | Yes | E.3 within E7 only | No | Additional nonslender E.1/E.4 benchmark |
+| E7 | Qs Qa effective width and E7 compression | Fy,E,kc, web + flange b/t, K, Cw/J | Yes | Yes | Yes (slender flange) | E.3 slender flange only | No | E.2 slender-web Qa still needs an official full-input benchmark |
 | F1/F2 | Cb, Lp,Lr,rts, LTB, Mp | entire unbraced segment, Cb, Ix/Iy/J/Cw,Sx,Zx,Lb | Yes | Yes | Yes (short Lb) | Only Cb F.1-2B | No | Complete F.1-2B section strength and alternative Cb diagrams |
 | F3 | noncompact/slender flange local buckling | geometry and kc, FL, Fy,E | Yes | Yes | Partial | No | No | AISC F.3A branch with tabulated rolled section |
 | F4 | compact/noncompact web in major bending | Iyc/Iy, Rpc, rt, J, FL, Lb,Cb | Yes | Yes | Partial | No | No | AISC source + independent noncompact-web F4 worked example |
@@ -54,3 +54,9 @@ Required source identity for every demand: `model / SAP_version / design_code / 
 **NOT READY for 1.0 package certification** until all rows required by the supported scope have H, A and relevant S coverage. Source code and bundled RC package may be used for verification/development only. Keep `acceptance.status=REVIEW_REQUIRED` regardless of local strength D/C until the external structural model is independently verified.
 
 Sources: AISC 360-10 Specification (original June 22, 2010), AISC Design Examples 14.0 (official first-semester PDF, 2011), CSI SAP2000 *Steel Frame Design AISC 360-10* (version-specific), and `structural-platform/engineering/AISC36010_SAP2000_MEMBER_VERIFICATION_MATRIX.md`.
+
+## Added original-edition E.3 numerical fixture (slender flange built-up)
+
+The `tests/member.test.mjs` E.3 benchmark comes from AISC Design Examples V14.1 reproduced with annotated SI values in: https://indico.cern.ch/event/656087/contributions/2672716/attachments/1510724/2356459/example_of_application_of_AISI_360_10_and_parallel__with_EC3.pdf . Dimensions in the AISC example are PL 3/8×10-1/2 flanges and PL 1/4×7-1/4 clear web, full depth 8 in, L=15 ft pinned, Fy=50ksi. The third-party file adds EC3 red annotations; only the AISC numeric equations and units are used as the benchmark.
+
+Independent 2010 AISC hand values: `A≈9.69 in²`, `Iy≈72.4 in⁴`, `kc≈0.743`, `Fe,y≈65.9ksi`, `Fe,z≈71.2ksi`, `Qs≈0.977`, `Qa=1`, `Fcr≈35.8ksi`, `Pn≈347 kip`, `φPn≈312 kip`, `Pn/Ω≈208 kip`. The package test uses exact 25.4mm/in and ksi↔MPa conversion, and compares at tolerances consistent with the original example's published rounding. This verifies **one E7 flange branch**, not the full E7 slender web Qa implementation.

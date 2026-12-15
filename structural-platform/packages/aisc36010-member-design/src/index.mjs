@@ -172,7 +172,7 @@ export async function designSymmetricIH(input) {
  const localStatus=member?.member_compliance?.status??'REVIEW_REQUIRED';
  const unsupported=audit.limitations.length>0;
  return {
-  ...basis,status:unsupported?'REVIEW_REQUIRED':localStatus,
+  ...basis,status:localStatus==='FAIL'?'FAIL':unsupported?'REVIEW_REQUIRED':localStatus,
   section_properties:{canonical:geometry.canonical,geometry_hash:geometry.geometry_hash,solver_version:geometry.solver_version},
   member_strength:member,
   acceptance:{

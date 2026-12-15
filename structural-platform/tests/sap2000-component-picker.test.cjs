@@ -26,5 +26,9 @@ for(const file of files){
  assert.ok(html.includes("schema_version:'sap-steel-handoff-1'")||html.includes("prepareDesignJob"),file+' must preserve typed handoff');
  assert.ok(html.includes('function renderDesignDashboard(results=null,job=null)'),file+' must preserve results');
  assert.ok(html.includes("if(!hasSource)"),file+' must gate missing model data');
+ assert.ok(html.includes('function sapPickerCompatibleFrames()'),file+' must filter by geometry');
+ assert.ok(html.includes('Math.abs(d.bf_top-d.bf_bottom)<1e-6'),file+' must validate symmetric flanges');
+ assert.ok(html.includes('activeComponentFrameScope'),file+' must scope job to selected Component family');
+ assert.ok(html.includes('frames:sapPickerEligibleFrames'),file+' must pass eligible frames to existing handoff');
 }
 console.log('SAP2000 Component picker source checks passed on all three HTML targets.');

@@ -28,6 +28,8 @@
 | G.6 | Minor-axis shear | separate AISC worked example | separate AISC worked example | G7 flange shear and units |
 | H.1A | Compression plus biaxial flexure | D/C ≈ 0.928 | D/C ≈ 0.931 | simultaneous N/M3/M2; H1 correct branch |
 
+**SAP connector UI guard:** Advanced Cb now has two independent, unchecked confirmations: complete original moment extrema coverage and true piecewise-linearity (only if interpolating missing quarter points). Neither follows from selecting a combo or exporting a few stations. Conservative Cb=1 remains a working fallback.
+
 **Caveat:** These AISC targets are rounded as published. **They are not values GeekCalculus has yet demonstrated for the same full input.** Do not compare rounded AISC reference targets to arbitrary welded-section geometry, different `J/Cw`, a different section database, or a different analysis basis. Lock and archive all full example inputs and the nominated source pages.
 
 ### Exact F.1-2B benchmark F1-1 → F2-2

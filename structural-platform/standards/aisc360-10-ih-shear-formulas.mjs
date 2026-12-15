@@ -100,7 +100,7 @@ export function g2StiffenerAttachment2010({tw_mm,layout,details}){
  }else if(details.stopped_short_tension_flange!==false){
   check('FULL_HEIGHT_DECLARATION',false,'Explicitly identify whether stiffener stops short of tension flange.');
  }
- if(layout==='SINGLE_PLATE'){
+ if(layout==='SINGLE_PLATE'||layout==='SINGLE_ANGLE'){
   check('SINGLE_STIFFENER_COMPRESSION_FLANGE_ATTACHED',
     details.compression_flange_attached===true,
     'A single stiffener on a rectangular compression flange must be attached to it.');

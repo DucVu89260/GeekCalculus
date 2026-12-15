@@ -70,6 +70,17 @@ export function assessIHMemberCompliance(input,result) {
   if(!gross&&c.envelope_confirmed!==true)addBlock('envelope','Confirm all critical locations/combinations were evaluated and these simultaneous section forces represent the governing member check.');
   if(!gross&&c.other_limit_states_confirmed!==true)addBlock('other_limit_states','Connections, brace design, local concentrated-force effects (J10), fatigue and serviceability must be verified separately or explicitly inapplicable.');
   if(input.forces.torsion_kNm!==0)addBlock('torsion','Explicit zero torsion is required in the supported H1/G7 scope; nonzero torsion needs Chapter H3 checks.');
+  // Calculating Ist is not the same as proving G2.2 attachment detailing.
+  // Preserve legacy numerical shear results for comparison, but prevent the
+  // complete member from receiving PASS until real weld/bolt dimensions pass.
+  if(states.shear_web?.trace?.stiffeners_used_for_kv===true &&
+     states.stiffeners?.trace?.attachment_review_basis!=='DIMENSIONAL_G2_2_CHECK')
+   addBlock('stiffener_attachment','Stiffener-enhanced kv relies on G2.2 details; supply weld/bolt and clearance dimensions, not only attachment_details_verified=true.');
+  const boundaryStiffeners=states.tension_field_action?.trace?.bounding_stiffeners;
+  if(states.tension_field_action?.status==='CALCULATED'&&Array.isArray(boundaryStiffeners) &&
+     boundaryStiffeners.some(x=>x.attachment_review_basis!=='DIMENSIONAL_G2_2_CHECK'))
+   addBlock('tfa_boundary_attachment','G3 credit requires both bounding stiffeners to have actual G2.2 weld/bolt dimensional verification.');
+
   const demanded=[['compression',n<0,-n],['tension',n>0,n],['major_flexure',mx!==0,Math.abs(mx)],['minor_flexure',my!==0,Math.abs(my)],
     ['interaction',true,states.interaction?.nominal],['shear_web',input.forces.shear_y_kN!==0,Math.abs(input.forces.shear_y_kN)],
     ['shear_flange',input.forces.shear_x_kN!==0,Math.abs(input.forces.shear_x_kN)]];

@@ -10,6 +10,7 @@
 import { calculateHISectionProperties } from '../../../frontend/vue/src/steel-design/hi-section-properties.ts';
 import { calculateIH36010, classifyI, cbF11, FORMULAS, REFERENCE } from '../../../standards/aisc360-10-verified-hi.mjs';
 import { availableStrength, getFactor, allFactors } from '../../../standards/aisc360-10-resistance.ts';
+export { renderIHMemberReport, reportModel } from '../../../standards/aisc360-10-ih-report.mjs';
 import { listGitReferenceMaterials } from './materials.mjs';
 export { listGitReferenceMaterials, applyGitReferenceMaterial } from './materials.mjs';
 

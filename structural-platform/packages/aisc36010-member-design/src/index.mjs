@@ -184,3 +184,54 @@ export async function designSymmetricIH(input) {
   },
  };
 }
+
+/**
+ * Future SAP2000 API handoff contract: check the concurrent forces at EVERY
+ * (frame, combination, step, station) individually. Never create a synthetic
+ * Pmax+Mxmax+Mymax vector by combining different stations/combos.
+ *
+ * Geometry and grade are common across this batch. Cb remains explicitly
+ * supplied per case/segment, or CONSERVATIVE Cb=1 when selected.
+ */
+export async function designSymmetricIHBatch({memberInput,cases}={}){
+ const error=(message)=>({status:'INPUT_REQUIRED',reason:message,cases:[],
+   acceptance:{status:'INPUT_REQUIRED',structural_model_status:'NOT_VERIFIED'}});
+ if(!memberInput||typeof memberInput!=='object')return error('Common memberInput object required');
+ if(!Array.isArray(cases)||cases.length===0||cases.length>1000)
+  return error('Cases array must contain 1–1000 simultaneous member station/combination snapshots');
+ const seen=new Set(),results=[];
+ const requiredForces=['axial_kN','moment_x_kNm','moment_y_kNm','shear_x_kN','shear_y_kN','torsion_kNm'];
+ for(const item of cases){
+  const combo=item?.combination,station=item?.station_mm,frame=item?.frame_id;
+  if(typeof combo!=='string'||!combo.trim()||typeof frame!=='string'||!frame.trim()||
+      !Number.isFinite(station)||station<0||!item?.forces||
+      requiredForces.some(k=>typeof item.forces[k]!=='number'||!Number.isFinite(item.forces[k])))
+   return error('Each case needs frame_id, combination, station_mm and all six simultaneous signed forces');
+  const key=JSON.stringify([frame,combo,station,item.step_type??'',item.step_num??0]);
+  if(seen.has(key))return error('Duplicate frame/combination/station/step key: '+key);
+  seen.add(key);
+  const input={...memberInput,forces:structuredClone(item.forces),
+   moment_diagram:item.moment_diagram??memberInput.moment_diagram};
+  const calculation=await designSymmetricIH(input);
+  results.push({source:{frame_id:frame,combination:combo,station_mm:station,
+       step_type:item.step_type??null,step_num:item.step_num??null,
+       provenance_verified:false},result:calculation});
+ }
+ const valid=results.filter(x=>Number.isFinite(x.result.member_strength?.member_compliance?.utilization));
+ const sorted=valid.toSorted((a,b)=>b.result.member_strength.member_compliance.utilization-
+    a.result.member_strength.member_compliance.utilization);
+ const worst=sorted[0]??null;
+ const statuses=results.map(x=>x.result.status);
+ return {
+  package:PACKAGE_CONTRACT,
+  status:statuses.includes('FAIL')?'FAIL':
+    statuses.every(x=>x==='PASS')?'NUMERICAL_MEMBER_CHECK_PASS':'REVIEW_REQUIRED',
+  evaluated_cases:results.length,
+  checked_simultaneous_vectors:true,
+  governing:worst?{...worst.source,utilization:worst.result.member_strength.member_compliance.utilization,
+    member_status:worst.result.member_strength.member_compliance.status}:null,
+  cases:results,
+  acceptance:{status:'REVIEW_REQUIRED',structural_model_status:'NOT_VERIFIED',
+   note:'External SAP analysis, all design stations, and model combination coverage are not verified; results only reflect supplied simultaneous vectors.'},
+ };
+}

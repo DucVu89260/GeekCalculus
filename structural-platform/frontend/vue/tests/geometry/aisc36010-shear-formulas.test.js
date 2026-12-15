@@ -87,3 +87,14 @@ test('2010 G3-3/G3-4 stiffener dimension and adjacent-panel interpolation',()=>{
    ist1_mm4:100,ist2_mm4:400,vr_kN:150,vc1_kN:200,vc2_kN:200,
  }),/Vc2>Vc1/)
 })
+
+test('OFFICIAL AISC Design Examples V14.0 G.6: W21x48 weak-axis shear, two full flanges',()=>{
+ const inch=25.4,ksi=6.894757293168361;
+ const r=g7IFlange2010({bf_mm:8.14*inch,tf_mm:.430*inch,fy_mpa:50*ksi,e_mpa:29000*ksi})
+ // G.6: Aw=2(8.14)(0.430)=7.00 in²; b=bf/2 only for b/tf.
+ near(r.lambda,(8.14/2)/.430,1e-10)
+ near(r.aw_per_flange_mm2/(inch**2),8.14*.430,1e-10)
+ near(r.vn_total_kN/4.4482216152605,210,.003)
+ near(.9*r.vn_total_kN/4.4482216152605,189,.003)
+ near(r.vn_total_kN/1.67/4.4482216152605,126,.003)
+});

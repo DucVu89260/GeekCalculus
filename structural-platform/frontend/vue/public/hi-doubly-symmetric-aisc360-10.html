@@ -341,6 +341,34 @@ body{line-height:1.55}
   <div class="subform"><h4>G2.2 attachment detail review</h4>
    <p class="contract-note">Verify weld termination 4–6tw clear of the web weld toe; single plates attach to the compression flange; bolted spacing ≤305 mm; intermittent weld gaps ≤min(16tw, 250 mm), as applicable.</p>
    <label class="confirmation"><input type="checkbox" data-section="stiffeners" data-key="attachment_details_verified"><span>I reviewed the applicable G2.2 weld, attachment, bolt-spacing and intermittent-weld details.</span></label>
+   <div class="formgrid" id="stiffener-dimensional-gates">
+    <label class="field"><span>Web attachment method — G2.2</span>
+     <select id="stiffener-detail-method">
+      <option value="">Select attachment method (required to credit detailed stiffeners)</option>
+      <option value="CONTINUOUS_FILLET_WELD">Continuous fillet weld</option>
+      <option value="INTERMITTENT_FILLET_WELD">Intermittent fillet weld</option>
+      <option value="BOLTED">Bolted</option>
+     </select></label>
+    <label class="field"><span>Stops short of tension flange</span>
+     <select id="stiffener-detail-short"><option value="">Confirm full-height / stopped short</option>
+      <option value="false">No — full height</option><option value="true">Yes — stopped short</option>
+     </select></label>
+    <label class="field"><span>Bearing/reaction transmitted by this stiffener</span>
+     <select id="stiffener-detail-bearing"><option value="">Select yes/no</option>
+      <option value="false">No</option><option value="true">Yes</option>
+     </select></label>
+    <label class="field"><span>Weld termination from web-to-flange toe (mm)</span>
+     <input id="stiffener-detail-termination" type="number" min="0" step="any" placeholder="4tw–6tw for stopped short"></label>
+    <label class="field"><span>Bolt pitch (mm)</span>
+     <input id="stiffener-detail-bolt-pitch" type="number" min="0" step="any" placeholder="≤ 305 mm"></label>
+    <label class="field"><span>Clear distance between intermittent welds (mm)</span>
+     <input id="stiffener-detail-weld-gap" type="number" min="0" step="any" placeholder="≤ min(16tw,250 mm)"></label>
+   </div>
+   <label class="confirmation"><input id="stiffener-detail-weld-continuity" type="checkbox">
+    <span>Continuous web fillet weld is confirmed (only for continuous-weld option).</span></label>
+   <label class="confirmation"><input id="stiffener-detail-compression" type="checkbox">
+    <span>Single plate stiffener is attached to the rectangular compression flange (G2.2).</span></label>
+   <p class="contract-note">Actual weld/bolt strength, bearing and concentrated loads still require Chapter J design. Missing dimensional checks cause member REVIEW_REQUIRED.</p>
   </div>
  </fieldset>
  <fieldset class="contract-group"><legend>Optional G3 tension-field action</legend>
@@ -1453,6 +1481,17 @@ function updateInputs(){
   find('tfa-enabled').checked=Boolean(tfa.enabled)
   find('tfa-inputs').classList.toggle('hidden',!tfa.enabled)
   const same=document.querySelector('[data-same-boundaries]');if(same)same.checked=Boolean(tfa.same_boundaries_confirmed)
+  const dimensions=latest.input.stiffeners.attachment_details||{}
+  for(const [id,val] of [
+   ['stiffener-detail-method',dimensions.method??''],
+   ['stiffener-detail-short',dimensions.stopped_short_tension_flange===true?'true':dimensions.stopped_short_tension_flange===false?'false':''],
+   ['stiffener-detail-bearing',dimensions.bearing_reaction_transmitted===true?'true':dimensions.bearing_reaction_transmitted===false?'false':''],
+   ['stiffener-detail-termination',dimensions.weld_termination_distance_mm??''],
+   ['stiffener-detail-bolt-pitch',dimensions.bolt_pitch_mm??''],
+   ['stiffener-detail-weld-gap',dimensions.clear_weld_spacing_mm??''],
+  ])find(id).value=val
+  find('stiffener-detail-weld-continuity').checked=dimensions.web_weld_continuity_confirmed===true
+  find('stiffener-detail-compression').checked=dimensions.compression_flange_attached===true
   syncGeometryUi()
   syncAnalysisUi()
   syncStiffenerUi()
@@ -1493,6 +1532,19 @@ function readInputs(){
   next.analysis={method:'DIRECT',forces_method:document.querySelector('input[name="design-method"]:checked')?.value||'LRFD'}
   next.stiffeners.inertia_axis_verified=!!document.querySelector('[data-key="inertia_axis_verified"]')?.checked
   next.stiffeners.attachment_details_verified=!!document.querySelector('[data-key="attachment_details_verified"]')?.checked
+  const detailMethod=find('stiffener-detail-method').value
+  const detailNum=id=>{const value=find(id).value.trim();return value===''?null:Number(value)}
+  const detailBool=id=>{const value=find(id).value;return value==='true'?true:value==='false'?false:null}
+  next.stiffeners.attachment_details=detailMethod?{
+   method:detailMethod,
+   stopped_short_tension_flange:detailBool('stiffener-detail-short'),
+   bearing_reaction_transmitted:detailBool('stiffener-detail-bearing'),
+   weld_termination_distance_mm:detailNum('stiffener-detail-termination'),
+   bolt_pitch_mm:detailNum('stiffener-detail-bolt-pitch'),
+   clear_weld_spacing_mm:detailNum('stiffener-detail-weld-gap'),
+   web_weld_continuity_confirmed:find('stiffener-detail-weld-continuity').checked,
+   compression_flange_attached:find('stiffener-detail-compression').checked,
+  }:null
   const boolSelect=node=>node.value==='true'?true:node.value==='false'?false:null
   const panelPosition=find('tfa-panel-position').value
   next.tension_field_action.enabled=find('tfa-enabled').checked
@@ -2116,6 +2168,9 @@ document.querySelectorAll('[data-key]').forEach(el=>el.addEventListener(el.tagNa
  markChanged(event)
 }))
 document.querySelectorAll('[data-panel-key],[data-connected-element],[data-same-boundaries]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',markChanged))
+for(const node of document.querySelectorAll('#stiffener-dimensional-gates input,#stiffener-dimensional-gates select,#stiffener-detail-weld-continuity,#stiffener-detail-compression'))
+ node.addEventListener(node.tagName==='SELECT'||node.type==='checkbox'?'change':'input',markChanged)
+
 document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEventListener('change',event=>{
  invalidateAcknowledgments()
  document.getElementById('method-explanation').textContent=event.target.value==='ASD'

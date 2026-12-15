@@ -29,8 +29,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   assert.equal(await page.locator('#forces-panel #section-summary-panel').count(),1)
   assert.deepEqual(await page.locator('#force-filter-title,#extreme-title,#section-summary-title').allTextContents(),['4.1. Lọc nội lực','4.2. Cực trị nội lực','4.3. Tổng hợp cực trị theo Tiết diện'])
 
-  const checkPanelOrder=()=>page.evaluate(()=>{const ids=['selected-panel','profile-panel','forces-panel'];return ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom}})})
-  let order=await checkPanelOrder();assert.ok(order[0].top<=order[1].top&&order[1].bottom<=order[0].bottom&&order[0].bottom<=order[2].top)
+  // Task-based layout: the Model pane is visible until forces are extracted.
+  assert.equal(await page.locator('#workspace-tabs [role=tab]').count(),4);
+  assert.equal(await page.locator('#selected-panel').isVisible(),true);
+  assert.equal(await page.locator('#forces-panel').isVisible(),false);
 
   assert.equal(await page.locator('#profile-groups input:checked').count(),5)
   await page.click('#profile-read')
@@ -49,7 +51,24 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   await page.selectOption('#profile-category','SteelA')
   await page.locator('#profile-detail summary').filter({hasText:/^normalized$/}).click()
   await page.waitForFunction(()=>/Fy_MPa\s*345/.test(document.querySelector('#profile-detail').textContent))
-  const openComponentReview=async()=>{await page.click('#design-members');await page.click('#sap-component-picker [data-sap-component="symmetric_i"]');await page.click('#sap-component-picker [data-sap-standard="AISC360-10"]')}
+  const openComponentReview=async()=>{
+    await page.click('#workspace-tabs [data-workspace="model"]');
+    await page.click('#design-members');
+    await page.click('#sap-component-picker [data-sap-component="symmetric_i"]');
+    await page.click('#sap-component-picker [data-sap-standard="AISC360-10"]');
+  };
+  const openSummaryReview=async()=>{
+    await page.click('#workspace-tabs [data-workspace="forces"]');
+    await page.click('#design-summary');
+  };
+  const runDesignAndReopen=async()=>{
+    await page.click('#steel-run-report');
+    await page.waitForFunction(()=>!document.querySelector('#steel-run-report').disabled);
+    if(!await page.locator('#steel-review').isVisible()){
+      assert.ok(await page.locator('#design-dashboard-body tr').count()>0);
+      await page.click('#design-dashboard-review');
+    }
+  };
   const downloadJson=async(button)=>{const pending=page.waitForEvent('download');await page.click(button);return JSON.parse(await fs.readFile(await (await pending).path(),'utf8'))}
   const basic=await downloadJson('#profile-json')
   assert.equal(basic.sections.NP1.components[0].section_type.key,'i_wide_flange')
@@ -131,7 +150,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   }
   await page.selectOption('#extreme-position','all')
   await page.click('#section-summary');await page.waitForFunction(()=>document.querySelectorAll('#section-summary-results tr').length===12&&!document.querySelector('#controls').disabled)
-  await page.click('#design-members');await page.locator('#sap-component-picker').waitFor({state:'visible'})
+  await page.click('#workspace-tabs [data-workspace="model"]');await page.click('#design-members');await page.locator('#sap-component-picker').waitFor({state:'visible'})
   assert.equal(await page.locator('#sap-component-picker [data-sap-component]').count(),10)
   assert.equal(await page.locator('#sap-component-picker [data-sap-component="asymmetric_i"]').isDisabled(),true)
   await page.click('#sap-component-picker [data-sap-component="symmetric_i"]')
@@ -149,7 +168,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   let printFrame=page.frameLocator('#steel-print-frame');
   assert.match(await printFrame.locator('body').textContent(),/Chưa có lần tính còn hiệu lực/);
   assert.doesNotMatch(await printFrame.locator('body').textContent(),/v2-browser-test-token|#token=|Bearer /);
-  await page.selectOption('#steel-method','LRFD');await page.selectOption('#steel-cb-mode','CONSERVATIVE');await page.click('#steel-run-report');
+  await page.selectOption('#steel-method','LRFD');await page.selectOption('#steel-cb-mode','CONSERVATIVE');await runDesignAndReopen();
   await page.waitForFunction(()=>document.querySelector('#steel-report-missing').textContent.includes('Lz'));
   const partial=page.locator('#steel-report-results tbody tr').filter({hasText:'F1 · I300'}).filter({hasText:'DEAD'});assert.equal(await partial.locator('td').nth(6).textContent(),'1.00');assert.equal(await partial.locator('td').nth(7).textContent(),'—');
   const missingLz=page.locator('#steel-report-missing details').filter({hasText:'Frame F1 · DEAD'}).locator('li');assert.equal(await missingLz.count(),1);assert.match(await missingLz.textContent(),/Lz/);assert.match(await missingLz.textContent(),/H1 D\/C/);
@@ -174,7 +193,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   assert.match(await page.locator('#steel-report-inputs').textContent(),/SAP ratio 1 ×/);
   assert.equal(await page.getByRole('spinbutton',{name:'F1 major m',exact:true}).count(),0);
   assert.equal(await page.getByRole('spinbutton',{name:'F1 minor m',exact:true}).count(),0);
-  await page.locator('#steel-e4-settings > summary').click();await page.click('#steel-e4-use-lb');assert.equal(await page.locator('[aria-label="F1 Lz source"]').inputValue(),'lb');await page.selectOption('#steel-cb-mode','CONSERVATIVE');await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));const simple=page.locator('#steel-report-results tbody tr').filter({hasText:'F1 · I300'}).filter({hasText:'DEAD'});assert.equal(await simple.locator('td').nth(6).textContent(),'1.00');assert.match(await simple.locator('td').nth(7).textContent(),/^\d+\.\d{2}$/);assert.ok(!(await page.locator('#steel-report-missing').textContent()).includes('đầu đoạn LTB'));await page.selectOption('#steel-cb-mode','COMBO');for(const frame of ['F1','F2'])await page.selectOption('[aria-label="'+frame+' Lz source"]','manual');
+  await page.locator('#steel-e4-settings > summary').click();await page.click('#steel-e4-use-lb');assert.equal(await page.locator('[aria-label="F1 Lz source"]').inputValue(),'lb');await page.selectOption('#steel-cb-mode','CONSERVATIVE');await runDesignAndReopen();await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));const simple=page.locator('#steel-report-results tbody tr').filter({hasText:'F1 · I300'}).filter({hasText:'DEAD'});assert.equal(await simple.locator('td').nth(6).textContent(),'1.00');assert.match(await simple.locator('td').nth(7).textContent(),/^\d+\.\d{2}$/);assert.ok(!(await page.locator('#steel-report-missing').textContent()).includes('đầu đoạn LTB'));await page.selectOption('#steel-cb-mode','COMBO');for(const frame of ['F1','F2'])await page.selectOption('[aria-label="'+frame+' Lz source"]','manual');
   await page.selectOption('[aria-label="F1 Lz source"]','lb');
   assert.equal(await page.getByRole('spinbutton',{name:'F1 Lz m',exact:true}).isDisabled(),true);
   assert.equal(await page.getByRole('spinbutton',{name:'F1 Lz m',exact:true}).inputValue(),'5');
@@ -186,7 +205,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   const lzInput=page.getByRole('spinbutton',{name:'F1 Lz m',exact:true});await lzInput.fill('2.2');await lzInput.press('Tab');
   assert.equal(await page.getByRole('spinbutton',{name:'F1 LTB start m',exact:true}).inputValue(),'');
   assert.match(await page.locator('[data-ltb-frame="F1"]').textContent(),/Chưa chọn đầu đoạn/);
-  await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-missing').textContent.includes('Chưa chọn đầu đoạn'));
+  await runDesignAndReopen();await page.waitForFunction(()=>document.querySelector('#steel-report-missing').textContent.includes('Chưa chọn đầu đoạn'));
   const prerequisite=page.locator('#steel-report-missing details').filter({hasText:'Frame F1 · DEAD'});
   assert.equal(await prerequisite.locator('li').count(),1);assert.match(await prerequisite.textContent(),/Ảnh hưởng: Cb, H1 D\/C, D\/C\*/);
   const memberInputRow=page.locator('#steel-cb-inputs tbody tr').filter({hasText:'F1 · I300'});
@@ -204,7 +223,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   assert.match(await page.locator('[data-ltb-frame="F1"]').textContent(),/Lb vẫn cần/);
   await page.selectOption('#steel-cb-mode','COMBO');
   for(const [name,value] of [['F1 Lz m','2.2'],['F1 LTB start m','0'],['F1 LTB end m','4']]){const input=page.getByRole('spinbutton',{name,exact:true});await input.fill(value);await input.press('Tab')}
-  await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'))
+  await runDesignAndReopen();await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'))
   assert.equal(await page.locator('#steel-report-results tbody tr').count(),4)
   const reportRow=page.locator('#steel-report-results tbody tr').filter({hasText:'F1 · I300'}).filter({hasText:'DEAD'})
   await reportRow.getByRole('button',{name:'Các station đã kiểm tra'}).click();assert.ok(await page.locator('#steel-station-results tbody tr').count()>2);assert.match(await page.locator('#steel-station-scope').textContent(),/Mốc thiếu/);
@@ -237,13 +256,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   await page.locator('#steel-component-dialog').screenshot({path:'/tmp/sap-symmetric-component-result.png'})
   await page.click('#steel-component-close');await page.locator('#steel-review').evaluate(e=>{e.scrollTop=0});await page.locator('#steel-review').screenshot({path:'/tmp/sap-steel-report.png'})
   await page.selectOption('#steel-brace-condition','CANTILEVER');assert.equal(await page.getByRole('spinbutton',{name:'F1 LTB start m',exact:true}).isDisabled(),true);
-  await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));
+  await runDesignAndReopen();await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));
   const freeEnd=page.locator('#steel-report-results tbody tr').filter({hasText:'F1 · I300'}).filter({hasText:'DEAD'});assert.equal(await freeEnd.locator('td').nth(6).textContent(),'1.00');
   await freeEnd.getByRole('button',{name:'Xem chi tiết',exact:true}).click();const freeComponent=page.frameLocator('#steel-component-frame');await freeComponent.locator('#sap-component-origin').filter({hasText:'F1-1 unbraced free end'}).waitFor();assert.ok(!(await freeComponent.locator('#cb1-note').textContent()).includes('undefined'));await page.click('#steel-component-close');
   await page.selectOption('#steel-brace-condition','BRACED');
-  await page.keyboard.press('Escape');await page.click('#design-summary');await page.locator('#steel-review').waitFor({state:'visible'})
+  await page.keyboard.press('Escape');await openSummaryReview();await page.locator('#steel-review').waitFor({state:'visible'})
   assert.equal(await page.locator('#steel-mode').inputValue(),'summary')
-  await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'))
+  await runDesignAndReopen();await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'))
   assert.ok(await page.locator('#steel-report-results tbody tr').count()>0)
   await page.click('#steel-review-close')
   // Constant+linear absolute segments exercise the same mapping as the supplied MB1 example.
@@ -251,7 +270,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   await openComponentReview();await page.selectOption('#steel-length-source','manual');await page.selectOption('#steel-method','LRFD');await page.selectOption('#steel-cb-mode','CONSERVATIVE');
   for(const [key,value] of [['major','2'],['minor','2'],['ltb','4']]){const input=page.getByRole('spinbutton',{name:'F2 '+key+' m',exact:true});await input.fill(value);await input.press('Tab')}
   await page.getByRole('spinbutton',{name:'F2 Lz m',exact:true}).fill('2.2');await page.getByRole('spinbutton',{name:'F2 Lz m',exact:true}).press('Tab');
-  await page.click('#steel-run-report');await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));
+  await runDesignAndReopen();await page.waitForFunction(()=>document.querySelector('#steel-report-status').textContent.includes('nhóm Frame/Combo'));
   const npRow=page.locator('#steel-report-results tbody tr').filter({hasText:'F2 · NP1'}).filter({hasText:'DEAD'});
   assert.match(await npRow.textContent(),/D\/C tham khảo/);assert.match(await npRow.locator('td').nth(8).textContent(),/^\d+\.\d{2}$/);
   assert.equal(await npRow.getByRole('button',{name:'Xem chi tiết',exact:true}).count(),0);
@@ -263,7 +282,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   assert.equal(await page.locator('#steel-station-detail').isDisabled(),true);
   await page.click('#steel-station-summary-close');await page.click('#steel-station-close');await page.click('#steel-review-close');
   await page.evaluate(()=>{delete v2Snapshot.members.find(m=>m.frame==='F1').data.design_overwrites});await openComponentReview();await page.waitForFunction(()=>document.querySelector('#steel-length-status').textContent.startsWith('Đã đọc.')&&v2Snapshot.members.every(m=>Array.isArray(m.data.design_overwrites)));await page.selectOption('#steel-length-source','hybrid');assert.match(await page.locator('#steel-report-inputs').textContent(),/SAP ratio 1 ×/);await page.click('#steel-review-close');
-  await page.click('#profile-capabilities');await page.waitForFunction(()=>document.querySelector('#profile-target').value==='@capabilities'&&!document.querySelector('#controls').disabled)
+  await page.click('#workspace-tabs [data-workspace="model"]');await page.click('#profile-capabilities');await page.waitForFunction(()=>document.querySelector('#profile-target').value==='@capabilities'&&!document.querySelector('#controls').disabled)
   const caps=await downloadJson('#profile-capabilities-json');assert.ok(caps.data.length>60)
   await page.locator('#profile-panel > details > summary').click();await page.click('#profile-tables')
   await page.waitForFunction(()=>document.querySelectorAll('#profile-table option').length===1&&!document.querySelector('#controls').disabled)

@@ -26,7 +26,7 @@ for(const file of targets){
  assert.equal(scope.sapPickerSectionCategory(snapshot.sections.p1,snapshot),'PRISMATIC_IH',file);
  assert.equal(scope.sapPickerSectionCategory(snapshot.sections.npConst,snapshot),'NONPRISMATIC_CONSTANT_IH',file);
  assert.equal(scope.sapPickerSectionCategory(snapshot.sections.npTaper,snapshot),'NONPRISMATIC_WEB_TAPERED_IH',file);
- assert.equal(scope.sapPickerSectionCategory(snapshot.sections.npComplex,snapshot),'NONPRISMATIC_COMPLEX_IH',file);
+ assert.equal(scope.sapPickerSectionCategory(snapshot.sections.npComplex,snapshot),null,file);
  assert.equal(scope.sapPickerSectionCategory(snapshot.sections.other,snapshot),null,file);
  const bad=structuredClone(snapshot);bad.sections.p3.i_dimensions_mm.bf_bottom=200;
  assert.equal(scope.sapPickerSectionCategory(bad.sections.npComplex,bad),null,'Asymmetric endpoint cannot enter Symmetric I/H');
@@ -34,4 +34,4 @@ for(const file of targets){
  assert.match(html,/Nonprismatic chỉ có D\/C tham khảo tại station/);
  assert.match(html,/sapPickerFrameCategories\(\)/);
 }
-console.log('Nonprismatic I/H classifier: prismatic, constant NP, tapered NP, complex NP, unsupported — PASS across all panel copies.');
+console.log('Nonprismatic I/H classifier: prismatic, constant NP, tapered NP, unsupported varying plates — PASS across all panel copies.');

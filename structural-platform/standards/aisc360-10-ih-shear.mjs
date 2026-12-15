@@ -194,8 +194,7 @@ function evaluateStiffener(raw, a, h, tw, e, fy, requireG3 = false) {
     const ratio = inertia.width_thickness_ratio;
     if (!hasNumber(ratio) || ratio <= 0) return { ok: false, reason: 'G3.3 needs a positive stiffener width-to-thickness ratio.' };
     g3 = {...g3StiffenerSlenderness2010({
-      b_mm:ratio*positive(raw.thickness_mm,'stiffener.thickness_mm'),
-      t_mm:raw.thickness_mm,e_mpa:e,fyst_mpa:fyst,
+      verified_ratio:ratio,e_mpa:e,fyst_mpa:fyst,
     }),fyst_mpa:fyst};
   }
   const g2Pass = attachmentVerified && inertiaPass;

@@ -1,0 +1,119 @@
+/**
+ * GeekCalculus · ANSI/AISC 360-10 Member Design (release candidate).
+ *
+ * Pure member calculation entry point. No DOM, HTTP, SAP2000 COM, Excel or
+ * Laravel dependency. The build bundles the SINGLE source of truth:
+ * - section-properties/ (geometric core)
+ * - standards/aisc360-10-*.mjs (normative member strength)
+ * - standards/aisc360-10-resistance.ts (phi/Omega factors)
+ */
+import { calculateHISectionProperties } from '../../../frontend/vue/src/steel-design/hi-section-properties.ts';
+import { calculateIH36010, classifyI, cbF11, FORMULAS, REFERENCE } from '../../../standards/aisc360-10-verified-hi.mjs';
+import { availableStrength, getFactor, allFactors } from '../../../standards/aisc360-10-resistance.ts';
+
+export { classifyI, cbF11, FORMULAS, REFERENCE, availableStrength, getFactor, allFactors };
+
+export const PACKAGE_CONTRACT=Object.freeze({
+ name:'@geekcalculus/aisc36010-member-design',
+ contract:'gc-aisc36010-symmetric-ih-1',
+ edition:'ANSI/AISC 360-10 (2010)',
+ geometry:'SHARP_CORNER_BUILT_UP_WELDED_SYMMETRIC_I',
+ input_units:{length:'mm',stress:'MPa',force:'kN',moment:'kN.m'},
+ force_axes:'local x strong: Mx; local y weak: My; N>0 tension, N<0 compression',
+ analysis:'External Direct Analysis only; SAP2000 structural analysis NEVER certified by this package',
+ released:false,
+});
+
+const isFiniteNumber=v=>typeof v==='number'&&Number.isFinite(v);
+const pos=v=>isFiniteNumber(v)&&v>0;
+const requirePositive=(issues,obj,field,group)=>{if(!pos(obj?.[field]))issues.push({path:group+'.'+field,code:'MISSING_OR_INVALID_POSITIVE',severity:'BLOCKER'});};
+const requireFinite=(issues,obj,field,group)=>{if(!isFiniteNumber(obj?.[field]))issues.push({path:group+'.'+field,code:'MISSING_OR_INVALID_NUMBER',severity:'BLOCKER'});};
+
+export function auditMemberInput(input) {
+ const blockers=[],limitations=[],notes=[];
+ if(!input||typeof input!=='object'||Array.isArray(input))
+  return {status:'INPUT_REQUIRED',blockers:[{path:'input',code:'OBJECT_REQUIRED',severity:'BLOCKER'}],limitations:[],notes:[]};
+ if(!['LRFD','ASD'].includes(input.method))blockers.push({path:'method',code:'DESIGN_METHOD_REQUIRED',severity:'BLOCKER'});
+ const {section,material,member,forces}=input;
+ for(const key of ['h_mm','bf_mm','tw_mm','tf_mm'])requirePositive(blockers,section,key,'section');
+ if(pos(section?.h_mm)&&pos(section?.tf_mm)&&section.h_mm<=2*section.tf_mm)
+  blockers.push({path:'section.h_mm',code:'DEPTH_NOT_GREATER_THAN_DOUBLE_FLANGE',severity:'BLOCKER'});
+ if(pos(section?.bf_mm)&&pos(section?.tw_mm)&&section.bf_mm<section.tw_mm)
+  blockers.push({path:'section.bf_mm',code:'WEB_THICKER_THAN_FLANGE_WIDTH',severity:'BLOCKER'});
+ if(section?.fabrication!=='BUILT_UP')blockers.push({path:'section.fabrication',code:'ONLY_SHARP_CORNER_BUILT_UP_SUPPORTED',severity:'BLOCKER'});
+ if(!['WELDED','CONTINUOUS_WELDED_PLATES'].includes(section?.web_attachment))
+  blockers.push({path:'section.web_attachment',code:'WELDED_WEB_ATTACHMENT_REQUIRED',severity:'BLOCKER'});
+ for(const key of ['fy_mpa','e_mpa','fu_mpa'])requirePositive(blockers,material,key,'material');
+ if(pos(material?.fy_mpa)&&pos(material?.fu_mpa)&&material.fu_mpa<material.fy_mpa)
+  blockers.push({path:'material.fu_mpa',code:'FU_BELOW_FY',severity:'BLOCKER'});
+ if(material?.e_mpa!==200000)limitations.push({path:'material.e_mpa',code:'AISC_STEEL_NOMINAL_E_REQUIRED_200000'});
+ for(const key of ['lx_mm','ly_mm','lz_mm','lb_mm','g_mpa','kx','ky','kz'])
+  requirePositive(blockers,member,key,'member');
+ if(member?.g_mpa!==77200)limitations.push({path:'member.g_mpa',code:'AISC_STEEL_NOMINAL_G_REQUIRED_77200'});
+ if(['kx','ky','kz'].some(k=>member?.[k]!==1)) limitations.push({path:'member',code:'DIRECT_ANALYSIS_K_UNITY_NOT_CONFIRMED'});
+ const forceKeys=['axial_kN','moment_x_kNm','moment_y_kNm','shear_x_kN','shear_y_kN','torsion_kNm'];
+ for(const key of forceKeys)requireFinite(blockers,forces,key,'forces');
+ if(forces?.torsion_kNm!==0)limitations.push({path:'forces.torsion_kNm',code:'NONZERO_TORSION_REQUIRES_H3'});
+ if(input.assessment?.scope!=='GROSS_MEMBER')
+  limitations.push({path:'assessment.scope',code:'CONNECTION_AWARE_NET_SECTION_CHECKS_REQUIRE_FULL_INPUT_SET'});
+ if(input.analysis?.method!=='DIRECT')
+  limitations.push({path:'analysis.method',code:'EXTERNAL_DIRECT_ANALYSIS_BASIS_NOT_DECLARED'});
+ if(input.moment_diagram?.mode==='CONSERVATIVE')
+  notes.push({path:'moment_diagram',code:'CB_EQUALS_1_EXPLICIT_CHOICE'});
+ else if(input.moment_diagram?.mode==='QUARTER_POINTS'){
+  const d=input.moment_diagram;
+  for(const name of ['mmax','ma','mb','mc'])requireFinite(blockers,d,name,'moment_diagram');
+  for(const key of ['ends_braced','same_case','segment_maximum_confirmed'])
+   if(d?.[key]!==true)limitations.push({path:'moment_diagram.'+key,code:'F1_1_PROVENANCE_NOT_CONFIRMED'});
+ } else blockers.push({path:'moment_diagram.mode',code:'EXPLICIT_CB_BASIS_REQUIRED',severity:'BLOCKER'});
+ if(input.compliance?.other_limit_states_confirmed===true)
+  notes.push({path:'compliance',code:'USER_DECLARATIONS_DO_NOT_VERIFY_SAP_MODEL'});
+ if(blockers.length)return {status:'INPUT_REQUIRED',blockers,limitations,notes};
+ return {status:limitations.length?'REVIEW_REQUIRED':'READY_FOR_MEMBER_STRENGTH',blockers,limitations,notes};
+}
+
+/**
+ * Single public entry point, suitable for later SAP2000 adaptor.
+ * Never trust caller-supplied Ag/I/J/Cw: recompute canonical section values
+ * using the same Section Properties package the Vue frontend uses.
+ */
+export async function designSymmetricIH(input) {
+ const audit=auditMemberInput(input);
+ const basis={package:PACKAGE_CONTRACT,review:audit,verified_model:false};
+ if(audit.blockers.length)return {
+  ...basis,status:'INPUT_REQUIRED',section_properties:null,member_strength:null,
+  acceptance:{status:'INPUT_REQUIRED',reason:'Required member input is missing/invalid; no resistance calculated.'}
+ };
+ const geometry=await calculateHISectionProperties({
+  h_mm:input.section.h_mm,bf_mm:input.section.bf_mm,
+  tw_mm:input.section.tw_mm,tf_mm:input.section.tf_mm,
+ });
+ const factorLibrary={availableStrength,getFactor};
+ let member;
+ try {
+  member=calculateIH36010({
+   ...input,geometry_hash:geometry.geometry_hash,
+  },geometry.canonical,factorLibrary);
+ }catch(error){
+  return {
+   ...basis,status:'REVIEW_REQUIRED',
+   section_properties:{canonical:geometry.canonical,geometry_hash:geometry.geometry_hash,solver_version:geometry.solver_version},
+   member_strength:null,
+   acceptance:{status:'REVIEW_REQUIRED',reason:'Calculation branch rejected input: '+String(error?.message||error)},
+  };
+ }
+ const localStatus=member?.member_compliance?.status??'REVIEW_REQUIRED';
+ const unsupported=audit.limitations.length>0;
+ return {
+  ...basis,status:unsupported?'REVIEW_REQUIRED':localStatus,
+  section_properties:{canonical:geometry.canonical,geometry_hash:geometry.geometry_hash,solver_version:geometry.solver_version},
+  member_strength:member,
+  acceptance:{
+   status:'REVIEW_REQUIRED',
+   member_check_status:localStatus,
+   structural_model_status:'NOT_VERIFIED',
+   model_validation_required:true,
+   reason:'Local member resistance is NOT verification of SAP2000 second-order analysis, combinations, restraint assumptions, model design stations or overall structural adequacy.',
+  },
+ };
+}

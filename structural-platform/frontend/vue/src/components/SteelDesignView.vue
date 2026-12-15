@@ -10,7 +10,7 @@ const text = {
   vi: {
     title: 'Thiết kế kết cấu thép',
     subtitle: 'Thiết lập sơ bộ cấu kiện và liên kết thép.',
-    status: 'Sơ bộ · Chưa sẵn sàng tính toán',
+    status: 'Thiết kế sơ bộ · Cần thẩm tra',
     componentSubtitle: 'Chọn loại tiết diện',
     connectionSubtitle: 'Chọn nhóm liên kết',
     sectionCalculator: 'Đặc trưng tiết diện',
@@ -19,7 +19,7 @@ const text = {
   en: {
     title: 'Steel design',
     subtitle: 'Set up preliminary steel members and connections.',
-    status: 'Preliminary · Calculation is not ready',
+    status: 'Preliminary design · Review required',
     componentSubtitle: 'Choose a section type',
     connectionSubtitle: 'Choose a connection group',
     sectionCalculator: 'Section properties',

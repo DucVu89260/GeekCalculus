@@ -656,3 +656,6 @@ Vue npm run typecheck and npm run build passed. Chromium hi-report-smoke, hi-bil
 
 ## I/H report typography
 Based on main 82100fb. Vue public hi-report-math.mjs typesets existing formula strings with MathML and supplies a bilingual notation appendix. hi-report.mjs adds a Symbols shortcut and pagination. Updated SAP asset manifest and generated public mirror. No solver changes. Production build, hi-report-smoke (Chromium, AISC EN and Legacy VI) and sample print layouts checked. Textual conditions and raw substitutions retain source wording. Check other browsers' MathML fonts when available.
+
+## AISC 360-10 hollow members
+main based on 919e65c. SteelComponentMenu and HssDesign.vue use standards/aisc360-10-hss.ts with the canonical core. See standards/AISC36010_HSS_REVIEW.md for evidence and unsupported conditions. Vue npm run typecheck, npm test (207 passed), demo build and node tests/hss-smoke.cjs passed locally. Check Pages after publication. Next independent review should compare actual rounded RHS manufacturer properties and E4 applicability. This is a preliminary component tool, without SAP handoff or whole-member approval.

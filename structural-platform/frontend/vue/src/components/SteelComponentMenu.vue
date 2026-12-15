@@ -1,10 +1,13 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { defineAsyncComponent, computed, nextTick, ref } from 'vue'
 import SectionGeometrySketch from './SectionGeometrySketch.vue'
 import CraneBeamView from './CraneBeamView.vue'
 import { SECTION_PROFILES } from '../sectional-properties/catalog.js'
 import { moduleHref } from '../modules'
 
+const HssDesign = defineAsyncComponent(() => import('./HssDesign.vue'))
+const hollow = computed(() => ['chs','shs_rhs'].includes(selectedId.value))
+const hssOpen = ref(false)
 const props = defineProps({ locale: { type: String, required: true } })
 
 const craneStandalone = new URLSearchParams(window.location.search).get('component') === 'crane-beam' && new URLSearchParams(window.location.search).get('standard') === 'aisc360-10'
@@ -20,9 +23,10 @@ const designStandards = [
   { code: 'en1993', label: 'EN 1993', ready: false },
 ]
 async function selectSection(componentId, event) {
+  hssOpen.value = false
   selectedId.value = componentId
   craneStandardOpen.value = false
-  if (componentId !== 'symmetric_i' && componentId !== 'crane_beam') {
+  if (!hollow.value && componentId !== 'symmetric_i' && componentId !== 'crane_beam') {
     standardsDialogOpen.value = false
     return
   }
@@ -38,6 +42,10 @@ function closeStandardsDialog() {
 function openDesignStandard(code) {
   if (code !== 'aisc360-10') return
   standardsDialogOpen.value = false
+  if (hollow.value) {
+    hssOpen.value = true
+    return
+  }
   if (selectedId.value === 'crane_beam') {
     const url = new URL(moduleHref('steel/crane-beam'), window.location.origin)
     const tab = window.open(url.href, '_blank')
@@ -83,7 +91,7 @@ const selected = computed(() => components.find(component => component.id === se
     <div v-if="standardsDialogOpen" class="steel-standards-backdrop" @click.self="closeStandardsDialog">
       <section class="steel-standards-dialog" role="dialog" aria-modal="true" :aria-label="t('chooseStandard')" @keydown.esc.stop.prevent="closeStandardsDialog">
         <header class="steel-standards-header">
-          <div><small>Steel Design › Component › {{ selectedId === 'crane_beam' ? 'Crane Beam' : 'Symmetric I/H' }}</small><h3>{{ t('chooseStandard') }}</h3><p>{{ t('standardDescription') }}</p></div>
+          <div><small>Steel Design › Component › {{ selected?.title }}</small><h3>{{ t('chooseStandard') }}</h3><p>{{ t('standardDescription') }}</p></div>
           <button ref="closeDialogButton" type="button" class="steel-standards-close" :aria-label="t('dismiss')" @click="closeStandardsDialog">×</button>
         </header>
         <div class="steel-standards-grid">
@@ -93,11 +101,12 @@ const selected = computed(() => components.find(component => component.id === se
             <span aria-hidden="true">{{ standard.ready ? '→' : '○' }}</span>
           </button>
         </div>
-        <p class="steel-standards-warning">{{ selectedId === 'crane_beam' ? 'AISC 360-10 ASD · Bản chuyển thể Excel đang được kiểm chứng. Những điều kiện chưa đối chiếu sẽ hiển thị NOT VERIFIED.' : t('previewNote') }}</p>
+        <p class="steel-standards-warning">{{ hollow ? (locale==='vi' ? 'Kiểm tra tiết diện rỗng · LRFD và ASD · Cần thẩm tra' : 'Hollow sections · LRFD and ASD · Review required') : selectedId === 'crane_beam' ? 'AISC 360-10 ASD · Bản chuyển thể Excel đang được kiểm chứng. Những điều kiện chưa đối chiếu sẽ hiển thị NOT VERIFIED.' : t('previewNote') }}</p>
       </section>
     </div>
     <CraneBeamView v-if="selectedId === 'crane_beam' && craneStandardOpen && !standardsDialogOpen" :locale="locale" />
-    <section v-if="selected && selected.id !== 'symmetric_i' && selected.id !== 'crane_beam'" class="steel-component-workspace" :data-component="selected.id" :aria-label="selected.title" aria-live="polite">
+    <HssDesign v-if="hollow && hssOpen" :key="selectedId" :profile="selectedId" :locale="locale" />
+    <section v-if="!hollow && selected && selected.id !== 'symmetric_i' && selected.id !== 'crane_beam'" class="steel-component-workspace" :data-component="selected.id" :aria-label="selected.title" aria-live="polite">
       <span class="steel-component-workspace-image" aria-hidden="true"><SectionGeometrySketch :profile-id="selected.id" :dimensions="selected.profile.default_dimensions" :locale="locale" thumbnail /></span>
       <div><h3>{{ selected.title }}</h3><p>{{ t('pending') }}</p></div>
     </section>

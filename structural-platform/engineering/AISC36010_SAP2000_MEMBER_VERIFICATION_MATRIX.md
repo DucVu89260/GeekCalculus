@@ -38,6 +38,8 @@
 * Per AISC F2-2 middle segment: `Mn ≈ 4,060 kip-in ≈339 kip-ft`; `φMn ≈305 kip-ft`; `Mn/Ω≈203 kip-ft`.
 * These exact published ratios are covered in automated `aisc36010-sap2000-cb-benchmarks.test.js`. F2 numerical member verification **is not** automatically proven by testing only F1-1 Cb; a subsequent full-geometry test must exercise the actual F2 engine.
 
+**Version-specific SAP2000 warning.** CSI's SAP2000 v26.1.0 release notes explicitly changed the AISC 360-10 steel-design implementation to permit sway effective-length factors (K2) below 1. The older v19 manual cannot be taken as an invariant for all v26.x revisions. Reference: https://www.csiamerica.com/software/SAP2000/26/ReleaseNotesSAP2000v2610plus2601plus2600.pdf (enhancement ticket 10936). Always record full SAP2000 and design-code version, selected analysis method and relevant overwrite before comparing K/lengths.
+
 ## Code and methodology observations from current GeekCalculus
 
 | Item | Current finding from reviewed source | Risk / corrective action | Severity |

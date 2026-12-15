@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "catalog_type": "ENGINEERING_REFERENCE_ONLY",
+  "edition": "AISC360-10",
+  "generated_from": "AISC Design Examples V14.0",
+  "engineering_notice": "Reference grade properties for development and validation only. Confirm actual material specifications and mill certificates before design. Git catalog is not an authenticated production material DB.",
+  "data": [
+    {
+      "material_id": 99001,
+      "code": "A992_G50_AISC2010_REF",
+      "name_vi": "Thép ASTM A992 Gr.50 — tham chiếu",
+      "name_en": "ASTM A992 Grade 50 (AISC reference)",
+      "category": "steel",
+      "source_kind": "GIT_REFERENCE",
+      "source": "AISC Design Examples V14.0 G.6: Fy=50 ksi Fu=65 ksi; AISC360-10 nominal moduli in MPa",
+      "material": {
+        "fy_mpa": 345,
+        "fu_mpa": 450,
+        "e_mpa": 200000
+      },
+      "member": {
+        "g_mpa": 77200
+      },
+      "poisson_ratio": 0.2953367875647668,
+      "review_required": true,
+      "material_checksum": "ca7ea733d85dee0e36279ce51bd500a80eb9f26139bc0305859e306f5a38ea31"
+    },
+    {
+      "material_id": 99002,
+      "code": "A36_AISC2010_REF",
+      "name_vi": "Thép ASTM A36 — tham chiếu",
+      "name_en": "ASTM A36 (AISC reference)",
+      "category": "steel",
+      "source_kind": "GIT_REFERENCE",
+      "source": "AISC Design Examples V14.0 G.2: Fy=36 ksi Fu=58 ksi; rounded metric 250/400 MPa",
+      "material": {
+        "fy_mpa": 250,
+        "fu_mpa": 400,
+        "e_mpa": 200000
+      },
+      "member": {
+        "g_mpa": 77200
+      },
+      "poisson_ratio": 0.2953367875647668,
+      "review_required": true,
+      "material_checksum": "89ae39f601503890cda0c8ac03d5010bf4f2c8256947dda72bb37e6537a83b1a"
+    }
+  ]
+}

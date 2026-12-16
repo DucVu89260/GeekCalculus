@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { checkCraneWheelWeb } from '../../../../standards/aisc360-10-crane-wheel-web.mjs'
 import { SECTION_PROFILES, buildSectionCalculationRequest } from '../sectional-properties/catalog.js'
 import { calculateSectionProperties } from '../sectional-properties/demo-calculator.ts'
 import { checkAiscNightSchoolCraneExample } from '../steel-design/crane-runway-night-school-benchmark.mjs'
@@ -7,35 +8,36 @@ import { checkAiscNightSchoolCraneExample } from '../steel-design/crane-runway-n
 const props = defineProps({ locale: { type: String, required: true } })
 const profile = SECTION_PROFILES.find(p => p.id === 'asymmetric_i')
 const dimensions = ref({ ...profile.default_dimensions })
-const action = ref({ fy: 345, e: 200000, mx_knm: 200, my_knm: 15, vy_kn: 95, vx_kn: 20, wlmax_kn: 150, bearing_mm: 100, k_mm: 16 })
-const actionLabels = { fy: 'Fy (MPa)', e: 'E (MPa)', mx_knm: 'Mx (kN·m)', my_knm: 'My (kN·m)', vy_kn: 'Vy (kN)', vx_kn: 'Vx (kN)', wlmax_kn: 'WLmax · wheel load max for one side (kN)', bearing_mm: 'Bearing length N (mm)', k_mm: 'Fillet distance k (mm)' }
+const action = ref({ fy: 345, e: 200000, mx_knm: 200, my_knm: 15, vy_kn: 95, vx_kn: 20, wlmax_kn: '', bearing_mm: 100, k_mm: 16, end_distance_mm: '' })
+const method = ref('ASD')
+const concentric = ref(false)
+watch(method, () => { action.value.wlmax_kn = '' })
+const actionLabels = { fy: 'Web Fy (MPa)', e: 'E (MPa)', mx_knm: 'Mx (kN·m)', my_knm: 'My (kN·m)', vy_kn: 'Vy (kN)', vx_kn: 'Vx (kN)', wlmax_kn: 'Design wheel force for selected method (kN)', bearing_mm: 'Bearing length N (mm)', k_mm: 'Distance k to web toe (mm)', end_distance_mm: 'Distance to nearest member end (mm)' }
 const loading = ref(false)
 const error = ref('')
 const result = ref(null)
+watch(dimensions, () => { result.value = null }, { deep: true })
 const preliminary = computed(() => {
   if (!result.value) return null
   const a = action.value
   const d = result.value.normalized_input.geometry.dimensions
   const clearWeb = d.depth - d.top_flange_thickness - d.bottom_flange_thickness
-  if (clearWeb <= 0 || Object.values(a).some(x => !Number.isFinite(Number(x)) || Number(x) < 0) || a.fy <= 0 || a.e <= 0 || a.bearing_mm <= 0 || a.k_mm < d.top_flange_thickness || a.wlmax_kn <= 0) return null
+  if (clearWeb <= 0 || Object.values(a).some(x => !Number.isFinite(Number(x)) || Number(x) < 0) || a.fy <= 0 || a.e <= 0) return null
   const flangeTop = d.top_flange_width / (2 * d.top_flange_thickness)
   const flangeBottom = d.bottom_flange_width / (2 * d.bottom_flange_thickness)
   const webRatio = clearWeb / d.web_thickness
-  const lpFlange = .38 * Math.sqrt(a.e / a.fy), lrFlange = Math.sqrt(a.e / a.fy)
-  const lpWeb = 3.76 * Math.sqrt(a.e / a.fy), lrWeb = 5.7 * Math.sqrt(a.e / a.fy)
-  // AISC 360-10 J10.2 web local yielding: interior loading only.
-  // Rn = Fy * tw * (5k + N); ASD omega = 1.50, k is user-supplied.
-  const j10NominalKn = a.fy * d.web_thickness * (5 * a.k_mm + a.bearing_mm) / 1000
-  const j10AllowableKn = j10NominalKn / 1.5
-  const j10Ratio = a.wlmax_kn / j10AllowableKn
-  const classification = (lambda, lp, lr) => lambda <= lp ? 'Compact' : lambda <= lr ? 'Noncompact' : 'Slender'
   return {
-    flangeTop, flangeBottom, webRatio, lpFlange, lrFlange, lpWeb, lrWeb,
-    classTop: classification(flangeTop, lpFlange, lrFlange),
-    classBottom: classification(flangeBottom, lpFlange, lrFlange),
-    classWeb: classification(webRatio, lpWeb, lrWeb),
-    j10NominalKn, j10AllowableKn, j10Ratio,
+    flangeTop, flangeBottom, webRatio,
   }
+})
+const wheel = computed(() => {
+ if (!result.value) return { result: null, error: 'Calculate section properties first.' }
+ try {
+  const a=action.value, d=result.value.normalized_input.geometry.dimensions
+  return { result: checkCraneWheelWeb({method:method.value,d_mm:d.depth,tw_mm:d.web_thickness,tf_mm:d.top_flange_thickness,
+   k_mm:a.k_mm,bearing_mm:a.bearing_mm,end_distance_mm:a.end_distance_mm,fyw_mpa:a.fy,e_mpa:a.e,
+   demand_kN:a.wlmax_kn,concentric_single_wheel:concentric.value}), error:'' }
+ } catch(err) { return {result:null,error:err.message} }
 })
 const nightSchoolBenchmark = checkAiscNightSchoolCraneExample()
 const showNightSchoolBenchmark = ref(false)
@@ -49,12 +51,13 @@ const items = [
   ['AISC 360-10 F6', 'Minor-axis bending'],
   ['AISC 360-10 G2 / G7', 'Shear'],
   ['AISC 360-10 H1', 'Interaction'],
-  ['AISC 360-10 J10.3–J10.5', 'Web crippling, sidesway and compression (pending)'],
+  ['AISC 360-10 J10.4–J10.5', 'Web sidesway and compression (pending)'],
   ['Excel', 'Section fatigue and stiffeners (verification pending)'],
 ]
 async function calculate() {
   error.value = ''
   result.value = null
+  const dimensionSnapshot = JSON.stringify(dimensions.value)
   const request = buildSectionCalculationRequest(profile, dimensions.value)
   if (!request) { error.value = 'Invalid Asymmetric I/H dimensions.'; return }
   loading.value = true
@@ -63,6 +66,7 @@ async function calculate() {
     if (computed.geometry_type !== 'i_section') throw new Error('Unexpected geometry type')
     const g = computed.normalized_input.geometry.dimensions
     if (g.depth <= g.top_flange_thickness + g.bottom_flange_thickness || g.web_thickness > Math.min(g.top_flange_width, g.bottom_flange_width)) throw new Error('Invalid physical I/H dimensions')
+    if (JSON.stringify(dimensions.value) !== dimensionSnapshot) throw new Error('Geometry changed; calculate again.')
     result.value = computed
   } catch (err) { error.value = err.message || String(err) }
   finally { loading.value = false }
@@ -71,7 +75,7 @@ async function calculate() {
 
 <template>
   <section class="crane-beam">
-    <header><div><small>Steel Design / Component / Crane Beam</small><h3>Crane Beam · AISC 360-10 ASD</h3>
+    <header><div><small>Steel Design / Component / Crane Beam</small><h3>Crane Beam · AISC 360-10 · {{ method }}</h3>
       <p>{{ locale === 'vi' ? 'Tiết diện I/H bất đối xứng · Dùng chung Section Properties' : 'Asymmetric I/H · Shared Section Properties engine' }}</p></div></header>
     <div id="crane-geometry" class="crane-panel"><h4>Asymmetric I/H · Section geometry</h4>
       <div class="crane-drawings">
@@ -89,7 +93,7 @@ async function calculate() {
         </svg><figcaption>01 · Asymmetric I/H cross-section · Section Properties input</figcaption></figure>
       </div><p class="drawing-note">Section geometry schematic, not to scale. Geometric properties are obtained from the shared Section Properties engine.</p>
     </div>
-    <div id="crane-bearing" class="crane-panel"><h4>02 · Wheel bearing · Web local yielding J10.2</h4>
+    <div id="crane-bearing" class="crane-panel"><h4>02 · Wheel bearing · J10.2 / J10.3</h4>
       <figure class="bearing-figure"><svg viewBox="0 0 360 260" role="img" aria-label="Wheel bearing and web local yielding detail">
         <rect x="62" y="99" width="236" height="18" fill="#c7e0ed" stroke="#285474" stroke-width="2"/>
         <rect x="172" y="117" width="15" height="118" fill="#c7e0ed" stroke="#285474" stroke-width="2"/>
@@ -103,7 +107,9 @@ async function calculate() {
       <form @submit.prevent="calculate"><div class="dimensions">
         <label v-for="key in profile.dimensions" :key="key"><span>{{ key.replaceAll('_',' ') }} (mm)</span>
           <input v-model.number="dimensions[key]" :name="`dimension-${key}`" type="number" step="any" min="0.001" required /></label>
-      </div><h4>Material properties & section design actions</h4><div class="dimensions"><label v-for="(label,key) in actionLabels" :key="key"><span>{{ label }}</span><input v-model.number="action[key]" :name="`action-${key}`" type="number" step="any" min="0" required /></label></div><button type="submit" :disabled="loading">{{ loading ? 'Calculating…' : 'Calculate section properties' }}</button></form>
+      </div><h4>Material properties & section design actions</h4>
+      <label>Design method / Phương pháp <select v-model="method" aria-label="Design method"><option>ASD</option><option>LRFD</option></select></label>
+      <p>Enter the already-combined wheel demand for this method; changing method clears the wheel force. No automatic impact or load-factor conversion.</p><div class="dimensions"><label v-for="(label,key) in actionLabels" :key="key"><span>{{ label }}</span><input v-model.number="action[key]" :name="`action-${key}`" type="number" step="any" min="0" /></label></div><label><input v-model="concentric" type="checkbox" /> Confirm isolated wheel load normal to the top flange, centred over the web (no overlapping bearing zones).</label><button type="submit" :disabled="loading">{{ loading ? 'Calculating…' : 'Calculate section properties' }}</button></form>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
     </div>
     <div id="crane-properties" class="crane-panel"><h4>02 · Calculation Results</h4>
@@ -120,16 +126,19 @@ async function calculate() {
         </tbody></table>
       </template>
     </div>
-    <div id="crane-checks" class="crane-panel"><h4>03 · Excel ASD Calculation Nodes (preliminary)</h4>
-      <p>Preliminary element classification and a scoped J10.2 web yielding check using user-provided WLmax. Influence-line analysis and wheel positioning remain a separate future module.</p>
+    <div id="crane-checks" class="crane-panel"><h4>03 · Local wheel-load resistance — {{ method }}</h4>
+      <p>Indicative section ratios only (asymmetric B4.1b classification is not verified). J10.2 / J10.3 use your design wheel force, bearing length and nearest end distance. Moving-wheel analysis remains separate.</p>
       <table v-if="preliminary"><tbody>
-        <tr><th>B4.1b flange top / bottom</th><td>{{ preliminary.flangeTop.toFixed(3) }} / {{ preliminary.flangeBottom.toFixed(3) }} — {{ preliminary.classTop }} / {{ preliminary.classBottom }}</td></tr>
-        <tr><th>B4.1b web slenderness</th><td>{{ preliminary.webRatio.toFixed(3) }} — {{ preliminary.classWeb }}</td></tr>
-        <tr><th>J10.2 nominal Rn (kN)</th><td>{{ preliminary.j10NominalKn.toFixed(3) }}</td></tr>
-        <tr><th>J10.2 ASD Rn/Ω, Ω=1.50 (kN)</th><td>{{ preliminary.j10AllowableKn.toFixed(3) }}</td></tr>
-        <tr><th>J10.2 WLmax / Ra</th><td>{{ preliminary.j10Ratio.toFixed(3) }} · PRELIMINARY — end-distance, k and load path require verification</td></tr>
+        <tr><th>Indicative flange ratio top / bottom</th><td>{{ preliminary.flangeTop.toFixed(3) }} / {{ preliminary.flangeBottom.toFixed(3) }}</td></tr>
+        <tr><th>Indicative clear web ratio</th><td>{{ preliminary.webRatio.toFixed(3) }}</td></tr>
       </tbody></table>
-      <p v-else>Calculate with valid geometry and actions to display Excel-based preliminary checks.</p>
+      <table v-if="wheel.result"><thead><tr><th>Limit state / Equation</th><th>Rn (kN)</th><th>Available (kN)</th><th>D/C</th></tr></thead><tbody>
+        <tr v-for="[label,check] in [['Web local yielding',wheel.result.local_yielding],['Web local crippling',wheel.result.local_crippling]]" :key="label">
+          <th>{{ label }} · {{ check.equation }}</th><td>{{ check.nominal_kN.toFixed(3) }}</td><td>{{ check.available_kN.toFixed(3) }}</td><td>{{ check.ratio.toFixed(3) }} · {{ check.status }}</td>
+        </tr>
+      </tbody></table>
+      <p v-else role="status">{{ wheel.error }}</p>
+      <p><strong>PRELIMINARY · REVIEW_REQUIRED</strong> — local checks only; rail load path, details, J10.4/J10.5, stiffeners, member strength and fatigue remain unverified.</p>
     </div>
     <div id="crane-verification" class="crane-panel"><h4>04 · Remaining Design Checks — NOT VERIFIED</h4>
       <p>Excel ASD_Q345_CR1_5T_L27_B10.xlsm — pending formula migration and benchmark verification. No design PASS is inferred from geometry results.</p>
@@ -155,9 +164,11 @@ async function calculate() {
       </div>
     </div>
     <div id="crane-details" class="crane-panel"><h4>06 · Calculation Details & Excel Traceability</h4>
-      <template v-if="preliminary"><p><strong>J10.2 (interior concentrated force):</strong> Rn = Fy × tw × (5k + N), Ra = Rn / 1.50; WLmax/Ra = {{ preliminary.j10Ratio.toFixed(3) }}. This is not applicable within the end-region without using the correct J10.2 end equation. k must include root radius/weld detail, and other J10 checks remain NOT VERIFIED.</p><p><strong>Flange compactness:</strong> λp=0.38√(E/Fy)={{ preliminary.lpFlange.toFixed(3) }}; λr=√(E/Fy)={{ preliminary.lrFlange.toFixed(3) }}.</p>
-      <p><strong>Web compactness:</strong> λp=3.76√(E/Fy)={{ preliminary.lpWeb.toFixed(3) }}; λr=5.7√(E/Fy)={{ preliminary.lrWeb.toFixed(3) }}. Confirm h/hc applicability.</p>
-</template>
+      <template v-if="wheel.result">
+        <p><strong>J10.2:</strong> Rn = Fyw × tw × (5k + lb) for end distance &gt; d; otherwise Rn = Fyw × tw × (2.5k + lb). φ = 1.00, Ω = 1.50.</p>
+        <p><strong>J10.3:</strong> selected {{ wheel.result.local_crippling.equation }}; lb/d = {{ wheel.result.lb_over_d.toFixed(4) }}. φ = 0.75, Ω = 2.00. Governing local check: {{ wheel.result.governing }}.</p>
+        <p>Source: AISC 360-10, printed pp. 16.1-134–135. No stiffener resistance credited. {{ method === 'ASD' ? 'Available = Rn/Ω' : 'Available = φRn' }}.</p>
+      </template>
       <p v-if="result">Section Properties formula manifest: {{ result.formula_report.manifest_hash }} · {{ result.formula_report.properties.length }} property records</p>
       <p v-else>Section Properties calculations will be available after running geometry.</p>
     </div>

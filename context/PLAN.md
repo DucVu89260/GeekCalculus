@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## STEEL-2026-12-16-C — bounded nonprismatic axial field and crane web resistance
+
+Implement continuous compression-only Nref(x) eigen multiplier and station elastic stress, preserve uniform Pcr API and REVIEW_REQUIRED; verify uniform Euler, Greenhill and mesh knots. Isolated wheel J10.2/J10.3 with nearest end distance and ASD/LRFD independently combined demands; reference user's 2010 pp190–191, exact limits and independent Decimal arithmetic. Keep global strength, J10.4/5, fatigue and SAP live integration blocked. See `structural-platform/docs/DG25_VARIABLE_AXIAL_AND_CRANE_J10_PHASE_C.md`. No original source PDFs or generated Pages assets committed.
+
 ## Personal PDF notes in Loading Library — 2026-10-21
 
 `LOAD-NOTES-01`: add a private per-account PDF shelf at `loads/library/notes`, separate from verified standards/calculation data. Laravel session/CSRF routes own metadata, upload/read/download/rename/delete and owner isolation; additive SQLite-compatible table plus private files in existing persisted bind mount. Pages demo uses account-scoped IndexedDB blobs with explicit browser-only storage and original-PDF download. Reuse PDF.js reader; no originals in Git/Pages. Two supplied PDFs are private acceptance inputs (17/2 pages), not calculation sources or public seeds. Acceptance: auth/cross-user/admin isolation, validation/path control and failed-write cleanup, real PDF rendering/navigation, browser restart/IndexedDB persistence, upload/search/edit/download/delete VI/EN/mobile, native DB/file restart persistence. Preserve catalogs/standards/QCVN/SAP and shared formulas; no destructive migration/reseed.

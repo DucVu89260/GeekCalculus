@@ -341,9 +341,13 @@ body{line-height:1.55}
 <div class="dg25-flex">
 <button class="dg25-inline-btn secondary" type="button" id="dg25-copy-current">Copy current prismatic I/H + Lx into both endpoints</button>
 <button class="dg25-inline-btn" type="button" id="dg25-run-eigen">Solve eigenbuckling · Pcr</button>
+<button class="dg25-inline-btn" type="button" id="dg25-run-variable">Solve variable axial load · γe</button>
 <button class="dg25-inline-btn secondary" type="button" id="dg25-run-example52">Compare DG25 1st ed. · Example 5.2</button>
 <button class="dg25-inline-btn secondary" type="button" id="dg25-run-example53">Compare DG25 1st ed. · Example 5.3</button>
 </div>
+<div class="dg25-flex"><label>Reference compression N(x) / Lực nén tham chiếu (mm:kN)
+<input id="dg25-axial-profile" type="text" placeholder="0:300; 3000:150; 6000:0"></label></div>
+<p class="dg25-notice">For γe only: enter x (mm): compression (kN), separated by semicolons, increasing stations spanning exactly 0 to L. Compression positive, zero allowed. Linear interpolation; no force jumps or tension. Use one simultaneous reference load case, not envelope maxima. No automatic SAP sign or load-factor conversion.</p>
 <div id="dg25-output" class="dg25-output" role="status">Ready. Results here are research/verification outputs and are not inserted into the prismatic AISC 360-10 PASS/FAIL report.</div>
 </details>
 </div>
@@ -2314,6 +2318,23 @@ byId('dg25-run-eigen').onclick=()=>runClicked(async()=>{
  display('ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED\nPlane: '+result.axis+'\nPcr = '+result.pcr_kN.toFixed(3)+' kN\nElements = '+result.elements+
  '\nIterations = '+result.iterations+'; converged = '+result.converged+
  '\nImportant: Pcr is an elastic eigenvalue, NOT an AISC nominal/design compression strength.\n'+result.limitations.join('\n'));
+});
+byId('dg25-run-variable').onclick=()=>runClicked(async()=>{
+ const stations=stationInputs(),e=material();
+ const profile=byId('dg25-axial-profile').value.trim().split(';').map(part=>{
+  const fields=part.split(':').map(v=>v.trim());
+  if(fields.length!==2||fields.some(v=>v===''||!Number.isFinite(Number(v))))throw Error('Enter x_mm:compression_kN pairs separated by semicolons');
+  return {x_mm:Number(fields[0]),compression_kN:Number(fields[1])};
+ });
+ const braces=byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(Number);
+ const result=(await solverModule()).solveNonprismaticVariableAxialBuckling({
+  stations,e_mpa:e,axis:byId('dg25-axis').value,end_i:byId('dg25-end-i').value,end_j:byId('dg25-end-j').value,
+  braces_mm:braces,elements:val('dg25-elements'),reference_axial_stations:profile
+ });
+ display('ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED\nPlane: '+result.axis+'\nγe = '+result.gamma_e.toFixed(5)+' (dimensionless)\nElements = '+result.elements+
+ '\nElastic reference stress at input geometry/load stations (not Fcr):\n'+result.station_elastic_stress.map(row=>
+  'x = '+row.x_mm.toFixed(2)+' mm; Nref = '+row.reference_compression_kN.toFixed(3)+' kN; Fe = '+(row.elastic_buckling_stress_MPa===null?'N/A (zero compression)':row.elastic_buckling_stress_MPa.toFixed(3)+' MPa')).join('\n')+
+ '\n'+result.limitations.join('\n'));
 });
 byId('dg25-run-example52').onclick=()=>runClicked(async()=>{
  const inch=25.4,ksi=6.894757293168361,kipToKN=4.4482216152605;

@@ -71,3 +71,42 @@ test('Reject misleading end constraints, invalid braces, unsupported geometry an
  assert.notEqual(r.status,'PASS');
  assert.equal('design_capacity_kN' in r,false);
 });
+
+test('Variable reference compression: uniform pattern reproduces Euler and load scaling',async()=>{
+ const {solveNonprismaticVariableAxialBuckling:solve,solveNonprismaticElasticBuckling:uniform}=await load();
+ const L=4000,base={stations:[section(0,400),section(L,400)],e_mpa:200000,elements:40};
+ const ref=n=>[{x_mm:0,compression_kN:n},{x_mm:L,compression_kN:n}];
+ const a=solve({...base,reference_axial_stations:ref(100)}),b=solve({...base,reference_axial_stations:ref(200)});
+ assert.ok(rel(a.gamma_e*100,uniform(base).pcr_kN)<1e-5);
+ assert.ok(rel(a.gamma_e,2*b.gamma_e)<1e-7);
+ assert.ok(!('pcr_kN' in a));assert.equal(a.status,'ELASTIC_EIGENVALUE_ONLY');
+});
+test('Greenhill self-weight cantilever: base Pcr=7.8373 EI/L²; zero tip force has no local Fe',async()=>{
+ const {solveNonprismaticVariableAxialBuckling:solve,symmetricISectionProperties}=await load();
+ const L=6000,E=200000,N=100,I=symmetricISectionProperties(section(0,400)).ix_mm4;
+ const input={stations:[section(0,400),section(L,400)],e_mpa:E,end_i:'FIXED',end_j:'FREE',
+  reference_axial_stations:[{x_mm:0,compression_kN:N},{x_mm:L,compression_kN:0}],elements:64};
+ const answer=solve(input),expected=7.8373*E*I/L**2/1000/N;
+ assert.ok(rel(answer.gamma_e,expected)<.0005,JSON.stringify({expected,actual:answer.gamma_e}));
+ assert.equal(answer.station_elastic_stress.at(-1).elastic_buckling_stress_MPa,null);
+ console.log('Greenhill gamma expected '+expected.toFixed(6)+'; calculated '+answer.gamma_e.toFixed(6));
+});
+test('Variable compression tapered multisegment mesh and load-scaling convergence',async()=>{
+ const {solveNonprismaticVariableAxialBuckling:solve}=await load();
+ const input={stations:[section(0,400),section(2170,650),section(6000,800)],e_mpa:200000,
+  reference_axial_stations:[{x_mm:0,compression_kN:350},{x_mm:3170,compression_kN:170},{x_mm:6000,compression_kN:40}]};
+ const a=solve({...input,elements:40}),b=solve({...input,elements:80});
+ assert.ok(rel(a.gamma_e,b.gamma_e)<.001);
+ assert.ok(b.mode_shape.some(s=>s.x_mm===2170));assert.ok(b.mode_shape.some(s=>s.x_mm===3170));
+ assert.equal(b.station_elastic_stress.length,4);
+ assert.ok(b.station_elastic_stress.every(s=>s.elastic_buckling_stress_MPa>0));
+ assert.ok(!('design_capacity_kN' in b));
+});
+test('Variable axial profile input guards',async()=>{
+ const {solveNonprismaticVariableAxialBuckling:solve,solveNonprismaticElasticBuckling:uniform}=await load();
+ const base={stations:[section(0,400),section(4000,400)],e_mpa:200000};
+ const r=(x,n)=>({x_mm:x,compression_kN:n});
+ for(const profile of [[r(0,10),r(3900,10)],[r(0,0),r(4000,0)],[r(0,10),r(4000,-1)],[r(0,10),r(0,20),r(4000,30)],[r(0,'10'),r(4000,10)]])
+  assert.throws(()=>solve({...base,reference_axial_stations:profile}));
+ assert.throws(()=>uniform({...base,reference_axial_stations:[r(0,10),r(4000,0)]}),/VariableAxial/);
+});

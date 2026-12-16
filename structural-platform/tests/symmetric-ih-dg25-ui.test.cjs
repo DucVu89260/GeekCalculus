@@ -5,7 +5,7 @@ const files=['hi-doubly-symmetric-aisc360-10.html','sap2000-api/26.2.0/steel_com
 test('Symmetric I/H Component offers verified eigenbuckling and material defaults in both standalone and embedded views',()=>{
  const bodies=files.map(f=>fs.readFileSync(path.join(root,web,f),'utf8'));
  for(const html of bodies){
-  for(const id of ['dg25-tapered-panel','dg25-copy-current','dg25-run-eigen','dg25-run-example52','dg25-run-example53','steel-material-grade','dg25-output'])
+  for(const id of ['dg25-tapered-panel','dg25-copy-current','dg25-run-eigen','dg25-run-variable','dg25-axial-profile','dg25-run-example52','dg25-run-example53','steel-material-grade','dg25-output'])
    assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
   assert.match(html,/Fy 345 MPa · E 200,000 · G 77,200 MPa/);
   assert.match(html,/Fy 450 MPa · E 200,000 · G 77,200 MPa/);

@@ -36,10 +36,15 @@ test('DG25 first edition Example 5.2, in-plane column Pex and out-of-plane 90-in
  const input={stations,e_mpa:29000*ksi,elements:96};
  const major=solveNonprismaticElasticBuckling({...input,axis:'major',end_i:'PINNED',end_j:'PINNED'});
  const minor=solveNonprismaticElasticBuckling({...input,axis:'minor',braces_mm:[90*inch],end_i:'PINNED',end_j:'PINNED'});
- const pMajor=major.pcr_kN/kip,pMinor=minor.pcr_kN/kip;
+ const lowerSegment=solveNonprismaticElasticBuckling({
+  stations:[stations[0],{x_mm:90*inch,...shape(19.5)}],e_mpa:29000*ksi,
+  axis:'minor',end_i:'PINNED',end_j:'PINNED',elements:64
+ });
+ const pMajor=major.pcr_kN/kip,pMinor=minor.pcr_kN/kip,pLower=lowerSegment.pcr_kN/kip;
  assert.ok(rel(pMajor,3980)<.025,'DG25 Example 5.2 Pex 3,980 kip; FEM '+pMajor);
- assert.ok(rel(pMinor,318)<.025,'DG25 Example 5.2 lower Pey 318 kip; FEM '+pMinor);
- console.log('DG25 2010 Ex 5.2 FEM: in-plane Pex='+pMajor.toFixed(2)+' kip vs 3,980; out-plane Pey='+pMinor.toFixed(2)+' kip vs 318');
+ assert.ok(rel(pLower,318)<.025,'DG25 Example 5.2 isolated lower 90-inch Pey 318 kip; FEM '+pLower);
+ assert.ok(pMinor>pLower,'A continuously rotating column across a lateral brace can have higher whole-member eigenvalue than the isolated pinned segment');
+ console.log('DG25 2010 Ex 5.2 FEM: in-plane Pex='+pMajor.toFixed(2)+' kip vs 3,980; isolated lower 90-inch Pey='+pLower.toFixed(2)+' kip vs 318; continuous-braced full column='+pMinor.toFixed(2)+' kip (different boundary model)');
 });
 test('Same E and geometry: Fy345/450 presets do not fabricate a change in elastic Pcr',async()=>{
  const {solveNonprismaticElasticBuckling,STEEL_MATERIAL_PRESETS}=await load();

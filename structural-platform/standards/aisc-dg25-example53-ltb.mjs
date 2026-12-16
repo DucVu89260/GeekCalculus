@@ -18,8 +18,6 @@
 const number=(value,name)=>{if(typeof value!=='number'||!Number.isFinite(value))throw Error(name+' must be finite');return value};
 const positive=(value,name)=>{number(value,name);if(value<=0)throw Error(name+' must be positive');return value};
 const within=(value,lo,hi)=>Math.min(hi,Math.max(lo,value));
-const safeDivide=(a,b)=>{if(!b)throw Error('Invalid denominator');return a/b};
-const almost=(a,b,tolerance=1e-9)=>Math.abs(a-b)<=tolerance;
 
 export const DG25_FIRST_EDITION_SCOPE=Object.freeze({
  publication:'AISC Design Guide 25 – Frame Design Using Web-Tapered Members',
@@ -37,7 +35,7 @@ export const DG25_FIRST_EDITION_SCOPE=Object.freeze({
 export function calculateDG25Example53LowerLTB(input){
  if(input?.scope!=='DG25_2010_EXAMPLE_5_3_LOWER_LTB')
   throw Error('Only the explicitly declared DG25 first-edition Example 5.3 LTB subcase is supported.');
- const {fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,j_mid_in4,
+ const {fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,depth_mid_in,j_mid_in4,
         sxc_mid_in3,sxc_deep_in3,myc_deep_kipin,
         depth_deep_in,web_thickness_in,flange_width_in,flange_thickness_in,
         moment_mid_kipin,moment_deep_kipin,method,
@@ -46,7 +44,7 @@ export function calculateDG25Example53LowerLTB(input){
         applicable_bracing_confirmed}=input;
  if(!['LRFD','ASD'].includes(method))throw Error('Choose LRFD or ASD.');
  for(const [key,value] of Object.entries({
-  fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,sxc_mid_in3,
+  fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,depth_mid_in,sxc_mid_in3,
   sxc_deep_in3,myc_deep_kipin,depth_deep_in,web_thickness_in,
   flange_width_in,flange_thickness_in,moment_mid_kipin,moment_deep_kipin,
   rpc_deep}))positive(value,key);
@@ -56,6 +54,15 @@ export function calculateDG25Example53LowerLTB(input){
  if(rpc_deep!==1)throw Error('Example top slender-web case requires Rpc=1.');
  if(moment_mid_kipin>moment_deep_kipin)throw Error('Example requires increasing moment to deep end.');
  if(fu_ksi<fy_ksi)throw Error('Fu must not be smaller than Fy.');
+ // Independently cross-check the printed r_t of DG25 Eq. 5.4-11
+ // against the middle section's reported rounded geometric dimensions.
+ const dMid=depth_mid_in+2*flange_thickness_in;
+ const aMid=depth_mid_in*web_thickness_in/(flange_width_in*flange_thickness_in);
+ const rtFromGeometry=flange_width_in/Math.sqrt(
+  12*(ho_mid_in/dMid+aMid*depth_mid_in**2/(6*ho_mid_in*dMid))
+ );
+ if(Math.abs(rtFromGeometry-rt_mid_in)>.025)
+  throw Error('Middle-section rt does not match DG25 Eq. 5.4-11. Confirm ho, depth and flange geometry.');
  const flangeSlenderness=flange_width_in/(2*flange_thickness_in);
  const webSlenderness=depth_deep_in/web_thickness_in;
  const webLambdaR=5.70*Math.sqrt(e_ksi/fy_ksi);
@@ -94,7 +101,7 @@ export function calculateDG25Example53LowerLTB(input){
   },
   intermediate:{
    web_slenderness:webSlenderness,lambda_rw:webLambdaR,flange_slenderness:flangeSlenderness,
-   a_w:aw,r_pg:rpg,fe_ltb_cb1_ksi:feLtbCb1,
+   a_w:aw,r_pg:rpg,rt_derived_mid_in:rtFromGeometry,fe_ltb_cb1_ksi:feLtbCb1,
    f0_ksi:f0,fmid_ksi:fmid,f1_ksi:f1,f2_ksi:f2,
    cb_stress:cb,fe_over_fy:feLtbCb1/fy_ksi,fl_over_fy:flOverFy,
    ltb_raw_kipin:ltbRaw,ltb_upper_cap_kipin:rpg*rpc_deep*myc_deep_kipin
@@ -114,7 +121,7 @@ export function calculateDG25Example53LowerLTB(input){
 export const DG25_EXAMPLE_53_LOWER=Object.freeze({
  scope:'DG25_2010_EXAMPLE_5_3_LOWER_LTB',
  fy_ksi:55,fu_ksi:70,e_ksi:29000,lb_in:90,
- rt_mid_in:1.58,ho_mid_in:16.1,j_mid_in4:0,
+ rt_mid_in:1.58,ho_mid_in:16.1,depth_mid_in:15.8,j_mid_in4:0,
  sxc_mid_in3:28.7,sxc_deep_in3:37,myc_deep_kipin:2040,
  depth_deep_in:19.5,web_thickness_in:.125,flange_width_in:6,flange_thickness_in:.25,
  rpc_deep:1,

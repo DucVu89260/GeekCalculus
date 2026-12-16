@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { checkCraneWheelWeb } from '../../../../standards/aisc360-10-crane-wheel-web.mjs'
 import { SECTION_PROFILES, buildSectionCalculationRequest } from '../sectional-properties/catalog.js'
 import { calculateSectionProperties } from '../sectional-properties/demo-calculator.ts'
@@ -8,14 +8,50 @@ import { checkAiscNightSchoolCraneExample } from '../steel-design/crane-runway-n
 const props = defineProps({ locale: { type: String, required: true } })
 const profile = SECTION_PROFILES.find(p => p.id === 'asymmetric_i')
 const dimensions = ref({ ...profile.default_dimensions })
-const action = ref({ fy: 345, e: 200000, mx_knm: 200, my_knm: 15, vy_kn: 95, vx_kn: 20, wlmax_kn: '', bearing_mm: 100, k_mm: 16, end_distance_mm: '' })
+const action = ref({ fy: 345, e: 200000, g: 77200, mx_knm: 200, my_knm: 15, vy_kn: 95, vx_kn: 20, wlmax_kn: '', bearing_mm: 100, k_mm: 16, end_distance_mm: '' })
 const method = ref('ASD')
 const concentric = ref(false)
+const elasticHost = ref(null)
+const equalFlanges = computed(() => {
+  const d = dimensions.value
+  return d.top_flange_width === d.bottom_flange_width && d.top_flange_thickness === d.bottom_flange_thickness
+})
+function makeEqualFlanges() {
+  dimensions.value.bottom_flange_width = dimensions.value.top_flange_width
+  dimensions.value.bottom_flange_thickness = dimensions.value.top_flange_thickness
+}
+let stabilityPanel, disposed = false
+onMounted(async () => {
+  try {
+    const url = new URL(import.meta.env.BASE_URL + 'nonprismatic-member-panel.mjs', window.location.origin).href
+    const { mountElasticMemberPanel, isEqualFlangeGeometry } = await import(/* @vite-ignore */ url)
+    if (disposed || !elasticHost.value) return
+    stabilityPanel = mountElasticMemberPanel(elasticHost.value, {
+      crane: true,
+      isEligible: () => !!result.value && isEqualFlangeGeometry(result.value.normalized_input.geometry.dimensions),
+      getGeometry: () => {
+        const d = result.value?.normalized_input.geometry.dimensions
+        if (!d) throw Error('Calculate the current section properties first.')
+        return { h_mm: d.depth, bf_mm: d.top_flange_width, tf_mm: d.top_flange_thickness, tw_mm: d.web_thickness }
+      },
+      getMaterial: () => ({ e_mpa: action.value.e, g_mpa: action.value.g }),
+      getMethod: () => method.value,
+    })
+  } catch (err) {
+    if (elasticHost.value) elasticHost.value.textContent = 'INPUT_REQUIRED · Member stability module unavailable: ' + err.message
+  }
+})
+onUnmounted(() => { disposed = true; stabilityPanel?.dispose() })
+
 watch(method, () => { action.value.wlmax_kn = '' })
-const actionLabels = { fy: 'Web Fy (MPa)', e: 'E (MPa)', mx_knm: 'Mx (kN·m)', my_knm: 'My (kN·m)', vy_kn: 'Vy (kN)', vx_kn: 'Vx (kN)', wlmax_kn: 'Design wheel force for selected method (kN)', bearing_mm: 'Bearing length N (mm)', k_mm: 'Distance k to web toe (mm)', end_distance_mm: 'Distance to nearest member end (mm)' }
+const actionLabels = { fy: 'Web Fy (MPa)', e: 'E (MPa)', g: 'G (MPa)', mx_knm: 'Mx (kN·m)', my_knm: 'My (kN·m)', vy_kn: 'Vy (kN)', vx_kn: 'Vx (kN)', wlmax_kn: 'Design wheel force for selected method (kN)', bearing_mm: 'Bearing length N (mm)', k_mm: 'Distance k to web toe (mm)', end_distance_mm: 'Distance to nearest member end (mm)' }
 const loading = ref(false)
 const error = ref('')
 const result = ref(null)
+watch([result, method, () => action.value.e, () => action.value.g], () => {
+  stabilityPanel?.invalidate()
+  stabilityPanel?.refreshEligibility()
+})
 watch(dimensions, () => { result.value = null }, { deep: true })
 const preliminary = computed(() => {
   if (!result.value) return null
@@ -76,8 +112,8 @@ async function calculate() {
 <template>
   <section class="crane-beam">
     <header><div><small>Steel Design / Component / Crane Beam</small><h3>Crane Beam · AISC 360-10 · {{ method }}</h3>
-      <p>{{ locale === 'vi' ? 'Tiết diện I/H bất đối xứng · Dùng chung Section Properties' : 'Asymmetric I/H · Shared Section Properties engine' }}</p></div></header>
-    <div id="crane-geometry" class="crane-panel"><h4>Asymmetric I/H · Section geometry</h4>
+      <p>{{ locale === 'vi' ? 'Tiết diện I/H đối xứng / bất đối xứng · Dùng chung Section Properties' : 'Symmetric / asymmetric I/H · Shared Section Properties engine' }}</p></div></header>
+    <div id="crane-geometry" class="crane-panel"><h4>I/H · Section geometry</h4>
       <div class="crane-drawings">
         <figure><svg viewBox="0 0 360 260" role="img" aria-label="Asymmetric I/H section with dimension annotations">
           <defs><marker id="cb-arrow" markerWidth="7" markerHeight="7" refX="4" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="#4e708a"/></marker></defs>
@@ -103,11 +139,13 @@ async function calculate() {
         <g fill="#345670" text-anchor="middle" font-size="13"><text x="181" y="12">WLmax</text><text x="181" y="61">N</text><text x="265" y="133">t<tspan baseline-shift="sub" font-size="9">f</tspan></text><text x="206" y="192">t<tspan baseline-shift="sub" font-size="9">w</tspan></text><text x="165" y="252">Web local yielding · AISC J10.2</text></g>
       </svg><figcaption>Concentrated force acting through the rail/bearing onto the top flange. Only the local resistance is calculated here; WLmax must be supplied by the user or a future Crane Loading module.</figcaption></figure>
     </div>
-    <div id="crane-inputs" class="crane-panel"><h4>01 · Input Data — Asymmetric I/H</h4>
+    <div id="crane-inputs" class="crane-panel"><h4>01 · Input Data — I/H</h4>
       <form @submit.prevent="calculate"><div class="dimensions">
         <label v-for="key in profile.dimensions" :key="key"><span>{{ key.replaceAll('_',' ') }} (mm)</span>
           <input v-model.number="dimensions[key]" :name="`dimension-${key}`" type="number" step="any" min="0.001" required /></label>
-      </div><h4>Material properties & section design actions</h4>
+      </div><p>{{ equalFlanges ? 'Equal flanges · symmetric I/H' : 'Independent flanges · asymmetric I/H' }}</p>
+      <button v-if="!equalFlanges" type="button" @click="makeEqualFlanges">{{ locale === 'vi' ? 'Sao chép kích thước cánh trên xuống cánh dưới' : 'Make both flanges equal to the top flange' }}</button>
+      <h4>Material properties & section design actions</h4>
       <label>Design method / Phương pháp <select v-model="method" aria-label="Design method"><option>ASD</option><option>LRFD</option></select></label>
       <p>Enter the already-combined wheel demand for this method; changing method clears the wheel force. No automatic impact or load-factor conversion.</p><div class="dimensions"><label v-for="(label,key) in actionLabels" :key="key"><span>{{ label }}</span><input v-model.number="action[key]" :name="`action-${key}`" type="number" step="any" min="0" /></label></div><label><input v-model="concentric" type="checkbox" /> Confirm isolated wheel load normal to the top flange, centred over the web (no overlapping bearing zones).</label><button type="submit" :disabled="loading">{{ loading ? 'Calculating…' : 'Calculate section properties' }}</button></form>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -132,6 +170,7 @@ async function calculate() {
         <tr><th>Indicative flange ratio top / bottom</th><td>{{ preliminary.flangeTop.toFixed(3) }} / {{ preliminary.flangeBottom.toFixed(3) }}</td></tr>
         <tr><th>Indicative clear web ratio</th><td>{{ preliminary.webRatio.toFixed(3) }}</td></tr>
       </tbody></table>
+      <p v-if="wheel.result"><strong>{{ method }} · Wheel demand = {{ wheel.result.demand_kN.toFixed(3) }} kN</strong> · Governing: {{ wheel.result.governing }}</p>
       <table v-if="wheel.result"><thead><tr><th>Limit state / Equation</th><th>Rn (kN)</th><th>Available (kN)</th><th>D/C</th></tr></thead><tbody>
         <tr v-for="[label,check] in [['Web local yielding',wheel.result.local_yielding],['Web local crippling',wheel.result.local_crippling]]" :key="label">
           <th>{{ label }} · {{ check.equation }}</th><td>{{ check.nominal_kN.toFixed(3) }}</td><td>{{ check.available_kN.toFixed(3) }}</td><td>{{ check.ratio.toFixed(3) }} · {{ check.status }}</td>
@@ -140,7 +179,12 @@ async function calculate() {
       <p v-else role="status">{{ wheel.error }}</p>
       <p><strong>PRELIMINARY · REVIEW_REQUIRED</strong> — local checks only; rail load path, details, J10.4/J10.5, stiffeners, member strength and fatigue remain unverified.</p>
     </div>
-    <div id="crane-verification" class="crane-panel"><h4>04 · Remaining Design Checks — NOT VERIFIED</h4>
+    <div id="crane-stability" class="crane-panel">
+      <p>{{ locale === 'vi' ? 'Tính ổn định đàn hồi cho tiết diện I/H hai cánh bằng nhau; tải bánh xe đặt cao hơn tâm cắt phải khai báo trong mẫu tải tham chiếu. Không tự lấy WLmax hoặc Mx envelope làm mẫu tải.' : 'Elastic member stability for equal-flange I/H. Declare rail/wheel load heights relative to the shear centre in the reference load pattern. WLmax and Mx envelopes are not automatically used as reference loads.' }}</p>
+      <p>{{ locale === 'vi' ? 'Tính đặc trưng tiết diện trước, sau đó sao chép tiết diện vào solver. Dầm cánh không bằng nhau hoặc chiều cao biến đổi: cần mô hình ổn định riêng.' : 'Calculate section properties first, then copy the current section into the solver. Unequal flanges or varying-depth runway girders require a separate stability model.' }}</p>
+      <div ref="elasticHost"><p>Loading member stability workspace…</p></div>
+    </div>
+    <div id="crane-verification" class="crane-panel"><h4>04 · Remaining nominal member &amp; fatigue checks — NOT VERIFIED</h4>
       <p>Excel ASD_Q345_CR1_5T_L27_B10.xlsm — pending formula migration and benchmark verification. No design PASS is inferred from geometry results.</p>
       <table><tbody><tr v-for="item in items" :key="item[0]"><th>{{ item[0] }} · {{ item[1] }}</th><td>NOT VERIFIED</td></tr></tbody></table>
     </div>
@@ -176,7 +220,7 @@ async function calculate() {
 </template>
 <style scoped>
 .crane-beam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.crane-beam>header,#crane-checks,#crane-verification,#crane-details,#crane-night-school{grid-column:1/-1}
+.crane-beam>header,#crane-checks,#crane-stability,#crane-verification,#crane-details,#crane-night-school{grid-column:1/-1}
 .crane-beam .crane-panel{min-width:0;margin-top:0;scroll-margin-top:86px}
 .crane-beam .crane-drawings{grid-template-columns:minmax(0,1fr)}
 .crane-beam .dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}

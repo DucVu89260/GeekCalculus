@@ -48,7 +48,7 @@ test('reject unsupported tapered geometry/assumptions and false whole-member cer
   [{j_mid_in4:.02},/requires J=0/],
   [{depth_mid_in:12},/rt does not match/],
   [{rpc_deep:1.1},/requires Rpc=1/],
-  [{web_thickness_in:.5},/not slender/],
+  [{fy_ksi:5},/not slender/],
   [{moment_mid_kipin:0},/must be positive/],
   [{moment_mid_kipin:1500},/increasing moment/],
  ])assert.throws(()=>calculateDG25Example53LowerLTB({...base,...patch}),pattern);

@@ -5,7 +5,7 @@ const files=['hi-doubly-symmetric-aisc360-10.html','sap2000-api/26.2.0/steel_com
 test('Symmetric I/H Component offers verified eigenbuckling and material defaults in both standalone and embedded views',()=>{
  const bodies=files.map(f=>fs.readFileSync(path.join(root,web,f),'utf8'));
  for(const html of bodies){
-  for(const id of ['dg25-tapered-panel','dg25-copy-current','dg25-run-eigen','dg25-run-variable','dg25-axial-profile','dg25-run-example52','dg25-run-example53','steel-material-grade','dg25-output'])
+  for(const id of ['dg25-tapered-panel','dg25-copy-current','dg25-run-eigen','dg25-run-variable','dg25-axial-profile','dg25-run-example52','dg25-run-example53','ltb-run','ltb-depth-stations','ltb-moment-stations','ltb-reference-confirmed','ltb-benchmark','steel-material-grade','dg25-output'])
    assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
   assert.match(html,/Fy 345 MPa · E 200,000 · G 77,200 MPa/);
   assert.match(html,/Fy 450 MPa · E 200,000 · G 77,200 MPa/);
@@ -25,7 +25,7 @@ test('Symmetric I/H Component offers verified eigenbuckling and material default
  assert.equal(bodies[0],bodies[1],'Standalone and SAP-embedded copies must remain byte-for-byte identical.');
 });
 test('Shared kernels are mirrored beside each Component entrypoint',()=>{
- for(const name of ['nonprismatic-eigenbuckling.mjs','dg25-example52-compression.mjs','dg25-example53-ltb.mjs']){
+ for(const name of ['nonprismatic-eigenbuckling.mjs','nonprismatic-ltb.mjs','dg25-example52-compression.mjs','dg25-example53-ltb.mjs']){
   const a=fs.readFileSync(path.join(root,web,name),'utf8'),b=fs.readFileSync(path.join(root,web,'sap2000-api/26.2.0/steel_component/',name),'utf8');
   assert.equal(a,b,name+' mirrored asset differs');
  }

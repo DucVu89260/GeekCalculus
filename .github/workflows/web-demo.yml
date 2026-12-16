@@ -84,6 +84,8 @@ jobs:
         run: node --test ../../tests/crane-runway-night-school-2026.test.cjs
       - name: Verify AISC 360-10 isolated wheel web yielding and crippling ASD/LRFD
         run: node --test ../../tests/crane-wheel-web-aisc36010.test.cjs
+      - name: Verify generalized elastic LTB for web-tapered I/H and published shell benchmarks
+        run: node --test ../../tests/nonprismatic-ltb.test.cjs
       - name: Build GitHub Pages demo
         run: npm run build -- --outDir ../../../docs --emptyOutDir
         env:

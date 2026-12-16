@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## STEEL-2026-12-16-D — coupled elastic LTB for web-depth tapered symmetric I/H
+
+Accept fixed plate sizes, continuous piecewise depth and signed major moment, optional signed eccentric point/distributed loads, ideal fork/fixed/free and internal lateral/twist constraints. Implement Hermite coupled bending/twist/warping, taper terms; validate Euler/Vlasov constant moment, Fourier Ritz reverse curvature, independent cantilever and published WTB1/WTB3 ABAQUS values. Keep nominal AISC and combined axial/bending REVIEW_REQUIRED; mirror standalone/hosted SAP assets; leave Windows kit packaging separate. See `structural-platform/docs/NONPRISMATIC_LTB_PHASE_D.md`.
+
 ## STEEL-2026-12-16-C — bounded nonprismatic axial field and crane web resistance
 
 Implement continuous compression-only Nref(x) eigen multiplier and station elastic stress, preserve uniform Pcr API and REVIEW_REQUIRED; verify uniform Euler, Greenhill and mesh knots. Isolated wheel J10.2/J10.3 with nearest end distance and ASD/LRFD independently combined demands; reference user's 2010 pp190–191, exact limits and independent Decimal arithmetic. Keep global strength, J10.4/5, fatigue and SAP live integration blocked. See `structural-platform/docs/DG25_VARIABLE_AXIAL_AND_CRANE_J10_PHASE_C.md`. No original source PDFs or generated Pages assets committed.

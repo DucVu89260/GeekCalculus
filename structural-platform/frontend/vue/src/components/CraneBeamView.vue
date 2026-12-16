@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue'
 import { SECTION_PROFILES, buildSectionCalculationRequest } from '../sectional-properties/catalog.js'
 import { calculateSectionProperties } from '../sectional-properties/demo-calculator.ts'
+import { webLocalYieldingJ102 } from './crane-j10.mjs'
 
 const props = defineProps({ locale: { type: String, required: true } })
 const profile = SECTION_PROFILES.find(p => p.id === 'asymmetric_i')
 const dimensions = ref({ ...profile.default_dimensions })
 const designMethod = ref('ASD')
-const bearingLocation = ref('interior')
-const action = ref({ fy: 345, e: 200000, mx_knm: 200, my_knm: 15, vy_kn: 95, vx_kn: 20, wlmax_kn: 150, bearing_mm: 100, k_mm: 16 })
+const action = ref({ fy: 345, e: 200000, mx_knm: 200, my_knm: 15, vy_kn: 95, vx_kn: 20, wlmax_kn: 150, bearing_mm: 100, k_mm: 16, end_distance_mm: 3000 })
 const checkGroups = [
   { id: 'crane-inputs', number: '01', title: 'Material, Section & Actions' },
   { id: 'crane-properties', number: '02', title: 'Section Properties' },
@@ -16,7 +16,7 @@ const checkGroups = [
   { id: 'crane-verification', number: '04', title: 'Member / Wheel Checks' },
   { id: 'crane-details', number: '05', title: 'Calculation Details' },
 ]
-const actionLabels = { fy: 'Fy (MPa)', e: 'E (MPa)', mx_knm: 'Mx (kN·m)', my_knm: 'My (kN·m)', vy_kn: 'Vy (kN)', vx_kn: 'Vx (kN)', wlmax_kn: 'WLmax · wheel load max for one side (kN)', bearing_mm: 'Bearing length N (mm)', k_mm: 'Fillet distance k (mm)' }
+const actionLabels = { fy: 'Fy (MPa)', e: 'E (MPa)', mx_knm: 'Mx (kN·m)', my_knm: 'My (kN·m)', vy_kn: 'Vy (kN)', vx_kn: 'Vx (kN)', wlmax_kn: 'WLmax · wheel load max for one side (kN)', bearing_mm: 'Bearing length lb (mm)', k_mm: 'Outer flange face to fillet toe, k (mm)', end_distance_mm: 'Wheel-load distance from beam end (mm)' }
 const loading = ref(false)
 const error = ref('')
 const result = ref(null)
@@ -25,7 +25,7 @@ const preliminary = computed(() => {
   const a = action.value
   const d = result.value.normalized_input.geometry.dimensions
   const clearWeb = d.depth - d.top_flange_thickness - d.bottom_flange_thickness
-  if (clearWeb <= 0 || Object.values(a).some(x => !Number.isFinite(Number(x)) || Number(x) < 0) || a.fy <= 0 || a.e <= 0 || a.bearing_mm <= 0 || a.k_mm < d.top_flange_thickness || (bearingLocation.value === 'end' && a.bearing_mm < a.k_mm) || a.wlmax_kn <= 0) return null
+  if (clearWeb <= 0 || Object.values(a).some(x => !Number.isFinite(Number(x)) || Number(x) < 0) || a.fy <= 0 || a.e <= 0 || a.bearing_mm <= 0 || a.k_mm < d.top_flange_thickness || (a.end_distance_mm <= d.depth && a.bearing_mm < a.k_mm) || a.wlmax_kn <= 0) return null
   // Flange outstands measured from the web face. The classification is a screening
   // metric only: F4/F5 depend on hc/hp and the applicable compression flange.
   const flangeTop = (d.top_flange_width - d.web_thickness) / (2 * d.top_flange_thickness)
@@ -33,13 +33,18 @@ const preliminary = computed(() => {
   const webRatio = clearWeb / d.web_thickness
   const lpFlange = .38 * Math.sqrt(a.e / a.fy), lrFlange = Math.sqrt(a.e / a.fy)
   const lpWeb = 3.76 * Math.sqrt(a.e / a.fy), lrWeb = 5.7 * Math.sqrt(a.e / a.fy)
-  // AISC 360-10 J10.2, Eq. J10-2 (distance > d) and J10-3 (distance <= d).
+  // AISC 360-10 J10.2: force position and design method are explicit.
   // Fy is assumed equal to web yield stress Fyw; inspect actual web material.
-  const j10Equation = bearingLocation.value === 'interior' ? 'J10-2' : 'J10-3'
-  const j10Multiplier = bearingLocation.value === 'interior' ? 5 : 2.5
-  const j10NominalKn = a.fy * d.web_thickness * (j10Multiplier * a.k_mm + a.bearing_mm) / 1000
-  const j10AvailableKn = designMethod.value === 'LRFD' ? j10NominalKn : j10NominalKn / 1.5
-  const j10Ratio = a.wlmax_kn / j10AvailableKn
+  const j10 = webLocalYieldingJ102({
+    fywMpa: a.fy, twMm: d.web_thickness, kMm: a.k_mm,
+    bearingMm: a.bearing_mm, depthMm: d.depth,
+    endDistanceMm: a.end_distance_mm, requiredKn: a.wlmax_kn,
+    method: designMethod.value,
+  })
+  const j10Equation = j10.equation
+  const j10NominalKn = j10.nominalKn
+  const j10AvailableKn = j10.availableKn
+  const j10Ratio = j10.utilization
   const classification = (lambda, lp, lr) => lambda <= lp ? 'Compact' : lambda <= lr ? 'Noncompact' : 'Slender'
   return {
     flangeTop, flangeBottom, webRatio, lpFlange, lrFlange, lpWeb, lrWeb,
@@ -123,7 +128,7 @@ async function calculate() {
       <form @submit.prevent="calculate">
       <div class="dimensions">
         <label><span>Design method</span><select v-model="designMethod" name="design-method"><option value="ASD">ASD</option><option value="LRFD">LRFD</option></select></label>
-        <label><span>J10.2 wheel force location</span><select v-model="bearingLocation" name="bearing-location"><option value="interior">Distance from member end &gt; d (J10-2)</option><option value="end">Distance from member end ≤ d (J10-3)</option></select></label>
+        <label><span>J10.2 branch</span><output>{{ Number(action.end_distance_mm) > Number(dimensions.depth) ? 'End distance &gt; d · J10-2' : 'End distance ≤ d · J10-3' }}</output></label>
       </div>
       <p class="review-banner">Input WLmax must already be an ASD-required or LRFD-required design force consistent with the selected method. Do not automatically factor wheel loads here. End reactions require lb ≥ k.</p>
       <div class="dimensions">
@@ -162,7 +167,7 @@ async function calculate() {
       <table><tbody><tr v-for="item in items" :key="item[0]"><th>{{ item[0] }} · {{ item[1] }}</th><td>NOT VERIFIED</td></tr></tbody></table>
     </div>
     <div id="crane-details" class="crane-panel"><h4>05 · Calculation Details & Excel Traceability</h4>
-      <template v-if="preliminary"><p><strong>J10.2, Eq. {{ preliminary.j10Equation }}:</strong> Rn = Fyw × tw × ({{ bearingLocation === 'interior' ? '5' : '2.5' }}k + lb). {{ designMethod === 'LRFD' ? 'φ=1.00, φRn=Rn' : 'Ω=1.50, Ra=Rn/Ω' }}. Demand/available={{ preliminary.j10Ratio.toFixed(3) }}. End-region branch must be used for distance ≤ d. k is outer flange face to web toe of fillet; Fyw is assumed Fy. Verify contact path, bearing length, web steel grade and other J10 checks.</p><p class="review-banner">Flange/web classifications below are screening only. AISC Table B4.1b and F4/F5 may require hc, hp, flange-specific limits and the compression flange. Do not use the screening classification to assert member PASS.</p><p><strong>Flange compactness:</strong> λp=0.38√(E/Fy)={{ preliminary.lpFlange.toFixed(3) }}; λr=√(E/Fy)={{ preliminary.lrFlange.toFixed(3) }}.</p>
+      <template v-if="preliminary"><p><strong>J10.2, Eq. {{ preliminary.j10Equation }}:</strong> Rn = Fyw × tw × ({{ preliminary.j10Equation === 'J10-2' ? '5' : '2.5' }}k + lb). {{ designMethod === 'LRFD' ? 'φ=1.00, φRn=Rn' : 'Ω=1.50, Ra=Rn/Ω' }}. Demand/available={{ preliminary.j10Ratio.toFixed(3) }}. End-region branch must be used for distance ≤ d. k is outer flange face to web toe of fillet; Fyw is assumed Fy. Verify contact path, bearing length, web steel grade and other J10 checks.</p><p class="review-banner">Flange/web classifications below are screening only. AISC Table B4.1b and F4/F5 may require hc, hp, flange-specific limits and the compression flange. Do not use the screening classification to assert member PASS.</p><p><strong>Flange compactness:</strong> λp=0.38√(E/Fy)={{ preliminary.lpFlange.toFixed(3) }}; λr=√(E/Fy)={{ preliminary.lrFlange.toFixed(3) }}.</p>
       <p><strong>Web compactness:</strong> λp=3.76√(E/Fy)={{ preliminary.lpWeb.toFixed(3) }}; λr=5.7√(E/Fy)={{ preliminary.lrWeb.toFixed(3) }}. Confirm h/hc applicability.</p>
 </template>
       <p v-if="result">Section Properties formula manifest: {{ result.formula_report.manifest_hash }} · {{ result.formula_report.properties.length }} property records</p>

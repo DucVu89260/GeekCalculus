@@ -13,6 +13,7 @@ test('Symmetric I/H Component offers verified eigenbuckling and material default
   assert.match(html,/Number\(document\.querySelector\('\[data-section="material"\] \[data-key="e_mpa"\]'\)/);
   assert.match(html,/import\('\.\/nonprismatic-eigenbuckling\.mjs'\)/);
   assert.match(html,/import\('\.\/dg25-example53-ltb\.mjs'\)/);
+  assert.match(html,/import\('\.\/dg25-example52-compression\.mjs'\)/);
   assert.match(html,/material preset not applied|Material preset not applied/);
   // Unconfirmed tapered geometry must not be silently populated from the published worked example.
   assert.doesNotMatch(html,/id="dg25-hi"[^>]*value="317\.5"/);
@@ -24,7 +25,7 @@ test('Symmetric I/H Component offers verified eigenbuckling and material default
  assert.equal(bodies[0],bodies[1],'Standalone and SAP-embedded copies must remain byte-for-byte identical.');
 });
 test('Shared kernels are mirrored beside each Component entrypoint',()=>{
- for(const name of ['nonprismatic-eigenbuckling.mjs','dg25-example53-ltb.mjs']){
+ for(const name of ['nonprismatic-eigenbuckling.mjs','dg25-example52-compression.mjs','dg25-example53-ltb.mjs']){
   const a=fs.readFileSync(path.join(root,web,name),'utf8'),b=fs.readFileSync(path.join(root,web,'sap2000-api/26.2.0/steel_component/',name),'utf8');
   assert.equal(a,b,name+' mirrored asset differs');
  }

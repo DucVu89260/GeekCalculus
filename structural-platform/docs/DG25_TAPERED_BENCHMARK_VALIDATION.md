@@ -20,7 +20,7 @@ node --test structural-platform/tests/aisc-dg25-station-mapping.test.cjs
 
 Kernel: `structural-platform/standards/aisc-dg25-example53-ltb.mjs`
 
-Inputs: `Fy=55 ksi`, `Fu=70 ksi`, `E=29,000 ksi`, `Lb=90 in.`, `rt=1.58 in.`, `bf=6.00 in.`, `tf=0.25 in.`, `tw=0.125 in.`, deep-end clear-web depth `19.5 in.`, mid clear-web depth `15.8 in.` (published rounding), `Sx,mid=28.7 in³`, `Sx,deep=37.0 in³`, `Myc,deep=2,040 kip-in.`, `J=0` by the example's declared slender-web basis.
+Inputs: `Fy=55 ksi`, `Fu=70 ksi`, `E=29,000 ksi`, `Lb=90 in.`, `rt=1.58 in.`, `bf=6.00 in.`, `tf=0.25 in.`, `tw=0.125 in.`, deep-end clear-web depth `19.5 in.`, mid clear-web depth `15.8 in.` (published rounding), `Sx,mid=28.7 in³`, `Sx,deep=37.0 in³`, `Myc,deep=2,040 kip-in.`, `J=0` by the example's declared slender-web basis, and the published tension-flange brace-hole areas `Afg=1.50 in²`, `Afn=1.13 in²` (rounded).
 
 | Checkpoint | DG25 example (printed/rounded) | GeekCalculus formula output | Tolerance in test |
 |---|---:|---:|---:|
@@ -38,6 +38,8 @@ Inputs: `Fy=55 ksi`, `Fu=70 ksi`, `E=29,000 ksi`, `Lb=90 in.`, `rt=1.58 in.`, `b
 | Mn compression FLB, deep end | 1,690 kip-in. | 1,692.13 kip-in. | 7 kip-in. |
 | deep-end D/C LRFD (FLB) | 0.736 | 0.73543 | 0.003 |
 | deep-end D/C ASD (FLB) | 0.741 | 0.74019 | 0.003 |
+| Mn tension flange rupture at holes | 1,950 kip-in. | 1,951.10 kip-in. | 4 kip-in. |
+| Governing verified subcase at deep end | FLB | FLB (higher D/C than LTB & TFR) | exact |
 
 For FLB, the printed worked example uses `Myc=2,030 kip-in.` in the Eq. 5.4-22 numerical substitution; its earlier rounded property table prints `2,040 kip-in.`. To preserve auditable published intermediate values, the benchmark explicitly records these as distinct source inputs instead of silently changing the table or asserting they are mathematically identical. The first-edition text also has a later rounded LTB summary (`1,980 kip-in.`) versus the detailed LTB step (`1,990 kip-in.`). The test references the **detailed LTB step** and separately checks the FLB-governing ratio.
 

@@ -72,6 +72,8 @@ jobs:
         run: node --test ../../tests/sap2000-nonprismatic-picker.test.cjs
       - name: Verify AISC DG25 first-edition tapered LTB benchmark
         run: node --test ../../tests/aisc-dg25-example53-benchmark.test.cjs
+      - name: Verify DG25 tapered station geometry from SAP profile adapter
+        run: node --test ../../tests/aisc-dg25-station-mapping.test.cjs
       - name: Build GitHub Pages demo
         run: npm run build -- --outDir ../../../docs --emptyOutDir
         env:

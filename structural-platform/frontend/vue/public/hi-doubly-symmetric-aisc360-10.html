@@ -228,6 +228,23 @@ body{line-height:1.55}
 #calculation-mode{width:100%;max-width:100%;min-width:0;min-height:44px;padding:8px}
 .sectiontitle{flex-wrap:wrap}
 #sap-import{white-space:normal}
+
+/* Verified tapered research workspace — isolated from prismatic AISC design reports. */
+.dg25-panel{border:1px solid #cfdae0;border-radius:12px;background:#f7fafb;padding:15px 18px;margin:18px 0}
+.dg25-panel summary{font-size:16px;font-weight:750;color:#1d526e;cursor:pointer}
+.dg25-panel h4{font-size:15px;color:#183e55;margin:17px 0 8px}
+.dg25-flex{display:flex;flex-wrap:wrap;align-items:end;gap:11px}
+.dg25-flex label{display:grid;gap:5px;font-size:13px;min-width:108px;flex:1 1 125px;color:#344d5e}
+.dg25-flex input,.dg25-flex select{width:100%;min-height:36px;border:1px solid #b3c8d2;border-radius:6px;padding:6px;background:white;color:#17384c}
+.dg25-inline-btn{background:#1f6783;border:1px solid #14516e;color:white;border-radius:8px;padding:9px 14px;cursor:pointer;min-height:39px}
+.dg25-inline-btn:hover{background:#14516e}
+.dg25-inline-btn.secondary{color:#1b5068;background:#f0f6f8}
+.dg25-output{white-space:pre-wrap;line-height:1.6;margin-top:11px;padding:12px;background:white;border:1px solid #d6e2e8;border-radius:7px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;overflow:auto}
+.dg25-warning{border-left:4px solid #c18b36;background:#fff8e9;padding:11px;font-size:13px;line-height:1.55}
+.dg25-preset{margin:10px 0}
+.dg25-preset select{min-width:235px;padding:8px;border:1px solid #bed0d7;border-radius:7px;background:#fff;color:#1e475d}
+.dg25-notice{font-size:13px;line-height:1.5;color:#586b76;margin:9px 0}
+
 </style><script defer src="./test-environment.js"></script>
 </head><body>
 <div class="shell">
@@ -287,7 +304,7 @@ body{line-height:1.55}
 <label class="confirmation"><input type="checkbox" data-section="section" data-key="web_clear_height_verified"><span>I verified this rolled clear web height from the applicable profile source.</span></label></div>
 <p class="checkmsg">This calculator currently develops the Built-up section family. Hot-rolled sections are pending.</p></div>
 <div class="tab-panel hidden" id="member" role="tabpanel"><div class="sectiontitle"><h3>Material and member parameters</h3><span>External Direct Analysis · AISC 360-10</span></div>
-<div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200,000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
+<div class="dg25-preset"><label for="steel-material-grade"><strong>Material preset · Fy / E / G</strong></label><div class="dg25-flex"><select id="steel-material-grade"><option value="custom">Custom / GIỮ GIÁ TRỊ HIỆN TẠI</option><option value="FY345">Fy 345 MPa · E 200,000 · G 77,200 MPa</option><option value="FY450">Fy 450 MPa · E 200,000 · G 77,200 MPa</option></select><span class="dg25-notice">Fu chưa được tự suy ra từ Fy. Chỉ nhập Fu theo chứng chỉ hoặc tiêu chuẩn vật liệu.</span></div></div><div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200,000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
 <div class="fieldset-caption">Member and unbraced lengths</div><div class="formgrid" data-section="member"><label class="field"><span>Major-axis length <em>Lx · mm</em></span><input type="number" step="any" data-key="lx_mm"></label><label class="field"><span>Unbraced length <em>Lb · mm</em></span><input type="number" step="any" data-key="lb_mm"></label></div>
 <div class="fieldset-caption">AISC 360-10 · E2/E3/E4 · independent restraint lengths</div>
 <p class="checkmsg">External Direct Analysis uses Kx = Ky = Kz = 1 under C3. Lx, Ly, Lz and Lb are independent restraint lengths; see the calculation notes below.</p>
@@ -299,6 +316,35 @@ body{line-height:1.55}
  <label class="field"><span>Lz · torsional unbraced length <em>mm</em></span><input id="aisc-lz" data-key="lz_mm" type="number" min="0" step="any"></label>
  <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77,200 MPa.</small></label>
 </div>
+
+<details class="dg25-panel" id="dg25-tapered-panel">
+<summary>Nonprismatic I/H · Elastic Buckling Solver · AISC Design Guide 25 verification</summary>
+<p class="dg25-warning"><strong>Calculation scope / Phạm vi:</strong> finite-element elastic FLEXURAL eigenbuckling (major/minor) only; not LTB, torsion, P–M, imperfection or AISC member strength. The result is <strong>ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED</strong>, never an automatic member PASS. Bracing and support conditions are idealized.</p>
+<h4>Geometry / Hình học I/H hai cánh đối xứng (mm)</h4>
+<div class="dg25-flex">
+<label>Small-end hI <input id="dg25-hi" type="number" min="1" step="any" value="317.5"></label>
+<label>Deep-end hJ <input id="dg25-hj" type="number" min="1" step="any" value="622.3"></label>
+<label>Flange width bf <input id="dg25-bf" type="number" min="1" step="any" value="152.4"></label>
+<label>Flange thickness tf <input id="dg25-tf" type="number" min="0.1" step="any" value="6.35"></label>
+<label>Web thickness tw <input id="dg25-tw" type="number" min="0.1" step="any" value="3.175"></label>
+<label>Member length L <input id="dg25-L" type="number" min="1" step="any" value="3657.6"></label>
+</div>
+<h4>Boundary conditions / Điều kiện biên</h4>
+<div class="dg25-flex">
+<label>Buckling plane <select id="dg25-axis"><option value="major">Major (Ix)</option><option value="minor">Minor (Iy)</option></select></label>
+<label>End I <select id="dg25-end-i"><option value="PINNED">Pinned</option><option value="FIXED">Fixed</option><option value="FREE">Free</option></select></label>
+<label>End J <select id="dg25-end-j"><option value="PINNED">Pinned</option><option value="FIXED">Fixed</option><option value="FREE">Free</option></select></label>
+<label>Lateral brace positions (mm) <input id="dg25-braces" type="text" placeholder="e.g. 2286; blank = none"></label>
+<label>FE elements <input id="dg25-elements" type="number" min="8" max="320" step="1" value="48"></label>
+</div>
+<p class="dg25-notice">Elastic modulus E is taken from the material inputs above. G and Fy are retained for the full component, but they do not change a purely elastic Euler–Bernoulli flexural eigenvalue. Example 5.2 uses Fy = 55 ksi, E = 29,000 ksi, not the 345/450 MPa presets.</p>
+<div class="dg25-flex">
+<button class="dg25-inline-btn" type="button" id="dg25-run-eigen">Solve eigenbuckling · Pcr</button>
+<button class="dg25-inline-btn secondary" type="button" id="dg25-run-example52">Compare DG25 1st ed. · Example 5.2</button>
+<button class="dg25-inline-btn secondary" type="button" id="dg25-run-example53">Compare DG25 1st ed. · Example 5.3</button>
+</div>
+<div id="dg25-output" class="dg25-output" role="status">Ready. Results here are research/verification outputs and are not inserted into the prismatic AISC 360-10 PASS/FAIL report.</div>
+</details>
 </div>
 <div class="tab-panel hidden" id="forces" role="tabpanel"><div class="sectiontitle"><h3>Design actions at the current section</h3><span>Manual input · explicit units and signs</span><button class="btn mini pending-integration" id="sap-import" type="button" disabled aria-disabled="true" title="Future API: import forces, section geometry and moment diagrams for AISC Cb or the selected standard's corresponding factor">Connect SAP2000 API · pending</button></div>
 <p class="contract-note">Manual forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.</p>
@@ -1344,7 +1390,10 @@ function syncAnalysisUi(){
  }
  for(const [id,value] of [['aisc-e','200000'],['aisc-g','77200']]){
   const node=find(id);if(!node)continue
-  node.readOnly=direct;node.setAttribute('aria-readonly',String(direct));if(direct)node.value=value
+  // AISC nominal elastic constants are defaults, not a forced override:
+  // user may declare specified material values (e.g. DG25 source E=29,000 ksi).
+  node.readOnly=false;node.removeAttribute('aria-readonly')
+  if(node.value==='')node.value=value
  }
 }
 function syncGeometryUi(){
@@ -2205,5 +2254,97 @@ document.querySelectorAll('.outline-tree a').forEach(a=>a.addEventListener('clic
 document.querySelectorAll('#step-nav').forEach(n=>n.addEventListener('click',()=>setTimeout(updateActive,550)));
 updateLocale();updateActive();
 })();
+</script>
+<script>
+
+(function(){
+'use strict';
+const byId=id=>document.getElementById(id);
+const val=id=>{const n=Number(byId(id).value);if(!Number.isFinite(n)||byId(id).value.trim()==='')throw Error('Enter a valid numeric value: '+id);return n};
+const display=(result)=>{byId('dg25-output').textContent=result};
+async function solverModule(){return await import('./nonprismatic-eigenbuckling.mjs')}
+const material=()=>Number(document.querySelector('[data-section="material"] [data-key="e_mpa"]')?.value);
+byId('steel-material-grade').onchange=async event=>{
+ const grade=event.target.value;if(grade==='custom')return;
+ if(new URLSearchParams(location.search).has('sap_component')){
+  byId('steel-material-grade').value='custom';
+  display('Material preset not applied to a source-linked SAP2000 calculation. Review the SAP material instead.');
+  return;
+ }
+ const m=(await solverModule()).STEEL_MATERIAL_PRESETS[grade];
+ if(!m)return;
+ for(const [selector,value] of [
+  ['[data-section="material"] [data-key="fy_mpa"]',m.fy_mpa],
+  ['[data-section="material"] [data-key="e_mpa"]',m.e_mpa],
+  ['[data-section="member"] [data-key="g_mpa"]',m.g_mpa]
+ ]){
+  const node=document.querySelector(selector);if(!node)throw Error('Missing main material input: '+selector);
+  node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ display('Material preset '+m.label+' selected. E = '+m.e_mpa+' MPa; G = '+m.g_mpa+' MPa. Fu remains user-confirmed. No full-member AISC design conclusion is implied.');
+};
+function stationInputs(){
+ const hI=val('dg25-hi'),hJ=val('dg25-hj'),L=val('dg25-L');
+ const common={bf_mm:val('dg25-bf'),tf_mm:val('dg25-tf'),tw_mm:val('dg25-tw')};
+ return [{x_mm:0,h_mm:hI,...common},{x_mm:L,h_mm:hJ,...common}];
+}
+async function solve(input){
+ const m=await solverModule();
+ return m.solveNonprismaticElasticBuckling(input);
+}
+async function runClicked(fn){
+ const out=byId('dg25-output');out.textContent='Computing...';
+ try{await fn()}catch(e){out.textContent='INPUT_REQUIRED / NOT_VERIFIED: '+e.message}
+}
+byId('dg25-run-eigen').onclick=()=>runClicked(async()=>{
+ const e=material();if(!Number.isFinite(e)||e<=0)throw Error('E must be a positive numeric value (MPa)');
+ const braces=byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(x=>Number(x));
+ const result=await solve({
+  stations:stationInputs(),e_mpa:e,axis:byId('dg25-axis').value,
+  end_i:byId('dg25-end-i').value,end_j:byId('dg25-end-j').value,
+  braces_mm:braces,elements:val('dg25-elements')
+ });
+ display('ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED\nPlane: '+result.axis+'\nPcr = '+result.pcr_kN.toFixed(3)+' kN\nElements = '+result.elements+
+ '\nIterations = '+result.iterations+'; converged = '+result.converged+
+ '\nImportant: Pcr is an elastic eigenvalue, NOT an AISC nominal/design compression strength.\n'+result.limitations.join('\n'));
+});
+byId('dg25-run-example52').onclick=()=>runClicked(async()=>{
+ const inch=25.4,ksi=6.894757293168361,kipToKN=4.4482216152605;
+ const ref={fy_ksi:55,e_ksi:29000,L_in:144,deep_web_in:24,small_web_in:12,bf_in:6,tf_in:.25,tw_in:.125};
+ const common={bf_mm:ref.bf_in*inch,tf_mm:ref.tf_in*inch,tw_mm:ref.tw_in*inch};
+ const make=(x,web)=>({x_mm:x*inch,h_mm:(web+2*ref.tf_in)*inch,...common});
+ const all=[make(0,12),make(144,24)];
+ const output=await solve({stations:all,e_mpa:ref.e_ksi*ksi,axis:'major',end_i:'PINNED',end_j:'PINNED',elements:96});
+ // 90 inch simple lateral brace: only out-of-plane weak-axis, so the
+ // major-axis in-plane example must NOT be assigned this brace.
+ const weak=await solve({stations:all,e_mpa:ref.e_ksi*ksi,axis:'minor',end_i:'PINNED',end_j:'PINNED',braces_mm:[90*inch],elements:96});
+ const pexKip=output.pcr_kN/kipToKN,weakKip=weak.pcr_kN/kipToKN;
+ const tolPct=Math.abs(pexKip-3980)/3980*100;
+ display('AISC DG25 1st ed., Example 5.2 — Tapered Column with Simple Bracing\n'+
+  'Material: Fy=55 ksi; E=29,000 ksi · independent of current input preset\n'+
+  'In-plane elastic Pex (successive approximations, published): 3,980 kip\n'+
+  'GeekCalculus FEM Pex: '+pexKip.toFixed(2)+' kip ('+output.pcr_kN.toFixed(2)+' kN)\n'+
+  'Difference vs publication: '+tolPct.toFixed(3)+'%\n'+
+  'Out-of-plane reference for lower 90 in. segment (Eq 5.3-11): 318 kip\n'+
+  'FEM weak-axis, brace at x=90 in., governing whole-column eigenvalue: '+weakKip.toFixed(2)+' kip\n'+
+  'Scope: elastic flexural buckling ONLY. Section Q, compression design, torsion and overall AISC member PASS not established.\n'+
+  'Source: DG25 first edition, Example 5.2, pp. 38–48.');
+});
+byId('dg25-run-example53').onclick=()=>runClicked(async()=>{
+ const m=await import('./dg25-example53-ltb.mjs');
+ const method=document.querySelector('input[name="design-method"]:checked')?.value||'LRFD';
+ const loads=method==='LRFD'?{moment_mid_kipin:560,moment_deep_kipin:1120}:{moment_mid_kipin:375,moment_deep_kipin:750};
+ const r=m.calculateDG25Example53LowerLTB({...m.DG25_EXAMPLE_53_LOWER,...loads,method});
+ display('AISC DG25 1st ed. — Example 5.3, lower unbraced length, deep end\n'+
+  'Method: '+method+' · material Fy=55 ksi, E=29,000 ksi (publication)\n'+
+  'Cb='+r.intermediate.cb_stress.toFixed(4)+'; Rpg='+r.intermediate.r_pg.toFixed(4)+'; FeLTB='+r.intermediate.fe_ltb_cb1_ksi.toFixed(3)+' ksi\n'+
+  'Mn LTB='+r.result.mn_ltb_kipin.toFixed(2)+' kip-in · D/C='+r.result.dc_ltb.toFixed(4)+'\n'+
+  'Mn FLB='+r.result.mn_flb_kipin.toFixed(2)+' kip-in · D/C='+r.result.dc_flb.toFixed(4)+'\n'+
+  'Mn tension flange rupture='+r.result.mn_tfr_kipin.toFixed(2)+' kip-in · D/C='+r.result.dc_tfr.toFixed(4)+'\n'+
+  'Governing at tested end: '+r.result.governing_known_limit_state+'; D/C='+r.result.dc_governing_known.toFixed(4)+'\n'+
+  'REVIEW_REQUIRED: publication example subcase only; not full tapered member verification.');
+});
+})();
+
 </script>
 </body></html>

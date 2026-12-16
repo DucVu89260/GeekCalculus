@@ -67,6 +67,7 @@ const items = [
   ['AISC 360-10 Appendix 3', 'Fatigue: service-range, cycles, detail category (pending)'],
   ['Serviceability', 'Crane runway vertical/lateral deflections (project criteria required)'],
 ]
+function scrollToGroup(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 async function calculate() {
   error.value = ''
   result.value = null
@@ -89,7 +90,7 @@ async function calculate() {
     <header class="crane-intro"><div><small>Steel Design / Component / Crane Beam</small><h3>Crane Beam · AISC 360-10 {{ designMethod }}</h3>
       <p>{{ locale === 'vi' ? 'Tiết diện I/H bất đối xứng · Dùng chung Section Properties' : 'Asymmetric I/H · Shared Section Properties engine' }}</p></div></header>
     <nav class="crane-notebook-nav" aria-label="Crane Beam calculation sections">
-      <a v-for="group in checkGroups" :key="group.id" :href="'#' + group.id"><b>{{ group.number }}</b> {{ group.title }}</a>
+      <button v-for="group in checkGroups" :key="group.id" type="button" @click="scrollToGroup(group.id)"><b>{{ group.number }}</b> {{ group.title }}</button>
     </nav>
     <div id="crane-geometry" class="crane-panel"><h4>Asymmetric I/H · Section geometry</h4>
       <div class="crane-drawings">
@@ -184,8 +185,8 @@ async function calculate() {
 
 /* Aligned with the Symmetric I/H notebook hierarchy: sticky index, neutral cards, distinct review status. */
 .crane-beam .crane-notebook-nav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px;background:#f8fafb;border:1px solid #dce3e8;border-radius:11px;padding:10px}
-.crane-beam .crane-notebook-nav a{display:flex;gap:8px;align-items:center;text-decoration:none;color:#385973;font-weight:700;padding:9px 12px;border-radius:8px;background:white;border:1px solid #dce3e8;font-size:14px}
-.crane-beam .crane-notebook-nav a:hover,.crane-beam .crane-notebook-nav a:focus-visible{background:#ddf1f2;color:#0f6674}
+.crane-beam .crane-notebook-nav button{display:flex;gap:8px;align-items:center;text-decoration:none;color:#385973;font-weight:700;padding:9px 12px;border-radius:8px;background:white;border:1px solid #dce3e8;font-size:14px}
+.crane-beam .crane-notebook-nav button:hover,.crane-beam .crane-notebook-nav button:focus-visible{background:#ddf1f2;color:#0f6674}
 .crane-beam .crane-notebook-nav b{color:#067d85}
 .crane-beam .crane-intro{border:1px solid #dce3e8;background:#fff}
 .crane-beam .crane-panel{background:#fff;border-color:#dce3e8;box-shadow:0 2px 14px #1b304007}

@@ -2316,15 +2316,17 @@ byId('dg25-run-example52').onclick=()=>runClicked(async()=>{
  // 90 inch simple lateral brace: only out-of-plane weak-axis, so the
  // major-axis in-plane example must NOT be assigned this brace.
  const weak=await solve({stations:all,e_mpa:ref.e_ksi*ksi,axis:'minor',end_i:'PINNED',end_j:'PINNED',braces_mm:[90*inch],elements:96});
- const pexKip=output.pcr_kN/kipToKN,weakKip=weak.pcr_kN/kipToKN;
+ const lower=await solve({stations:[make(0,12),make(90,19.5)],e_mpa:ref.e_ksi*ksi,axis:'minor',end_i:'PINNED',end_j:'PINNED',elements:64});
+ const pexKip=output.pcr_kN/kipToKN,weakKip=weak.pcr_kN/kipToKN,lowerKip=lower.pcr_kN/kipToKN;
  const tolPct=Math.abs(pexKip-3980)/3980*100;
  display('AISC DG25 1st ed., Example 5.2 — Tapered Column with Simple Bracing\n'+
   'Material: Fy=55 ksi; E=29,000 ksi · independent of current input preset\n'+
   'In-plane elastic Pex (successive approximations, published): 3,980 kip\n'+
   'GeekCalculus FEM Pex: '+pexKip.toFixed(2)+' kip ('+output.pcr_kN.toFixed(2)+' kN)\n'+
   'Difference vs publication: '+tolPct.toFixed(3)+'%\n'+
-  'Out-of-plane reference for lower 90 in. segment (Eq 5.3-11): 318 kip\n'+
-  'FEM weak-axis, brace at x=90 in., governing whole-column eigenvalue: '+weakKip.toFixed(2)+' kip\n'+
+  'Out-of-plane reference for isolated lower 90 in. segment (Eq 5.3-11): 318 kip\n'+
+  'FEM isolated lower 90-in PIN-PIN segment: '+lowerKip.toFixed(2)+' kip (direct DG25 comparison)\n'+
+  'FEM full column, continuous rotation across brace at 90 in.: '+weakKip.toFixed(2)+' kip (different model, not comparable to 318)\n'+
   'Scope: elastic flexural buckling ONLY. Section Q, compression design, torsion and overall AISC member PASS not established.\n'+
   'Source: DG25 first edition, Example 5.2, pp. 38–48.');
 });

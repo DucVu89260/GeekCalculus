@@ -1,0 +1,56 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const corePath=path.resolve(__dirname,'../standards/aisc-dg25-example53-ltb.mjs');
+const load=()=>import(pathToFileURL(corePath).href);
+const near=(actual,expected,precision,label)=>{
+ assert.ok(Math.abs(actual-expected)<=precision,label+': actual '+actual+' vs DG25 '+expected+' tolerance '+precision);
+};
+test('DG25 2010 Example 5.3 LRFD lower segment deep-end benchmark',async()=>{
+ const {calculateDG25Example53LowerLTB,DG25_EXAMPLE_53_LOWER}=await load();
+ const x=calculateDG25Example53LowerLTB({...DG25_EXAMPLE_53_LOWER,method:'LRFD',moment_mid_kipin:560,moment_deep_kipin:1120});
+ assert.equal(x.source.example,'5.3, lower unbraced segment: LTB at deeper end');
+ assert.equal(x.status,'BENCHMARK_SUBCASE_ONLY');
+ assert.equal(x.member_design_status,'REVIEW_REQUIRED');
+ // Source: AISC DG25 1st ed, Example 5.3, p. 65–70 (rounded printed values).
+ near(x.intermediate.web_slenderness,156,.01,'deep-end h/tw');
+ near(x.intermediate.a_w,1.63,.01,'a_w');
+ near(x.intermediate.r_pg,.976,.001,'R_pg');
+ near(x.intermediate.fe_ltb_cb1_ksi,88.2,.15,'Fe LTB Cb=1 ksi');
+ near(x.intermediate.fmid_ksi,19.5,.1,'mid stress ksi');
+ near(x.intermediate.f2_ksi,30.3,.1,'deep-end stress ksi');
+ near(x.intermediate.cb_stress,1.47,.01,'DG25 stress-based Cb');
+ near(x.intermediate.ltb_upper_cap_kipin,1990,3,'Rpg Rpc Myc upper limit');
+ near(x.result.mn_ltb_kipin,1990,3,'DG25 Mn LTB kip-in');
+ near(x.result.dc_ltb,.625,.002,'DG25 LRFD deep-end D/C');
+ console.log('DG25 Example 5.3 LRFD: Fe='+x.intermediate.fe_ltb_cb1_ksi.toFixed(3)+
+ ' ksi, Cb='+x.intermediate.cb_stress.toFixed(4)+', Rpg='+x.intermediate.r_pg.toFixed(4)+
+ ', Mn='+x.result.mn_ltb_kipin.toFixed(1)+' kip-in, D/C='+x.result.dc_ltb.toFixed(4));
+});
+test('DG25 2010 Example 5.3 ASD lower segment deep-end benchmark',async()=>{
+ const {calculateDG25Example53LowerLTB,DG25_EXAMPLE_53_LOWER}=await load();
+ const x=calculateDG25Example53LowerLTB({...DG25_EXAMPLE_53_LOWER,method:'ASD',moment_mid_kipin:375,moment_deep_kipin:750});
+ near(x.intermediate.cb_stress,1.47,.01,'ASD Cb');
+ near(x.result.mn_ltb_kipin,1990,3,'ASD nominal strength');
+ near(x.result.dc_ltb,.629,.002,'DG25 ASD deep-end D/C');
+});
+test('reject unsupported tapered geometry/assumptions and false whole-member certification',async()=>{
+ const {calculateDG25Example53LowerLTB,DG25_EXAMPLE_53_LOWER}=await load();
+ const base={...DG25_EXAMPLE_53_LOWER,method:'LRFD',moment_mid_kipin:560,moment_deep_kipin:1120};
+ for(const [patch,pattern] of [
+  [{scope:'DG25_2022_GENERAL_TAPER'},/Only the explicitly/],
+  [{pure_depth_taper_confirmed:false},/Confirm second-order/],
+  [{second_order_confirmed:false},/Confirm second-order/],
+  [{applicable_bracing_confirmed:false},/Confirm second-order/],
+  [{j_mid_in4:.02},/requires J=0/],
+  [{rpc_deep:1.1},/requires Rpc=1/],
+  [{web_thickness_in:.5},/not slender/],
+  [{moment_mid_kipin:0},/condition/],
+  [{moment_mid_kipin:1500},/increasing moment/],
+ ])assert.throws(()=>calculateDG25Example53LowerLTB({...base,...patch}),pattern);
+ const x=calculateDG25Example53LowerLTB(base);
+ assert.ok(x.blockers.length>=3);
+ assert.notEqual(x.member_design_status,'PASS');
+});

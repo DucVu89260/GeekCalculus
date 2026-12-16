@@ -1,0 +1,124 @@
+/**
+ * AISC Design Guide 25 (first edition, 2010/2011), Example 5.3:
+ * auditable LOWER UNBRACED LENGTH, DEEP-END flexural LTB benchmark.
+ *
+ * This is NOT a general tapered member design implementation. It implements
+ * a restricted published worked-example subcase and returns NOT_VERIFIED for
+ * entire member design: no in-plane/out-of-plane member stability analysis,
+ * global elastic buckling, shear, flange local buckling or combined-force check.
+ *
+ * Units follow the printed worked example: ksi, in., kip-in.
+ * No SAP2000, browser, or database dependency.
+ *
+ * Reference: AISC DG25 (1st ed.) Example 5.3, pages 64–70;
+ * Sections 5.4.1, 5.4.3; equations 5.4-1, 5.4-2, 5.4-6, 5.4-10, 5.4-19.
+ * The second edition (2022) has a different basis (AISC 360-16), and
+ * MUST be independently verified before assigning that edition label.
+ */
+const number=(value,name)=>{if(typeof value!=='number'||!Number.isFinite(value))throw Error(name+' must be finite');return value};
+const positive=(value,name)=>{number(value,name);if(value<=0)throw Error(name+' must be positive');return value};
+const within=(value,lo,hi)=>Math.min(hi,Math.max(lo,value));
+const safeDivide=(a,b)=>{if(!b)throw Error('Invalid denominator');return a/b};
+const almost=(a,b,tolerance=1e-9)=>Math.abs(a-b)<=tolerance;
+
+export const DG25_FIRST_EDITION_SCOPE=Object.freeze({
+ publication:'AISC Design Guide 25 – Frame Design Using Web-Tapered Members',
+ edition:'first_edition_2010',
+ specificationBasis:'AISC_360_05',
+ example:'5.3, lower unbraced segment: LTB at deeper end',
+ status:'BENCHMARK_SUBCASE_ONLY'
+});
+
+/**
+ * Worked-example-compatible formulas.
+ * Inputs are deliberately explicit: a tapered member's elastic LTB result
+ * must NOT be inferred from a prismatic Cb or an arbitrary midspan section.
+ */
+export function calculateDG25Example53LowerLTB(input){
+ if(input?.scope!=='DG25_2010_EXAMPLE_5_3_LOWER_LTB')
+  throw Error('Only the explicitly declared DG25 first-edition Example 5.3 LTB subcase is supported.');
+ const {fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,j_mid_in4,
+        sxc_mid_in3,sxc_deep_in3,myc_deep_kipin,
+        depth_deep_in,web_thickness_in,flange_width_in,flange_thickness_in,
+        moment_mid_kipin,moment_deep_kipin,method,
+        rpc_deep,second_order_confirmed,web_slender_somewhere_confirmed,
+        pure_depth_taper_confirmed,linear_moment_to_zero_confirmed,
+        applicable_bracing_confirmed}=input;
+ if(!['LRFD','ASD'].includes(method))throw Error('Choose LRFD or ASD.');
+ for(const [key,value] of Object.entries({
+  fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,sxc_mid_in3,
+  sxc_deep_in3,myc_deep_kipin,depth_deep_in,web_thickness_in,
+  flange_width_in,flange_thickness_in,moment_mid_kipin,moment_deep_kipin,
+  rpc_deep}))positive(value,key);
+ if(!Number.isFinite(j_mid_in4)||j_mid_in4!==0)throw Error('Example subcase requires J=0 due to slender web in unbraced length.');
+ if(![second_order_confirmed,web_slender_somewhere_confirmed,pure_depth_taper_confirmed,linear_moment_to_zero_confirmed,applicable_bracing_confirmed].every(v=>v===true))
+  throw Error('Confirm second-order forces, web slenderness, linear depth/moment and bracing; no generic tapered extrapolation.');
+ if(rpc_deep!==1)throw Error('Example top slender-web case requires Rpc=1.');
+ if(moment_mid_kipin>moment_deep_kipin)throw Error('Example requires increasing moment to deep end.');
+ if(fu_ksi<fy_ksi)throw Error('Fu must not be smaller than Fy.');
+ const flangeSlenderness=flange_width_in/(2*flange_thickness_in);
+ const webSlenderness=depth_deep_in/web_thickness_in;
+ const webLambdaR=5.70*Math.sqrt(e_ksi/fy_ksi);
+ if(!(webSlenderness>webLambdaR))throw Error('Deep-end web is not slender; this benchmark branch is not applicable.');
+ const aw=within((depth_deep_in*web_thickness_in)/(flange_width_in*flange_thickness_in),0,10);
+ const rpgRaw=1-aw/(1200+300*aw)*(webSlenderness-webLambdaR);
+ const rpg=Math.min(1,rpgRaw);
+ if(!(rpg>0&&rpg<=1))throw Error('Invalid Rpg for stated example applicability.');
+ const feLtbCb1=Math.PI**2*e_ksi/((lb_in/rt_mid_in)**2);
+ const fyOverFe=fy_ksi/feLtbCb1;
+ const flOverFy=.7;
+ if(!(feLtbCb1/fy_ksi>flOverFy&&feLtbCb1/fy_ksi<8.2))
+  throw Error('DG25 Eq 5.4-19 branch is not applicable for supplied Fe/Fy.');
+ const f0=0;
+ const fmid=moment_mid_kipin/sxc_mid_in3;
+ const f2=moment_deep_kipin/sxc_deep_in3;
+ if(!(fmid>f2/2))throw Error('Example f1=2 fmid-f2 condition is not met.');
+ const f1=Math.max(f0,2*fmid-f2);
+ const ratio=f1/f2;
+ const cb=Math.min(2.3,1.75-1.05*ratio+.3*ratio*ratio);
+ // Eq. 5.4-19, as illustrated in DG25 2010 Example 5.3.
+ const transition=(Math.PI/(feLtbCb1/fy_ksi)-1.1)/(Math.PI/flOverFy-1.1);
+ const ltbRaw=cb*rpg*rpc_deep*myc_deep_kipin*(1-(1-flOverFy/rpc_deep)*transition);
+ const nominalLtb=Math.min(ltbRaw,rpg*rpc_deep*myc_deep_kipin);
+ const capacity=method==='LRFD'?.9*nominalLtb:nominalLtb/1.67;
+ const utilization=moment_deep_kipin/capacity;
+ return {
+  schema:'geekcalculus-dg25-first-edition-example53-ltb-1',
+  source:DG25_FIRST_EDITION_SCOPE,
+  status:'BENCHMARK_SUBCASE_ONLY',
+  unit_system:'ksi_in_kip-in',
+  method,
+  inputs:{
+   deep_end:structuredClone(input),
+   verified_assumptions:['linear depth-only taper','linear moment to zero at small end','web slender somewhere along Lb','J=0','end bracing declared','second-order moment provided']
+  },
+  intermediate:{
+   web_slenderness:webSlenderness,lambda_rw:webLambdaR,flange_slenderness:flangeSlenderness,
+   a_w:aw,r_pg:rpg,fe_ltb_cb1_ksi:feLtbCb1,
+   f0_ksi:f0,fmid_ksi:fmid,f1_ksi:f1,f2_ksi:f2,
+   cb_stress:cb,fe_over_fy:feLtbCb1/fy_ksi,fl_over_fy:flOverFy,
+   ltb_raw_kipin:ltbRaw,ltb_upper_cap_kipin:rpg*rpc_deep*myc_deep_kipin
+  },
+  result:{mn_ltb_kipin:nominalLtb,mc_ltb_kipin:capacity,dc_ltb:utilization},
+  member_design_status:'REVIEW_REQUIRED',
+  blockers:[
+   'Example 5.3 lower-segment LTB only, not a general Design Guide 25 strength evaluation.',
+   'Elastic LTB for arbitrary geometry and bracing requires an independently verified eigenvalue/elastic buckling analysis.',
+   'No all-station flange buckling, axial, shear, combined strength, full-member stability or connection checks.',
+   'DG25 first edition is based on an earlier AISC specification than DG25 second edition (2022).'
+  ]
+ };
+}
+
+/** Reproducible exact publication example data, not a user member load case. */
+export const DG25_EXAMPLE_53_LOWER=Object.freeze({
+ scope:'DG25_2010_EXAMPLE_5_3_LOWER_LTB',
+ fy_ksi:55,fu_ksi:70,e_ksi:29000,lb_in:90,
+ rt_mid_in:1.58,ho_mid_in:16.1,j_mid_in4:0,
+ sxc_mid_in3:28.7,sxc_deep_in3:37,myc_deep_kipin:2040,
+ depth_deep_in:19.5,web_thickness_in:.125,flange_width_in:6,flange_thickness_in:.25,
+ rpc_deep:1,
+ second_order_confirmed:true,web_slender_somewhere_confirmed:true,
+ pure_depth_taper_confirmed:true,linear_moment_to_zero_confirmed:true,
+ applicable_bracing_confirmed:true
+});

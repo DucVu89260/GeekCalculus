@@ -74,6 +74,12 @@ jobs:
         run: node --test ../../tests/aisc-dg25-example53-benchmark.test.cjs
       - name: Verify DG25 tapered station geometry from SAP profile adapter
         run: node --test ../../tests/aisc-dg25-station-mapping.test.cjs
+      - name: Verify Nonprismatic Hermite elastic buckling and DG25 Example 5.2
+        run: node --test ../../tests/nonprismatic-elastic-buckling.test.cjs
+      - name: Verify Symmetric I/H DG25 workspace and material presets
+        run: node --test ../../tests/symmetric-ih-dg25-ui.test.cjs
+      - name: Verify DG25 Example 5.2 compression Qs Qa Fcr Pn parity
+        run: node --test ../../tests/aisc-dg25-example52-compression.test.cjs
       - name: Build GitHub Pages demo
         run: npm run build -- --outDir ../../../docs --emptyOutDir
         env:

@@ -32,9 +32,16 @@ Inputs: `Fy=55 ksi`, `Fu=70 ksi`, `E=29,000 ksi`, `Lb=90 in.`, `rt=1.58 in.`, `b
 | Cb (stress based) | 1.47 | 1.47143 | 0.01 |
 | Mn LTB at deep end | 1,990 kip-in. | 1,990.665 kip-in. | 3 kip-in. |
 | deep-end D/C LRFD | 0.625 | 0.62514 | 0.002 |
-| deep-end D/C ASD | 0.629 | 0.62919 | 0.002 |
+| deep-end D/C ASD (LTB) | 0.629 | 0.62919 | 0.002 |
+| FLB compact flange limit λpf | 8.73 | 8.72572 | 0.02 |
+| FLB slender flange limit λrf | 15.4 | 15.42504 | 0.10 |
+| Mn compression FLB, deep end | 1,690 kip-in. | 1,692.13 kip-in. | 7 kip-in. |
+| deep-end D/C LRFD (FLB) | 0.736 | 0.73543 | 0.003 |
+| deep-end D/C ASD (FLB) | 0.741 | 0.74019 | 0.003 |
 
-The nominal LTB strength is limited by `Rpg × Rpc × Myc` in this worked-example branch. The test is **not** a replacement for a complete member check (the guide checks other stations and other limit states).
+For FLB, the printed worked example uses `Myc=2,030 kip-in.` in the Eq. 5.4-22 numerical substitution; its earlier rounded property table prints `2,040 kip-in.`. To preserve auditable published intermediate values, the benchmark explicitly records these as distinct source inputs instead of silently changing the table or asserting they are mathematically identical. The first-edition text also has a later rounded LTB summary (`1,980 kip-in.`) versus the detailed LTB step (`1,990 kip-in.`). The test references the **detailed LTB step** and separately checks the FLB-governing ratio.
+
+The nominal LTB strength is limited by `Rpg × Rpc × Myc` in this worked-example branch. The test is **not** a replacement for a complete member check (the guide checks other stations and other limit states; at the deep end FLB governs over LTB).
 
 ### Input isolation
 

@@ -162,3 +162,51 @@ export const DG25_EXAMPLE_53_LOWER=Object.freeze({
  pure_depth_taper_confirmed:true,linear_moment_to_zero_confirmed:true,
  applicable_bracing_confirmed:true
 });
+
+// Input/output unit boundary for future SAP2000 adapter integration.
+// SI inputs are mm, MPa, kN·m; the benchmark internal arithmetic is in the
+// printed first-edition US units. No change to underlying SAP model units.
+const DG25_UNITS=Object.freeze({
+ ksiToMPa:6.894757293168361,
+ inToMM:25.4,
+ kipInToKNm:0.1129848290276167
+});
+const DG25_CONVERT_FIELDS=Object.freeze({
+ mpa:['fy_ksi','fu_ksi','e_ksi'],
+ mm:['lb_in','rt_mid_in','ho_mid_in','depth_mid_in','depth_deep_in','web_thickness_in','flange_width_in','flange_thickness_in'],
+ mm2:['tension_flange_gross_area_in2','tension_flange_net_area_in2'],
+ mm3:['sxc_mid_in3','sxc_deep_in3'],
+ mm4:['j_mid_in4'],
+ knm:['myc_deep_kipin','myc_flb_deep_kipin','moment_mid_kipin','moment_deep_kipin']
+});
+const DG25_FACTORS={
+ mpa:DG25_UNITS.ksiToMPa,
+ mm:DG25_UNITS.inToMM,
+ mm2:DG25_UNITS.inToMM**2,
+ mm3:DG25_UNITS.inToMM**3,
+ mm4:DG25_UNITS.inToMM**4,
+ knm:DG25_UNITS.kipInToKNm
+};
+export function toDG25Example53SI(us){
+ const output={...us};
+ for(const [unit,fields] of Object.entries(DG25_CONVERT_FIELDS)){
+  for(const name of fields){const newName=name.replace('_ksi','_mpa').replace('_in4','_mm4').replace('_in3','_mm3').replace('_in2','_mm2').replace('_in','_mm').replace('_kipin','_knm');output[newName]=number(us[name],name)*DG25_FACTORS[unit];delete output[name];}
+ }
+ output.units='MPa_mm_kN_m';
+ return output;
+}
+export function calculateDG25Example53FromSI(si){
+ if(si?.units!=='MPa_mm_kN_m')throw Error('Expected explicit MPa, mm and kN·m source units.');
+ const us={...si};
+ for(const [unit,fields] of Object.entries(DG25_CONVERT_FIELDS)){
+  for(const name of fields){const newName=name.replace('_ksi','_mpa').replace('_in4','_mm4').replace('_in3','_mm3').replace('_in2','_mm2').replace('_in','_mm').replace('_kipin','_knm');us[name]=number(si[newName],newName)/DG25_FACTORS[unit];delete us[newName];}
+ }
+ delete us.units;
+ const answer=calculateDG25Example53LowerLTB(us);
+ return {...answer,source_units:'MPa_mm_kN_m',
+   result_si:{mn_ltb_kNm:answer.result.mn_ltb_kipin*DG25_UNITS.kipInToKNm,
+     mn_flb_kNm:answer.result.mn_flb_kipin*DG25_UNITS.kipInToKNm,
+     mn_tfr_kNm:answer.result.mn_tfr_kipin*DG25_UNITS.kipInToKNm,
+     dc_ltb:answer.result.dc_ltb,dc_flb:answer.result.dc_flb,dc_tfr:answer.result.dc_tfr,
+     governing_known_limit_state:answer.result.governing_known_limit_state}};
+}

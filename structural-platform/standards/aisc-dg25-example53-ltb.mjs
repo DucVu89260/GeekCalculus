@@ -11,7 +11,7 @@
  * No SAP2000, browser, or database dependency.
  *
  * Reference: AISC DG25 (1st ed.) Example 5.3, pages 64–70;
- * Sections 5.4.1, 5.4.3, 5.4.4; equations 5.4-1, 5.4-2, 5.4-6, 5.4-10, 5.4-19, 5.4-22.
+ * Sections 5.4.1–5.4.7; equations 5.4-1, 5.4-2, 5.4-6, 5.4-10, 5.4-19, 5.4-22, 5.4-30.
  * The second edition (2022) has a different basis (AISC 360-16), and
  * MUST be independently verified before assigning that edition label.
  */
@@ -37,6 +37,7 @@ export function calculateDG25Example53LowerLTB(input){
   throw Error('Only the explicitly declared DG25 first-edition Example 5.3 LTB subcase is supported.');
  const {fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,depth_mid_in,j_mid_in4,
         sxc_mid_in3,sxc_deep_in3,myc_deep_kipin,myc_flb_deep_kipin,
+        tension_flange_gross_area_in2,tension_flange_net_area_in2,
         depth_deep_in,web_thickness_in,flange_width_in,flange_thickness_in,
         moment_mid_kipin,moment_deep_kipin,method,
         rpc_deep,second_order_confirmed,web_slender_somewhere_confirmed,
@@ -45,7 +46,8 @@ export function calculateDG25Example53LowerLTB(input){
  if(!['LRFD','ASD'].includes(method))throw Error('Choose LRFD or ASD.');
  for(const [key,value] of Object.entries({
   fy_ksi,fu_ksi,e_ksi,lb_in,rt_mid_in,ho_mid_in,depth_mid_in,sxc_mid_in3,
-  sxc_deep_in3,myc_deep_kipin,myc_flb_deep_kipin,depth_deep_in,web_thickness_in,
+  sxc_deep_in3,myc_deep_kipin,myc_flb_deep_kipin,
+  tension_flange_gross_area_in2,tension_flange_net_area_in2,depth_deep_in,web_thickness_in,
   flange_width_in,flange_thickness_in,moment_mid_kipin,moment_deep_kipin,
   rpc_deep}))positive(value,key);
  if(!Number.isFinite(j_mid_in4)||j_mid_in4!==0)throw Error('Example subcase requires J=0 due to slender web in unbraced length.');
@@ -101,7 +103,19 @@ export function calculateDG25Example53LowerLTB(input){
  const nominalFlb=rpg*(rpc_deep*myc_flb_deep_kipin-(rpc_deep*myc_flb_deep_kipin-fl*sxc_deep_in3)*flbInterpolation);
  const flbCapacity=method==='LRFD'?.9*nominalFlb:nominalFlb/1.67;
  const flbUtilization=moment_deep_kipin/flbCapacity;
- const governingKnown=utilization>=flbUtilization?'LTB':'FLB';
+ // DG25 first edition Eq. 5.4-30 (tension flange rupture at the brace holes).
+ // Net area and hole geometry have been taken from the explicit worked example;
+ // generic member net-section/connection layout is NOT inferred from SAP.
+ if(tension_flange_net_area_in2>tension_flange_gross_area_in2)
+  throw Error('Net area cannot exceed gross tension flange area.');
+ const yt=fy_ksi/fu_ksi<=.8?1:1.1;
+ const tensionRuptureApplies=fu_ksi*tension_flange_net_area_in2<yt*fy_ksi*tension_flange_gross_area_in2;
+ if(!tensionRuptureApplies)throw Error('Example 5.3 requires applicable tension flange rupture at brace holes.');
+ const nominalTfr=fu_ksi*tension_flange_net_area_in2/tension_flange_gross_area_in2*sxc_deep_in3;
+ const tfrCapacity=method==='LRFD'?.9*nominalTfr:nominalTfr/1.67;
+ const tfrUtilization=moment_deep_kipin/tfrCapacity;
+ const scored={LTB:utilization,FLB:flbUtilization,TFR:tfrUtilization};
+ const governingKnown=Object.entries(scored).sort((a,b)=>b[1]-a[1])[0][0];
  return {
   schema:'geekcalculus-dg25-first-edition-example53-ltb-1',
   source:DG25_FIRST_EDITION_SCOPE,
@@ -116,13 +130,15 @@ export function calculateDG25Example53LowerLTB(input){
    web_slenderness:webSlenderness,lambda_rw:webLambdaR,flange_slenderness:flangeSlenderness,
    a_w:aw,r_pg:rpg,rt_derived_mid_in:rtFromGeometry,fe_ltb_cb1_ksi:feLtbCb1,
    kc,fl_ksi:fl,lambda_pf:lambdaPf,lambda_rf:lambdaRf,flb_interpolation:flbInterpolation,
+   yt,tension_rupture_applies:tensionRuptureApplies,
    f0_ksi:f0,fmid_ksi:fmid,f1_ksi:f1,f2_ksi:f2,
    cb_stress:cb,fe_over_fy:feLtbCb1/fy_ksi,fl_over_fy:flOverFy,
    ltb_raw_kipin:ltbRaw,ltb_upper_cap_kipin:rpg*rpc_deep*myc_deep_kipin
   },
   result:{mn_ltb_kipin:nominalLtb,mc_ltb_kipin:capacity,dc_ltb:utilization,
    mn_flb_kipin:nominalFlb,mc_flb_kipin:flbCapacity,dc_flb:flbUtilization,
-   governing_known_limit_state:governingKnown,dc_governing_known:Math.max(utilization,flbUtilization)},
+   mn_tfr_kipin:nominalTfr,mc_tfr_kipin:tfrCapacity,dc_tfr:tfrUtilization,
+   governing_known_limit_state:governingKnown,dc_governing_known:Math.max(utilization,flbUtilization,tfrUtilization)},
   member_design_status:'REVIEW_REQUIRED',
   blockers:[
    'Example 5.3 lower-segment LTB only, not a general Design Guide 25 strength evaluation.',
@@ -139,6 +155,7 @@ export const DG25_EXAMPLE_53_LOWER=Object.freeze({
  fy_ksi:55,fu_ksi:70,e_ksi:29000,lb_in:90,
  rt_mid_in:1.58,ho_mid_in:16.1,depth_mid_in:15.8,j_mid_in4:0,
  sxc_mid_in3:28.7,sxc_deep_in3:37,myc_deep_kipin:2040,myc_flb_deep_kipin:2030,
+ tension_flange_gross_area_in2:1.50,tension_flange_net_area_in2:1.13,
  depth_deep_in:19.5,web_thickness_in:.125,flange_width_in:6,flange_thickness_in:.25,
  rpc_deep:1,
  second_order_confirmed:true,web_slender_somewhere_confirmed:true,

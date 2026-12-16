@@ -2,7 +2,7 @@
 
 ## STEEL-2026-12-16-D — coupled elastic LTB for web-depth tapered symmetric I/H
 
-Accept fixed plate sizes, continuous piecewise depth and signed major moment, optional signed eccentric point/distributed loads, ideal fork/fixed/free and internal lateral/twist constraints. Implement Hermite coupled bending/twist/warping, taper terms; validate Euler/Vlasov constant moment, Fourier Ritz reverse curvature, independent cantilever and published WTB1/WTB3 ABAQUS values. Keep nominal AISC and combined axial/bending REVIEW_REQUIRED; mirror standalone/hosted SAP assets and future kit manifest. See `structural-platform/docs/NONPRISMATIC_LTB_PHASE_D.md`.
+Accept fixed plate sizes, continuous piecewise depth and signed major moment, optional signed eccentric point/distributed loads, ideal fork/fixed/free and internal lateral/twist constraints. Implement Hermite coupled bending/twist/warping, taper terms; validate Euler/Vlasov constant moment, Fourier Ritz reverse curvature, independent cantilever and published WTB1/WTB3 ABAQUS values. Keep nominal AISC and combined axial/bending REVIEW_REQUIRED; mirror standalone/hosted SAP assets; leave Windows kit packaging separate. See `structural-platform/docs/NONPRISMATIC_LTB_PHASE_D.md`.
 
 ## STEEL-2026-12-16-C — bounded nonprismatic axial field and crane web resistance
 

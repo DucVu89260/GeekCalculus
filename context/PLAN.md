@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## STEEL-2026-12-16-E — Component workspace integration
+
+Expose the existing verified elastic flexural/variable axial/LTB kernels as a shared calculation panel in both Component entrypoints; distinguish current model from source benchmarks, invalidate stale results, and expose input/result snapshots. Crane equal-flange only for elastic kernels; unequal flanges remain blocked and local J10.2/J10.3 and fixed Night School references remain available independently. No extension of code-strength approval or Windows packaging. Verify routing, UI adapter and independent prior numerical regressions, typecheck/build in CI.
+
 ## STEEL-2026-12-16-D — coupled elastic LTB for web-depth tapered symmetric I/H
 
 Accept fixed plate sizes, continuous piecewise depth and signed major moment, optional signed eccentric point/distributed loads, ideal fork/fixed/free and internal lateral/twist constraints. Implement Hermite coupled bending/twist/warping, taper terms; validate Euler/Vlasov constant moment, Fourier Ritz reverse curvature, independent cantilever and published WTB1/WTB3 ABAQUS values. Keep nominal AISC and combined axial/bending REVIEW_REQUIRED; mirror standalone/hosted SAP assets; leave Windows kit packaging separate. See `structural-platform/docs/NONPRISMATIC_LTB_PHASE_D.md`.
@@ -275,3 +279,4 @@ Vue Component CHS and RHS/SHS, design thickness, canonical section core, standar
 
 ## Five solid and open profiles
 Add Channel, Angle, Tee, Double Angle and solid Circle to Steel Component using canonical geometry, separate 2010 strength rules, shared report and explicit unverified branches. Verify hand examples, scope exclusions, UI and PDF outputs without changing existing geometries.
+

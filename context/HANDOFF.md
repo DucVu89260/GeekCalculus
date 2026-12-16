@@ -1,5 +1,9 @@
 # Repository handoff
 
+## STEEL-2026-12-16-C — variable compression + isolated wheel local strength
+
+Base `7b336df`, branch `feat/variable-axial-crane-j10`. Prior PR #37 merged and publish run 49716334971 succeeded. Reset workspace lacked Git checkout; fetched current GitHub source and worked in sparse local fixtures. New continuous nonnegative reference force field with γe and station Fe, mirrored standalone/SAP web entrypoints; no auto SAP mapping. Greenhill expected 82.167414 vs FEM 82.167912; 15/15 targeted Node tests (after fetching missing unchanged DG25 mirror assets). Crane J10.2/J10.3 ASD/LRFD isolated wheel only; source physical 190–191 of user's AISC360-10, direct text check (source hash not remeasured); independent Decimal plus exact branch tests. All general strength remains REVIEW_REQUIRED. Full CI tracked by feature PR; no live Windows, no browser smoke locally. Next: independent J10.4 + stiffener, then 60-ft plate girder example and verified edition-specific fatigue; variable axial jump and coupled stability solver still pending. See phase C doc.
+
 ## User typography — 2026-12-13
 
 - Tested on `work` at base `1dfa95d`, reapplied to current CFS layout on `f21144a` for main Pages publication. Vue App.vue and vite.config.js add 1px to fixed UI font sizes on usage/module surfaces. Updated embedded Combo and CFS HTML styles separately.

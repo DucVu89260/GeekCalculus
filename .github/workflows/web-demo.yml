@@ -82,6 +82,8 @@ jobs:
         run: node --test ../../tests/aisc-dg25-example52-compression.test.cjs
       - name: Verify AISC Night School 40 crane runway and fatigue checkpoints
         run: node --test ../../tests/crane-runway-night-school-2026.test.cjs
+      - name: Verify AISC 360-10 isolated wheel web yielding and crippling ASD/LRFD
+        run: node --test ../../tests/crane-wheel-web-aisc36010.test.cjs
       - name: Build GitHub Pages demo
         run: npm run build -- --outDir ../../../docs --emptyOutDir
         env:

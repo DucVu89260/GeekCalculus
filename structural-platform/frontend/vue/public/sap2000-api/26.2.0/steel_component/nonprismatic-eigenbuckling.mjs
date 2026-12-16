@@ -6,9 +6,10 @@
  *   Kg = integral 1 . B1.T B1 dx
  *   [K - Pcr Kg] v = 0.
  *
- * SI input: mm, MPa (N/mm²), output kN. Constant compressive axial force.
+ * SI input: mm, MPa (N/mm²), kN. Constant compression or explicit continuous
+ * piecewise-linear nonnegative reference force Nref(x) (compression positive).
  * Separate major/minor planes; lateral translation restraints at nominated
- * brace points. No coupling, warping/torsion, shear deformation, distributed
+ * brace points. No coupling, warping/torsion, shear deformation, sign-changing
  * axial force, frame sway or second-order analysis is implied.
  *
  * This solver determines only elastic FLEXURAL eigenvalues. AISC DG25 full
@@ -49,7 +50,7 @@ function solveCholesky(L,b){
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const multiply=(M,v)=>M.map(row=>dot(row,v));
 function makeMesh(length,brace,steps){
- const points=[0,...brace,length],x=[0];
+ const points=[...new Set([0,...brace,length])].sort((a,b)=>a-b),x=[0];
  // keep all restraints at exact element boundaries
  const perInterval=points.slice(1).map((end,i)=>Math.max(2,Math.round(steps*(end-points[i])/length)));
  if(perInterval.reduce((s,n)=>s+n,0)>320)throw Error('Mesh exceeds 320 beam elements');
@@ -67,6 +68,14 @@ function sectionAt(stations,x){
  }return stations.at(-1);
 }
 export function solveNonprismaticElasticBuckling(input){
+ if(input?.reference_axial_stations!==undefined)throw Error('Use solveNonprismaticVariableAxialBuckling for reference force profiles');
+ return solveFlexural(input,null);
+}
+// Separate API: no ambiguous Pcr field for a varying load pattern.
+export function solveNonprismaticVariableAxialBuckling(input){
+ return solveFlexural(input,input?.reference_axial_stations ?? []);
+}
+function solveFlexural(input,reference){
  const {stations,e_mpa,axis='major',end_i='PINNED',end_j='PINNED',braces_mm=[],elements=48}=input||{};
  requirePositive(e_mpa,'E');
  if(!Array.isArray(stations)||stations.length<2)throw Error('At least two section stations are required');
@@ -85,7 +94,25 @@ export function solveNonprismaticElasticBuckling(input){
  if(!Array.isArray(braces_mm))throw Error('braces_mm must be an array of lateral displacement restraints');
  const braces=[...new Set(braces_mm.map(x=>requireFinite(x,'brace x')))].sort((a,b)=>a-b);
  if(braces.some(x=>x<=0||x>=length))throw Error('Braces must be strictly inside member length');
- const x=makeMesh(length,braces,elements),nd=2*x.length,KG=Array.from({length:nd},()=>new Float64Array(nd)),K=Array.from({length:nd},()=>new Float64Array(nd));
+ let axialAt=()=>1;
+ if(reference!==null){
+  if(!Array.isArray(reference)||reference.length<2||reference[0].x_mm!==0||reference.at(-1).x_mm!==length)throw Error('Reference axial force stations must cover exactly 0 to L');
+  for(let i=0;i<reference.length;i++){
+   const row=reference[i];requireFinite(row.x_mm,'reference x');requireFinite(row.compression_kN,'reference compression');
+   if(row.compression_kN<0)throw Error('Tension/sign-changing reference profiles are not supported');
+   if(i&&row.x_mm<=reference[i-1].x_mm)throw Error('Reference station coordinates must be strictly increasing');
+  }
+  if(!reference.some(r=>r.compression_kN>0))throw Error('Reference profile must contain positive compression');
+  axialAt=p=>{
+   for(let i=1;i<reference.length;i++)if(p<=reference[i].x_mm){
+    const a=reference[i-1],b=reference[i],u=(p-a.x_mm)/(b.x_mm-a.x_mm);
+    return 1000*(a.compression_kN+(b.compression_kN-a.compression_kN)*u);
+   }return 1000*reference.at(-1).compression_kN;
+  };
+ }
+ // Geometry and load slope changes are exact element boundaries, not merely sampled.
+ const knots=[...braces,...stations.slice(1,-1).map(s=>s.x_mm),...(reference??[]).slice(1,-1).map(s=>s.x_mm)];
+ const x=makeMesh(length,knots,elements),nd=2*x.length,KG=Array.from({length:nd},()=>new Float64Array(nd)),K=Array.from({length:nd},()=>new Float64Array(nd));
  for(let i=0;i<x.length-1;i++){
   const start=x[i],L=x[i+1]-start,ind=[2*i,2*i+1,2*i+2,2*i+3];
   for(const [xi,w] of quadrature){
@@ -95,7 +122,7 @@ export function solveNonprismaticElasticBuckling(input){
    const b2=[(-6+12*xi)/L**2,(-4+6*xi)/L,(6-12*xi)/L**2,(-2+6*xi)/L];
    for(let a=0;a<4;a++)for(let b=0;b<4;b++){
     K[ind[a]][ind[b]]+=w*L*e_mpa*I*b2[a]*b2[b];
-    KG[ind[a]][ind[b]]+=w*L*b1[a]*b1[b];
+    KG[ind[a]][ind[b]]+=w*L*axialAt(p)*b1[a]*b1[b];
    }
   }
  }
@@ -133,13 +160,21 @@ export function solveNonprismaticElasticBuckling(input){
   status:'ELASTIC_EIGENVALUE_ONLY',
   units:'mm_MPa_kN',
   axis,end_i,end_j,braces_mm:braces,
-  pcr_kN:lambda/1000,
-  pcr_N:lambda,
+  ...(reference===null?{pcr_kN:lambda/1000,pcr_N:lambda}:{
+   gamma_e:lambda,
+   reference_axial_stations:reference.map(r=>({...r})),
+   station_elastic_stress:[...new Set([...stations.map(s=>s.x_mm),...reference.map(r=>r.x_mm)])].sort((a,b)=>a-b).map(x_mm=>{
+    const area=symmetricISectionProperties(sectionAt(stations,x_mm)).area_mm2;
+    const n=axialAt(x_mm);
+    return {x_mm,reference_compression_kN:n/1000,area_mm2:area,
+     elastic_buckling_stress_MPa:n>0?lambda*n/area:null,status:n>0?'ELASTIC_REFERENCE_ONLY':'ZERO_COMPRESSION_NO_STRESS_CHECK'};
+   })
+  }),
   length_mm:length,
   elements:x.length-1,iterations,converged,
   mode_shape:x.map((xi,i)=>({x_mm:xi,u_relative:maxDisplacement?mode[2*i]/maxDisplacement:0})),
   constraints:{fixedDofs:[...fixed].sort((a,b)=>a-b),dofs:nd},
-  limitations:['Only uncoupled Euler-Bernoulli flexural eigenbuckling with uniform compressive axial force.',
+  limitations:[reference===null?'Only uncoupled Euler-Bernoulli flexural eigenbuckling with uniform compressive axial force.':'Only uncoupled flexural eigenbuckling with an explicitly specified continuous piecewise-linear nonnegative reference compression. No axial force jumps, tension, follower force or geometric imperfections.',
    'No torsional, flexural-torsional, lateral-torsional buckling, warping or shear deformation.',
    'Restraints are idealized; no brace-stiffness or global frame stability verification.',
    'Not a nominal axial design strength: AISC DG25 Q, inelastic effects and all other limit states are not checked.']

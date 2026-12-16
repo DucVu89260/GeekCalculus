@@ -2327,6 +2327,7 @@ byId('dg25-run-example52').onclick=()=>runClicked(async()=>{
  const weak=await solve({stations:all,e_mpa:ref.e_ksi*ksi,axis:'minor',end_i:'PINNED',end_j:'PINNED',braces_mm:[90*inch],elements:96});
  const lower=await solve({stations:[make(0,12),make(90,19.5)],e_mpa:ref.e_ksi*ksi,axis:'minor',end_i:'PINNED',end_j:'PINNED',elements:64});
  const pexKip=output.pcr_kN/kipToKN,weakKip=weak.pcr_kN/kipToKN,lowerKip=lower.pcr_kN/kipToKN;
+ const benchmark=await (await import('./dg25-example52-compression.mjs')).calculateDG25Example52Compression({elements:96});
  const tolPct=Math.abs(pexKip-3980)/3980*100;
  display('AISC DG25 1st ed., Example 5.2 — Tapered Column with Simple Bracing\n'+
   'Material: Fy=55 ksi; E=29,000 ksi · independent of current input preset\n'+
@@ -2336,6 +2337,15 @@ byId('dg25-run-example52').onclick=()=>runClicked(async()=>{
   'Out-of-plane reference for isolated lower 90 in. segment (Eq 5.3-11): 318 kip\n'+
   'FEM isolated lower 90-in PIN-PIN segment: '+lowerKip.toFixed(2)+' kip (direct DG25 comparison)\n'+
   'FEM full column, continuous rotation across brace at 90 in.: '+weakKip.toFixed(2)+' kip (different model, not comparable to 318)\n'+
+  'Compression benchmark nominal Pn (major / lower / upper): '+
+   benchmark.planes.in_plane.critical.Pn_kip.toFixed(2)+' / '+
+   benchmark.planes.out_of_plane_lower.critical.Pn_kip.toFixed(2)+' / '+
+   benchmark.planes.out_of_plane_upper.critical.Pn_kip.toFixed(2)+' kip; AISC published: 168 / 139 / 158 kip\n'+
+  'Qs·Qa critical lower: '+benchmark.planes.out_of_plane_lower.critical.Q.toFixed(4)+
+   '; governing: '+benchmark.governing+
+   '; D/C LRFD='+benchmark.design_utilization.LRFD.toFixed(4)+
+   ', ASD='+benchmark.design_utilization.ASD.toFixed(4)+
+   ' (published 0.0903 / 0.0901)\n'+
   'Scope: elastic flexural buckling ONLY. Section Q, compression design, torsion and overall AISC member PASS not established.\n'+
   'Source: DG25 first edition, Example 5.2, pp. 38–48.');
 });

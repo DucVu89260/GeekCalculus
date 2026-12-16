@@ -52,6 +52,10 @@ The nominal LTB strength is limited by `Rpg × Rpc × Myc` in this worked-exampl
 - This is a published first-edition worked example with US customary units, not the SAP2000 force vector of a real member.
 - The separate integration test feeds the same web taper into the existing SAP station-geometry adapter and verifies web depth `12.00 → 15.75 → 19.50 in.` and independently recomputed `Sx` against DG25 Table 5-2. The publication rounds its mid depth to `15.8 in.`.
 
+## SI input boundary for SAP2000
+
+The prototype exports `toDG25Example53SI()` and `calculateDG25Example53FromSI()` from the isolated standard library. A regression test converts the published example to **MPa, mm and kN·m**, computes the same benchmark, and verifies nominal strengths and LRFD D/C match the US-unit calculation. The wrapper requires an explicit unit signature and rejects mismatched units. This is only a verified **example-specific** unit boundary; a full SAP2000 tapered member designer is not yet enabled.
+
 ## Engineering gates NOT resolved yet
 
 1. Global elastic flexural, lateral-torsional and constrained-axis torsional buckling of arbitrary nonprismatic beams and columns (including restraint and effective bracing).

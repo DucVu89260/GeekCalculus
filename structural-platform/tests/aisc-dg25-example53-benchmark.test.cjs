@@ -70,3 +70,16 @@ test('reject unsupported tapered geometry/assumptions and false whole-member cer
  assert.ok(x.blockers.length>=3);
  assert.notEqual(x.member_design_status,'PASS');
 });
+
+test('DG25 example calculation is numerically invariant at the explicit SAP kN-m-MPa boundary',async()=>{
+ const {calculateDG25Example53LowerLTB,calculateDG25Example53FromSI,toDG25Example53SI,DG25_EXAMPLE_53_LOWER}=await load();
+ const us={...DG25_EXAMPLE_53_LOWER,method:'LRFD',moment_mid_kipin:560,moment_deep_kipin:1120};
+ const si=toDG25Example53SI(us),a=calculateDG25Example53LowerLTB(us),b=calculateDG25Example53FromSI(si);
+ assert.equal(si.units,'MPa_mm_kN_m');
+ near(b.result_si.mn_ltb_kNm,a.result.mn_ltb_kipin*.1129848290276167,1e-7,'LTB unit conversion');
+ near(b.result_si.mn_flb_kNm,a.result.mn_flb_kipin*.1129848290276167,1e-7,'FLB unit conversion');
+ near(b.result_si.dc_flb,a.result.dc_flb,1e-10,'LRFD FLB D/C unit invariance');
+ near(b.result_si.dc_ltb,a.result.dc_ltb,1e-10,'LRFD LTB D/C unit invariance');
+ assert.equal(b.member_design_status,'REVIEW_REQUIRED');
+ assert.throws(()=>calculateDG25Example53FromSI({...si,units:'kN_mm_ksi'}),/Expected explicit/);
+});

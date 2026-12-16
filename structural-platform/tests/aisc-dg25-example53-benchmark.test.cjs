@@ -18,6 +18,7 @@ test('DG25 2010 Example 5.3 LRFD lower segment deep-end benchmark',async()=>{
  near(x.intermediate.web_slenderness,156,.01,'deep-end h/tw');
  near(x.intermediate.a_w,1.63,.01,'a_w');
  near(x.intermediate.r_pg,.976,.001,'R_pg');
+ near(x.intermediate.rt_derived_mid_in,1.58,.015,'DG25 Eq 5.4-11 r_t');
  near(x.intermediate.fe_ltb_cb1_ksi,88.2,.15,'Fe LTB Cb=1 ksi');
  near(x.intermediate.fmid_ksi,19.5,.1,'mid stress ksi');
  near(x.intermediate.f2_ksi,30.3,.1,'deep-end stress ksi');
@@ -45,6 +46,7 @@ test('reject unsupported tapered geometry/assumptions and false whole-member cer
   [{second_order_confirmed:false},/Confirm second-order/],
   [{applicable_bracing_confirmed:false},/Confirm second-order/],
   [{j_mid_in4:.02},/requires J=0/],
+  [{depth_mid_in:12},/rt does not match/],
   [{rpc_deep:1.1},/requires Rpc=1/],
   [{web_thickness_in:.5},/not slender/],
   [{moment_mid_kipin:0},/must be positive/],

@@ -31,6 +31,8 @@ test('DG25 2010 Example 5.3 LRFD lower segment deep-end benchmark',async()=>{
  near(x.intermediate.lambda_rf,15.4,.10,'slender flange limit');
  near(x.result.mn_flb_kipin,1690,7,'DG25 deep-end FLB Mn kip-in');
  near(x.result.dc_flb,.736,.003,'DG25 LRFD deep-end FLB D/C');
+ near(x.result.mn_tfr_kipin,1950,4,'DG25 tension flange rupture nominal Mn');
+ assert.ok(x.result.dc_tfr<x.result.dc_flb,'TFR should not control over FLB');
  assert.equal(x.result.governing_known_limit_state,'FLB');
  console.log('DG25 Example 5.3 LRFD: Fe='+x.intermediate.fe_ltb_cb1_ksi.toFixed(3)+
  ' ksi, Cb='+x.intermediate.cb_stress.toFixed(4)+', Rpg='+x.intermediate.r_pg.toFixed(4)+
@@ -44,6 +46,8 @@ test('DG25 2010 Example 5.3 ASD lower segment deep-end benchmark',async()=>{
  near(x.result.dc_ltb,.629,.002,'DG25 ASD deep-end LTB D/C');
  near(x.result.mn_flb_kipin,1690,7,'DG25 ASD FLB Mn');
  near(x.result.dc_flb,.741,.003,'DG25 ASD deep-end FLB D/C');
+ near(x.result.mn_tfr_kipin,1950,4,'DG25 ASD tension flange rupture nominal Mn');
+ assert.ok(x.result.dc_tfr<x.result.dc_flb);
  assert.equal(x.result.governing_known_limit_state,'FLB');
 });
 test('reject unsupported tapered geometry/assumptions and false whole-member certification',async()=>{
@@ -58,6 +62,7 @@ test('reject unsupported tapered geometry/assumptions and false whole-member cer
   [{depth_mid_in:12},/rt does not match/],
   [{rpc_deep:1.1},/requires Rpc=1/],
   [{fy_ksi:5},/not slender/],
+  [{tension_flange_net_area_in2:2},/Net area cannot exceed/],
   [{moment_mid_kipin:0},/must be positive/],
   [{moment_mid_kipin:1500},/increasing moment/],
  ])assert.throws(()=>calculateDG25Example53LowerLTB({...base,...patch}),pattern);

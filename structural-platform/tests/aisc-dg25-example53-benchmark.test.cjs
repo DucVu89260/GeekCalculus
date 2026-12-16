@@ -25,17 +25,26 @@ test('DG25 2010 Example 5.3 LRFD lower segment deep-end benchmark',async()=>{
  near(x.intermediate.cb_stress,1.47,.01,'DG25 stress-based Cb');
  near(x.intermediate.ltb_upper_cap_kipin,1990,3,'Rpg Rpc Myc upper limit');
  near(x.result.mn_ltb_kipin,1990,3,'DG25 Mn LTB kip-in');
- near(x.result.dc_ltb,.625,.002,'DG25 LRFD deep-end D/C');
+ near(x.result.dc_ltb,.625,.002,'DG25 LRFD deep-end LTB D/C');
+ near(x.intermediate.kc,.35,.0001,'DG25 Eq 5.4-24 kc min');
+ near(x.intermediate.lambda_pf,8.73,.02,'compact flange limit');
+ near(x.intermediate.lambda_rf,15.4,.10,'slender flange limit');
+ near(x.result.mn_flb_kipin,1690,7,'DG25 deep-end FLB Mn kip-in');
+ near(x.result.dc_flb,.736,.003,'DG25 LRFD deep-end FLB D/C');
+ assert.equal(x.result.governing_known_limit_state,'FLB');
  console.log('DG25 Example 5.3 LRFD: Fe='+x.intermediate.fe_ltb_cb1_ksi.toFixed(3)+
  ' ksi, Cb='+x.intermediate.cb_stress.toFixed(4)+', Rpg='+x.intermediate.r_pg.toFixed(4)+
- ', Mn='+x.result.mn_ltb_kipin.toFixed(1)+' kip-in, D/C='+x.result.dc_ltb.toFixed(4));
+ ', Mn='+x.result.mn_ltb_kipin.toFixed(1)+' kip-in, D/C(LTB)='+x.result.dc_ltb.toFixed(4)+', D/C(FLB)='+x.result.dc_flb.toFixed(4));
 });
 test('DG25 2010 Example 5.3 ASD lower segment deep-end benchmark',async()=>{
  const {calculateDG25Example53LowerLTB,DG25_EXAMPLE_53_LOWER}=await load();
  const x=calculateDG25Example53LowerLTB({...DG25_EXAMPLE_53_LOWER,method:'ASD',moment_mid_kipin:375,moment_deep_kipin:750});
  near(x.intermediate.cb_stress,1.47,.01,'ASD Cb');
  near(x.result.mn_ltb_kipin,1990,3,'ASD nominal strength');
- near(x.result.dc_ltb,.629,.002,'DG25 ASD deep-end D/C');
+ near(x.result.dc_ltb,.629,.002,'DG25 ASD deep-end LTB D/C');
+ near(x.result.mn_flb_kipin,1690,7,'DG25 ASD FLB Mn');
+ near(x.result.dc_flb,.741,.003,'DG25 ASD deep-end FLB D/C');
+ assert.equal(x.result.governing_known_limit_state,'FLB');
 });
 test('reject unsupported tapered geometry/assumptions and false whole-member certification',async()=>{
  const {calculateDG25Example53LowerLTB,DG25_EXAMPLE_53_LOWER}=await load();

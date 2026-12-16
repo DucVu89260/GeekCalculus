@@ -322,12 +322,12 @@ body{line-height:1.55}
 <p class="dg25-warning"><strong>Calculation scope / Phạm vi:</strong> finite-element elastic FLEXURAL eigenbuckling (major/minor) only; not LTB, torsion, P–M, imperfection or AISC member strength. The result is <strong>ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED</strong>, never an automatic member PASS. Bracing and support conditions are idealized.</p>
 <h4>Geometry / Hình học I/H hai cánh đối xứng (mm)</h4>
 <div class="dg25-flex">
-<label>Small-end hI <input id="dg25-hi" type="number" min="1" step="any" value="317.5"></label>
-<label>Deep-end hJ <input id="dg25-hj" type="number" min="1" step="any" value="622.3"></label>
-<label>Flange width bf <input id="dg25-bf" type="number" min="1" step="any" value="152.4"></label>
-<label>Flange thickness tf <input id="dg25-tf" type="number" min="0.1" step="any" value="6.35"></label>
-<label>Web thickness tw <input id="dg25-tw" type="number" min="0.1" step="any" value="3.175"></label>
-<label>Member length L <input id="dg25-L" type="number" min="1" step="any" value="3657.6"></label>
+<label>Small-end hI <input id="dg25-hi" type="number" min="1" step="any" placeholder="Enter hI"></label>
+<label>Deep-end hJ <input id="dg25-hj" type="number" min="1" step="any" placeholder="Enter hJ"></label>
+<label>Flange width bf <input id="dg25-bf" type="number" min="1" step="any" placeholder="bf"></label>
+<label>Flange thickness tf <input id="dg25-tf" type="number" min="0.1" step="any" placeholder="tf"></label>
+<label>Web thickness tw <input id="dg25-tw" type="number" min="0.1" step="any" placeholder="tw"></label>
+<label>Member length L <input id="dg25-L" type="number" min="1" step="any" placeholder="Length"></label>
 </div>
 <h4>Boundary conditions / Điều kiện biên</h4>
 <div class="dg25-flex">
@@ -339,6 +339,7 @@ body{line-height:1.55}
 </div>
 <p class="dg25-notice">Elastic modulus E is taken from the material inputs above. G and Fy are retained for the full component, but they do not change a purely elastic Euler–Bernoulli flexural eigenvalue. Example 5.2 uses Fy = 55 ksi, E = 29,000 ksi, not the 345/450 MPa presets.</p>
 <div class="dg25-flex">
+<button class="dg25-inline-btn secondary" type="button" id="dg25-copy-current">Copy current prismatic I/H + Lx into both endpoints</button>
 <button class="dg25-inline-btn" type="button" id="dg25-run-eigen">Solve eigenbuckling · Pcr</button>
 <button class="dg25-inline-btn secondary" type="button" id="dg25-run-example52">Compare DG25 1st ed. · Example 5.2</button>
 <button class="dg25-inline-btn secondary" type="button" id="dg25-run-example53">Compare DG25 1st ed. · Example 5.3</button>
@@ -2294,6 +2295,14 @@ async function runClicked(fn){
  const out=byId('dg25-output');out.textContent='Computing...';
  try{await fn()}catch(e){out.textContent='INPUT_REQUIRED / NOT_VERIFIED: '+e.message}
 }
+byId('dg25-copy-current').onclick=()=>{
+ try{
+  const value=key=>{const node=document.querySelector('[data-key="'+key+'"]');const v=Number(node?.value);if(!node||node.value.trim()===''||!Number.isFinite(v)||v<=0)throw Error('Review the parent member input '+key);return v};
+  for(const [id,key] of [['dg25-hi','h_mm'],['dg25-hj','h_mm'],['dg25-bf','bf_mm'],['dg25-tf','tf_mm'],['dg25-tw','tw_mm'],['dg25-L','lx_mm']])byId(id).value=String(value(key));
+  byId('dg25-braces').value='';
+  display('Copied current equal I/H dimensions to both endpoints. This is a PRISMATIC section, not a tapered geometry. For a true Nonprismatic member, confirm both endpoint profiles and restraint positions from SAP2000 or drawings before solving.');
+ }catch(error){display('INPUT_REQUIRED: '+error.message)}
+};
 byId('dg25-run-eigen').onclick=()=>runClicked(async()=>{
  const e=material();if(!Number.isFinite(e)||e<=0)throw Error('E must be a positive numeric value (MPa)');
  const braces=byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(x=>Number(x));

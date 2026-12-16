@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { SECTION_PROFILES, buildSectionCalculationRequest } from '../sectional-properties/catalog.js'
 import { calculateSectionProperties } from '../sectional-properties/demo-calculator.ts'
+import { checkAiscNightSchoolCraneExample } from '../steel-design/crane-runway-night-school-benchmark.mjs'
 
 const props = defineProps({ locale: { type: String, required: true } })
 const profile = SECTION_PROFILES.find(p => p.id === 'asymmetric_i')
@@ -36,6 +37,11 @@ const preliminary = computed(() => {
     j10NominalKn, j10AllowableKn, j10Ratio,
   }
 })
+const nightSchoolBenchmark = checkAiscNightSchoolCraneExample()
+const showNightSchoolBenchmark = ref(false)
+const benchmarkStrength = computed(() => nightSchoolBenchmark.strength)
+const benchmarkFatigue = computed(() => nightSchoolBenchmark.fatigue)
+const formatBenchmark = (v,decimal=2) => Number(v).toFixed(decimal)
 const items = [
   ['AISC 360-10 B4.1b', 'Element classification'],
   ['AISC 360-10 E7', 'Axial compression'],
@@ -129,7 +135,26 @@ async function calculate() {
       <p>Excel ASD_Q345_CR1_5T_L27_B10.xlsm — pending formula migration and benchmark verification. No design PASS is inferred from geometry results.</p>
       <table><tbody><tr v-for="item in items" :key="item[0]"><th>{{ item[0] }} · {{ item[1] }}</th><td>NOT VERIFIED</td></tr></tbody></table>
     </div>
-    <div id="crane-details" class="crane-panel"><h4>05 · Calculation Details & Excel Traceability</h4>
+    <div class="crane-panel crane-benchmark" id="crane-night-school"><h4>05 · AISC Night School 40 (2026) — Published Verification Benchmarks</h4>
+      <p>Source: Session 4 · Design of Crane Runway Structures (10 Mar 2026), Session 6 · Fatigue, Inspection and Maintenance (24 Mar 2026).</p>
+      <p><strong>NOT your design:</strong> W36×441 + 2L6×6×3/4, L = 40 ft, CMAA Class E, 1,000,000 cycles. The checks below use the published fixed source data — NOT the section/forces input above.</p>
+      <button type="button" @click="showNightSchoolBenchmark = !showNightSchoolBenchmark">{{ showNightSchoolBenchmark ? 'Hide reference calculations' : 'Show Session 4 / Session 6 source benchmarks' }}</button>
+      <div v-if="showNightSchoolBenchmark">
+        <table><thead><tr><th>Published example calculation</th><th>Computed</th><th>Handout reference</th></tr></thead><tbody>
+          <tr><td>S4 · Impact per wheel</td><td>{{ formatBenchmark(benchmarkStrength.impact_per_wheel_kip) }} kip</td><td>15.5 kip · p.11</td></tr>
+          <tr><td>S4 · J10.2 nominal web yielding</td><td>{{ formatBenchmark(benchmarkStrength.web_yielding_nominal_kip, 1) }} kip</td><td>1,969 kip · p.42</td></tr>
+          <tr><td>S4 · Major LTB LRFD</td><td>{{ formatBenchmark(benchmarkStrength.ltb_lrfd_kipft, 1) }} kip·ft</td><td>5,923 kip·ft · p.33</td></tr>
+          <tr><td>S4 · Major LTB ASD</td><td>{{ formatBenchmark(benchmarkStrength.ltb_asd_kipft, 1) }} kip·ft</td><td>3,941 kip·ft · p.33</td></tr>
+          <tr><td>S6 · Bottom flange cyclic stress (D excluded)</td><td>{{ formatBenchmark(benchmarkFatigue.cyclic_bottom_stress_ksi) }} ksi</td><td>14.4 ksi · p.41</td></tr>
+          <tr><td>S6 · Bottom flange fatigue allowable A</td><td>{{ formatBenchmark(benchmarkFatigue.bottom_allowable_ksi) }} ksi</td><td>29.3 ksi · p.42</td></tr>
+          <tr><td>S6 · Weld throat cyclic stress</td><td>{{ formatBenchmark(benchmarkFatigue.weld_reversing_range_ksi) }} ksi</td><td>5.13 ksi · p.53–54</td></tr>
+          <tr><td>S6 · Weld fatigue allowable</td><td>{{ formatBenchmark(benchmarkFatigue.weld_allowable_ksi) }} ksi</td><td>10.7 ksi · p.54</td></tr>
+          <tr><td>S6 · Example 2 Miner damage</td><td>{{ formatBenchmark(100 * benchmarkFatigue.miner_example2.damage, 1) }}%</td><td>34.4% · p.62</td></tr>
+        </tbody></table>
+        <p><strong>REVIEW_REQUIRED · PUBLISHED EXAMPLE ONLY.</strong> The source example is not a general member-design PASS. It does not verify the currently entered crane beam or the independent SAP2000 forces.</p>
+      </div>
+    </div>
+    <div id="crane-details" class="crane-panel"><h4>06 · Calculation Details & Excel Traceability</h4>
       <template v-if="preliminary"><p><strong>J10.2 (interior concentrated force):</strong> Rn = Fy × tw × (5k + N), Ra = Rn / 1.50; WLmax/Ra = {{ preliminary.j10Ratio.toFixed(3) }}. This is not applicable within the end-region without using the correct J10.2 end equation. k must include root radius/weld detail, and other J10 checks remain NOT VERIFIED.</p><p><strong>Flange compactness:</strong> λp=0.38√(E/Fy)={{ preliminary.lpFlange.toFixed(3) }}; λr=√(E/Fy)={{ preliminary.lrFlange.toFixed(3) }}.</p>
       <p><strong>Web compactness:</strong> λp=3.76√(E/Fy)={{ preliminary.lpWeb.toFixed(3) }}; λr=5.7√(E/Fy)={{ preliminary.lrWeb.toFixed(3) }}. Confirm h/hc applicability.</p>
 </template>
@@ -140,7 +165,7 @@ async function calculate() {
 </template>
 <style scoped>
 .crane-beam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.crane-beam>header,#crane-checks,#crane-verification,#crane-details{grid-column:1/-1}
+.crane-beam>header,#crane-checks,#crane-verification,#crane-details,#crane-night-school{grid-column:1/-1}
 .crane-beam .crane-panel{min-width:0;margin-top:0;scroll-margin-top:86px}
 .crane-beam .crane-drawings{grid-template-columns:minmax(0,1fr)}
 .crane-beam .dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),path=require('node:path');
+const load=()=>import(pathToFileURL(path.resolve(__dirname,'../frontend/vue/src/steel-design/crane-runway-night-school-benchmark.mjs')).href);
+const near=(actual,expected,tolerance,label)=>assert.ok(Math.abs(actual-expected)<tolerance,label+': actual='+actual+', expected='+expected);
+test('AISC 2026 Night School 40 Session 4: wheel actions, major LTB, J10.2 and rail eccentricity checkpoints',async()=>{
+ const m=await load(),r=m.checkAiscNightSchoolCraneExample(),s=r.strength;
+ assert.equal(r.engineering_status,'REVIEW_REQUIRED');
+ near(s.impact_per_wheel_kip,15.5,.01,'Session 4 page 11 wheel impact');
+ near(s.wheel_lateral_top_effective_kip,7.79,.04,'Session 4 page 23 top lateral amp');
+ near(s.wheel_lateral_bottom_effective_kip,1.29,.04,'Session 4 page 23 bottom lateral');
+ near(s.web_yielding_nominal_kip,1969,2,'Session 4 page 42 J10.2 Rn');
+ near(s.ltb_lrfd_kipft,5923,2,'Session 4 page 33 LTB LRFD');
+ near(s.ltb_asd_kipft,3941,2,'Session 4 page 33 LTB ASD');
+ near(s.dc_ltb_lrfd,3530/5923,.001,'LTB LRFD ratio');
+ near(s.dc_ltb_asd,2427/3941,.001,'LTB ASD ratio');
+});
+test('AISC 2026 Night School 40 Session 6: stress ranges, top flange, weld reversal and Miner spectrum',async()=>{
+ const m=await load(),r=m.checkAiscNightSchoolCraneExample(),f=r.fatigue;
+ near(f.peak_bottom_stress_ksi,15.3,.15,'Session 6 slide 76 total peak stress');
+ near(f.cyclic_bottom_stress_ksi,14.4,.15,'Session 6 slide 77 fatigue excludes D');
+ near(f.bottom_allowable_ksi,29.3,.15,'Session 6 slide 79 category A 1 million');
+ assert.deepEqual(f.top_flange.map(x=>x.point),['A','B','C']);
+ assert.deepEqual(f.top_flange.map(x=>x.category),['A','A','B']);
+ assert.ok(f.top_flange.every(x=>x.applied_ksi<x.threshold_ksi));
+ near(f.weld_q_vertical_kip_per_in,.62,.01,'Session 6 slide 101 qv');
+ near(f.weld_q_lateral_kip_per_in,.37,.01,'Session 6 slide 101 qh');
+ near(f.weld_reversing_range_ksi,5.13,.06,'Session 6 slide 102 weld throat range');
+ near(f.weld_allowable_ksi,10.7,.1,'Session 6 slide 104 weld allowable');
+ near(f.miner_example2.equivalent_range_ksi,14.837,.05,'Session 6 slide 117 spectrum equivalent');
+ near(f.miner_example2.damage,.344,.003,'Session 6 slide 119 Miner cumulative damage');
+ assert.equal(f.miner_example2.cycles,1265000);
+});
+test('AISC 2026 published teaching benchmark has no construction-design PASS and rejects invalid fatigue input',async()=>{
+ const m=await load(),r=m.checkAiscNightSchoolCraneExample();
+ assert.notEqual(r.engineering_status,'PASS');
+ assert.equal(r.scope,'PUBLISHED_EXAMPLE_REPLAY_ONLY');
+ assert.throws(()=>m.fatigueAllowableRangeKsi({cf:25,cycles:0,fth_ksi:24}),/cycles/);
+ assert.throws(()=>m.minerSpectrumDamage({cf:12,spectrum:[{range_ksi:-1,cycles:10}]}),/stress range/);
+ assert.throws(()=>m.minerSpectrumDamage({cf:12,spectrum:[]}),/Nonempty/);
+ assert.ok(r.blockers.length>=3);
+});

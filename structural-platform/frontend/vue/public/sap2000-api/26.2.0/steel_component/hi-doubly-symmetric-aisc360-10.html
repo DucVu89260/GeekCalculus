@@ -157,6 +157,8 @@ body{background:#f5f6f8;color:#202d3b}
 .aisc-formula-text{font-family:Cambria,Georgia,serif;color:#214d6b}
 .aisc-bracing-form{padding:8px;background:#eef5f9;border-radius:6px}
 .aisc-bracing-form input[readonly]{background:#e1e8ed;color:#42596a;border-color:#d2dde4}
+#cb-input-panel{margin-top:15px}#cb-quarter-inputs{margin-top:12px}#cb-input-panel .confirmation{margin:8px 0}
+.cb-calculation{margin:12px 0 18px;padding:12px;border:1px solid #d6e0e6;border-radius:8px;background:#f8fbfc}.cb-calculation h3{margin:0 0 10px;color:#214d6b;font-size:18px}.cb-calculation table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px}.cb-calculation th,.cb-calculation td{padding:8px;border:1px solid #d6e0e6;text-align:left;overflow-wrap:anywhere}.cb-calculation th{background:#eaf2f7}.cb-calculation th:first-child{width:22%}.cb-calculation th:nth-child(2){width:53%}.cb-calculation tr:last-child{font-weight:700;background:#e9f3f1}.cb-calculation small{display:block;color:#536779}
 @media(max-width:750px){.aisc-review-body{padding:10px}.aisc-results{min-width:680px}}
 .language-switch{display:flex;gap:4px;align-items:center;padding:3px;border:1px solid #9eb2c5;border-radius:9px;background:#eaf0f5}.language-switch button{min-width:52px;min-height:40px;padding:9px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--navy);font-weight:700}.language-switch button[aria-pressed="true"]{background:var(--navy);color:white}.topbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}@media(max-width:600px){.topbar{padding:12px;gap:10px;flex-wrap:wrap}.page{padding:14px}}
 
@@ -341,11 +343,31 @@ body{line-height:1.55}
 <label class="field"><span>Shear force <em>Vx · kN</em></span><input type="number" step="any" data-key="shear_x_kN"></label>
 <label class="field"><span>Shear force <em>Vy · kN</em></span><input type="number" step="any" data-key="shear_y_kN"></label>
 <label class="field"><span>Torsion <em>T · kN·m</em></span><input type="number" step="any" data-key="torsion_kNm"><small>Enter 0 explicitly if torsion is absent.</small></label>
-<div id="legacy-moment-stations" class="formgrid" data-section="forces">
+<div id="legacy-moment-stations" class="formgrid">
  <label class="field"><span>Legacy M25 <em>kN·m</em></span><input type="number" step="any" data-key="moment_25_kNm"></label>
  <label class="field"><span>Legacy M50 <em>kN·m</em></span><input type="number" step="any" data-key="moment_50_kNm"></label>
  <label class="field"><span>Legacy M75 <em>kN·m</em></span><input type="number" step="any" data-key="moment_75_kNm"></label>
-</div><p class="checkmsg" id="cb1-note">AISC 360-10 uses conservative Cb = 1 for this calculation. The M25/M50/M75 fields are retained for the separate legacy Excel reference only.</p></div></div>
+</div></div>
+<fieldset class="contract-group" id="cb-input-panel">
+ <legend>Lateral-torsional buckling factor Cb · AISC 360-10 F1-1</legend>
+ <p class="contract-note">Use the major-axis moment diagram for the current load combination and the actual unbraced segment Lb, not the frame object length.</p>
+ <label class="field"><span>Cb calculation method</span><select id="cb-mode"><option value="CONSERVATIVE">Conservative · Cb = 1</option><option value="QUARTER_POINTS">Quarter-point moments · F1-1</option><option value="CANTILEVER">Unbraced free-end cantilever · Cb = 1</option><option value="SAP_IMPORTED" disabled>Reviewed SAP2000 diagram</option></select></label>
+ <div id="cb-quarter-inputs" class="hidden">
+  <label class="field"><span>Load combination / step (reference)</span><input id="cb-case" type="text" maxlength="200"></label>
+  <div class="formgrid">
+   <label class="field"><span>Mmax · whole segment <em>kN·m</em></span><input id="cb-mmax" type="number" step="any"><small>Maximum magnitude over the entire Lb, including interior peaks and ends.</small></label>
+   <label class="field"><span>MA · Lb/4 <em>kN·m</em></span><input id="cb-ma" type="number" step="any"></label>
+   <label class="field"><span>MB · Lb/2 <em>kN·m</em></span><input id="cb-mb" type="number" step="any"></label>
+   <label class="field"><span>MC · 3Lb/4 <em>kN·m</em></span><input id="cb-mc" type="number" step="any"></label>
+  </div>
+  <label class="confirmation"><input id="cb-ends" type="checkbox"><span>Both ends of this segment are adequately braced.</span></label>
+  <label class="confirmation"><input id="cb-case-confirm" type="checkbox"><span>All moments and the current design actions belong to the same Lb, combination and step.</span></label>
+  <label class="confirmation"><input id="cb-max-confirm" type="checkbox"><span>Mmax includes the actual maximum over the whole segment, not just the three quarter points.</span></label>
+ </div>
+ <label class="confirmation hidden" id="cb-free-end-row"><input id="cb-free-end" type="checkbox"><span>I confirm the cantilever or overhang has an unbraced free end.</span></label>
+ <p id="cb-sap-provenance" class="contract-note hidden"></p>
+ <p class="checkmsg" id="cb1-note" role="status">Click Calculate to determine the current Cb.</p>
+</fieldset></div>
 <div class="tab-panel hidden" id="shear" role="tabpanel">
  <div class="sectiontitle"><h3>Web shear, stiffeners and optional tension-field action</h3><span>AISC 360-10 Chapter G</span></div>
  <fieldset class="contract-group"><legend>Transverse stiffener detail</legend>
@@ -413,6 +435,10 @@ body{line-height:1.55}
 <header class="cardhead"><h2 id="design-calculation-heading">03 &nbsp; Design Calculation</h2></header>
 <div class="aisc-review-body">
 <p class="contract-note">AISC 360-10 formula references and applicability. Current numerical results and branch traces are shown in the following verified-branches section.</p>
+<section id="cb-calculation" class="cb-calculation" aria-labelledby="cb-calculation-heading">
+<h3 id="cb-calculation-heading">Cb calculation · AISC 360-10 F1-1</h3>
+<div id="cb-calculation-body" role="status">Click Calculate to determine the current Cb.</div>
+</section>
 <details class="aisc-formulas" open><summary>Formula Registry — AISC 360-10 clause and equation references</summary>
 <div id="aisc-review-formulas"></div></details>
 </div>
@@ -467,7 +493,7 @@ body{line-height:1.55}
 <li>External Direct Analysis to AISC 360-10 C2 is assumed. Under C3, K = 1; SAP2000 must be configured for the required method. The component does not verify the structural model.</li>
 <li>Lx, Ly, Lz and Lb remain independent physical restraint lengths. Nominal E/G are used in member resistance, without repeating the analysis stiffness reductions.</li>
 <li>For ASD, the external Direct Analysis follows C2.1(4): 1.6 times ASD analysis loads, followed by division of required strengths by 1.6. This calculator does not convert forces.</li>
-<li>Cb = 1 until the SAP2000 API can supply geometry, forces and a verified moment diagram. Other standards may use a corresponding factor.</li>
+<li>Cb uses the F1-1 moment diagram for the actual Lb and one load combination/step, or Cb = 1 when the conservative method or unbraced free-end cantilever applies.</li>
 </ul><a href="./?standard=AISC360-10&amp;source_sha256=f9b15004cf51dbaec6c06588d81aa5256be268af87906e5ba863c289795f4e99&amp;pdf_page=81#/modules/steel/library/standards" target="_blank" rel="noopener">AISC 360-10 C3 · PDF page 81 · printed 16.1-25</a></div>
 
 <div class="footer-note">GeekCalculus · Steel Design / Component · H/I Doubly Symmetric · Phase 1 Browser Preview · © 2026</div></main></div></div>
@@ -480,6 +506,34 @@ body{line-height:1.55}
  */
 // English is the canonical source. Translate presentation only, never calculation data.
 const HI_TRANSLATIONS = {
+  "Lateral-torsional buckling factor Cb · AISC 360-10 F1-1": "Hệ số mất ổn định uốn xoắn Cb · AISC 360-10 F1-1",
+  "Use the major-axis moment diagram for the current load combination and the actual unbraced segment Lb, not the frame object length.": "Dùng biểu đồ mô men trục mạnh của tổ hợp hiện tại trên đúng đoạn không giằng Lb, không dùng chiều dài Frame Object.",
+  "Cb calculation method": "Phương pháp xác định Cb",
+  "Conservative · Cb = 1": "Thiên an toàn · Cb = 1",
+  "Quarter-point moments · F1-1": "Mô men tại các điểm 1/4 nhịp · F1-1",
+  "Unbraced free-end cantilever · Cb = 1": "Dầm công xôn không giằng đầu tự do · Cb = 1",
+  "Reviewed SAP2000 diagram": "Biểu đồ SAP2000 đã rà soát",
+  "Load combination / step (reference)": "Tổ hợp tải trọng / bước (tham chiếu)",
+  "Mmax · whole segment": "Mmax · toàn đoạn",
+  "Maximum magnitude over the entire Lb, including interior peaks and ends.": "Giá trị tuyệt đối lớn nhất trên toàn Lb, kể cả cực trị bên trong và hai đầu.",
+  "Both ends of this segment are adequately braced.": "Hai đầu đoạn đều được giằng đầy đủ.",
+  "All moments and the current design actions belong to the same Lb, combination and step.": "Mọi mô men và nội lực thiết kế hiện tại thuộc cùng đoạn Lb, tổ hợp và bước.",
+  "Mmax includes the actual maximum over the whole segment, not just the three quarter points.": "Mmax là cực trị thực trên toàn đoạn, không chỉ ba điểm chia tư.",
+  "I confirm the cantilever or overhang has an unbraced free end.": "Xác nhận công xôn/phần nhô có đầu tự do không được giằng.",
+  "Click Calculate to determine the current Cb.": "Nhấn Tính toán để xác định Cb hiện tại.",
+  "Cb calculation · AISC 360-10 F1-1": "Tính toán Cb · AISC 360-10 F1-1",
+  "Unbraced segment length": "Chiều dài đoạn không giằng",
+  "Load combination / step; segment if supplied": "Tổ hợp / bước; đoạn nếu đã khai báo",
+  "Maximum over the entire Lb": "Cực trị trên toàn Lb",
+  "Absolute moments": "Trị tuyệt đối mô men",
+  "Substitution": "Thay số",
+  "Conservative selection — no moment-gradient credit.": "Chọn thiên an toàn — không kể lợi ích phân bố mô men.",
+  "Cantilever / overhang with unbraced free end.": "Công xôn/phần nhô không giằng đầu tự do.",
+  "All segment moments are zero; Cb = 1 avoids 0/0.": "Mọi mô men trên đoạn bằng 0; lấy Cb = 1 để tránh 0/0.",
+  "F1-1 · same braced segment and load combination.": "F1-1 · cùng đoạn giằng và tổ hợp tải trọng.",
+  "Moment diagram requires review.": "Cần kiểm tra lại biểu đồ mô men.",
+  "Cb uses the F1-1 moment diagram for the actual Lb and one load combination/step, or Cb = 1 when the conservative method or unbraced free-end cantilever applies.": "Cb dùng biểu đồ mô men F1-1 trên đúng Lb và cùng tổ hợp/bước; hoặc lấy Cb = 1 thiên an toàn hay với công xôn không giằng đầu tự do.",
+
   "Unbraced length ratios · SAP2000": "Tỷ số chiều dài không giằng · SAP2000",
   "Use the SAP2000 Frame Object I–J length, not the analysis mesh length or the distance between braces. Enter resolved positive ratios; 0 / Program Determined requires the actual SAP design value. Ratios greater than 1 are allowed.": "Dùng chiều dài Frame Object I–J trong SAP2000, không dùng chiều dài phần tử chia lưới hoặc khoảng cách giằng. Nhập tỷ số dương đã xác định; 0 / Program Determined cần giá trị thiết kế thực tế từ SAP. Tỷ số lớn hơn 1 được phép.",
   "Length input mode": "Chế độ nhập chiều dài",
@@ -1437,6 +1491,116 @@ function applySapFrameReference(member,frameLength){
  member.length_input_mode='RATIO'
  for(const [ratioKey,lengthKey] of lengthPairs)member[ratioKey]=ratioQuotient(member.frame_length_mm,member[lengthKey])
 }
+// Cb UI adapter: the actual value comes only from the shared AISC F1-1 kernel.
+const cbMomentKeys=['mmax','ma','mb','mc']
+const cbConfirmIds=['cb-ends','cb-case-confirm','cb-max-confirm','cb-free-end']
+const cbFinite=v=>typeof v==='number'&&Number.isFinite(v)
+function sapCbDiagramEligible(packet,lb){
+ const d=packet?.input?.moment_diagram,s=packet?.source,p=d?.source
+ if(!d||!s||!p||p.frame!==s.frame||p.case!==s.case||p.step!==s.step_type||p.step_num!==s.step_num)return false
+ if(d.mode==='CONSERVATIVE'||d.is_unbraced_cantilever===true)return true
+ if(d.mode!=='QUARTER_POINTS'||!cbFinite(p.start_m)||!cbFinite(p.end_m)||!validLengthNumber(lb))return false
+ const span=(p.end_m-p.start_m)*1000
+ return span>0&&Math.abs(span-lb)<=1e-6*Math.max(span,lb,1)&&cbFinite(s.station_m)&&s.station_m>=p.start_m-1e-9&&s.station_m<=p.end_m+1e-9
+}
+function cbManualImport(d){
+ if(d==null||d.mode==='CONSERVATIVE')return {mode:'CONSERVATIVE'}
+ if(typeof d!=='object'||Array.isArray(d)||!['QUARTER_POINTS','UNCONFIRMED'].includes(d.mode))throw Error('Invalid saved Cb method.')
+ if(d.is_unbraced_cantilever===true||d.requested_mode==='CANTILEVER')return {mode:'UNCONFIRMED',requested_mode:'CANTILEVER'}
+ const result={mode:'QUARTER_POINTS',ends_braced:false,same_case:false,segment_maximum_confirmed:false,case_label:typeof d.case_label==='string'?d.case_label.slice(0,200):''}
+ for(const k of cbMomentKeys)result[k]=cbFinite(d[k])?d[k]:null
+ return result
+}
+function cbSourceText(d){
+ const p=d?.source
+ if(!p)return ''
+ const span=cbFinite(p.start_m)&&cbFinite(p.end_m)?' · '+p.start_m+'–'+p.end_m+' m':''
+ return [p.frame,p.case,p.step,p.step_num].filter(v=>v!=null&&v!=='').join(' · ')+span
+}
+function syncCbUi(){
+ const mode=find('cb-mode').value,imported=mode==='SAP_IMPORTED',d=sapComponentPacket?.input?.moment_diagram
+ find('cb-mode').querySelector('option[value="SAP_IMPORTED"]').disabled=!(sapComponentPacket&&!sapComponentEdited&&sapCbDiagramEligible(sapComponentPacket,lengthValue(lengthField('lb_mm'))))
+ const quarter=mode==='QUARTER_POINTS'||(imported&&d?.mode==='QUARTER_POINTS'&&d.is_unbraced_cantilever!==true)
+ const cantilever=mode==='CANTILEVER'||(imported&&d?.is_unbraced_cantilever===true)
+ find('cb-quarter-inputs').classList.toggle('hidden',!quarter)
+ find('cb-free-end-row').classList.toggle('hidden',!cantilever)
+ for(const k of cbMomentKeys)find('cb-'+k).readOnly=imported
+ find('cb-case').readOnly=imported
+ for(const id of cbConfirmIds)find(id).disabled=imported
+ find('cb-sap-provenance').textContent=imported?cbSourceText(d):''
+ find('cb-sap-provenance').classList.toggle('hidden',!imported)
+}
+function setCbInputs(d,allowSap=false){
+ d=d??{mode:'CONSERVATIVE'}
+ const imported=allowSap&&sapCbDiagramEligible(sapComponentPacket,lengthValue(lengthField('lb_mm')))
+ const mode=imported?'SAP_IMPORTED':d.is_unbraced_cantilever===true||d.requested_mode==='CANTILEVER'?'CANTILEVER':d.mode==='CONSERVATIVE'?'CONSERVATIVE':'QUARTER_POINTS'
+ find('cb-mode').value=mode
+ for(const k of cbMomentKeys)find('cb-'+k).value=cbFinite(d[k])?String(d[k]):''
+ find('cb-case').value=imported?cbSourceText(d):d.case_label??''
+ find('cb-ends').checked=d.ends_braced===true&&(!allowSap||imported)
+ find('cb-case-confirm').checked=d.same_case===true&&(!allowSap||imported)
+ find('cb-max-confirm').checked=d.segment_maximum_confirmed===true&&(!allowSap||imported)
+ find('cb-free-end').checked=d.is_unbraced_cantilever===true&&(!allowSap||imported)
+ syncCbUi()
+}
+function readCbDiagram(){
+ const mode=find('cb-mode').value
+ if(mode==='CONSERVATIVE')return {mode:'CONSERVATIVE'}
+ if(mode==='SAP_IMPORTED')return !sapComponentEdited&&sapCbDiagramEligible(sapComponentPacket,lengthValue(lengthField('lb_mm')))?structuredClone(sapComponentPacket.input.moment_diagram):{mode:'UNCONFIRMED'}
+ if(mode==='CANTILEVER')return find('cb-free-end').checked?{mode:'QUARTER_POINTS',is_unbraced_cantilever:true}:{mode:'UNCONFIRMED',requested_mode:'CANTILEVER'}
+ const d={mode:'QUARTER_POINTS',case_label:find('cb-case').value.trim(),ends_braced:find('cb-ends').checked,same_case:find('cb-case-confirm').checked,segment_maximum_confirmed:find('cb-max-confirm').checked}
+ for(const k of cbMomentKeys)d[k]=lengthValue(find('cb-'+k))
+ if(cbMomentKeys.some(k=>!cbFinite(d[k]))){d.mode='UNCONFIRMED';d.input_problem='Enter all four segment moments, including zero where applicable.'}
+ return d
+}
+function validateCbAgainstDemand(d,mx){
+ if(d.mode==='QUARTER_POINTS'&&d.is_unbraced_cantilever!==true&&cbFinite(d.mmax)&&cbFinite(mx)&&Math.abs(mx)>Math.abs(d.mmax)+1e-9*Math.max(Math.abs(mx),Math.abs(d.mmax))){
+  return {...d,mode:'UNCONFIRMED',input_problem:'Mmax is smaller than the magnitude of Mx at the current section. Check the segment and load combination.'}
+ }
+ return d
+}
+function invalidateCbReview(target){
+ // A confirmation click itself must not clear the other confirmations.
+ if(cbConfirmIds.includes(target?.id)){syncCbUi();return}
+ if(find('cb-mode').value==='SAP_IMPORTED'){
+  setCbInputs(cbManualImport(sapComponentPacket?.input?.moment_diagram))
+ }else{
+  for(const id of cbConfirmIds)find(id).checked=false
+ }
+ syncCbUi()
+}
+function cbNumber(x){
+ if(!cbFinite(x))return '—'
+ return x!==0&&(Math.abs(x)<.0001||Math.abs(x)>=1e9)?x.toExponential(6):Number(x.toPrecision(9)).toString()
+}
+function cbCalculationRows(result,input){
+ const d=result.assumptions?.cb_diagram??input.moment_diagram??{mode:'CONSERVATIVE'}
+ const value=result.assumptions?.cb,basis=result.assumptions?.cb_basis
+ const lb=input.member.lb_mm,rows=[['Lb','Unbraced segment length',cbNumber(lb)+' mm']]
+ const provenance=cbSourceText(d)||d.case_label
+ if(provenance)rows.push(['Source','Load combination / step; segment if supplied',provenance])
+ const samples=d.mode!=='CONSERVATIVE'&&d.is_unbraced_cantilever!==true&&d.requested_mode!=='CANTILEVER'
+ if(samples){
+  const station=f=>cbNumber(lb*f)+' mm'
+  for(const [key,label,location] of [['mmax','Mmax','Maximum over the entire Lb'],['ma','MA','Lb/4 = '+station(.25)],['mb','MB','Lb/2 = '+station(.5)],['mc','MC','3Lb/4 = '+station(.75)]]){
+   const m=d[key]
+   rows.push([label,location+(cbFinite(m)?' · M = '+cbNumber(m)+' kN·m':''),cbFinite(m)?cbNumber(Math.abs(m))+' kN·m':'—'])
+  }
+  rows.push(['F1-1 · p. 16.1-46','Cb = 12.5 Mmax / (2.5 Mmax + 3 MA + 4 MB + 3 MC)','Absolute moments'])
+  if(basis==='SAME_SEGMENT_POINTS'&&cbMomentKeys.every(k=>cbFinite(d[k]))&&cbFinite(value)){
+   const [m,a,b,c]=cbMomentKeys.map(k=>cbNumber(Math.abs(d[k])))
+   rows.push(['Substitution','(12.5 × '+m+') / (2.5 × '+m+' + 3 × '+a+' + 4 × '+b+' + 3 × '+c+')',cbNumber(value)])
+  }
+ }
+ const reason=d.input_problem??(basis==='CONSERVATIVE'?'Conservative selection — no moment-gradient credit.':basis==='F1-1 unbraced free end'?'Cantilever / overhang with unbraced free end.':basis==='ZERO_MOMENT'?'All segment moments are zero; Cb = 1 avoids 0/0.':basis==='SAME_SEGMENT_POINTS'?'F1-1 · same braced segment and load combination.':result.limit_states?.major_flexure?.reason??'Moment diagram requires review.')
+ rows.push(['Cb',reason,cbFinite(value)?cbNumber(value):'REVIEW_REQUIRED'])
+ return rows
+}
+function renderCbCalculation(result,input){
+ const rows=cbCalculationRows(result,input),last=rows.at(-1)
+ find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Formula / substitution</th><th>Result</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
+ find('cb1-note').textContent='Cb = '+last[2]+' · '+last[1]
+}
 function syncAnalysisUi(){
  const direct=true
  for(const id of ['aisc-kx','aisc-ky','aisc-kz']){
@@ -1487,6 +1651,7 @@ function updateInputs(){
   syncGeometryUi()
   syncAnalysisUi()
   syncLengthUi()
+  setCbInputs(latest.input.moment_diagram,!!sapComponentPacket&&!sapComponentEdited)
   syncStiffenerUi()
   draw()
 }
@@ -1512,6 +1677,7 @@ function readInputs(){
     next[block.dataset.section][node.dataset.key] = value
   }))
   validateLengthInputs(next.member)
+  if(isAiscMode())next.moment_diagram=validateCbAgainstDemand(readCbDiagram(),next.forces.moment_x_kNm)
   next.assessment={scope:'GROSS_MEMBER',force_source:'MANUAL'}
   next.analysis={method:'DIRECT',forces_method:document.querySelector('input[name="design-method"]:checked')?.value||'LRFD'}
   next.stiffeners.inertia_axis_verified=!!document.querySelector('[data-key="inertia_axis_verified"]')?.checked
@@ -1608,6 +1774,7 @@ function renderLegacyPreview(){
 
 function isAiscMode(){return find('calculation-mode').value==='AISC36010'}
 function renderPrimaryPending(message){
+ find('cb-calculation-body').textContent='Click Calculate to determine the current Cb.';find('cb1-note').textContent='Click Calculate to determine the current Cb.';
  find('h1').textContent='—';find('status').textContent='REVIEW REQUIRED';
  find('ring').style.background='#e9eff3';find('overview').textContent=message;
  for(const id of ['metrics','bars','checkrows','trace','warnings','factor-table','refline','member-design-summary'])find(id).textContent='';
@@ -1685,6 +1852,7 @@ function renderGrossDesignSummary(result,input){
  }).join('');
 }
 function renderAiscPrimary(result,input,canonical){
+ renderCbCalculation(result,input)
  renderGrossDesignSummary(result,input);
  const limits=result.limit_states,interaction=limits.interaction;
  const ratio=interaction?.status==='CALCULATED'&&Number.isFinite(interaction.nominal)?interaction.nominal:null;
@@ -1877,7 +2045,8 @@ function run(){
   find('sidebar-step-slot').classList.toggle('hidden',!legacyMode);
   find('primary-scope').classList.toggle('hidden',legacyMode);
   find('legacy-moment-stations').classList.toggle('hidden',!legacyMode);
-  find('cb1-note').classList.toggle('hidden',legacyMode);
+  find('cb-input-panel').classList.toggle('hidden',legacyMode);
+  find('cb-calculation').classList.toggle('hidden',legacyMode);
   if(!legacyMode) renderPrimaryPending('Calculating AISC 360-10 from canonical Section Properties…');
   else {
     find('member-compliance-status').textContent='Waiting for current AISC 360-10 member review…';
@@ -1937,8 +2106,9 @@ function markChanged(event){
   find('aisc-length-status').textContent='Enter the Frame Object length before switching to ratios.'
   return
  }
- if(sapComponentPacket){sapComponentEdited=true;if(latest.input.moment_diagram)latest.input.moment_diagram={mode:'UNCONFIRMED'};}
+ if(sapComponentPacket)sapComponentEdited=true;
  const target=event?.target
+ if(target&&(!isAcknowledgementControl(target)||find('cb-mode').value==='SAP_IMPORTED'))invalidateCbReview(target)
  if(target&&!isAcknowledgementControl(target))invalidateAcknowledgments()
  ++sharedRequestSequence;verifiedResult=null;latest.changed=true
  if(target?.id==='aisc-fabrication')syncGeometryUi()
@@ -2127,9 +2297,11 @@ document.querySelectorAll('[data-key]').forEach(el=>el.addEventListener(el.tagNa
  if(event.target.id==='tfa-enabled')find('tfa-inputs').classList.toggle('hidden',!event.target.checked)
  markChanged(event)
 }))
+document.querySelectorAll('#cb-input-panel input,#cb-input-panel select').forEach(el=>el.addEventListener(el.tagName==='SELECT'||el.type==='checkbox'?'change':'input',markChanged))
 document.querySelectorAll('[data-panel-key],[data-connected-element],[data-same-boundaries]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',markChanged))
 document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEventListener('change',event=>{
  invalidateAcknowledgments()
+ invalidateCbReview(event.target)
  document.getElementById('method-explanation').textContent=event.target.value==='ASD'
   ? 'ASD: sử dụng nội lực từ tổ hợp tải trọng ASD/service. KHÔNG tự quy đổi nội lực LRFD.'
   : 'LRFD: sử dụng nội lực từ tổ hợp tải trọng LRFD/factored. KHÔNG tự quy đổi nội lực ASD.'
@@ -2206,6 +2378,7 @@ function sanitizeImportedInput(source){
      throw Error('Saved ratio and absolute length do not agree: '+lengthKey)
    }
   }
+  next.moment_diagram=cbManualImport(source.moment_diagram)
   // Imported values can describe the model, but cannot restore any review or
   // engineering acknowledgment from a JSON file.
   if(!Object.hasOwn(source.forces,'torsion_kNm'))next.forces.torsion_kNm=null
@@ -2264,6 +2437,7 @@ function initialiseSapComponent(){
  const style=document.createElement('style');style.textContent='.sap-component a[href="./#/modules/steel"]{display:none}#sap-component-origin{padding:14px;margin-bottom:16px;border:1px solid #82a9b7;background:#edf7fa;overflow-wrap:anywhere}';document.head.append(style);
  const banner=document.createElement('p');banner.id='sap-component-origin';banner.setAttribute('role','status');banner.textContent='Waiting for confirmed SAP2000 input. No example values or results loaded.';document.querySelector('.page').prepend(banner);
  for(const node of document.querySelectorAll('[data-key]')){if(node.type==='checkbox')node.checked=false;else node.value=''}
+ setCbInputs({mode:'CONSERVATIVE'})
  for(const id of ['preset','import','file','calculation-mode','run','export'])find(id).disabled=true;
  for(const node of document.querySelectorAll('input[name="design-method"]'))node.disabled=true;
  renderPrimaryPending('Waiting for reviewed SAP input; no example calculation.');find('dirtytext').textContent='Waiting for SAP input.';
@@ -2272,13 +2446,14 @@ function initialiseSapComponent(){
   try{
    if(JSON.stringify(event.data).length>2000000)throw Error('Component packet too large.');
    const {validateComponentPacket}=await import('./sap-component-bridge.mjs');
-   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);if(packet.input.moment_diagram)input.moment_diagram=structuredClone(packet.input.moment_diagram);
+   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);
+   if(sapCbDiagramEligible(packet,input.member.lb_mm))input.moment_diagram=structuredClone(packet.input.moment_diagram);
    applySapFrameReference(input.member,packet.source.length)
    sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null;
    document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true;latest.method=packet.method;
    find('calculation-mode').value='AISC36010';updateInputs();
-   const source=packet.source;banner.textContent='SAP2000 · Frame '+source.frame+' · '+source.section+' · '+source.case+' · '+source.step_type+' '+source.step_num+' · x='+source.station_m+' m · '+packet.method+' | '+source.mapping+' | Cb='+packet.source.Cb.value+' ('+packet.source.Cb.source+'); nominal AISC E/G; no stiffener/TFA credit. Review inputs and press Calculate. Values remain editable; export retains source.';
-   find('cb1-note').textContent='Cb = '+packet.source.Cb.value+' · '+packet.source.Cb.source+' · same case/step/LTB segment. Editing inputs requires recomputing the source-bound Cb.';if(packet.input.moment_diagram?.mode==='QUARTER_POINTS'&&!packet.input.moment_diagram.is_unbraced_cantilever){const d=packet.input.moment_diagram;find('cb1-note').textContent+=' · Mmax='+d.mmax+'; MA='+d.ma+'; MB='+d.mb+'; MC='+d.mc+' kN·m · '+packet.source.case+' / '+packet.source.step_type+' '+packet.source.step_num;}find('sap-import').textContent='SAP2000 · input loaded';find('sap-import').title='Confirmed source recorded above; no automatic model verification.';
+   const source=packet.source;banner.textContent='SAP2000 · Frame '+source.frame+' · '+source.section+' · '+source.case+' · '+source.step_type+' '+source.step_num+' · x='+source.station_m+' m · '+packet.method+' | '+source.mapping+' | Packet Cb (source only)='+packet.source.Cb.value+' ('+packet.source.Cb.source+'); nominal AISC E/G; no stiffener/TFA credit. Review inputs and press Calculate. Values remain editable; export retains source.';
+   find('sap-import').textContent='SAP2000 · input loaded';find('sap-import').title='Confirmed source recorded above; no automatic model verification.';
    find('run').disabled=false;find('export').disabled=false;renderPrimaryPending('SAP input loaded. Review and calculate; no result yet.');find('dirtytext').textContent='SAP input loaded. Review and calculate.';if(packet.autoCalculate===true)await run();
   }catch(error){find('run').disabled=true;find('export').disabled=true;sapComponentPacket=null;banner.textContent='SAP component input rejected: '+error.message;renderPrimaryPending(banner.textContent)}
  });

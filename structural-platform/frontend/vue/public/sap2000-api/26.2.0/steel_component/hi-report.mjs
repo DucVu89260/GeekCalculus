@@ -167,6 +167,10 @@ export function showReport(aisc, method) {
       }
     }
   }
+  if(aisc){
+    const cb=document.querySelector('#cb-calculation-table')
+    if(cb)details(t('Cb calculation · AISC 360-10 F1-1','Tính toán Cb · AISC 360-10 F1-1'),cb)
+  }
   details(t('Limit state checks','Kiểm tra trạng thái giới hạn'),document.querySelector('#checkrows').closest('table'))
   for(const warning of document.querySelectorAll(aisc?'#member-compliance-blockers > *,#warnings > *':'#warnings > *')){
     const line = add('p',Array.from(warning.childNodes,n=>n.textContent).join(' · '))

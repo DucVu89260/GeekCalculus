@@ -1,5 +1,13 @@
 # Repository implementation plan
 
+## STEEL-2026-12-18 — Symmetric I/H Cb calculation trace
+
+Extend PR #41: expose the existing AISC 360-10 F1-1 calculation in Input / Forces and Design Calculation, including Cb=1 (conservative, unbraced free end, zero moment), manually declared same-combo complete unbraced segment Mmax/MA/MB/MC, and unchanged reviewed SAP source points. Display Lb/relative quarter positions, absolute values, symbolic and numerical substitution and exact kernel Cb in report; preserve legacy isolation and invalidate source credit on edits/imported confirmations. No new member strength equations. Acceptance: independent F1-1 examples, invalid/missing confirmation, source mismatch, dirty-state/JSON, report trace and identical hosted mirrors; browser/Windows checks separate.
+
+## STEEL-2026-12-16-F — SAP-style unbraced length input for Symmetric I/H
+
+Scope: existing prismatic built-up gross-member AISC 360-10 ASD/LRFD Component and hosted SAP Component receiver only. Expose original Frame Object I–J length, three resolved Unbraced Length Ratios (Major/Minor/LTB), derived physical Lx/Ly/Lb, independent Lz; explicit absolute mode for pre-existing JSON. No 0/Program Determined substitution, no clamp to 1, no inferred Lz, no change to standard nominal resistance or elastic nonprismatic solver. K2 Major/Minor mapped to Kx/Ky and Kz=1; only external Direct Analysis assumed, not model verification. Acceptance: actual input adapter test with screenshot-derived ratios and independent E3/E4 hand values, ASD/LRFD parity, invalid inputs, JSON compatibility, SAP input source conversion; standalone/hosted source parity; real SAP 26.2.0 and browser/full build remain separate gates.
+
 ## STEEL-2026-12-16-E — Component workspace integration
 
 Expose the existing verified elastic flexural/variable axial/LTB kernels as a shared calculation panel in both Component entrypoints; distinguish current model from source benchmarks, invalidate stale results, and expose input/result snapshots. Crane equal-flange only for elastic kernels; unequal flanges remain blocked and local J10.2/J10.3 and fixed Night School references remain available independently. No extension of code-strength approval or Windows packaging. Verify routing, UI adapter and independent prior numerical regressions, typecheck/build in CI.

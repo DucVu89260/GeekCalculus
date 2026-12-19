@@ -9,11 +9,11 @@ const panel=read('sap2000-api/26.2.0/index.html')
 const code=html.slice(html.indexOf('const sapDialog='),html.indexOf('function initialiseSapComponent(){'))
 const origin='https://ducvu89260.github.io'
 function popup(){
- const nodes={},find=id=>nodes[id]??={setAttribute(k,v){this[k]=v}}
+ const nodes={},find=id=>nodes[id]??={value:'',get valueAsNumber(){return this.value===''?NaN:Number(this.value)},add(){},setAttribute(k,v){this[k]=v}}
  const dialog=find('sap-guide'),frame=find('sap-v2-frame')
  Object.assign(dialog,{showModal(){this.open=true},close(){this.open=false;this.onclose()},addEventListener(k,f){this['on'+k]=f}})
  frame.contentWindow={location:{replace(url){frame.url=url}}}
- const context={URL,structuredClone,locale:'vi',crypto:webcrypto,window:{addEventListener(k,f){context[k]=f}},find,
+ const context={URL,structuredClone,Option:class{constructor(label,value){Object.assign(this,{label,value})}},locale:'vi',crypto:webcrypto,window:{addEventListener(k,f){context[k]=f}},find,
   location:{origin,href:origin+'/GeekCalculus/hi.html'},sapComponentMode:false,clearTimeout(){},setTimeout(){},
   document:{querySelector(){return {click(){}}}},latest:{input:'draft'},sharedRequestSequence:0,verifiedResult:null,
   sapComponentPacket:null,sapComponentEdited:false,confirm:()=>context.accept,updateInputs(){},run(){context.ran=true}}
@@ -90,8 +90,8 @@ test('full signed vector from selected combo and station, no invented Lz or enve
  context.renderReview(review)
  assert.equal(find('sap-row').selectedIndex,0)
  assert.equal(find('sap-reviewed').checked,false)
- find('sap-lz').value='6';find('sap-row').selectedIndex=1;find('sap-row').onchange()
- assert.equal(find('sap-lz').value,'6')
+ find('sap-minor').value='2.5';find('sap-row').selectedIndex=1;find('sap-row').onchange()
+ assert.equal(find('sap-lz').value,'2.5')
  assert.match(find('sap-vector').textContent,/M3 = 90/)
  const values={method:'ASD',basis:'CONSERVATIVE',major:6,minor:3,ltb:3,lz:6}
  const packet=validateComponentPacket(context.stationPacket(review,0,values))
@@ -99,13 +99,14 @@ test('full signed vector from selected combo and station, no invented Lz or enve
  assert.equal(packet.input.forces.moment_x_kNm,23);assert.equal(packet.input.forces.moment_y_kNm,-11)
  assert.equal(packet.input.member.ly_mm,3000);assert.equal(packet.method,'ASD')
  assert.equal(context.stationPacket(review,1,values).input.forces.moment_x_kNm,90)
- assert.throws(()=>context.stationPacket(review,0,{...values,lz:NaN}))
+ assert.throws(()=>context.stationPacket(review,0,{...values,minor:NaN}))
+ assert.equal(packet.input.member.lz_mm,3000)
  job.cases[0].concurrency='envelope';assert.throws(()=>context.stationPacket(review,0,values))
 })
 
 import {solveNonprismaticElasticBuckling} from '../../public/nonprismatic-eigenbuckling.mjs'
 function frame237(depths=[800,300]){
- const {context}=popup()
+ const {context,find}=popup()
  const report=read('sap-steel-report.mjs')
  vm.runInNewContext(report.slice(report.indexOf('const key='),report.indexOf('export async function calculateReport')).replaceAll('export function','function'),context)
  const L=7.0551130105726125,lb=2.8220452042290454
@@ -122,7 +123,7 @@ function frame237(depths=[800,300]){
  const review={job,dataset,prepareSymmetricComponent,stationReferenceMember:context.stationReferenceMember,comboMomentDiagram:context.comboMomentDiagram}
  const values={major:28.770750857115114,minor:lb,ltb:lb,z:'lb',method:'ASD',start:0,basis:'F11'}
  const packet=()=>validateComponentPacket(context.stationPacket(review,0,values))
- return {context,L,lb,member,row,values,packet}
+ return {context,find,review,L,lb,member,row,values,packet}
 }
 test('237 at I · linked lengths, same-combo M3, station-only status and elastic geometry',()=>{
  const {context,L,lb,packet}=frame237()
@@ -130,17 +131,17 @@ test('237 at I · linked lengths, same-combo M3, station-only status and elastic
  assert.equal(p.input.member.lz_mm,lb*1000);assert.equal(p.input.member.lb_mm,lb*1000)
  assert.equal(p.input.section.h_mm,800);assert.equal(profile.hJ,300)
  assert.equal(p.input.moment_diagram.mb,119.746642/2)
- assert.equal(context.segmentOrigin(L,lb,0),0);assert.equal(context.segmentOrigin(L,lb,L),L-lb)
- assert.equal(context.segmentOrigin(L,lb,3),null);assert.equal(context.segmentOrigin(L,L,3),0)
+ assert.equal(context.sapInterval(L,lb,0,'AUTO').start,0);assert.equal(context.sapInterval(L,lb,L,'AUTO').start,L-lb)
+ assert.equal(context.sapInterval(L,lb,3,'AUTO').start,lb);assert.equal(context.sapInterval(L,L,3,'AUTO').start,0)
  const result={member_compliance:{status:'PASS'}}
  context.restrictStationResult(result,profile);assert.equal(result.overall_status,'REVIEW_REQUIRED')
  const solve=stations=>solveNonprismaticElasticBuckling({stations:stations.map(r=>({...r,bf_mm:200,tw_mm:8,tf_mm:12})),axis:'major',end_i:'PINNED',end_j:'PINNED',elements:24,braces_mm:[],e_mpa:200000}).pcr_kN
  assert.ok(solve(profile.stations)>0)
  assert.ok(solve(profile.stations)<solve(profile.stations.map(r=>({...r,h_mm:800}))))
 })
-test('I/J order, intermediate depth, prismatic special case, independent Lz',()=>{
+test('I/J order, intermediate depth, prismatic special case, Lz follows L22',()=>{
  const {packet,L,row,values}=frame237([300,800,300])
- row.station_m=L/2;values.basis='CONSERVATIVE';values.z='manual';values.lz=4
+ row.station_m=L/2;values.basis='CONSERVATIVE';values.minor=4;values.lz=7
  const p=packet();assert.equal(p.input.member.lz_mm,4000)
  assert.equal(p.input.section.h_mm,800);assert.equal(p.source.profile.stations.length,3)
  assert.equal(p.source.profile.variable,true)
@@ -149,12 +150,82 @@ test('I/J order, intermediate depth, prismatic special case, independent Lz',()=
  const reversed=frame237([300,800]);reversed.row.station_m=reversed.L/4
  assert.equal(reversed.packet().input.section.h_mm,425)
 })
-test('partial assignments, incompatible plates, missing material or Lz choice stop transfer',()=>{
+test('partial assignments, incompatible plates, missing material or L22 stop transfer',()=>{
  const {member,packet,values}=frame237()
  member.nonprismatic_assignment.data.sVarRelStartLoc=.1;assert.throws(packet,/partial/)
  member.nonprismatic_assignment.data.sVarRelStartLoc=0
  member.component_sections[1].geometry.value.tw=12;assert.throws(packet,/varying/)
  member.component_sections[1].geometry.value.tw=8
  member.component_sections[1].material_name=null;assert.throws(packet,/material/)
- member.component_sections[1].material_name='S';values.z='';assert.throws(packet,/Lz/)
+ member.component_sections[1].material_name='S';values.minor=0;assert.throws(packet,/L22/)
+})
+
+import {cbF11} from '../../../../standards/aisc360-10-verified-hi.mjs'
+test('SAP overwrites API 18/19/20 · Lz follows Minor even when LTB differs',()=>{
+ const {context,review,member}=frame237()
+ const snapshot={pid:11,model:'test',units:{system:'kN_m_C'},members:[{frame:'237',analysis_section:'I',data:{geometry:{length_m:8},materials:{effective_material:'S'},design_overwrites:[2,.25,.5].map((Value,i)=>({item:18+i,status:'ok',data:{Value,ProgDet:false}}))}}],
+ sections:{I:{section_type:{key:'i_wide_flange'},i_dimensions_mm:member.component_sections[0].geometry.value}},materials:{S:{normalized:member.material.value}}}
+ const dataset={...review.dataset,rows:review.dataset.rows.map(r=>({...r.forces,...r})),model:'test',units:'kN_m_C',axes:'SAP2000_local_123'}
+ const job=prepareDesignJob({snapshot,dataset,referenceLengthConfirmed:true})
+ const {major,minor,ltb}=job.members[0].unbraced_lengths
+ const p=context.stationPacket({...review,job},0,{major:major.value,minor:minor.value,ltb:ltb.value,basis:'CONSERVATIVE',method:'LRFD'})
+ assert.equal(p.input.member.lx_mm,16000);assert.equal(p.input.member.ly_mm,2000)
+ assert.equal(p.input.member.lb_mm,4000);assert.equal(p.input.member.lz_mm,2000)
+ assert.equal(p.source.Lz.source,'declared_Lz_equals_Ly')
+ validateComponentPacket(p);p.input.member.lz_mm=4000
+ assert.throws(()=>validateComponentPacket(p),/Lz=Ly/)
+ snapshot.members[0].data.design_overwrites[1].data.ProgDet=true
+ assert.equal(prepareDesignJob({snapshot,dataset,referenceLengthConfirmed:true}).members[0].unbraced_lengths.minor.value,null)
+})
+test('brace intervals, regular spacing from either end, exact support, partial bay and explicit max',()=>{
+ const {context:{sapInterval:f}}=frame237()
+ assert.equal(f(10,4,4,'I','LEFT').start,0)
+ assert.equal(f(10,4,4,'I','RIGHT').start,4)
+ assert.equal(f(10,4,6,'J','LEFT').start,2)
+ assert.equal(f(10,4,6,'J','RIGHT').start,6)
+ assert.equal(f(10,4,9,'I'),null);assert.equal(f(10,4,9,'AUTO').start,6)
+ assert.equal(f(10,4,5,'CUSTOM','',3).start,3)
+ assert.equal(f(10,4,5,'CUSTOM','',0),null)
+ assert.equal(f(10,11,0,'AUTO'),null)
+})
+test('M33 interpolates signed quarters and end without mixing combo, step or envelope',()=>{
+ const {review,packet,lb}=frame237()
+ const a=review.dataset.rows[0]
+ review.dataset.rows=[{...a,M3:-100},{...a,station:lb*.6,M3:140},{...a,station:lb*1.2,M3:20},
+  {...a,step_num:2,M3:999},{...a,output_case:'C2',M3:999},{...a,concurrency:'envelope',M3:999}]
+ const p=packet(),d=p.input.moment_diagram
+ assert.deepEqual([d.ma,d.mb,d.mc,d.md].map(n=>Math.round(n)),[0,100,110,60])
+ assert.equal(d.mmax,140);assert.equal(d.source.samples[4].method,'linear')
+ assert.ok(Math.abs(cbF11(d).value-1750/(350+400+330))<1e-9)
+ review.dataset.rows[2].element='next';assert.throws(packet)
+ review.dataset.rows.pop();review.dataset.rows.splice(2);assert.throws(packet)
+})
+test('M33 renders, switches combo at same x, picks a station and clears confirmation',()=>{
+ const {review,context,find,member,lb}=frame237()
+ const first=review.dataset.rows
+ review.dataset.rows=[...first,...first.map(r=>({...r,record_id:'B'+r.record_id,output_case:'B',M3:-10}))]
+ review.job.cases=review.dataset.rows.map(r=>({...r,station_m:r.station,forces:{M3:r.M3},force_units:{M3:'kN·m'}}))
+ Object.assign(member.unbraced_lengths.minor,{value:2})
+ Object.assign(member.unbraced_lengths.ltb,{value:lb})
+ review.cbF11=cbF11;find('sap-row').replaceChildren=()=>{}
+ context.renderReview(review)
+ assert.match(find('sap-plot').innerHTML,/<svg/)
+ assert.match(find('sap-samples').innerHTML,/M4\/4/)
+ assert.match(find('sap-cb-preview').textContent,/1[.]6667/)
+ find('sap-reviewed').checked=true
+ find('sap-plot').onclick({target:{closest:()=>({dataset:{row:'2'}})},preventDefault(){}})
+ assert.equal(find('sap-row').selectedIndex,2);assert.equal(find('sap-reviewed').checked,false)
+ find('sap-series').value=context.sapSeriesKey(review.job.cases[5]);find('sap-series').onchange()
+ assert.equal(find('sap-row').selectedIndex,7);assert.match(find('sap-cb-preview').textContent,/Cb ≈ 1$/)
+ assert.equal(find('sap-lz').value,2)
+})
+test('ambiguous jump and invalid M33 fail closed, conservative option remains available',()=>{
+ const {review,packet,values}=frame237()
+ const rows=review.dataset.rows
+ rows.push({...rows[1],record_id:'jump',M3:-50})
+ assert.throws(packet,/M33/)
+ rows.pop();rows[2].M3=null
+ assert.throws(packet,/M33/)
+ values.basis='CONSERVATIVE'
+ assert.equal(packet().source.Cb.value,1)
 })

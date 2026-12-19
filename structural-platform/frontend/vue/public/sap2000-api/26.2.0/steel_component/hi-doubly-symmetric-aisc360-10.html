@@ -2786,10 +2786,17 @@ function sapStationTag(x,member){
  const tags=sapMarks(member).filter(([,v])=>Math.abs(v-x)<=1e-6).map(([name])=>name)
  return (tags.join(' / ')||'Station')+' ('+stationMetres(x)+' m)'
 }
+// Match the connector's element_station check even when quarter sampling
+// returned unavailable. ObjSta is global along the object, ElmSta resets per element.
+function sapOrderedPair(a,b){
+ return !!a&&!!b&&!!a.element&&a.element===b.element&&a.station<b.station&&
+  Number.isFinite(a.element_station)&&Number.isFinite(b.element_station)&&
+  a.element_station>=0&&b.element_station>a.element_station
+}
 // Interpolate a complete concurrent vector only between adjacent original stations
 // on one uniquely identified SAP element. Never interpolate a step or an envelope.
 function sapStationChoices(job,dataset){
- const originals=new Set(dataset.rows.map(r=>r.record_id))
+ const originals=new Map(dataset.rows.map(r=>[r.record_id,r]))
  const groups=new Map(),members=new Map(job.members.map(m=>[m.frame,m]))
  for(const r of job.cases){
   const key=sapSeriesKey(r)
@@ -2808,7 +2815,7 @@ function sapStationChoices(job,dataset){
    const lo=raw.filter(r=>r.station_m<x).at(-1),hi=raw.find(r=>r.station_m>x)
    const pairs=lo&&hi?raw.filter(r=>r.station_m===lo.station_m&&r.element!=null).flatMap(a=>raw.filter(b=>b.station_m===hi.station_m&&a.element===b.element).map(b=>[a,b])):[]
    const fields=['P','V2','V3','T','M2','M3']
-   if(pairs.length===1&&pairs[0].every(r=>fields.every(k=>Number.isFinite(r.forces[k])))){
+   if(pairs.length===1&&sapOrderedPair(...pairs[0].map(r=>originals.get(r.record_id)))&&pairs[0].every(r=>fields.every(k=>Number.isFinite(r.forces[k])))){
     const [a,b]=pairs[0],weight=(x-a.station_m)/(b.station_m-a.station_m)
     const forces=Object.fromEntries(fields.map(k=>[k,a.forces[k]+weight*(b.forces[k]-a.forces[k])]))
     choices.push({...a,station_m:x,forces,record_id:'approx-'+a.record_id+'-'+b.record_id+'-'+name,
@@ -2830,13 +2837,13 @@ function m33At(rows,x){
  const pairs=rows.filter(r=>r.station===lo.station).flatMap(a=>rows.filter(b=>b.station===hi.station&&a.element!=null&&a.element===b.element).map(b=>[a,b]))
  if(pairs.length!==1)return null
  const [a,b]=pairs[0]
- if(!Number.isFinite(a.M3)||!Number.isFinite(b.M3))return null
+ if(!sapOrderedPair(a,b)||!Number.isFinite(a.M3)||!Number.isFinite(b.M3))return null
  return {value:a.M3+(b.M3-a.M3)*(x-a.station)/(b.station-a.station),method:'≈'}
 }
 function sapTrace(rows,member){
  const f=member.ends?.faces,L=member.length.value,start=f?.i??0,end=f?.end??L
  const relevant=rows.filter(r=>r.station>=start-1e-6&&r.station<=end+1e-6)
- const contiguous=relevant.every((r,i)=>!i||relevant[i-1].element===r.element||Math.abs(r.station-relevant[i-1].station)<1e-8)
+ const contiguous=relevant.every((r,i)=>!i||sapOrderedPair(relevant[i-1],r)||Math.abs(r.station-relevant[i-1].station)<1e-8)
  const complete=contiguous&&relevant.length>1&&Math.abs(relevant[0].station-start)<=1e-6&&Math.abs(relevant.at(-1).station-end)<=1e-6
  const profile=key=>{
   if(!complete)return ''
@@ -3057,6 +3064,11 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
  }
  const local={...member,unbraced_lengths:{...member.unbraced_lengths,ltb:{value:lb}}}
  const d=review.comboMomentDiagram(review.dataset,row,local,{segmentStart:start,segmentEnd:end,endsBraced:true},source.filter(r=>!excluded.has(r)))
+ const records=new Map(source.map(r=>[r.record_id,r]))
+ for(const sample of d.source.samples){
+  if(sample.method==='linear'&&!sapOrderedPair(...sample.ids.map(id=>records.get(id))))
+   throw Error('M33 · '+stationMetres(sample.station)+' m · '+panelText('Kiểm tra ElmSta của hai station nguồn.','Check ElmSta at the two source stations.'))
+ }
  d.source.jumps=jumps
  d.md=d.source.samples[4].value
  d.source.brace_pattern=pattern
@@ -3107,7 +3119,7 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
  }
  let previous=[]
  for(const group of sections.values()){
-  for(const a of previous)for(const b of group)if(a.element!=null&&a.element===b.element){
+  for(const a of previous)for(const b of group)if(sapOrderedPair(a,b)){
    const x=X(a.station),y=Y(a[field]),u=X(b.station),v=Y(b[field])
    out.push('<polygon points="'+x+','+Y(0)+' '+x+','+y+' '+u+','+v+' '+u+','+Y(0)+'" fill="'+(axial?'#067968':'#2464bf')+'" opacity=".10"/>')
    line(x,y,u,v,axial?'#067968':'#13599e')

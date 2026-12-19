@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H force import audit · PR #53
+
+fix/ih-force-station-validation tested cda947a. I/H HTML and SAP mirror now enforce increasing ElmSta for interpolation, charts and reference profiles. Updated hi-sap-popup.test.js for signed force transfer and reversed or missing local coordinates. Ran node --test frontend/vue/tests/geometry/*.test.js (65 passed) in sparse structural-platform workspace, plus mocked Python FrameForce extraction through position_samples, JS prepareDesignJob and prepareSymmetricComponent with distinct signed values. No live Windows model available. Next compare the same SAP Element Forces – Frames export and sap2000-forces.json for Frame 330, matching step, object station and element on both sides of the split.
+
 ## SAP I/H station review · PR #52
 
 fix/ih-station-interpolation tested aa6caf9. Updated I/H HTML and its mirror plus hi-sap-popup.test.js. Named stations first, unavailable endpoints disabled, unique same-element interpolation with source IDs, M33 and P axes. Distinct interior sides contribute to Mmax, ambiguous quarter samples require review. Original dataset preserved. Ran node --test frontend/vue/tests/geometry/*.test.js from structural-platform in sparse workspace, 63 passed. Next verify real Frame 330 values, station order and chart rendering on Windows SAP in browser. No live browser or SAP check here.

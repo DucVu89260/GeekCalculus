@@ -273,7 +273,14 @@ body{line-height:1.55}
 .source-picker{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:15px 20px}
 .source-picker button{font:inherit;font-weight:600;border:1px solid #b6cbd5;border-radius:7px;background:white;color:#225270;padding:9px 14px;cursor:pointer}
 .source-picker [aria-pressed=true]{background:#165677;color:white}
-#sap-guide{width:min(460px,90vw);padding:24px;border:1px solid #b6cbd5;border-radius:12px;color:#15394f;line-height:1.55}
+#sap-guide{width:min(1120px,95vw);height:85vh;height:85dvh;max-width:96vw;padding:0;border:1px solid #b6cbd5;border-radius:12px;color:#15394f;background:white}
+#sap-guide[open]{display:flex;flex-direction:column}
+#sap-guide header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #dde6ec}
+#sap-guide header strong{margin-right:auto}
+#sap-guide details{padding:7px 14px;font-size:13px;max-height:25vh;overflow:auto}
+#sap-guide summary{cursor:pointer}
+#sap-guide [role=status]:not(:empty){padding:8px 14px;background:#fff3dc}
+#sap-v2-frame{flex:1;width:100%;min-height:0;border:none}
 #sap-guide::backdrop{background:#0e273b66}
 #cb-quarter-inputs input:disabled,#stability-fields input:read-only:not([type=checkbox]){background:#f1f5f8;color:#425e71}
 #stability-fields .dg25-flex label[hidden]{display:none}
@@ -328,10 +335,17 @@ body{line-height:1.55}
 <button id="manual-source" type="button" aria-pressed="true">Manual input</button>
 <button id="sap-source" type="button" aria-pressed="false">Get data from SAP2000</button>
 <span id="source-state" role="status"></span></div>
-<dialog id="sap-guide"><h3>SAP2000 API · 26.2.0</h3>
-<p>Open the installed connector, select a frame, load combination, step and station, then open Symmetric I/H in the connector.</p>
-<p>The reviewed inputs open in the SAP window. Your manual inputs stay here.</p>
-<form method="dialog"><button class="btn" type="submit">Close</button> <a class="btn primary" id="sap-import" href="geekcalculus-sap2000://launch/26.2.0/?lang=en">Open SAP2000 API</a></form></dialog>
+<dialog id="sap-guide" aria-labelledby="sap-title">
+<header><strong id="sap-title">SAP2000-API V2 · Symmetric I/H</strong>
+<a class="btn primary" id="sap-import">Start server</a>
+<button class="btn" id="sap-reload" type="button">Reload panel</button>
+<button class="btn" id="sap-close" type="button" autofocus>Close</button></header>
+<details><summary>Connect to the local server · 127.0.0.1:8010</summary>
+<p>For the first connection, copy the private token in the Windows launcher, start the connector and paste the token into the local connection field below. Scan SAP2000 again.</p>
+<a id="sap-upgrade" download="open-sap2000-v2-web.ps1">Update launcher</a> · C:\geek_calculus\SAP2000-API\open-sap2000-v2-web.ps1</details>
+<div id="sap-status" role="status"></div>
+<iframe id="sap-v2-frame" title="SAP2000-API V2" allow="local-network-access" referrerpolicy="no-referrer"></iframe>
+</dialog>
 <div class="tabstrip" role="tablist"><button class="tab active" data-tab="geometry" role="tab" aria-selected="true">Geometry</button><button class="tab" data-tab="member" role="tab" aria-selected="false">Material & lengths</button><button class="tab" data-tab="forces" role="tab" aria-selected="false">Forces</button><button class="tab" data-tab="stability-input" role="tab" aria-selected="false">Member stability</button><button class="tab" data-tab="shear" role="tab" aria-selected="false">Shear & stiffeners</button></div>
 <div class="tab-panel" id="geometry" role="tabpanel"><div class="sectiontitle"><h3>Doubly symmetric I/H section</h3><span>Sharp-corner · mm</span></div>
 <div class="shapegrid"><div class="formgrid" data-section="section">
@@ -553,9 +567,11 @@ const HI_TRANSLATIONS = {
  'Forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.':'Nội lực phải tương ứng với ASD hoặc LRFD đã chọn. Dùng trực tiếp giá trị đầu vào.',
  'Manual input':'Nhập tay',
  'Get data from SAP2000':'Lấy dữ liệu từ SAP2000',
- 'Open SAP2000 API':'Mở SAP2000 API',
- 'Open the installed connector, select a frame, load combination, step and station, then open Symmetric I/H in the connector.':'Mở bộ kết nối đã cài, chọn thanh, tổ hợp, bước tải và vị trí kiểm tra rồi mở Symmetric I/H trong bộ kết nối.',
- 'The reviewed inputs open in the SAP window. Your manual inputs stay here.':'Dữ liệu đã duyệt mở trong cửa sổ SAP. Dữ liệu nhập tay được giữ ở cửa sổ này.',
+ 'Start server':'Khởi động server',
+ 'Reload panel':'Tải lại bảng SAP',
+ 'Connect to the local server · 127.0.0.1:8010':'Kết nối server riêng · 127.0.0.1:8010',
+ 'Update launcher':'Tải launcher mới và thay tệp tại',
+ 'For the first connection, copy the private token in the Windows launcher, start the connector and paste the token into the local connection field below. Scan SAP2000 again.':'Lần đầu kết nối, bấm Copy private token trong launcher Windows, khởi động connector rồi dán mã vào ô Mã kết nối local bên dưới. Bấm Quét SAP2000 đang mở.',
  'Member stability':'Ổn định cấu kiện',
  'Major-axis moment diagram · LTB':'Biểu đồ mô men trục mạnh · LTB',
  'Reserved for SAP2000. Excluded from F1-1.':'Chờ SAP2000. Không tham gia F1-1.',
@@ -2257,6 +2273,7 @@ function run(){
  return currentCalculation;
 }
 function reset(){
+ clearSapSource()
  latest.input=structuredClone(fixture)
  find('ack-reset-note')?.classList.remove('visible')
  document.querySelector('input[name="design-method"][value="LRFD"]').checked=true
@@ -2595,9 +2612,9 @@ find('file').addEventListener('change',async event=>{
     if(file.size>1_000_000)throw new Error('JSON file is too large (maximum 1 MB).')
     const data=JSON.parse(await file.text());const input=data.input||data
     const imported=sanitizeImportedInput(input)
-    latest.input=imported
     const savedMethod=data.meta?.design_method ?? data.result?.design_method ?? data.result?.mode ?? 'LRFD'
     if(!['LRFD','ASD'].includes(savedMethod))throw new Error('Design method must be LRFD or ASD.')
+    clearSapSource();latest.input=imported
     if(data.meta?.mode==='LEGACY_EXCEL_PARITY')find('calculation-mode').value='LEGACY'
     else if(data.meta?.mode==='AISC36010_REFERENCE')find('calculation-mode').value='AISC36010'
     document.querySelector('input[name="design-method"][value="'+savedMethod+'"]').checked=true
@@ -2608,17 +2625,88 @@ find('file').addEventListener('change',async event=>{
   }catch(err){find('error').textContent='JSON import failed: '+err.message;find('error').style.display='block'}finally{event.target.value=''}
 })
 
-find('manual-source').setAttribute('aria-pressed',String(!sapComponentMode))
-find('sap-source').setAttribute('aria-pressed',String(sapComponentMode))
-if(sapComponentMode)find('manual-source').title='Open a separate manual calculation'
+const sapDialog=find('sap-guide'),sapFrame=find('sap-v2-frame')
+let panelNonce='',panelTimeout
+const panelText=(vi,en)=>locale==='vi'?vi:en
+function setSapSource(active){
+ find('manual-source').setAttribute('aria-pressed',String(!active))
+ find('sap-source').setAttribute('aria-pressed',String(active))
+}
+function clearSapSource(){
+ sapComponentPacket=null;sapComponentEdited=false;setSapSource(false)
+ find('source-state').textContent=''
+}
+setSapSource(sapComponentMode)
+find('manual-source').hidden=sapComponentMode
 find('manual-source').onclick=()=>{
- if(sapComponentMode)window.open(location.pathname,'_blank','noopener')
- else document.querySelector('.tab[data-tab="geometry"]').click()
+ if(sapComponentPacket){
+  const diagram=find('cb-mode').value==='SAP_IMPORTED'?cbManualImport(sapComponentPacket.input.moment_diagram):null
+  clearSapSource()
+  if(diagram)setCbInputs(diagram)
+  syncLengthUi();markChanged({target:find('cb-mode')})
+ }
+ document.querySelector('.tab[data-tab="geometry"]').click()
+}
+function panelBase(href){
+ const page=new URL(href)
+ return new URL(page.pathname.includes('/steel_component/')?'../':'./sap2000-api/26.2.0/',page)
+}
+function loadSapPanel(){
+ const base=panelBase(location.href),url=new URL('index.html',base)
+ panelNonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
+ url.searchParams.set('lang',locale);url.searchParams.set('ih_session',panelNonce)
+ find('sap-import').href='geekcalculus-sap2000://launch/26.2.0/?lang='+locale+'&view=embedded'
+ find('sap-upgrade').href=new URL('open-sap2000-v2-web.ps1',base).href
+ find('sap-status').textContent=panelText('Đang tải bảng SAP2000…','Loading SAP2000…')
+ clearTimeout(panelTimeout)
+ panelTimeout=setTimeout(()=>{find('sap-status').textContent=panelText('Không tải được bảng SAP2000. Kiểm tra đường dẫn và tải lại.','Panel unavailable. Check the installation and reload.')},15000)
+ sapFrame.contentWindow.location.replace(url.href)
 }
 find('sap-source').onclick=()=>{
- find('sap-import').href='geekcalculus-sap2000://launch/26.2.0/?lang='+locale
- find('sap-guide').showModal()
+ if(sapComponentMode&&window.frameElement?.id==='steel-component-frame'){
+  parent.document.getElementById('steel-component-close').click();return
+ }
+ sapDialog.showModal();loadSapPanel()
 }
+find('sap-reload').onclick=loadSapPanel
+find('sap-close').onclick=()=>sapDialog.close()
+sapDialog.addEventListener('close',()=>{
+ if(sapDialog.open)return
+ panelNonce='';clearTimeout(panelTimeout);sapFrame.contentWindow.location.replace('about:blank')
+})
+function acceptsPanelMessage(event,frame,nonce,opened,origin){
+ return Boolean(opened&&nonce&&origin!=='null'&&event.origin===origin&&event.source===frame.contentWindow&&
+  event.data?.nonce===nonce&&['gc-ih-v2-ready','gc-ih-v2-select'].includes(event.data.type))
+}
+async function prepareSapPacket(data){
+   if(JSON.stringify(data).length>2000000)throw Error('Component packet too large.');
+   const {validateComponentPacket}=await import('./sap-component-bridge.mjs');
+   const packet=validateComponentPacket(data.packet),input=sanitizeImportedInput(packet.input);
+   if(sapCbDiagramEligible(packet,input.member.lb_mm))input.moment_diagram=structuredClone(packet.input.moment_diagram);
+   applySapFrameReference(input.member,packet.source.length)
+   return {packet,input}
+}
+window.addEventListener('message',async event=>{
+ const current=()=>acceptsPanelMessage(event,sapFrame,panelNonce,sapDialog.open,location.origin)
+ if(!current())return
+ clearTimeout(panelTimeout);find('sap-status').textContent=''
+ if(event.data.type==='gc-ih-v2-ready')return
+ try{
+  const {packet,input}=await prepareSapPacket(event.data)
+  if(!current())return
+  const src=packet.source
+  if(!src.frame||!src.case||!Number.isFinite(src.station_m))throw Error('Missing frame, case or station.')
+  const label=['SAP2000',src.frame,src.section,src.case,src.step_type,src.step_num,'x = '+src.station_m+' m',packet.method].join(' · ')
+  if(!confirm(label+'\n'+panelText('Thay dữ liệu I/H hiện tại bằng dữ liệu station này?','Replace current I/H inputs with this station?')))return
+  ++sharedRequestSequence
+  sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null
+  document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true
+  latest.method=packet.method;find('calculation-mode').value='AISC36010'
+  updateInputs();setSapSource(true);find('source-state').textContent=label
+  sapDialog.close();document.querySelector('.tab[data-tab="forces"]').click()
+  await run()
+ }catch(error){if(current())find('sap-status').textContent=error.message}
+})
 function initialiseSapComponent(){
  document.documentElement.classList.add('sap-component');
  const style=document.createElement('style');style.textContent='.sap-component a[href="./#/modules/steel"]{display:none}#sap-component-origin{padding:14px;margin-bottom:16px;border:1px solid #82a9b7;background:#edf7fa;overflow-wrap:anywhere}';document.head.append(style);
@@ -2631,11 +2719,7 @@ function initialiseSapComponent(){
  window.addEventListener('message',async event=>{
   if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='gc-sap-component-input'||event.data.nonce!==sapComponentNonce)return;
   try{
-   if(JSON.stringify(event.data).length>2000000)throw Error('Component packet too large.');
-   const {validateComponentPacket}=await import('./sap-component-bridge.mjs');
-   const packet=validateComponentPacket(event.data.packet),input=sanitizeImportedInput(packet.input);
-   if(sapCbDiagramEligible(packet,input.member.lb_mm))input.moment_diagram=structuredClone(packet.input.moment_diagram);
-   applySapFrameReference(input.member,packet.source.length)
+   const {packet,input}=await prepareSapPacket(event.data)
    sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null;
    document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true;latest.method=packet.method;
    find('calculation-mode').value='AISC36010';updateInputs();

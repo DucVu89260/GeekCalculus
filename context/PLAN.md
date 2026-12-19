@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## Component SAP input only
+
+Keep the V2 popup through acquisition only. One SAP process and model per connected Component session. Return synchronized records to I/H, review station, assumptions and lengths in I/H, no dashboard or automatic design in the popup. Test stale PID, cases and data handoff. Standalone V2 remains independent.
+
 ## Symmetric I/H · embedded SAP2000 V2 panel
 
 Reuse the hosted HTML in a modal. Preserve the authenticated loopback API, approved origins, standalone navigation and existing packet validation. Provide a no-browser Windows launcher mode. Check source/hosted parity, modal lifecycle, return path and rejection cases.

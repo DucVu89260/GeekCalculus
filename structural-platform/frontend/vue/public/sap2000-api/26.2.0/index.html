@@ -164,6 +164,9 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 #sap-picker-prepare-actions[hidden]{display:none}
 #sap-picker-prerequisite[hidden]{display:none}
 
+.component-import #design-workspace > #workflow-design-handoff ~ *,
+.component-import #design-members,.component-import #design-summary,
+.component-import #workspace-tabs [data-workspace="reports"]{display:none!important}
 </style>
 </head>
 <body><main>
@@ -354,6 +357,15 @@ function applyPanelLanguage(lang=panelLanguage){
 }
 
 const $=id=>document.getElementById(id);
+const ihSession=new URLSearchParams(location.search).get('ih_session')
+const inIH=window.parent!==window && /^[a-f0-9]{32}$/.test(ihSession||'') && window.frameElement?.id==='sap-v2-frame'
+function soleComponentSession(list,expected){
+ if(list?.length!==1)throw Error(ui('Steel Design · Component yêu cầu đúng một phiên SAP2000 đang mở.','Keep exactly one SAP2000 process open for Steel Design · Component.'))
+ const item=list[0]
+ if(!item.available||!item.pid||!item.model||expected&&(item.pid!==expected.pid||item.model!==expected.model))
+  throw Error(ui('Phiên hoặc model SAP2000 không còn hợp lệ. Quét và kết nối lại.','SAP session or model changed. Scan and reconnect.'))
+ return item
+}
 let token=new URLSearchParams(location.hash.slice(1)).get('token')||sessionStorage.getItem('sap2000-v2-connector-token')||'';
 if(token)sessionStorage.setItem('sap2000-v2-connector-token',token);
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
@@ -475,11 +487,14 @@ function resetModel(){clearV2Snapshot();caseAnchor=null;model=null;cases=[];chos
 function readToken(){token=$('token').value.trim()||token;if(!token)throw new Error('Hãy chạy launcher để mở panel có mã kết nối, hoặc nhập token local.');sessionStorage.setItem('sap2000-v2-connector-token',token)}
 async function scanInstances(preferredPid=null){
  readToken();const previous=preferredPid||$('instance').value;resetModel();instances=[];$('instance-summary').textContent='Chưa nhận được danh sách model mới.';$('instance').replaceChildren();$('instance-errors').replaceChildren();syncButtons();
- await api('/connection',{pid:null,dll_path:$('dll').value.trim()},false,'PUT');
+ if(!inIH)await api('/connection',{pid:null,dll_path:$('dll').value.trim()},false,'PUT');
  message(ui('Đang quét PID và đọc tên các model SAP2000…','Scanning PIDs and SAP2000 model names…'));const result=await api('/instances');instances=result.data;
+ if(inIH){
+  try{soleComponentSession(instances)}catch(error){instances=[];throw error}
+ }
  const empty=document.createElement('option');empty.value='';empty.textContent=instances.length?'Chọn file SAP2000 muốn kết nối…':'Không tìm thấy SAP2000 đang mở';$('instance').append(empty);
  for(const item of instances){const option=document.createElement('option');option.value=String(item.pid);option.disabled=!item.available;option.textContent=(item.filename||'Không đọc được model')+' — PID '+item.pid+(item.available?' — '+item.model:' — Không thể kết nối');option.title=item.model||item.error||'';$('instance').append(option);if(!item.available){const li=document.createElement('li');li.textContent='PID '+item.pid+': '+(item.error||'Không đọc được model');$('instance-errors').append(li)}}
- const previousItem=instances.find(item=>String(item.pid)===String(previous)&&item.available);
+ const previousItem=inIH?instances[0]:instances.find(item=>String(item.pid)===String(previous)&&item.available);
  if(previousItem)$('instance').value=String(previousItem.pid);else if(!previous&&instances.length===1&&instances[0].available)$('instance').value=String(instances[0].pid);
  $('instance-summary').textContent=instances.length+' phiên SAP2000; '+instances.filter(item=>item.available).length+' model có thể chọn.';
  message(instances.length?ui('Đã quét xong. Chọn đúng file rồi bấm Kết nối / Làm mới model.','Scan complete. Select the file, then click Connect / Refresh model.'):ui('Chưa có SAP2000 đang mở. Mở SAP2000 rồi bấm Quét SAP2000 đang mở.','No running SAP2000 found. Open SAP2000, then scan again.'));syncButtons();
@@ -488,7 +503,11 @@ $('scan').onclick=()=>run(()=>scanInstances());
 $('instance').onchange=()=>{resetModel();message(selectedInstance()?ui('Đã chọn file. Bấm Kết nối / Làm mới model để đọc Output Cases.','File selected. Click Connect / Refresh model to read Output Cases.'):ui('Chọn một model có thể kết nối trong danh sách.','Select an available model from the list.'));syncButtons()};
 $('connect').onclick=()=>run(async()=>{
  readToken();const selected=selectedInstance();if(!selected)throw new Error('Quét SAP2000 và chọn một file model trước.');resetModel();
- await api('/connection',{pid:selected.pid,expected_model:selected.model,dll_path:$('dll').value.trim()},false,'PUT');
+ if(inIH)soleComponentSession((await api('/instances')).data,selected)
+ const active=inIH?await api('/connection'):null
+ const dll=$('dll').value.trim()
+ if(!active||active.pid!==selected.pid||active.expected_model!==selected.model||(active.dll_path||'')!==dll)
+  await api('/connection',{pid:selected.pid,expected_model:selected.model,dll_path:dll},false,'PUT');
  message('Đang kết nối '+selected.filename+' — PID '+selected.pid+'…');const info=await api('/model');if(info.model!==selected.model||info.pid!==selected.pid)throw new Error('Phiên hoặc file SAP2000 đã đổi. Quét lại danh sách rồi chọn đúng model.');
  const output=await api('/output-cases');model=info;cases=output.data;
  $('detected-pid').textContent=info.pid;$('filename').textContent=info.filename||'Model chưa lưu';$('modelpath').textContent=info.model;$('modelstate').textContent='SAP2000 '+info.sap2000_version+' · '+(info.locked?'Model đang khóa':'Model chưa khóa — cần chạy analysis');renderCases();message(ui('Đã kết nối đúng file và PID đã chọn. Chọn Output Cases để tiếp tục.','Connected to the selected file and PID. Select Output Cases to continue.'));
@@ -814,6 +833,7 @@ $('steel-print').onclick=()=>{
 };
 let activeComponentFrameScope=null;
 function openReview(mode,{frames=null}={}){
+ if(inIH){activateWorkspace('design');return}
  activeComponentFrameScope=Array.isArray(frames)?new Set(frames):null;
  const source=JSON.stringify([v2Snapshot?.model,v2Snapshot?.pid]);if(source!==manualSource){for(const key of Object.keys(manualLengths))delete manualLengths[key];for(const key of Object.keys(frameSettings))delete frameSettings[key];manualSource=source}
  $('steel-mode').value=mode;$('steel-method').value=v2Snapshot?.model_data?.steel_design?.design_method||'';
@@ -824,21 +844,14 @@ function openReview(mode,{frames=null}={}){
 function closeComponent(){const frame=$('steel-component-frame');frame.onload=null;frame.src='about:blank';$('steel-component-dialog').close()}
 $('steel-component-close').onclick=closeComponent;$('steel-component-dialog').addEventListener('cancel',event=>{event.preventDefault();closeComponent()});
 // Embedded in the same-origin Symmetric I/H dialog only.
-const ihSession=new URLSearchParams(location.search).get('ih_session')
-const inIH=window.parent!==window && /^[a-f0-9]{32}$/.test(ihSession||'') && window.frameElement?.id==='sap-v2-frame'
 if(inIH){
+ document.body.classList.add('component-import')
  const reports=document.querySelector('#workspace-tabs [data-workspace="reports"]')
  reports.hidden=true
- reports.style.display='none'
- $('steel-station-detail').textContent=ui('Dùng cho I/H','Use in I/H')
  window.parent.postMessage({type:'gc-ih-v2-ready',nonce:ihSession},location.origin)
 }
 function launchComponent(packet){
- if(inIH){
-  if(!packet||packet.source?.station_reference||packet.source?.original_section_type?.key==='nonprismatic')return
-  window.parent.postMessage({type:'gc-ih-v2-select',nonce:ihSession,packet},location.origin)
-  return
- }
+ if(inIH)return
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join(''),frame=$('steel-component-frame');frame.onload=()=>frame.contentWindow.postMessage({type:'gc-sap-component-input',nonce,packet:{...packet,autoCalculate:true}},location.origin);
  frame.src='./steel_component/hi-doubly-symmetric-aisc360-10.html?sap_component='+encodeURIComponent(nonce);$('steel-component-source').textContent='Frame '+packet.source.frame+' · '+packet.source.section+' · '+packet.source.case+' · x='+packet.source.station_m+' m · '+packet.method;$('steel-component-dialog').showModal();
 }
@@ -940,6 +953,7 @@ function activateWorkspace(tab){
  for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.setAttribute('aria-selected',String(button.dataset.workspace===tab));
  const titles={model:['Model & Selection','Kết nối model, chọn Case/Combo và đọc hồ sơ cấu kiện.'],forces:['Internal Forces','Xuất nội lực, lọc station và xác định bộ lực đồng thời.'],design:['Steel Member Design','Tổng hợp D/C theo Frame, combo và station chi phối.'],reports:['Reports','Xem Summary hoặc thuyết minh chi tiết từ kết quả đã tính.']};
  $('workspace-heading').textContent=titles[tab][0];$('workspace-description').textContent=titles[tab][1];
+ if(inIH&&tab==='design')$('workspace-description').textContent=ui('Đọc lại lựa chọn hiện tại và chuyển dữ liệu về I/H đối xứng.','Read current selection and return data to Symmetric I/H.')
  $('workspace-context').textContent=model?.filename||ui('Chưa kết nối model','No connected model');
  for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.tabIndex=button.dataset.workspace===tab?0:-1;
 }
@@ -974,13 +988,6 @@ function renderDesignDashboard(results=null,job=null){
   for(const value of columns){const td=document.createElement('td');td.textContent=value;row.append(td)}
   row.children[5].className='design-state';row.children[5].dataset.state=item.state;
   const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent=ui('Xem kết quả','View results');button.onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};td.append(button);
-  if(inIH&&item.critical.governing.packet&&!item.critical.governing.reference){
-   const use=document.createElement('button'),version=reportGeneration
-   use.type='button'
-   use.textContent=ui('Dùng station này cho I/H','Use this station in I/H')
-   use.onclick=()=>{if(version===reportGeneration&&reportRows===results&&jobRefs?.dataset===dataset&&jobRefs?.snapshot===v2Snapshot)launchComponent(item.critical.governing.packet)}
-   td.append(use)
-  }
   row.append(td);body.append(row);
  }
  $('design-total').textContent=String(summaries.length);$('design-passed').textContent=String(counters.PASS);$('design-failed').textContent=String(counters.FAIL);$('design-pending').textContent=String(counters.REVIEW_REQUIRED);
@@ -1058,6 +1065,10 @@ function updateWorkflowHandoff(){
  for(const id of ['workflow-model-state','workflow-force-state','workflow-design-state'])$(id).textContent=details;
  for(const id of ['workflow-model-continue','workflow-force-prepare','workflow-design-prepare','sap-picker-prepare'])$(id).disabled=!state.connected||!state.cases||busy;
  $('workflow-force-design').disabled=!state.ready;
+ if(inIH){
+  $('workflow-force-design').textContent=ui('Tiếp tục → Lấy dữ liệu','Continue → Get data')
+  $('workflow-design-prepare').textContent=ui('Lấy dữ liệu từ SAP2000','Get data from SAP2000')
+ }
  $('workflow-model-continue').textContent=state.ready?ui('Tiếp tục → Internal Forces','Continue → Internal Forces'):ui('Tiếp tục → Đọc hồ sơ & nội lực','Continue → Read profiles & forces');
  $('workflow-force-cases').hidden=state.cases>0;
  $('workflow-design-cases').hidden=state.cases>0;
@@ -1082,7 +1093,7 @@ for(const id of ['workflow-force-cases','workflow-design-cases','sap-picker-choo
 async function prepareWorkflowData(target='forces'){
  const state=workflowState();
  if(!state.connected||!state.cases){workflowGoToCases();message(ui('Chọn model và ít nhất một Case/Combo trước khi xuất nội lực.','Choose a model and at least one Case/Combo before extracting forces.'),true);return;}
- if(state.ready){
+ if(state.ready&&!(inIH&&target==='design')){
   if(target==='design'){activateWorkspace('design');if(!$('sap-component-picker').open)openSapComponentPicker('full')}
   else activateWorkspace(target);
   return;
@@ -1092,9 +1103,17 @@ async function prepareWorkflowData(target='forces'){
  await run(async()=>{
   const say=(vi,en)=>{message(ui(vi,en));$('workflow-force-state').textContent=ui(vi,en);$('workflow-design-state').textContent=ui(vi,en)};
   say('Đang đọc lựa chọn Frame từ SAP2000…','Reading selected frames from SAP2000…');
+  if(inIH)soleComponentSession((await api('/instances')).data,expected)
   const picked=await api('/selection');
   if(picked.model!==expected.model||picked.pid!==expected.pid||!picked.frames?.length)throw Error(ui('Chọn ít nhất một Frame trong SAP2000 rồi thử lại.','Select at least one frame in SAP2000 and try again.'));
   const chosenFrames=[...new Set(picked.frames)].sort();
+  if(inIH&&target==='design'&&state.ready){
+   const shown=[...new Set(dataset.rows.map(row=>row.frame))].sort()
+   if(JSON.stringify(shown)!==JSON.stringify(chosenFrames)){
+    clearResults();activateWorkspace('forces')
+    throw Error(ui('Lựa chọn Frame đã đổi. Đồng bộ lại nội lực trước khi chuyển.','Frame selection changed. Synchronize forces again.'))
+   }
+  }
   const selectedGroups=[...new Set([...v2SelectedGroups,'identity','sections','materials','geometry','assignments','modifiers','design_setup','design_overwrites'])];
   say('Đang đọc vật liệu, hình học và thông số thiết kế cho '+chosenFrames.length+' Frame…','Reading materials, geometry and design parameters for '+chosenFrames.length+' frames…');
   const snapshot=await api('/snapshot',{expected_model:expected.model,frames:chosenFrames,groups:selectedGroups,output_cases:[]});
@@ -1110,6 +1129,17 @@ async function prepareWorkflowData(target='forces'){
   const positions=await api('/position-samples',{dataset:forces});
   if(positions.model!==expected.model)throw Error(ui('Dữ liệu station không thuộc model đang kết nối.','Station data belongs to a different model.'));
   if(model?.model!==expected.model||model?.pid!==expected.pid||workflowSignature()!==signature)throw Error(ui('Model hoặc Case/Combo đã đổi khi đang xuất.','Model or Case/Combo selection changed while exporting.'));
+  if(inIH){
+   const finalPick=await api('/selection')
+   soleComponentSession((await api('/instances')).data,expected)
+   if(finalPick.pid!==expected.pid||finalPick.model!==expected.model||JSON.stringify([...new Set(finalPick.frames||[])].sort())!==JSON.stringify(chosenFrames)
+      ||workflowSignature()!==signature||forces.pid!=null&&forces.pid!==expected.pid)
+    throw Error(ui('Phiên, Frame hoặc Case/Combo đã đổi. Vui lòng lấy lại dữ liệu.','Session, frame or case changed. Read again.'))
+   if(target==='design'){
+    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,dataset:forces,positions,pid:expected.pid,model:expected.model},location.origin)
+    return
+   }
+  }
   // Commit only after all requests pass, so the next tab cannot see a half-filled handoff.
   clearResults();v2Snapshot=snapshot;dataset=forces;positionData=positions;page=0;workflowExportSignature=signature;
   renderV2Targets();populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();
@@ -1133,6 +1163,7 @@ $('workflow-force-design').onclick=()=>{activateWorkspace('design');openSapCompo
 updateWorkflowHandoff();
 
 function openSapComponentPicker(mode='full'){
+ if(inIH){activateWorkspace('design');return}
  sapPickerReturnFocus=document.activeElement;
  sapPickerRequestedMode=mode;
  sapPickerSelection=null;

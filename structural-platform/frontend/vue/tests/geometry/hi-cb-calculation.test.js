@@ -94,16 +94,77 @@ test('primary report Cb is the actual shared member result in both ASD and LRFD'
  assert.match(report,/#cb-calculation-table/);assert.match(html,/renderCbCalculation\(result,input\)/);
 });
 
-test('summary stays consistent with F1-1 and drops stale results on review or edits',()=>{
+test('F1-1 stays with LTB in 04, never in 03 or page headers, and edits clear the previous calculation',()=>{
  const h=harness();
- for(const [diagram,expected] of [[valid,'Cb = 2.27272727'],[{mode:'CONSERVATIVE'},'Cb = 1'],[{...valid,ma:105},'Cb · Review required']]){
-  const result=h.evaluate(diagram).result;
-  h.call('renderCbCalculation',result,{member:{lb_mm:4000}});
-  assert.equal(h.find('cb-summary-value').textContent,expected);
-  assert.match(h.find('cb-summary-basis').textContent,/Lb = 4000 mm/);
+ for(const [diagram,expected] of [[valid,'2.27272727'],[{mode:'CONSERVATIVE'},'>1<'],[{...valid,ma:105},'REVIEW_REQUIRED']]){
+  h.call('renderCbCalculation',h.evaluate(diagram).result,{member:{lb_mm:4000}});
+  const trace=h.find('cb-calculation-body').innerHTML;
+  assert.ok(trace.includes(expected));
+  assert.match(trace,/4000 mm/);
+  if(expected==='REVIEW_REQUIRED')assert.ok(!trace.includes('2.27272727'))
  }
- assert.match(html,/function renderPrimaryPending[^]*?find\('cb-summary-value'\).textContent='Cb = —'/);
- assert.match(html,/href="#cb-calculation"/);
- assert.match(report,/aisc \? document.querySelector\('#cb-summary-value'\)/);
- assert.match(report,/\[mode,method,status,cbLabel\]/);
+ assert.match(html,/function renderPrimaryPending[^]*?find\('cb-calculation-body'\).textContent=/);
+ assert.doesNotMatch(html,/#cb-summary|id="cb-summary|cb1-note|Packet Cb/);
+ assert.doesNotMatch(report,/cbLabel|#cb-summary/);
+ const summary=html.slice(html.indexOf('id="calculation-results"'),html.indexOf('id="design-calculation"'))
+ assert.doesNotMatch(summary,/\bCb\b|cb-calculation/)
+ const order=['id="design-calculation"','id="resolved-lengths"','id="flow-classification"','id="flow-axial"','id="flow-limits"','id="cb-calculation-body"','id="flow-ltb"','id="flow-strength"']
+ const print=["step('resolved-lengths'","step('flow-classification'","step('flow-axial'","step('flow-limits'","const cb=document.querySelector('#cb-calculation-table')","step('flow-ltb'","step('flow-strength'"]
+ for(const [list,source] of [[order,html],[print,report]])for(const [i,key] of list.entries())assert.ok(source.indexOf(key)>(i?source.indexOf(list[i-1]):-1),key)
 });
+test('MD remains reserved and cannot influence F1-1, Mmax stays independent',()=>{
+ const h=harness();h.call('setCbInputs',valid);h.find('cb-md').value='100000';
+ assert.match(html,/id="cb-md" type="number" disabled/)
+ const diagram=h.call('readCbDiagram');assert.equal(diagram.mmax,100);assert.equal(diagram.md,undefined);near(h.evaluate(diagram).cb.value,25/11)
+});
+test('resolved lengths use major, minor, LTB then independent torsion for ratios and manual entry',()=>{
+ const h=harness(),m={length_input_mode:'RATIO',frame_length_mm:2000,lx_mm:6000,ly_mm:1000,lb_mm:1500,lz_mm:5000,ratio_major:3,ratio_minor:.5,ratio_ltb:.75}
+ h.context.lengthField=k=>({value:String(m[k]??'')})
+ h.call('renderLengths')
+ const value=()=>h.find('resolved-lengths').innerHTML
+ assert.match(value(),/Lx.*2000 × 3.*6000 mm.*Ly.*1000 mm.*Lb.*1500 mm.*Lz.*5000 mm/)
+ m.length_input_mode='ABSOLUTE';m.lb_mm=2600;h.call('renderLengths');assert.match(value(),/2600 mm/);assert.doesNotMatch(value(),/×|1500 mm/)
+ m.lb_mm=null;h.call('renderLengths');assert.doesNotMatch(value(),/2600 mm|NaN/)
+});
+test('elastic inputs link to the actual frame geometry, with independent end and real length overrides',async()=>{
+ const {linkedMemberDimensions}=await import('../../public/nonprismatic-member-panel.mjs')
+ const section={h_mm:600,bf_mm:220,tf_mm:14,tw_mm:8}
+ let d=linkedMemberDimensions(section,12000)
+ assert.deepEqual(d,{'dg25-hi':600,'dg25-hj':600,'dg25-bf':220,'dg25-tf':14,'dg25-tw':8,'dg25-L':12000})
+ section.h_mm=900;section.bf_mm=250;d=linkedMemberDimensions(section,6000)
+ assert.equal(d['dg25-hj'],900);assert.equal(d['dg25-L'],6000)
+ d=linkedMemberDimensions(section,6000,{ends:true,hI:300,hJ:800,length:true,L:15000})
+ assert.equal(d['dg25-hi'],300);assert.equal(d['dg25-hj'],800);assert.equal(d['dg25-L'],15000);assert.equal(d['dg25-bf'],250)
+ assert.ok(!Number.isFinite(linkedMemberDimensions(section,NaN)['dg25-L']))
+ assert.match(html,/inputHost:byId\('stability-fields'\)/)
+ assert.match(html,/getFrameLength:\(\)=>read\('frame_length_mm'\)/)
+ assert.match(html,/ih-model-loaded.*resetMember/)
+ assert.match(html,/geekcalculus-sap2000:\/\/launch\/26\.2\.0/)
+})
+test('mounted input panel drives Pcr from the parent and invalidates on frame replacement',async()=>{
+ const {mountElasticMemberPanel}=await import('../../public/nonprismatic-member-panel.mjs')
+ const node=()=>({value:'',defaultValue:'',children:[],addEventListener(){},insertAdjacentHTML(){},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},querySelectorAll(){return []},querySelector(){return node()},setAttribute(){},closest(){return node()}})
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)}
+ const host={...node(),prepend(){},querySelector:q=>get(q.slice(1))}
+ globalThis.document={createElement:node};globalThis.MutationObserver=class{observe(){}}
+ try{
+  let L=6000,completed=0
+  const section={h_mm:600,bf_mm:220,tf_mm:14,tw_mm:8}
+  const panel=mountElasticMemberPanel(host,{inputHost:node(),getFrameLength:()=>L,getGeometry:()=>section,getMaterial:()=>({e_mpa:200000,g_mpa:77200}),getMethod:()=>'LRFD',isEligible:()=>true,showResult:()=>completed++})
+  assert.equal(get('dg25-hi').value,'600');assert.equal(get('dg25-L').value,'6000')
+  assert.equal(get('dg25-copy-current').hidden,true)
+  for(const [id,val] of Object.entries({'dg25-axis':'major','dg25-end-i':'PINNED','dg25-end-j':'PINNED','dg25-elements':'24'}))get(id).value=val
+  get('elastic-geometry-confirmed').checked=true
+  await get('dg25-run-eigen').onclick()
+  assert.equal(completed,1,get('dg25-output').textContent)
+  const ix=(220*600**3-(220-8)*(600-28)**3)/12
+  const expected=Math.PI**2*200000*ix/6000**2/1000
+  const actual=Number(get('dg25-output').textContent.match(/Pcr = ([.\d]+)/)[1])
+  assert.ok(Math.abs(actual/expected-1)<1e-5)
+  L=12000;section.h_mm=750;panel.syncMember()
+  assert.equal(get('dg25-hj').value,'750');assert.equal(get('dg25-L').value,'12000')
+  assert.equal(get('elastic-geometry-confirmed').checked,false)
+  assert.equal(get('elastic-result-summary').children.length,0)
+  assert.equal(get('elastic-download').disabled,true)
+ }finally{delete globalThis.document;delete globalThis.MutationObserver}
+})

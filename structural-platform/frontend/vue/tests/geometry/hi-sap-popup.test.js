@@ -251,9 +251,9 @@ test('330 · full precision, clear length stations, no invented joint J force, d
  const labels=[];Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
  context.renderReview(review)
  assert.equal(labels.filter(l=>l.includes('5.653 m')).length,2)
- assert.match(labels[0],/^Start \/ release-start · 0[.]000 m/)
- assert.match(labels.at(-1),/^release-end · /)
- assert.match(labels.at(-1),/6\.480 m · Offset J/)
+ assert.match(labels[0],/^Start \/ Offset-start · 0[.]000 m/)
+ assert.match(labels.at(-1),/^Offset-end · /)
+ assert.match(labels.at(-1),/6\.480 m/)
  assert.equal(context.m33At(rows,L),null)
  assert.equal(context.m33At(rows,split).method,'SAP')
  assert.equal(context.m33At(rows,3*L/4).method,'≈')
@@ -340,7 +340,7 @@ test('Advanced disabled by default, refreshes reference loads but keeps same-fra
  }finally{delete globalThis.document;delete globalThis.MutationObserver}
 })
 
-test('station names use I–J quarters and original SAP bounds per step, not generated rows',()=>{
+test('station names use I–J quarters and assigned offsets, not generated rows',()=>{
  const {find,context,review,L}=example330()
  const labels=[]
  Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
@@ -350,7 +350,40 @@ test('station names use I–J quarters and original SAP bounds per step, not gen
  context.renderReview(review)
  assert.deepEqual(labels.slice(-4).map(l=>l.split(' · ')[0]),['1/4L','1/2L','3/4L','End'])
  assert.ok(labels.every(l=>!l.includes('position-')))
- assert.match(labels[4],/^release-end · /)
+ assert.match(labels[4],/^Offset-end · /)
  assert.match(labels[2],/330-1/)
  assert.match(labels[3],/330-2/)
+})
+
+test('offset stations follow physical faces, never extrema of a truncated export',async()=>{
+ const {context,member,raw,L}=example330()
+ const set=(i,j,auto=false)=>{
+  Object.assign(raw.end_offsets.data,{Length1:i,Length2:j,AutoOffset:auto})
+  member.ends=context.sapEndData(raw,L)
+ }
+ const tag=x=>context.sapStationTag(x,member)
+ set(0,0)
+ assert.match(tag(0),/^Start \/ Offset-start/)
+ assert.match(tag(L),/^End \/ Offset-end/)
+ set(.2,.6)
+ assert.match(tag(.2),/^Offset-start/)
+ assert.match(tag(L-.6),/^Offset-end/)
+ assert.doesNotMatch(tag(0)+tag(L)+tag(.4),/Offset/)
+ const rows=[0,.2,.4,L-.6,L].map(station=>({frame:'330',station}))
+ const dataset={model:'demo',members:[{frame:'330',units_code:6,length:L}],rows}
+ const v2Snapshot={model:'demo',members:[{frame:'330',data:{geometry:{length_m:L},assignments:raw}}]}
+ const ctx={dataset,v2Snapshot,ui:v=>v,api:async(path,opts)=>({rows:opts.dataset.rows})}
+ vm.runInNewContext(panel.slice(panel.indexOf('function memberLookup'),panel.indexOf('function renderPositionNotice')),ctx)
+ const request=position=>ctx.requestExtremes({dataset,position})
+ assert.deepEqual((await request('offset_start')).rows,[rows[1]])
+ assert.deepEqual((await request('offset_end')).rows,[rows[3]])
+ dataset.rows=rows.slice(2)
+ await assert.rejects(request('offset_start'),/End Length Offset/)
+ dataset.rows=rows
+ set(0,0)
+ assert.deepEqual((await request('offset_end')).rows,[rows[4]])
+ set(0,0,true)
+ assert.doesNotMatch(tag(L),/Offset/)
+ await assert.rejects(request('offset_end'),/End Length Offset/)
+ assert.doesNotMatch(panel+html,/release-(start|end)/i)
 })

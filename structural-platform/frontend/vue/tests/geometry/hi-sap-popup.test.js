@@ -251,8 +251,8 @@ test('330 · full precision, clear length stations, no invented joint J force, d
  const labels=[];Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
  context.renderReview(review)
  assert.equal(labels.filter(l=>l.includes('5.653 m')).length,2)
- assert.match(labels[0],/^Start \/ Offset-start · 0[.]000 m/)
- assert.match(labels.at(-1),/^Offset-end · /)
+ assert.match(labels[0],/^330 — ASD — End-I \/ Offset-start \(0[.]000 m\) — 0 — 330-1 #1$/)
+ assert.match(labels.at(-1),/ — Offset-end /)
  assert.match(labels.at(-1),/6\.480 m/)
  assert.equal(context.m33At(rows,L),null)
  assert.equal(context.m33At(rows,split).method,'SAP')
@@ -348,9 +348,9 @@ test('station names use I–J quarters and assigned offsets, not generated rows'
  for(const i of [1,2,3,4])review.job.cases.push({...base,station_m:L*i/4,record_id:'position-'+(i+1)})
  review.dataset.rows.push({...review.dataset.rows[0],step_num:99,station:L})
  context.renderReview(review)
- assert.deepEqual(labels.slice(-4).map(l=>l.split(' · ')[0]),['1/4L','1/2L','3/4L','End'])
+ assert.deepEqual(labels.slice(-4).map(l=>l.split(' — ')[2].split(' (')[0]),['1/4L','1/2L','3/4L','End-J'])
  assert.ok(labels.every(l=>!l.includes('position-')))
- assert.match(labels[4],/^Offset-end · /)
+ assert.match(labels[4],/ — Offset-end /)
  assert.match(labels[2],/330-1/)
  assert.match(labels[3],/330-2/)
 })
@@ -363,8 +363,8 @@ test('offset stations follow physical faces, never extrema of a truncated export
  }
  const tag=x=>context.sapStationTag(x,member)
  set(0,0)
- assert.match(tag(0),/^Start \/ Offset-start/)
- assert.match(tag(L),/^End \/ Offset-end/)
+ assert.match(tag(0),/^End-I \/ Offset-start/)
+ assert.match(tag(L),/^Offset-end \/ End-J/)
  set(.2,.6)
  assert.match(tag(.2),/^Offset-start/)
  assert.match(tag(L-.6),/^Offset-end/)
@@ -386,4 +386,46 @@ test('offset stations follow physical faces, never extrema of a truncated export
  assert.doesNotMatch(tag(L),/Offset/)
  await assert.rejects(request('offset_end'),/End Length Offset/)
  assert.doesNotMatch(panel+html,/release-(start|end)/i)
+})
+
+test('330 · bracket all six forces, order primary marks first, never extrapolate to J',()=>{
+ const {review,context,find,L,values}=example330()
+ const groups=context.sapStationChoices(review.job,review.dataset)
+ assert.equal(groups.length,9)
+ assert.deepEqual(Array.from(groups.slice(0,6),r=>r.station_m),[0,L/4,L/2,3*L/4,6.480113010572612,L])
+ assert.equal(groups[5].concurrency,'missing')
+ assert.equal(groups[3].provenance.method,'linear')
+ assert.deepEqual(Array.from(groups[3].provenance.source_record_ids),['2','3'])
+ assert.equal(Object.keys(groups[3].forces).length,6)
+ assert.ok(Math.abs(groups[3].forces.M3-100*(1-3*L/4/6.480113010572612))<1e-9)
+ review.job.cases=groups
+ const imported=validateComponentPacket(context.stationPacket(review,3,values))
+ assert.equal(imported.source.provenance.method,'linear')
+ assert.equal(imported.input.forces.moment_x_kNm,groups[3].forces.M3)
+ assert.throws(()=>context.stationPacket(review,5,values),/concurrent/)
+ const labels=[]
+ Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
+ context.renderReview(review)
+ assert.match(labels[3],/3\/4L .*≈ 2 → 3/)
+ assert.match(find('sap-plot').innerHTML,/M33 \(kN·m\)<\/text>/)
+ assert.match(find('sap-plot').innerHTML,/5\.291<\/text>/)
+ assert.match(find('sap-plot').innerHTML,/End-J<\/text>/)
+ assert.match(find('sap-plot').innerHTML,/polygon/)
+})
+test('330 · interpolate independently up to and after a jump, use both sides for Mmax',()=>{
+ const {context,review,member,packet,xJ,split}=example330()
+ const rows=review.dataset.rows
+ rows[2].M3=120;rows[3].M3=150
+ for(const reverse of [false,true]){
+  if(reverse)[rows[2],rows[3]]=[rows[3],rows[2]]
+  const d=packet().input.moment_diagram
+  assert.equal(d.mmax,150)
+  assert.equal(d.source.jumps.length,1)
+  assert.ok(Math.abs(d.mc-context.m33At(rows,.75*xJ).value)<1e-8)
+  assert.ok(Math.abs(context.m33At(rows,(split+xJ)/2).value-75)<1e-8)
+  const segment=(a,b,r)=>context.sapSegmentDiagram(review,r,member,b-a,a,'CUSTOM')
+  assert.equal(segment(0,split,review.job.cases[0]).md,120)
+  assert.equal(segment(split,xJ,review.job.cases[4]).source.samples[0].value,150)
+  assert.throws(()=>segment(2*split-xJ,xJ,review.job.cases[4]),/M2\/4/)
+ }
 })

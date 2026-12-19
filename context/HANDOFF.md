@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Symmetric I/H · SAP stability and offsets · PR #49
+
+Branch feat/ih-sap-stability-offset, tested 282f4cd. Updated the Symmetric I/H HTML and nonprismatic-member-panel.mjs plus both SAP mirrors. P and M33 follow concurrent original records. Compare I–J and clear face quarters separately from confirmed Lb for Cb. Check releases and offsets from V2 assignments. SAP advanced models use the clear member without internal braces. Overwrite ratios cannot recover brace locations. Review support assumptions and supply LTB restraints manually. No Windows or resistance engine changes.
+
+Sparse workspace, node --test frontend/vue/tests/geometry/*.test.js from structural-platform, 59 passed including hi-sap-popup.test.js with synthetic Frame 330 offsets. Branch source and mirror content verified. Next check a live Windows SAP model with known offsets, split elements, releases and nonzero axial force in the browser. Confirm station labels, face coordinates, P sign, Cb segment and reset on frame changes.
+
 ## Symmetric I/H · M33 and L22 · PR #48
 
 Branch feat/ih-m33-l22, tested 45db475. I/H and the mirrored SAP page now bind SAP Lz to L22, require Minor when Program Determined, and plot signed original M33 by frame, combination and step. The shared bridge validates linked lengths. Review the assumed bracing origin before applying. Auto uses I spacing, J at the J end or in a residual bay. This is a per-station assumption, not a recovered brace layout. Select a side at a shared brace, use a known x₀ for maximum Lb, or Cb=1 when the diagram cannot support F1-1. M4/4 is retained as the endpoint. No changes to the resistance engine or Windows connector.

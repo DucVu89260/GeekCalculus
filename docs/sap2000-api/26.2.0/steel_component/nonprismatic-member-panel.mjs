@@ -11,11 +11,12 @@ export const memberPanelMarkup = `<section class="dg25-panel" id="dg25-tapered-p
 <label>Flange width bf <input id="dg25-bf" type="number" min="1" step="any" placeholder="bf"></label>
 <label>Flange thickness tf <input id="dg25-tf" type="number" min="0.1" step="any" placeholder="tf"></label>
 <label>Web thickness tw <input id="dg25-tw" type="number" min="0.1" step="any" placeholder="tw"></label>
-<label>Actual member length L <input id="dg25-L" type="number" min="1" step="any" placeholder="Actual length (not KL or Lb)"></label>
+<label><span id="dg25-length-caption">Actual member length L</span> <input id="dg25-L" type="number" min="1" step="any" placeholder="Actual length (not KL or Lb)"></label>
 </div>
-<p class="dg25-notice">Use actual model length, not effective buckling length KL or Lb. For prismatic members, hI = hJ. / Nhập chiều dài thực và hai chiều cao đầu thanh.</p>
+<p id="dg25-note-length" class="dg25-notice">Use actual model length, not effective buckling length KL or Lb. For prismatic members, hI = hJ. / Nhập chiều dài thực và hai chiều cao đầu thanh.</p>
 <label class="elastic-confirm"><input id="elastic-geometry-confirmed" type="checkbox"> Confirm model geometry and ideal restraints / Xác nhận hình học, điều kiện biên.</label>
 <h4>Boundary conditions / Điều kiện biên</h4>
+<p id="sap-releases"></p><p id="sap-idealization"></p>
 <div class="dg25-flex">
 <label>Buckling plane <select id="dg25-axis"><option value="major">Major (Ix)</option><option value="minor">Minor (Iy)</option></select></label>
 <label>End I <select id="dg25-end-i"><option value="PINNED">Pinned</option><option value="FIXED">Fixed</option><option value="FREE">Free</option></select></label>
@@ -31,11 +32,13 @@ export const memberPanelMarkup = `<section class="dg25-panel" id="dg25-tapered-p
 
 
 </div>
+<label class="elastic-confirm" hidden><input type="checkbox" id="independent-ref">Independent reference loads / Nhập tải tham chiếu riêng</label>
+<p id="sap-ref-info"></p>
 <div class="dg25-flex"><label>Reference compression N(x) / Lực nén tham chiếu (mm:kN)
 <input id="dg25-axial-profile" type="text" placeholder="0:300; 3000:150; 6000:0"></label></div>
-<p class="dg25-notice">For γe only: enter x (mm): compression (kN), separated by semicolons, increasing stations spanning exactly 0 to L. Compression positive, zero allowed. Linear interpolation; no force jumps or tension. Use one simultaneous reference load case, not envelope maxima. No automatic SAP sign or load-factor conversion.</p>
+<p class="dg25-notice">For γe only: enter x (mm): compression (kN), separated by semicolons, increasing stations spanning exactly 0 to L. Compression positive, zero allowed. Linear interpolation; no force jumps or tension. Use one simultaneous reference load case, not envelope maxima. SAP N(x) = −P when linked. No load-factor conversion.</p>
 <label class="elastic-confirm"><input id="elastic-axial-confirmed" type="checkbox"> Confirm one continuous compression-only load pattern / Xác nhận lực nén cùng trường hợp tải.</label>
-<h4>Elastic lateral-torsional buckling / Mất ổn định uốn xoắn</h4>
+<details id="advanced-ltb" open><summary>Elastic LTB · Mất ổn định uốn xoắn</summary>
 <p class="dg25-notice">Coupled lateral bending, St Venant torsion and warping with depth taper. Use one pure major-bending reference load case (no axial force). This is an elastic calculation, not an AISC design resistance.</p>
 <div class="dg25-flex">
 <label>Additional geometry stations (mm:h mm), optional<input id="ltb-depth-stations" type="text" placeholder="0:240; 3000:300; 6000:240"></label>
@@ -46,13 +49,13 @@ export const memberPanelMarkup = `<section class="dg25-panel" id="dg25-tapered-p
 <label>Point loads (mm:kN:height mm), optional<input id="ltb-point-loads" type="text" placeholder="3000:40:-145"></label>
 <label>Distributed loads (mm:kN/m:height mm), optional<input id="ltb-distributed-loads" type="text" placeholder="0:5:-115; 6000:5:-115"></label>
 </div>
-<p class="dg25-notice">Depth stations override hI/hJ only for LTB; all profiles span 0…L. Brace types: LATERAL / TWIST / FORK — do not treat a purlin or single flange brace as a fork without verification. Height measured from shear centre: above = negative, below = positive; downward force = positive. Blank loads mean loads act through shear centre. Explicit forces and moments must correspond to the same reference pattern. Constant bf/tf/tw only; no plate steps.</p>
+<p id="dg25-note-depth" class="dg25-notice">Depth stations override hI/hJ only for LTB; all profiles span 0…L. Brace types: LATERAL / TWIST / FORK — do not treat a purlin or single flange brace as a fork without verification. Height measured from shear centre: above = negative, below = positive; downward force = positive. Blank loads mean loads act through shear centre. Explicit forces and moments must correspond to the same reference pattern. Constant bf/tf/tw only; no plate steps.</p>
 <label class="elastic-confirm"><input id="ltb-reference-confirmed" type="checkbox"> Confirm pure major bending, one simultaneous load pattern, verified ideal restraints, and all eccentric transverse loads declared.</label>
 <div class="dg25-flex">
 <button class="dg25-inline-btn" type="button" id="ltb-run">Solve elastic LTB · γe / Mcr</button>
 
 </div>
-</fieldset>
+</details></fieldset>
 <div class="elastic-result"><h3>Current calculation / Kết quả hiện tại</h3>
 <div id="elastic-result-summary" class="elastic-summary" aria-live="polite"></div>
 <div class="elastic-station-wrap"><table id="elastic-stations" hidden></table></div>
@@ -116,14 +119,101 @@ export function linkedMemberDimensions(section,frameLength,overrides={}){
   'dg25-bf':bf_mm,'dg25-tf':tf_mm,'dg25-tw':tw_mm
  }
 }
+export function sapEndRestraint(release,axis){
+ const rot=axis==='major'?5:4,trans=axis==='major'?1:2
+ const m=release?.[rot]??'?',v=release?.[trans]??'?'
+ // Rotation release alone does not establish that the joint is laterally restrained.
+ return {suggested:m==='released'&&v==='connected'?'PINNED':'',description:'M'+(rot-2)+' · '+m+' / V'+(trans+1)+' · '+v}
+}
+export function restraintIdentity(s){
+ return s?JSON.stringify([s.model,s.pid,s.frame,s.section,s.profile?.stations,s.ends]):null
+}
+
 export function mountElasticMemberPanel(host,context){
  host.innerHTML=memberPanelMarkup;
  const style=document.createElement('style');style.textContent=panelStyle;host.prepend(style);
  const byId=id=>host.querySelector('#'+id)??context.inputHost?.querySelector('#'+id);
  const parent=context.inputHost
+ let previousMember=null
+ const linked=()=>context.getSapSource?.()
+ const advanced=!!context.getSapSource
+ function releaseLabels(reset=false){
+  if(!advanced)return
+  const s=linked(),axis=byId('dg25-axis').value
+  const notes=[]
+  for(const [k,id] of ['i','j'].entries()){
+   const flags=s?.ends?.releases?.[k]
+   const info=sapEndRestraint(flags,axis)
+   if(reset&&s)byId('dg25-end-'+id).value=info.suggested
+   notes.push(id.toUpperCase()+' · '+info.description+' / T · '+(flags?.[3]??'?'))
+  }
+  byId('sap-releases').textContent=s?notes.join('   |   '):''
+ }
+ function refreshReferences(){
+  const s=linked()
+  if(!advanced)return
+  const trace=s?.trace
+  const manual=!s||byId('independent-ref').checked
+  byId('independent-ref').closest('label').hidden=!s
+  for(const [id,key] of [['dg25-axial-profile','axial'],['ltb-moment-stations','moment']]){
+   const field=byId(id)
+   field.readOnly=!manual
+   field.value=manual?'':trace?.[key]??''
+   field.placeholder=manual?'x (mm) : value ; …':'—'
+  }
+  byId('sap-ref-info').textContent=manual?'Manual reference · N(x) nén dương / compression positive. M(x) signed.':
+   [trace?.axial?'N(x) = −P · kN':'N(x) unavailable · cần nén liên tục trên toàn đoạn',
+    !trace?.moment?'M33 unavailable · kiểm tra station và gián đoạn':trace.pure?'M(x) = M33 · kN·m':'M33 · tham khảo, tải kết hợp không dùng cho LTB uốn thuần'].join(' | ')
+  updateGates()
+ }
+ function updateGates(){
+  if(!advanced)return
+  const s=linked(),source=s&&!byId('independent-ref').checked
+  const axial=!!byId('dg25-axial-profile').value.trim()
+  const moment=!!byId('ltb-moment-stations').value.trim()&&(!source||s.trace?.pure===true)
+  byId('elastic-axial-confirmed').disabled=!axial
+  byId('ltb-reference-confirmed').disabled=!moment
+  byId('dg25-run-variable').disabled=!axial
+  byId('ltb-run').disabled=!moment
+  if(!axial)byId('elastic-axial-confirmed').checked=false
+  if(!moment)byId('ltb-reference-confirmed').checked=false
+ }
+ function showBasis(){
+  if(!advanced)return
+  const s=linked(),f=s?.ends?.faces
+  const lengths=context.getRestraints().map(n=>Number.isFinite(n)?n.toFixed(3):'—')
+  const title=s?[s.frame,s.case,s.step_type,s.step_num,'x = '+s.station_m.toFixed(3)+' m'].join(' · '):'Manual'
+  const profile=s?.profile
+  const note=profile?' · hI / hJ = '+profile.hI+' / '+profile.hJ+' mm · L = '+(s.length.value*1000).toFixed(3)+' mm':''
+  document.getElementById('stability-source').textContent=(s&&context.sourceEdited?.()?'SAP gốc · Input đã sửa / Original SAP reference · edited inputs · ':'')+title+note+' · Lx / Ly / Lb / Lz (mm) = '+lengths.join(' / ')
+  document.getElementById('stability-ends').textContent=s?['I','J'].map((end,i)=>{
+   const flags=s.ends?.releases?.[i]
+   return end+' · M33 '+(flags?.[5]??'?')+' · M22 '+(flags?.[4]??'?')+' · T '+(flags?.[3]??'?')
+  }).join(' | '):''
+  byId('sap-idealization').textContent=s?
+   (f?'Face I → Face J · x = 0 tại mặt I · Lclear = '+(f.clear*1000).toFixed(3)+' mm. ':'I → J · Offset chưa được xác minh. ')+
+   'Mô hình đàn hồi riêng của một đoạn không giằng trung gian. Xác nhận điều kiện biên lý tưởng. Connected ≠ Fixed. LTB và vênh khai báo riêng.':''
+  byId('dg25-braces').closest('label').hidden=!!s
+  byId('ltb-braces').closest('label').hidden=!!s
+  byId('ltb-depth-stations').closest('label').hidden=!!s
+  byId('dg25-note-depth').hidden=!!s
+  byId('dg25-note-length').hidden=!!s
+  byId('dg25-length-caption').textContent=f?'Lclear (mm)':'Actual member length L (mm)'
+  releaseLabels()
+ }
+
+
  if(parent){
   const fields=byId('elastic-current-fields')
   parent.replaceChildren(fields)
+  if(advanced){
+   byId('advanced-ltb').open=false
+   for(const id of ['dg25-end-i','dg25-end-j','ltb-end-i','ltb-end-j'])
+    byId(id).insertAdjacentHTML('afterbegin','<option value="">Select / Xác nhận</option>')
+   byId('dg25-axis').addEventListener('change',()=>{releaseLabels(true);invalidate()})
+   byId('independent-ref').closest('label').hidden=true
+   byId('independent-ref').addEventListener('change',()=>{refreshReferences();invalidate()})
+  }
   byId('dg25-copy-current').hidden=true
   fields.querySelector('.dg25-flex').insertAdjacentHTML('beforebegin',
    '<p class="dg25-notice">Linked to section h, bf, tf, tw and frame length L. Override only when the elastic model differs.</p>'+
@@ -141,6 +231,7 @@ export function mountElasticMemberPanel(host,context){
   if(!parent)return
   const profile=context.getProfile?.()
   for(const id of ['separate-depths','separate-length']){
+   byId(id).closest('label').hidden=!!profile
    byId(id).disabled=!!profile
    if(profile)byId(id).checked=false
   }
@@ -159,15 +250,28 @@ export function mountElasticMemberPanel(host,context){
    node.readOnly=!(id==='dg25-L'?length:ends&&['dg25-hi','dg25-hj'].includes(id))
    if(node.readOnly)node.value=Number.isFinite(n)&&n>0?String(n):''
   }
+  showBasis()
   invalidate()
   refreshEligibility()
  }
  function resetMember(){
   if(!parent)return
+  const key=restraintIdentity(linked()),same=key!==null&&key===previousMember
+  previousMember=key
+  const retained=new Set(['dg25-axis','dg25-end-i','dg25-end-j','dg25-elements','ltb-end-i','ltb-end-j'])
+  if(advanced&&!same){
+   document.getElementById('stability-advanced').open=false
+   byId('advanced-ltb').open=false
+  }
   for(const node of byId('elastic-current-fields').querySelectorAll('input,select')){
+   if(same&&retained.has(node.id))continue
    if(node.type==='checkbox')node.checked=false
    else if(node.tagName==='SELECT')node.selectedIndex=0
    else node.value=node.defaultValue
+  }
+  if(advanced){
+   releaseLabels(!same)
+   refreshReferences()
   }
   syncMember()
  }
@@ -191,12 +295,15 @@ export function mountElasticMemberPanel(host,context){
   if(!eligible)invalidate('REVIEW_REQUIRED · Current section is outside the elastic solver scope.');
  }
  function assertEligible(confirm=true){
+  if(advanced&&confirm&&!document.getElementById('stability-advanced').open)throw Error('Open Advanced Elastic Buckling Solver first.')
   if(!context.isEligible())throw Error('Current section is outside the symmetric I/H solver scope');
   if(confirm&&!byId('elastic-geometry-confirmed').checked)throw Error('Confirm the current geometry and ideal restraints');
  }
  function checkCraneGeometry(stations){if(context.crane)assertPrismaticCraneGeometry(stations,context.getGeometry());}
  function setResult(label,key,value,input,result){
-  snapshot={calculation:label,method_context:context.getMethod(),status:'REVIEW_REQUIRED',input,result};
+  const source=linked()
+  const sap=source?{frame:source.frame,case:source.case,step:source.step_type,step_num:source.step_num,ends:source.ends,manual_reference:byId('independent-ref').checked}:null
+  snapshot={sap,calculation:label,method_context:context.getMethod(),status:'REVIEW_REQUIRED',input,result};
   const summary=byId('elastic-result-summary');
   const model=input.stations.every(r=>r.h_mm===input.stations[0].h_mm && r.bf_mm===input.stations[0].bf_mm && r.tf_mm===input.stations[0].tf_mm && r.tw_mm===input.stations[0].tw_mm)?'Prismatic':'Nonprismatic';
   for(const [name,v] of [['Analysis',label],[key,value],['Geometry',model],['Status','REVIEW_REQUIRED']]){
@@ -226,7 +333,7 @@ export function mountElasticMemberPanel(host,context){
  // Preserve results when a source benchmark runs. Any current input change invalidates
  // the result; checkbox changes only clear result, not the checkbox just selected.
  byId('elastic-current-fields').addEventListener('input',event=>{
-  generation++;clearSummary();display('INPUT_REQUIRED · Current inputs changed. Run again.');
+  generation++;clearSummary();display('INPUT_REQUIRED · Current inputs changed. Run again.');updateGates()
   if(!event.target.matches('input[type=checkbox]')){
    for(const id of ['elastic-geometry-confirmed','elastic-axial-confirmed','ltb-reference-confirmed'])byId(id).checked=false;
   }
@@ -266,7 +373,8 @@ byId('dg25-copy-current').onclick=()=>{
 };
 byId('dg25-run-eigen').onclick=()=>runClicked(async token=>{
  const e=material();if(!Number.isFinite(e)||e<=0)throw Error('E must be a positive numeric value (MPa)');
- const braces=byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(x=>Number(x));
+ if(advanced&&(!byId('dg25-end-i').value||!byId('dg25-end-j').value))throw Error('Confirm both flexural buckling end conditions.')
+ const braces=linked()?[]:byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(x=>Number(x));
  const input={
   stations:stationInputs(),e_mpa:e,axis:byId('dg25-axis').value,
   end_i:byId('dg25-end-i').value,end_j:byId('dg25-end-j').value,
@@ -287,7 +395,8 @@ byId('dg25-run-variable').onclick=()=>runClicked(async token=>{
   if(fields.length!==2||fields.some(v=>v===''||!Number.isFinite(Number(v))))throw Error('Enter x_mm:compression_kN pairs separated by semicolons');
   return {x_mm:Number(fields[0]),compression_kN:Number(fields[1])};
  });
- const braces=byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(Number);
+ if(advanced&&(!byId('dg25-end-i').value||!byId('dg25-end-j').value))throw Error('Confirm both flexural buckling end conditions.')
+ const braces=linked()?[]:byId('dg25-braces').value.trim().split(/[;,\s]+/).filter(Boolean).map(Number);
  const input={
   stations,e_mpa:e,axis:byId('dg25-axis').value,end_i:byId('dg25-end-i').value,end_j:byId('dg25-end-j').value,
   braces_mm:braces,elements:val('dg25-elements'),reference_axial_stations:profile
@@ -315,6 +424,8 @@ function ltbRows(id,fields,optional=false){
 }
 async function ltbModule(){return await import('./nonprismatic-ltb.mjs')}
 byId('ltb-run').onclick=()=>runClicked(async token=>{
+ if(advanced&&(!byId('ltb-end-i').value||!byId('ltb-end-j').value))throw Error('Confirm both LTB end conditions.')
+ if(linked()&&!byId('independent-ref').checked&&!linked().trace?.pure)throw Error('A separate pure-bending reference is required.')
  const e=material(),g=context.getMaterial().g_mpa;
  const L=val('dg25-L'),common={bf_mm:val('dg25-bf'),tf_mm:val('dg25-tf'),tw_mm:val('dg25-tw')};
  const depthRows=ltbRows('ltb-depth-stations',['x_mm','h_mm'],true);
@@ -325,7 +436,7 @@ byId('ltb-run').onclick=()=>runClicked(async token=>{
  const input={stations,e_mpa:e,g_mpa:g,element_count:count,
   moment_stations:ltbRows('ltb-moment-stations',['x_mm','moment_kNm']),
   end_i:byId('ltb-end-i').value,end_j:byId('ltb-end-j').value,
-  braces:ltbRows('ltb-braces',['x_mm','type'],true),
+  braces:linked()?[]:ltbRows('ltb-braces',['x_mm','type'],true),
   point_loads:ltbRows('ltb-point-loads',['x_mm','force_kN','height_mm'],true),
   distributed_load_stations:ltbRows('ltb-distributed-loads',['x_mm','q_kNm','height_mm'],true),
   reference_confirmed:byId('ltb-reference-confirmed').checked};

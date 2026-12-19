@@ -12,6 +12,7 @@ export function prepareSymmetricComponent(job,index,options={}){
  if(member.geometry.unit!=='mm'||member.material.unit!=='MPa'||!positive(mat?.Fy_MPa)||!positive(mat?.Fu_MPa)||!positive(member.length?.value))throw Error('Confirmed geometry/material units, Fy/Fu and frame length required.');
  const lengths=member.unbraced_lengths;
  if(!['major','minor','ltb'].every(k=>positive(lengths?.[k]?.value)&&lengths[k].unit==='m'))throw Error('Enter/confirm Major, Minor and LTB lengths for this Frame.');
+ if(options.lz_source==='declared_Lz_equals_Ly'&&options.lz_m!==lengths.minor.value)throw Error('Declared Lz=Ly must match Minor.')
  if(options.lz_source==='declared_Lz_equals_Lb'&&options.lz_m!==lengths.ltb.value)throw Error('Declared Lz=Lb source must match the current Lb.');
  if(!positive(options.lz_m))throw Error('Enter independent torsional restraint length Lz (m).');
  if(row.axes!=='SAP2000_local_123'||!['P','V2','V3','T','M2','M3'].every(k=>finite(row.forces?.[k])&&row.force_units?.[k]===(['P','V2','V3'].includes(k)?'kN':'kN·m')))throw Error('Expected finite six-force vector in confirmed SAP local123 kN / kN·m.');
@@ -36,6 +37,7 @@ export function validateComponentPacket(packet){
  if(packet?.schema!=='gc-sap-symmetric-component-1'||packet.standard!=='AISC360-10'||packet.component!=='symmetric_i'||!['LRFD','ASD'].includes(packet.method))throw Error('Unsupported component packet/edition.');
  if(packet.source?.station_reference||packet.source?.original_section_type?.key==='nonprismatic')throw Error('Tapered station reference is not a prismatic member design packet.');
  const i=packet.input;
+ if(packet.source?.Lz?.source==='declared_Lz_equals_Ly'&&(i?.member?.lz_mm!==i?.member?.ly_mm||packet.source.Lz.unit!=='m'||packet.source.Lz.value!==packet.source.unbraced_lengths?.minor?.value||packet.source.Lz.value*1000!==i?.member?.lz_mm))throw Error('Declared Lz=Ly input/source mismatch.')
  if(packet.source?.Lz?.source==='declared_Lz_equals_Lb'&&(i?.member?.lz_mm!==i?.member?.lb_mm||packet.source.Lz.value*1000!==i?.member?.lz_mm))throw Error('Declared Lz=Lb input/source mismatch.');
  if(!positive(i?.material?.fy_mpa)||!positive(i.material.fu_mpa)||i.material.e_mpa!==200000||i.member?.g_mpa!==77200)throw Error('Invalid component material.');
  if(!['h_mm','bf_mm','tw_mm','tf_mm'].every(k=>positive(i.section?.[k]))||i.section.h_mm<=2*i.section.tf_mm||i.section.fabrication!=='BUILT_UP'||i.section.web_attachment!=='WELDED')throw Error('Invalid component geometry.');

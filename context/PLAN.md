@@ -1,5 +1,8 @@
 # Repository implementation plan
 
+## SAP I/H · L22 and M33
+Link E4 Lz to minor length in the SAP workflow. Show signed M33 per frame, case and step, explicit segment selection with regular bracing and maximum Lb checks. Reuse F1-1 and verify interpolation, missing records, transitions and nonprismatic profiles.
+
 ## I/H SAP section profile
 Map full I–J symmetric profiles through the existing station resolver. Share verified geometry with elastic analysis, limit variable-depth resistance to station reference, review torsional restraint basis and show Cb segment coordinates. Check reversed taper, constant depth, segments, partial assignments and source lengths.
 

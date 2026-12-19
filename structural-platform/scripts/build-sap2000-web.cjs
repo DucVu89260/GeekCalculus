@@ -4,6 +4,8 @@ const base=path.resolve(__dirname,'..'),root=path.resolve(base,'..')
 const source=path.join(base,'engineering/structural_engine/sap2000_v2/panel.html')
 const dest=path.join(base,'frontend/vue/public/sap2000-api/26.2.0')
 fs.mkdirSync(dest,{recursive:true})
+const launcher=path.join(base,'engineering/open-sap2000-v2-web.ps1')
+if(fs.existsSync(launcher))fs.copyFileSync(launcher,path.join(dest,path.basename(launcher)))
 if(fs.existsSync(source)){
  let html=fs.readFileSync(source,'utf8').replace('<title>','<meta name="sap2000-connector" content="http://127.0.0.1:8010"><meta name="referrer" content="no-referrer">\n<title>')
  html=html.replace('</details></section></fieldset>',`<p>SAP2000-API V2: <a href="API_IF_SAP26.2.0_V2.zip" download>Download Windows connector V2</a>. Extract to C:\\geek_calculus\\SAP2000-API. Stop the old connector and run install-web-launcher.cmd once to upgrade to V2. Then click SAP2000-API on GeekCalculus and approve the browser / Administrator prompts. Allow local-network access if requested.</p></details></section></fieldset>`)

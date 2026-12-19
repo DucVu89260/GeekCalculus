@@ -102,3 +102,59 @@ test('full signed vector from selected combo and station, no invented Lz or enve
  assert.throws(()=>context.stationPacket(review,0,{...values,lz:NaN}))
  job.cases[0].concurrency='envelope';assert.throws(()=>context.stationPacket(review,0,values))
 })
+
+import {solveNonprismaticElasticBuckling} from '../../public/nonprismatic-eigenbuckling.mjs'
+function frame237(depths=[800,300]){
+ const {context}=popup()
+ const report=read('sap-steel-report.mjs')
+ vm.runInNewContext(report.slice(report.indexOf('const key='),report.indexOf('export async function calculateReport')).replaceAll('export function','function'),context)
+ const L=7.0551130105726125,lb=2.8220452042290454
+ const member={frame:'237',section:'RF7',section_type:{key:'nonprismatic'},length:{value:L,unit:'m'},
+  material_name:'S',material:{value:{Fy_MPa:345,Fu_MPa:450},unit:'MPa'},material_overwrite:{status:'ok',data:{PropName:'None'}},
+  nonprismatic_assignment:{status:'ok',data:{sVarTotalLength:0,sVarRelStartLoc:0}},
+  nonprismatic_segments:depths.slice(1).map((_,i)=>({length_type:1,length:1,start_section:'S'+i,end_section:'S'+(i+1)})),
+  component_sections:depths.map((h,i)=>({name:'S'+i,material_name:'S',section_type:{key:'i_wide_flange'},geometry:{unit:'mm',value:{h,bf_top:200,bf_bottom:200,tf_top:12,tf_bottom:12,tw:8}}})),
+  unbraced_lengths:Object.fromEntries(['major','minor','ltb'].map(k=>[k,{unit:'m'}]))}
+ const row={frame:'237',record_id:'1',case_kind:'Combo',output_case:'ASD',step_type:'',step_num:0,station_m:0,element:'237-1',axes:'SAP2000_local_123',concurrency:'concurrent',
+  forces:{P:60.08276655,V2:-69.10448,V3:-.02565,T:-.015956,M2:-.228988,M3:119.746642},force_units:{P:'kN',V2:'kN',V3:'kN',M2:'kN·m',M3:'kN·m',T:'kN·m'}}
+ const job={schema_version:'sap-steel-handoff-1',standard:'AISC360-10',module:'symmetric_i',members:[member],cases:[row]}
+ const dataset={rows:[0,.25,.5,.75,1].map(f=>({...row,station:lb*f,M3:row.forces.M3*(1-f),record_id:String(f)}))}
+ const review={job,dataset,prepareSymmetricComponent,stationReferenceMember:context.stationReferenceMember,comboMomentDiagram:context.comboMomentDiagram}
+ const values={major:28.770750857115114,minor:lb,ltb:lb,z:'lb',method:'ASD',start:0,basis:'F11'}
+ const packet=()=>validateComponentPacket(context.stationPacket(review,0,values))
+ return {context,L,lb,member,row,values,packet}
+}
+test('237 at I · linked lengths, same-combo M3, station-only status and elastic geometry',()=>{
+ const {context,L,lb,packet}=frame237()
+ const p=packet(),profile=p.source.profile
+ assert.equal(p.input.member.lz_mm,lb*1000);assert.equal(p.input.member.lb_mm,lb*1000)
+ assert.equal(p.input.section.h_mm,800);assert.equal(profile.hJ,300)
+ assert.equal(p.input.moment_diagram.mb,119.746642/2)
+ assert.equal(context.segmentOrigin(L,lb,0),0);assert.equal(context.segmentOrigin(L,lb,L),L-lb)
+ assert.equal(context.segmentOrigin(L,lb,3),null);assert.equal(context.segmentOrigin(L,L,3),0)
+ const result={member_compliance:{status:'PASS'}}
+ context.restrictStationResult(result,profile);assert.equal(result.overall_status,'REVIEW_REQUIRED')
+ const solve=stations=>solveNonprismaticElasticBuckling({stations:stations.map(r=>({...r,bf_mm:200,tw_mm:8,tf_mm:12})),axis:'major',end_i:'PINNED',end_j:'PINNED',elements:24,braces_mm:[],e_mpa:200000}).pcr_kN
+ assert.ok(solve(profile.stations)>0)
+ assert.ok(solve(profile.stations)<solve(profile.stations.map(r=>({...r,h_mm:800}))))
+})
+test('I/J order, intermediate depth, prismatic special case, independent Lz',()=>{
+ const {packet,L,row,values}=frame237([300,800,300])
+ row.station_m=L/2;values.basis='CONSERVATIVE';values.z='manual';values.lz=4
+ const p=packet();assert.equal(p.input.member.lz_mm,4000)
+ assert.equal(p.input.section.h_mm,800);assert.equal(p.source.profile.stations.length,3)
+ assert.equal(p.source.profile.variable,true)
+ const constant=frame237([500,500]).packet()
+ assert.equal(constant.source.profile.variable,false)
+ const reversed=frame237([300,800]);reversed.row.station_m=reversed.L/4
+ assert.equal(reversed.packet().input.section.h_mm,425)
+})
+test('partial assignments, incompatible plates, missing material or Lz choice stop transfer',()=>{
+ const {member,packet,values}=frame237()
+ member.nonprismatic_assignment.data.sVarRelStartLoc=.1;assert.throws(packet,/partial/)
+ member.nonprismatic_assignment.data.sVarRelStartLoc=0
+ member.component_sections[1].geometry.value.tw=12;assert.throws(packet,/varying/)
+ member.component_sections[1].geometry.value.tw=8
+ member.component_sections[1].material_name=null;assert.throws(packet,/material/)
+ member.component_sections[1].material_name='S';values.z='';assert.throws(packet,/Lz/)
+})

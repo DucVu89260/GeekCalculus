@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Symmetric I/H · M33 and L22 · PR #48
+
+Branch feat/ih-m33-l22, tested 45db475. I/H and the mirrored SAP page now bind SAP Lz to L22, require Minor when Program Determined, and plot signed original M33 by frame, combination and step. The shared bridge validates linked lengths. Review the assumed bracing origin before applying. Auto uses I spacing, J at the J end or in a residual bay. This is a per-station assumption, not a recovered brace layout. Select a side at a shared brace, use a known x₀ for maximum Lb, or Cb=1 when the diagram cannot support F1-1. M4/4 is retained as the endpoint. No changes to the resistance engine or Windows connector.
+
+Sparse checkout, node --test frontend/vue/tests/geometry/*.test.js from structural-platform, 56 passed. Source and mirrors matched the tested files. Full browser and SAP not run. Next compare the brace assumptions, local axes and actual program-determined values against a live SAP model.
+
 ## SAP I/H profile · PR #47
 
 Branch fix/sap-ih-profile, tested ec2404a. I/H HTML and mirrored elastic panel now use the actual I–J length and continuous piecewise linear h from SAP section segments, separate from the selected station h. Uniform profiles retain existing design. Variable depth is station reference only, no overall PASS. Unsupported assignments, varying plates and unresolved material stay gated. E4 source is explicit with linked or manual Lz. F1-1 start is derived only at endpoints or for a complete frame, otherwise review required.

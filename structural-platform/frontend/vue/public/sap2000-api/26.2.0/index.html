@@ -823,7 +823,22 @@ function openReview(mode,{frames=null}={}){
 }
 function closeComponent(){const frame=$('steel-component-frame');frame.onload=null;frame.src='about:blank';$('steel-component-dialog').close()}
 $('steel-component-close').onclick=closeComponent;$('steel-component-dialog').addEventListener('cancel',event=>{event.preventDefault();closeComponent()});
+// Embedded in the same-origin Symmetric I/H dialog only.
+const ihSession=new URLSearchParams(location.search).get('ih_session')
+const inIH=window.parent!==window && /^[a-f0-9]{32}$/.test(ihSession||'') && window.frameElement?.id==='sap-v2-frame'
+if(inIH){
+ const reports=document.querySelector('#workspace-tabs [data-workspace="reports"]')
+ reports.hidden=true
+ reports.style.display='none'
+ $('steel-station-detail').textContent=ui('Dùng cho I/H','Use in I/H')
+ window.parent.postMessage({type:'gc-ih-v2-ready',nonce:ihSession},location.origin)
+}
 function launchComponent(packet){
+ if(inIH){
+  if(!packet||packet.source?.station_reference||packet.source?.original_section_type?.key==='nonprismatic')return
+  window.parent.postMessage({type:'gc-ih-v2-select',nonce:ihSession,packet},location.origin)
+  return
+ }
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join(''),frame=$('steel-component-frame');frame.onload=()=>frame.contentWindow.postMessage({type:'gc-sap-component-input',nonce,packet:{...packet,autoCalculate:true}},location.origin);
  frame.src='./steel_component/hi-doubly-symmetric-aisc360-10.html?sap_component='+encodeURIComponent(nonce);$('steel-component-source').textContent='Frame '+packet.source.frame+' · '+packet.source.section+' · '+packet.source.case+' · x='+packet.source.station_m+' m · '+packet.method;$('steel-component-dialog').showModal();
 }
@@ -904,7 +919,7 @@ $('steel-run-report').onclick=async()=>{
   const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');tableRow(head,['Frame / Section','Case / Combo','Step / x (m)','P (kN)','V2 (kN)','M3 (kN·m)','Cb','H1 D/C','D/C / tham khảo*','Số station','Trạng thái / phạm vi','Chi tiết'].map(reportText));
   for(const group of results){const item=group.governing,row=reportJob.cases[item.index],member=preparedJob.members.find(m=>m.frame===row.frame),r=item.result,ratio=r?.limit_states.interaction?.nominal;
    tableRow(body,[row.frame+' · '+member.section,row.output_case+' · '+row.case_kind,row.step_type+' '+row.step_num+' / '+displayForce(row.station_m),displayForce(row.forces.P),displayForce(row.forces.V2),displayForce(row.forces.M3),item.cb?.value==null?'—':displayForce(item.cb.value),Number.isFinite(ratio)?displayForce(ratio):'—',item.calculated_utilization==null?'—':displayForce(item.calculated_utilization),group.rows.filter(r=>r.utilization!=null).length+' / '+group.coverage+(group.missing_positions?.length?' + '+group.missing_positions.length+ui(' mốc thiếu',' missing points'):''),item.reference&&item.calculated_utilization!=null?reportText('D/C tham khảo · Nonprismatic'):group.incomplete?reportText('Cần đối chiếu / ngoài phạm vi'):r?.member_compliance.status||item.reason]);
-   const tr=body.lastElementChild;tr.title=[...new Set(group.rows.filter(r=>r.reason).map(r=>reportText(r.reason)))].slice(0,6).join('; ');const td=document.createElement('td');const stations=document.createElement('button');stations.type='button';stations.textContent=reportText('Các station đã kiểm tra');stations.onclick=()=>showStationResults(group,reportJob,optionsByIndex,generation);td.append(stations);if(item.packet&&!item.reference){const button=document.createElement('button');button.type='button';button.textContent=reportText('Xem chi tiết');button.onclick=()=>launchComponent(item.packet);td.append(button)}else{const reason=document.createElement('p');reason.textContent=item.reference?ui('Xem D/C tham khảo và hình học từng station.','View reference D/C and geometry at each station.'):reportText(item.reason);td.append(reason)}tr.append(td);
+   const tr=body.lastElementChild;tr.title=[...new Set(group.rows.filter(r=>r.reason).map(r=>reportText(r.reason)))].slice(0,6).join('; ');const td=document.createElement('td');const stations=document.createElement('button');stations.type='button';stations.textContent=reportText('Các station đã kiểm tra');stations.onclick=()=>showStationResults(group,reportJob,optionsByIndex,generation);td.append(stations);if(item.packet&&!item.reference){const button=document.createElement('button');button.type='button';button.textContent=inIH?ui('Dùng cho I/H','Use in I/H'):reportText('Xem chi tiết');button.onclick=()=>{if(generation===reportGeneration&&jobRefs.dataset===dataset&&jobRefs.snapshot===v2Snapshot)launchComponent(item.packet)};td.append(button)}else{const reason=document.createElement('p');reason.textContent=item.reference?ui('Xem D/C tham khảo và hình học từng station.','View reference D/C and geometry at each station.'):reportText(item.reason);td.append(reason)}tr.append(td);
   }table.append(head,body);$('steel-report-results').append(table);
   const missing=$('steel-report-missing');missing.replaceChildren();
   const affected=results.filter(g=>g.rows.some(r=>Object.values(r.metric_reasons||{}).some(Boolean)));
@@ -920,7 +935,7 @@ $('steel-read-lengths').onclick=()=>run(async()=>{if(!model||!dataset||!v2Snapsh
 let workspaceTab='model';
 let designDashboardSnapshot=null;
 function activateWorkspace(tab){
- if(!['model','forces','design','reports'].includes(tab))return;
+ if(!['model','forces','design','reports'].includes(tab)||(inIH&&tab==='reports'))return;
  workspaceTab=tab;document.body.dataset.workspaceTab=tab;
  for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.setAttribute('aria-selected',String(button.dataset.workspace===tab));
  const titles={model:['Model & Selection','Kết nối model, chọn Case/Combo và đọc hồ sơ cấu kiện.'],forces:['Internal Forces','Xuất nội lực, lọc station và xác định bộ lực đồng thời.'],design:['Steel Member Design','Tổng hợp D/C theo Frame, combo và station chi phối.'],reports:['Reports','Xem Summary hoặc thuyết minh chi tiết từ kết quả đã tính.']};
@@ -931,7 +946,7 @@ function activateWorkspace(tab){
 for(const button of document.querySelectorAll('#workspace-tabs [data-workspace]'))button.addEventListener('click',()=>activateWorkspace(button.dataset.workspace));
 document.querySelector('#workspace-tabs').addEventListener('keydown',event=>{
  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
- const buttons=[...document.querySelectorAll('#workspace-tabs [data-workspace]')],i=buttons.findIndex(b=>b.dataset.workspace===workspaceTab);
+ const buttons=[...document.querySelectorAll('#workspace-tabs [data-workspace]')].filter(button=>!button.hidden),i=buttons.findIndex(b=>b.dataset.workspace===workspaceTab);
  let next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
  event.preventDefault();buttons[next].focus();activateWorkspace(buttons[next].dataset.workspace);
 });
@@ -958,7 +973,15 @@ function renderDesignDashboard(results=null,job=null){
   const row=document.createElement('tr'),columns=[item.frame,item.section,item.dc==null?'—':displayForce(item.dc),item.critical.source.output_case,displayForce(item.critical.source.station_m),item.state,item.checked+' combo/step'+(item.issues?' · '+item.issues+' cần rà soát':'')];
   for(const value of columns){const td=document.createElement('td');td.textContent=value;row.append(td)}
   row.children[5].className='design-state';row.children[5].dataset.state=item.state;
-  const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent=ui('Xem kết quả','View results');button.onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};td.append(button);row.append(td);body.append(row);
+  const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent=ui('Xem kết quả','View results');button.onclick=()=>{$('steel-review').showModal();$('steel-report-results').scrollIntoView({block:'nearest'})};td.append(button);
+  if(inIH&&item.critical.governing.packet&&!item.critical.governing.reference){
+   const use=document.createElement('button'),version=reportGeneration
+   use.type='button'
+   use.textContent=ui('Dùng station này cho I/H','Use this station in I/H')
+   use.onclick=()=>{if(version===reportGeneration&&reportRows===results&&jobRefs?.dataset===dataset&&jobRefs?.snapshot===v2Snapshot)launchComponent(item.critical.governing.packet)}
+   td.append(use)
+  }
+  row.append(td);body.append(row);
  }
  $('design-total').textContent=String(summaries.length);$('design-passed').textContent=String(counters.PASS);$('design-failed').textContent=String(counters.FAIL);$('design-pending').textContent=String(counters.REVIEW_REQUIRED);
  designDashboardSnapshot={summaries};$('design-dashboard-status').textContent=summaries.length+ui(' Frame có kết quả từ ',' frames with results from ')+results.length+ui(' nhóm Frame/Combo. Chỉ đánh giá các tổ hợp/station có trong lần kiểm tra này.',' Frame/Combo groups. Only the combinations/stations in this run are evaluated.');

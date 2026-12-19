@@ -95,7 +95,8 @@ export function showReport(aisc, method) {
         doc.querySelectorAll(`[data-field="${key}"]`).forEach(other=>other.value=input.value)
       }
     })
-    add('strong',mode+' · '+method+' · '+status)
+    const cbLabel = aisc ? document.querySelector('#cb-summary-value')?.textContent : ''
+    add('strong',[mode,method,status,cbLabel].filter(Boolean).join(' · '))
   }
   function add(tag,text,parent=sheet) {
     const node = doc.createElement(tag)

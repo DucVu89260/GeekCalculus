@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Symmetric I/H · PR #44 · unified inputs
+
+Branch feat/ih-unified-member-input, test commit c1fdf6c. Section 01 hosts stability fields and the existing SAP2000 26.2.0 launch path. The SAP workflow opens the connector-hosted I/H view after reviewed handoff, without injecting data into a separate manual session. I/H uses current h for both ends, bf/tf/tw and actual frame L by default, with independent elastic end-depth and real length overrides. Boundary conditions and N(x)/M(x) remain explicit. Section 04 starts with resolved lengths. F1-1 appears only at the LTB resistance step in the AISC calculation and printed report. MD reserved, no change to MA/MB/MC and Mmax per user AISC 360-10 p. 16.1-46. Shared panel changes opt in via inputHost.
+
+Targeted node --test tests/geometry/*.test.js in sparse I/H frontend passed 41/41. Parsed HTML ownership and unique IDs, syntax-checked panel and report. Mounted solver with DOM stand-in and compared pinned prismatic Pcr against Euler within 1e-5 relative. Full Vue build, Chromium A4 preview and Windows SAP2000 exchange not run. Next verify the installed protocol handler and native print layout.
+
 ## Symmetric I/H · 2026-12-19 · PR #43
 
 Branch feat/ih-five-section-report, test commit 970642f. Standalone and SAP-hosted HTML, hi-report and hi-report-math share the same five-section layout. Section 04 reads expressions and result traces from existing AISC rules. The independent elastic solver stays REVIEW_REQUIRED and is not a nominal strength substitute. Section 05 uses the same glossary as print. No change to engine or force import contract.

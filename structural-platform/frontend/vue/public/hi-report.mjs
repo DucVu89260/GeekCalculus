@@ -95,8 +95,7 @@ export function showReport(aisc, method) {
         doc.querySelectorAll(`[data-field="${key}"]`).forEach(other=>other.value=input.value)
       }
     })
-    const cbLabel = aisc ? document.querySelector('#cb-summary-value')?.textContent : ''
-    add('strong',[mode,method,status,cbLabel].filter(Boolean).join(' · '))
+    add('strong',[mode,method,status].filter(Boolean).join(' · '))
   }
   function add(tag,text,parent=sheet) {
     const node = doc.createElement(tag)
@@ -128,7 +127,7 @@ export function showReport(aisc, method) {
   inputs(t('Section dimensions','Kích thước tiết diện'),[['h_mm','h (mm)'],['bf_mm','bf (mm)'],['tw_mm','tw (mm)'],['tf_mm','tf (mm)']])
   sheet.append(document.querySelector('.diagram svg').cloneNode(true))
   inputs(t('Design loads','Tải trọng thiết kế'),[['axial_kN','N (kN)'],['moment_x_kNm','Mx (kN·m)'],['moment_y_kNm','My (kN·m)'],['shear_x_kN','Vx (kN)'],['shear_y_kN','Vy (kN)'],['torsion_kNm','T (kN·m)']])
-  inputs(t('Member lengths','Chiều dài cấu kiện'),['lx_mm','ly_mm','lz_mm','lb_mm'].map(key=>[key,key.split('_')[0]+' (mm)']))
+  if(!aisc)inputs(t('Member lengths','Chiều dài cấu kiện'),['lx_mm','ly_mm','lz_mm','lb_mm'].map(key=>[key,key.split('_')[0]+' (mm)']))
   page()
   grid(t('02 · Section properties','02 · Đặc trưng tiết diện'),Array.from(document.querySelectorAll('.shared-stat'),el=>{
     const [symbol,value,unit] = el.children
@@ -188,18 +187,26 @@ export function showReport(aisc, method) {
       const table=document.querySelector('#'+id+' table')
       if(table)details(label,table)
     }
+    step('resolved-lengths',t('Unbraced lengths','Chiều dài không giằng'))
     add('p',document.querySelector('#aisc-review-class').innerText)
     step('flow-classification',t('Section classification · B4','Phân loại tiết diện · B4'))
+    function inputsElastic(){
+      grid(t('Elastic model','Mô hình đàn hồi'),[['dg25-hi','hI'],['dg25-hj','hJ'],['dg25-L','L']].map(([id,k])=>[k+' (mm)',document.getElementById(id).value]))
+    }
     const elastic=document.querySelector('#elastic-result-summary')
     if(elastic?.children.length){
       add('h2',t('Elastic buckling · independent review','Ổn định đàn hồi · kiểm tra độc lập'))
+      inputsElastic()
       add('p',Array.from(elastic.children,c=>Array.from(c.children,v=>v.textContent).join(' = ')).join(' · '))
       const stations=document.querySelector('#elastic-stations')
       if(stations?.tHead && stations.tBodies.length && !stations.hidden)details(t('Stations','Tiết diện khảo sát'),stations)
     }
     step('flow-axial',t('Axial strength · D / E','Kéo và nén · D / E'))
+    const ltb=t('Lateral-torsional buckling resistance · LTB','Sức kháng mất ổn định uốn xoắn · LTB')
+    step('flow-limits',ltb)
     const cb=document.querySelector('#cb-calculation-table')
     if(cb)details(t('Cb calculation · AISC 360-10 F1-1','Tính toán Cb · AISC 360-10 F1-1'),cb)
+    step('flow-ltb',t('LTB resistance','Sức kháng LTB'))
     step('flow-strength',t('Flexure, shear and interaction · F / G / H','Uốn, cắt và tương tác · F / G / H'))
   }else formulaGroups('.step-table')
   page()

@@ -106,10 +106,60 @@ export function assertPrismaticCraneGeometry(stations,geometry){
  for(const s of stations)for(const k of ['h_mm','bf_mm','tf_mm','tw_mm'])
   if(s[k]!==geometry[k])throw Error('Crane elastic solver uses the current constant equal-flange section. Update the parent geometry; tapered/asymmetric runway members remain REVIEW_REQUIRED.');
 }
+// Use the actual model length, independent of the strength-check restraint lengths.
+export function linkedMemberDimensions(section,frameLength,overrides={}){
+ const {h_mm,bf_mm,tf_mm,tw_mm}=section
+ return {
+  'dg25-hi':overrides.ends?overrides.hI:h_mm,
+  'dg25-hj':overrides.ends?overrides.hJ:h_mm,
+  'dg25-L':overrides.length?overrides.L:frameLength,
+  'dg25-bf':bf_mm,'dg25-tf':tf_mm,'dg25-tw':tw_mm
+ }
+}
 export function mountElasticMemberPanel(host,context){
  host.innerHTML=memberPanelMarkup;
  const style=document.createElement('style');style.textContent=panelStyle;host.prepend(style);
- const byId=id=>host.querySelector('#'+id);
+ const byId=id=>host.querySelector('#'+id)??context.inputHost?.querySelector('#'+id);
+ const parent=context.inputHost
+ if(parent){
+  const fields=byId('elastic-current-fields')
+  parent.replaceChildren(fields)
+  byId('dg25-copy-current').hidden=true
+  fields.querySelector('.dg25-flex').insertAdjacentHTML('beforebegin',
+   '<p class="dg25-notice">Linked to section h, bf, tf, tw and frame length L. Override only when the elastic model differs.</p>'+
+   '<label class="elastic-confirm"><input type="checkbox" id="separate-depths">Independent end depths</label>'+
+   '<label class="elastic-confirm"><input type="checkbox" id="separate-length">Independent actual length</label>')
+  for(const id of ['dg25-bf','dg25-tf','dg25-tw'])byId(id).closest('label').hidden=true
+  for(const id of ['separate-depths','separate-length'])byId(id).addEventListener('change',()=>syncMember())
+  const feedback=document.createElement('p')
+  feedback.setAttribute('role','status')
+  feedback.className='dg25-notice'
+  parent.append(feedback)
+  new MutationObserver(()=>{feedback.textContent=byId('elastic-result-summary').children.length?'04 · Elastic buckling · REVIEW_REQUIRED':byId('dg25-output').textContent}).observe(byId('dg25-output'),{childList:true})
+ }
+ function syncMember(){
+  if(!parent)return
+  const ends=byId('separate-depths').checked,length=byId('separate-length').checked
+  const dims=linkedMemberDimensions(context.getGeometry(),context.getFrameLength(),{
+   ends,length,hI:byId('dg25-hi').value,hJ:byId('dg25-hj').value,L:byId('dg25-L').value
+  })
+  for(const [id,n] of Object.entries(dims)){
+   const node=byId(id)
+   node.readOnly=!(id==='dg25-L'?length:ends&&['dg25-hi','dg25-hj'].includes(id))
+   if(node.readOnly)node.value=Number.isFinite(n)&&n>0?String(n):''
+  }
+  invalidate()
+  refreshEligibility()
+ }
+ function resetMember(){
+  if(!parent)return
+  for(const node of byId('elastic-current-fields').querySelectorAll('input,select')){
+   if(node.type==='checkbox')node.checked=false
+   else if(node.tagName==='SELECT')node.selectedIndex=0
+   else node.value=node.defaultValue
+  }
+  syncMember()
+ }
  const val=id=>{const raw=byId(id).value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n))throw Error('Enter a valid numeric value: '+id);return n;};
  const display=result=>{byId('dg25-output').textContent=result;};
  const benchDisplay=result=>{byId('elastic-benchmark-output').textContent=result;};
@@ -155,6 +205,7 @@ export function mountElasticMemberPanel(host,context){
    table.append(head,body);table.hidden=false;
   }
   byId('elastic-download').disabled=false;
+  context.showResult?.();
  }
  byId('elastic-download').onclick=()=>{
   if(!snapshot)return;
@@ -341,5 +392,6 @@ byId('dg25-run-example53').onclick=()=>runClicked(async token=>{
   'REVIEW_REQUIRED: publication example subcase only; not full tapered member verification.');
 },true);
  refreshEligibility();
- return {invalidate,refreshEligibility,dispose(){generation++;benchmarkGeneration++;host.replaceChildren();}};
+ if(parent)resetMember()
+ return {invalidate,refreshEligibility,syncMember,resetMember,dispose(){generation++;benchmarkGeneration++;host.replaceChildren();parent?.replaceChildren();}};
 }

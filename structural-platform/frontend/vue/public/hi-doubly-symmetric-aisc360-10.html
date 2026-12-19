@@ -158,7 +158,7 @@ body{background:#f5f6f8;color:#202d3b}
 .aisc-bracing-form{padding:8px;background:#eef5f9;border-radius:6px}
 .aisc-bracing-form input[readonly]{background:#e1e8ed;color:#42596a;border-color:#d2dde4}
 #cb-input-panel{margin-top:15px}#cb-quarter-inputs{margin-top:12px}#cb-input-panel .confirmation{margin:8px 0}
-#cb-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:12px 14px;margin:0 0 12px;border-left:4px solid #206589;background:#eff7fc;color:#163c56;overflow-wrap:anywhere}#cb-summary-value{font-size:21px;font-variant-numeric:tabular-nums}#cb-summary-basis{flex:1 1 180px;font-size:14px}#cb-summary a{color:#155e83;text-decoration:underline}#cb-calculation{scroll-margin-top:90px}.cb-calculation tbody tr:last-child{font-weight:700;background:#e4f1fb}
+#cb-calculation{scroll-margin-top:90px}.cb-calculation tbody tr:last-child{font-weight:700;background:#e4f1fb}
 .cb-calculation{margin:12px 0 18px;padding:12px;border:1px solid #d6e0e6;border-radius:8px;background:#f8fbfc}.cb-calculation h3{margin:0 0 10px;color:#214d6b;font-size:18px}.cb-calculation table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px}.cb-calculation th,.cb-calculation td{padding:8px;border:1px solid #d6e0e6;text-align:left;overflow-wrap:anywhere}.cb-calculation th{background:#eaf2f7}.cb-calculation th:first-child{width:22%}.cb-calculation th:nth-child(2){width:53%}.cb-calculation tr:last-child{font-weight:700;background:#e9f3f1}.cb-calculation small{display:block;color:#536779}
 @media(max-width:750px){.aisc-review-body{padding:10px}.aisc-results{min-width:680px}}
 .language-switch{display:flex;gap:4px;align-items:center;padding:3px;border:1px solid #9eb2c5;border-radius:9px;background:#eaf0f5}.language-switch button{min-width:52px;min-height:40px;padding:9px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--navy);font-weight:700}.language-switch button[aria-pressed="true"]{background:var(--navy);color:white}.topbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}@media(max-width:600px){.topbar{padding:12px;gap:10px;flex-wrap:wrap}.page{padding:14px}}
@@ -269,6 +269,18 @@ body{line-height:1.55}
 #elastic-analysis>summary,.scope-notes>summary,#calculation-results summary{cursor:pointer;font-weight:650;color:#164e64;padding:12px}
 #elastic-analysis>summary{background:#eff7fc}
 @media(max-width:720px){.flow-table,#cb-calculation-table{min-width:620px}#cb-calculation-body,#symbols-table{overflow:auto}}
+</style><style>
+.source-picker{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:15px 20px}
+.source-picker button{font:inherit;font-weight:600;border:1px solid #b6cbd5;border-radius:7px;background:white;color:#225270;padding:9px 14px;cursor:pointer}
+.source-picker [aria-pressed=true]{background:#165677;color:white}
+#sap-guide{width:min(460px,90vw);padding:24px;border:1px solid #b6cbd5;border-radius:12px;color:#15394f;line-height:1.55}
+#sap-guide::backdrop{background:#0e273b66}
+#cb-quarter-inputs input:disabled,#stability-fields input:read-only:not([type=checkbox]){background:#f1f5f8;color:#425e71}
+#stability-fields .dg25-flex label[hidden]{display:none}
+#elastic-analysis{scroll-margin-top:100px}
+#flow-ltb,#resolved-lengths{margin:14px 0}
+#cb-calculation h4{margin:18px 0 8px}
+.tabstrip{flex-wrap:wrap}
 </style></head><body>
 <div class="shell">
 
@@ -312,7 +324,15 @@ body{line-height:1.55}
 <p class="method-clarification" id="method-explanation">Select LRFD load combinations. Changing the method does not convert forces or combinations.</p>
 </fieldset>
 <div class="formgrid fabrication-selector" data-section="section"><label class="field"><span>Fabrication</span><select id="aisc-fabrication" data-key="fabrication"><option value="BUILT_UP">Built-up · continuously welded</option><option value="ROLLED" disabled>Hot-rolled · pending</option></select></label></div>
-<div class="tabstrip" role="tablist"><button class="tab active" data-tab="geometry" role="tab" aria-selected="true">Geometry</button><button class="tab" data-tab="member" role="tab" aria-selected="false">Material & lengths</button><button class="tab" data-tab="forces" role="tab" aria-selected="false">Forces</button><button class="tab" data-tab="shear" role="tab" aria-selected="false">Shear & stiffeners</button></div>
+<div class="source-picker"><strong>Data source</strong>
+<button id="manual-source" type="button" aria-pressed="true">Manual input</button>
+<button id="sap-source" type="button" aria-pressed="false">Get data from SAP2000</button>
+<span id="source-state" role="status"></span></div>
+<dialog id="sap-guide"><h3>SAP2000 API · 26.2.0</h3>
+<p>Open the installed connector, select a frame, load combination, step and station, then open Symmetric I/H in the connector.</p>
+<p>The reviewed inputs open in the SAP window. Your manual inputs stay here.</p>
+<form method="dialog"><button class="btn" type="submit">Close</button> <a class="btn primary" id="sap-import" href="geekcalculus-sap2000://launch/26.2.0/?lang=en">Open SAP2000 API</a></form></dialog>
+<div class="tabstrip" role="tablist"><button class="tab active" data-tab="geometry" role="tab" aria-selected="true">Geometry</button><button class="tab" data-tab="member" role="tab" aria-selected="false">Material & lengths</button><button class="tab" data-tab="forces" role="tab" aria-selected="false">Forces</button><button class="tab" data-tab="stability-input" role="tab" aria-selected="false">Member stability</button><button class="tab" data-tab="shear" role="tab" aria-selected="false">Shear & stiffeners</button></div>
 <div class="tab-panel" id="geometry" role="tabpanel"><div class="sectiontitle"><h3>Doubly symmetric I/H section</h3><span>Sharp-corner · mm</span></div>
 <div class="shapegrid"><div class="formgrid" data-section="section">
 <label class="field"><span>Overall depth <em>h</em></span><input type="number" step="any" data-key="h_mm"></label>
@@ -353,8 +373,8 @@ body{line-height:1.55}
 
 
 </div>
-<div class="tab-panel hidden" id="forces" role="tabpanel"><div class="sectiontitle"><h3>Design actions at the current section</h3><span>Manual input · explicit units and signs</span><button class="btn mini pending-integration" id="sap-import" type="button" disabled aria-disabled="true" title="Future API: import forces, section geometry and moment diagrams for AISC Cb or the selected standard's corresponding factor">Connect SAP2000 API · pending</button></div>
-<p class="contract-note">Manual forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.</p>
+<div class="tab-panel hidden" id="forces" role="tabpanel"><div class="sectiontitle"><h3>Design actions at the current section</h3><span>kN · kN·m</span></div>
+<p class="contract-note">Forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.</p>
 <div class="formgrid" data-section="forces">
 <label class="field"><span>Axial force <em>N · kN</em></span><input type="number" step="any" data-key="axial_kN"><small>Positive = tension; negative = compression</small></label>
 <label class="field"><span>Major-axis moment <em>Mx · kN·m</em></span><input type="number" step="any" data-key="moment_x_kNm"><small>Positive = bottom-flange tension; negative = top-flange tension.</small></label>
@@ -368,16 +388,17 @@ body{line-height:1.55}
  <label class="field"><span>Legacy M75 <em>kN·m</em></span><input type="number" step="any" data-key="moment_75_kNm"></label>
 </div></div>
 <fieldset class="contract-group" id="cb-input-panel">
- <legend>Lateral-torsional buckling factor Cb · AISC 360-10 F1-1</legend>
+ <legend>Major-axis moment diagram · LTB</legend>
  <p class="contract-note">Use the major-axis moment diagram for the current load combination and the actual unbraced segment Lb, not the frame object length.</p>
  <label class="field"><span>Cb calculation method</span><select id="cb-mode"><option value="CONSERVATIVE">Conservative · Cb = 1</option><option value="QUARTER_POINTS">Quarter-point moments · F1-1</option><option value="CANTILEVER">Unbraced free-end cantilever · Cb = 1</option><option value="SAP_IMPORTED" disabled>Reviewed SAP2000 diagram</option></select></label>
- <div id="cb-quarter-inputs" class="hidden">
+ <div id="cb-quarter-inputs">
   <label class="field"><span>Load combination / step (reference)</span><input id="cb-case" type="text" maxlength="200"></label>
   <div class="formgrid">
    <label class="field"><span>Mmax · whole segment <em>kN·m</em></span><input id="cb-mmax" type="number" step="any"><small>Maximum magnitude over the entire Lb, including interior peaks and ends.</small></label>
    <label class="field"><span>MA · Lb/4 <em>kN·m</em></span><input id="cb-ma" type="number" step="any"></label>
    <label class="field"><span>MB · Lb/2 <em>kN·m</em></span><input id="cb-mb" type="number" step="any"></label>
    <label class="field"><span>MC · 3Lb/4 <em>kN·m</em></span><input id="cb-mc" type="number" step="any"></label>
+   <label class="field"><span>MD <em>kN·m</em></span><input id="cb-md" type="number" disabled placeholder="—"><small>Reserved for SAP2000. Excluded from F1-1.</small></label>
   </div>
   <label class="confirmation"><input id="cb-ends" type="checkbox"><span>Both ends of this segment are adequately braced.</span></label>
   <label class="confirmation"><input id="cb-case-confirm" type="checkbox"><span>All moments and the current design actions belong to the same Lb, combination and step.</span></label>
@@ -385,8 +406,9 @@ body{line-height:1.55}
  </div>
  <label class="confirmation hidden" id="cb-free-end-row"><input id="cb-free-end" type="checkbox"><span>I confirm the cantilever or overhang has an unbraced free end.</span></label>
  <p id="cb-sap-provenance" class="contract-note hidden"></p>
- <p class="checkmsg" id="cb1-note" role="status">Click Calculate to determine the current Cb.</p>
+ 
 </fieldset></div>
+<div class="tab-panel hidden" id="stability-input" role="tabpanel"><div class="dg25-panel" id="stability-fields"></div></div>
 <div class="tab-panel hidden" id="shear" role="tabpanel">
  <div class="sectiontitle"><h3>Web shear, stiffeners and optional tension-field action</h3><span>AISC 360-10 Chapter G</span></div>
  <fieldset class="contract-group"><legend>Transverse stiffener detail</legend>
@@ -448,11 +470,11 @@ body{line-height:1.55}
 
 <section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>03 &nbsp; Results Summary</h2><small id="calc-info">Browser · not saved to DB</small></header>
 <div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3>
-<div id="cb-summary" role="status"><strong id="cb-summary-value">Cb = —</strong><span id="cb-summary-basis"></span><a href="#cb-calculation">Cb calculation · F1-1</a></div><div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
+<div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
 <div id="refline" class="refline"></div><details class="resultsection"><summary>Demand / Capacity · φ / Ω</summary><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div></details>
 <details class="resultsection" id="all-checks"><summary>Limit State Checks</summary><div class="tablewrap"><table><thead><tr><th>Clause / source</th><th>Limit state</th><th>Demand</th><th>Available / nominal</th><th>D/C</th><th>Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></details>
-<div class="details"><details><summary>⊞ &nbsp; Classification and intermediate results</summary><div class="tracegrid" id="trace"></div></details></div>
+
 
 <section class="card" id="member-compliance" aria-labelledby="member-compliance-heading">
 <header class="cardhead"><h2 id="member-compliance-heading">Gross member strength</h2></header>
@@ -465,7 +487,7 @@ body{line-height:1.55}
 <section class="card report-section" id="engineering-warnings" aria-labelledby="engineering-warnings-heading">
 <header class="cardhead"><h2 id="engineering-warnings-heading">Engineering warnings <span style="font-weight:400;color:#9aa5af" id="warn-count"></span></h2></header>
 <div class="warning-list" id="warnings"></div>
-<div class="warningbar hidden" id="legacy-warning"><div class="alert-icon">!</div><div><strong>Excel parity only — not approved for design</strong>The source workbook states AISC 360-05. This preview preserves legacy behavior for parity (signed Cb, weak-axis Fe and stiffeners). <b>Do not use this output for construction design or claim AISC 360-10 compliance.</b></div></div>
+<div class="warningbar hidden" id="legacy-warning"><div class="alert-icon">!</div><div><strong>Excel parity only — not approved for design</strong>The source workbook states AISC 360-05. This preview preserves legacy behavior for parity. <b>Do not use this output for construction design or claim AISC 360-10 compliance.</b></div></div>
 </section>
 
 <div class="minor-note">All calculations are performed locally; no input is sent to a server.</div></section></div>
@@ -475,13 +497,14 @@ body{line-height:1.55}
 <section class="card report-section" id="design-calculation" aria-labelledby="design-calculation-heading">
 <header class="cardhead"><h2 id="design-calculation-heading">04 &nbsp; Calculations and Member Stability</h2></header>
 <div class="aisc-review-body">
+<div id="resolved-lengths" class="tablewrap" aria-live="polite"></div>
 <details class="scope-notes"><summary>Analysis assumptions · C2 / C3</summary><div class="resultsection" id="calculation-notes"><h3>Calculation notes</h3><ul>
 <li>Built-up, doubly symmetric I/H with homogeneous steel and rectangular plates. Hybrid steel and cover plates are not included. Hot-rolled development is pending.</li>
 <li>Gross-section member properties are used. Web openings will be developed in a later phase.</li>
 <li>External Direct Analysis to AISC 360-10 C2 is assumed. Under C3, K = 1; SAP2000 must be configured for the required method. The component does not verify the structural model.</li>
 <li>Lx, Ly, Lz and Lb remain independent physical restraint lengths. Nominal E/G are used in member resistance, without repeating the analysis stiffness reductions.</li>
 <li>For ASD, the external Direct Analysis follows C2.1(4): 1.6 times ASD analysis loads, followed by division of required strengths by 1.6. This calculator does not convert forces.</li>
-<li>Cb uses the F1-1 moment diagram for the actual Lb and one load combination/step, or Cb = 1 when the conservative method or unbraced free-end cantilever applies.</li>
+
 </ul><a href="./?standard=AISC360-10&amp;source_sha256=f9b15004cf51dbaec6c06588d81aa5256be268af87906e5ba863c289795f4e99&amp;pdf_page=81#/modules/steel/library/standards" target="_blank" rel="noopener">AISC 360-10 C3 · PDF page 81 · printed 16.1-25</a></div>
 
 </details>
@@ -493,11 +516,14 @@ body{line-height:1.55}
 <h3>Axial strength · D / E</h3><div id="flow-axial" class="tablewrap"></div>
 </div>
 <section id="cb-calculation" class="cb-calculation" aria-labelledby="cb-calculation-heading">
-<h3 id="cb-calculation-heading">Cb calculation · AISC 360-10 F1-1</h3>
-<div id="cb-calculation-body" role="status">Click Calculate to determine the current Cb.</div>
+<h3 id="cb-calculation-heading">Lateral-torsional buckling resistance · LTB</h3>
+<div class="tablewrap" id="flow-limits"></div>
+<h4>Cb · AISC 360-10 F1-1</h4>
+<div id="cb-calculation-body" role="status">Click Calculate to determine the current Cb.</div><div class="tablewrap" id="flow-ltb"></div>
 </section>
 <div id="aisc-review-table"><h3>Flexure, shear and interaction · F / G / H</h3><div class="tablewrap" id="flow-strength"></div></div>
 </div>
+<div class="details"><details><summary>⊞ &nbsp; Classification and intermediate results</summary><div class="tracegrid" id="trace"></div></details></div>
 <section class="card calc-notebook" id="calculation-notebook" aria-label="Step-by-step calculation report">
   <header class="notebook-head"><div><h2>Calculation Details · Step by Step</h2><p>Stepwise engineering calculations · symbolic formulae · current substitutions · design code references <strong>Legacy Excel 360-05 · comparison only</strong></p></div>
     <div class="notebook-actions"><button class="btn mini" type="button" id="steps-expand">Expand all</button><button class="btn mini" type="button" id="steps-collapse">Collapse all</button><button class="btn mini" type="button" id="steps-copy">Copy formulas</button><button class="btn mini" type="button" id="steps-print">Print / Save PDF</button></div>
@@ -522,6 +548,23 @@ body{line-height:1.55}
  */
 // English is the canonical source. Translate presentation only, never calculation data.
 const HI_TRANSLATIONS = {
+ 'Data source':'Nguồn dữ liệu',
+ 'Open a separate manual calculation':'Mở bảng tính nhập tay riêng',
+ 'Forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.':'Nội lực phải tương ứng với ASD hoặc LRFD đã chọn. Dùng trực tiếp giá trị đầu vào.',
+ 'Manual input':'Nhập tay',
+ 'Get data from SAP2000':'Lấy dữ liệu từ SAP2000',
+ 'Open SAP2000 API':'Mở SAP2000 API',
+ 'Open the installed connector, select a frame, load combination, step and station, then open Symmetric I/H in the connector.':'Mở bộ kết nối đã cài, chọn thanh, tổ hợp, bước tải và vị trí kiểm tra rồi mở Symmetric I/H trong bộ kết nối.',
+ 'The reviewed inputs open in the SAP window. Your manual inputs stay here.':'Dữ liệu đã duyệt mở trong cửa sổ SAP. Dữ liệu nhập tay được giữ ở cửa sổ này.',
+ 'Member stability':'Ổn định cấu kiện',
+ 'Major-axis moment diagram · LTB':'Biểu đồ mô men trục mạnh · LTB',
+ 'Reserved for SAP2000. Excluded from F1-1.':'Chờ SAP2000. Không tham gia F1-1.',
+ 'Lateral-torsional buckling resistance · LTB':'Sức kháng mất ổn định uốn xoắn · LTB',
+ 'Cb does not increase resistance':'Cb không làm tăng sức kháng',
+ 'Independent end depths':'Khai báo riêng chiều cao hai đầu',
+ 'Independent actual length':'Khai báo riêng chiều dài thực',
+ 'Linked to section h, bf, tf, tw and frame length L. Override only when the elastic model differs.':'Dùng chung h, bf, tf, tw và chiều dài thanh L. Chỉ khai báo riêng khi mô hình đàn hồi khác.',
+
  'Results Summary':'Tổng hợp kết quả tính toán',
  'Calculations and Member Stability':'Thuyết minh tính toán và ổn định cấu kiện',
  'Symbols and Units':'Tổng hợp chú thích ký hiệu',
@@ -555,7 +598,7 @@ const HI_TRANSLATIONS = {
  'Click Calculate to determine the current Cb.':'Nhấn Tính toán để cập nhật Cb.',
  'Cb · Review required':'Cb · Cần kiểm tra',
 
-  "Lateral-torsional buckling factor Cb · AISC 360-10 F1-1": "Hệ số mất ổn định uốn xoắn Cb · AISC 360-10 F1-1",
+  "Major-axis moment diagram · LTB": "Hệ số mất ổn định uốn xoắn Cb · AISC 360-10 F1-1",
   "Use the major-axis moment diagram for the current load combination and the actual unbraced segment Lb, not the frame object length.": "Dùng biểu đồ mô men trục mạnh của tổ hợp hiện tại trên đúng đoạn không giằng Lb, không dùng chiều dài Frame Object.",
   "Cb calculation method": "Phương pháp xác định Cb",
   "Conservative · Cb = 1": "Thiên an toàn · Cb = 1",
@@ -615,7 +658,7 @@ const HI_TRANSLATIONS = {
   "This calculator currently develops the Built-up section family. Hot-rolled sections are pending.": "Bảng tính hiện phát triển cho tiết diện Built-up. Tiết diện Hot-rolled sẽ được phát triển sau.",
   "Hot-rolled · pending": "Thép cán nóng · chờ phát triển",
   "Connect SAP2000 API · pending": "Kết nối API SAP2000 · chờ phát triển",
-  "Manual forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.": "Nội lực nhập tay phải tương ứng phương pháp ASD hoặc LRFD đã chọn ở trên. Các giá trị được dùng trực tiếp.",
+  "Forces must correspond to the ASD or LRFD design method selected above. Values are used as entered.": "Nội lực nhập tay phải tương ứng phương pháp ASD hoặc LRFD đã chọn ở trên. Các giá trị được dùng trực tiếp.",
   "Major-axis flexure Mnx": "Uốn trục mạnh Mnx",
   "Minor-axis flexure Mny": "Uốn trục yếu Mny",
   "Compression Pc": "Sức kháng nén Pc",
@@ -964,7 +1007,7 @@ const HI_TRANSLATIONS = {
   "Phase 1 Preview": "Bản xem trước giai đoạn 1",
   "Doubly symmetric I/H member strength · LRFD / ASD · Workbook ↔ Calculation engine": "Kiểm tra sức kháng cấu kiện I/H đối xứng · LRFD / ASD · Reference workbook ↔ Calculation engine",
   "Excel parity only — not approved for design": "Chế độ đối chiếu — chưa được chấp thuận thiết kế",
-  "The source workbook states AISC 360-05. This preview preserves legacy behavior for parity (signed Cb, weak-axis Fe and stiffeners). ": "Bảng Excel gốc ghi AISC 360-05. Phiên bản này giữ nguyên một số logic có lỗi để so sánh với Excel (Cb dùng dấu, Fe trục yếu và kiểm tra sườn). ",
+  "The source workbook states AISC 360-05. This preview preserves legacy behavior for parity. ": "Bảng Excel gốc ghi AISC 360-05. Phiên bản này giữ nguyên một số logic có lỗi để so sánh với Excel (Cb dùng dấu, Fe trục yếu và kiểm tra sườn). ",
   "Do not use this output for construction design or claim AISC 360-10 compliance.": "Không sử dụng kết quả để thiết kế thi công hoặc khẳng định đạt AISC 360-10.",
   "Units: mm / MPa / kN / kN·m": "Đơn vị: mm / MPa / kN / kN·m",
   "Forces": "Nội lực",
@@ -1572,7 +1615,9 @@ function syncCbUi(){
  find('cb-mode').querySelector('option[value="SAP_IMPORTED"]').disabled=!(sapComponentPacket&&!sapComponentEdited&&sapCbDiagramEligible(sapComponentPacket,lengthValue(lengthField('lb_mm'))))
  const quarter=mode==='QUARTER_POINTS'||(imported&&d?.mode==='QUARTER_POINTS'&&d.is_unbraced_cantilever!==true)
  const cantilever=mode==='CANTILEVER'||(imported&&d?.is_unbraced_cantilever===true)
- find('cb-quarter-inputs').classList.toggle('hidden',!quarter)
+ find('cb-quarter-inputs').classList.toggle('inactive-moments',!quarter)
+ for(const id of ['cb-ends','cb-case-confirm','cb-max-confirm'])find(id).parentElement?.classList.toggle('hidden',!quarter)
+ for(const k of [...cbMomentKeys,'case'])find('cb-'+k).disabled=!quarter
  find('cb-free-end-row').classList.toggle('hidden',!cantilever)
  for(const k of cbMomentKeys)find('cb-'+k).readOnly=imported
  find('cb-case').readOnly=imported
@@ -1655,11 +1700,18 @@ function renderCbCalculation(result,input){
   last[0]='Basis'
   last[2]='—'
  }
- const displayValue=cbFinite(result.assumptions?.cb)?cbNumber(result.assumptions.cb):'REVIEW_REQUIRED'
- find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'<td>F1-1</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
- find('cb-summary-value').textContent=cbFinite(result.assumptions?.cb)?'Cb = '+displayValue:'Cb · Review required'
- find('cb-summary-basis').textContent='Lb = '+cbNumber(input.member.lb_mm)+' mm · '+last[1]
- find('cb1-note').textContent='Cb = '+displayValue+' · '+last[1]
+ const tr=result.limit_states?.major_flexure?.trace
+ if(cbFinite(tr?.lp_mm)&&input.member.lb_mm<=tr.lp_mm)rows.push(['LTB','Lb ≤ Lp','Cb does not increase resistance'])
+ find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'<td>'+(row[0]==='LTB'?'F':'F1-1')+'</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
+}
+function renderLengths(){
+ const m=Object.fromEntries(['lx_mm','ly_mm','lb_mm','lz_mm','frame_length_mm','ratio_major','ratio_minor','ratio_ltb'].map(k=>[k,lengthValue(lengthField(k))]))
+ const ratios=lengthField('length_input_mode').value==='RATIO'
+ find('resolved-lengths').innerHTML='<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+
+ [['Lx','lx_mm','ratio_major','E3'],['Ly','ly_mm','ratio_minor','E3'],['Lb','lb_mm','ratio_ltb','F'],['Lz','lz_mm',null,'E4']].map(([name,k,r,clause])=>{
+  const expr=ratios&&r?'L × '+r.replace('ratio_','Ratio · ')+' = '+cbNumber(m.frame_length_mm)+' × '+cbNumber(m[r]):'01 · '+name
+  return '<tr><td>'+name+'</td><td>'+expr+'</td><td>'+(validLengthNumber(m[k])?cbNumber(m[k])+' mm':'—')+'</td><td>'+clause+'</td></tr>'
+ }).join('')+'</tbody></table>'
 }
 function syncAnalysisUi(){
  const direct=true
@@ -1711,12 +1763,15 @@ function updateInputs(){
   syncGeometryUi()
   syncAnalysisUi()
   syncLengthUi()
+  renderLengths()
+  document.dispatchEvent(new Event("ih-model-loaded"))
   setCbInputs(latest.input.moment_diagram,!!sapComponentPacket&&!sapComponentEdited)
   syncStiffenerUi()
   draw()
 }
 function readInputs(){
   syncLengthUi()
+  renderLengths()
   const next=structuredClone(latest.input)
   fields.forEach(block => controlsIn(block).forEach(node => {
     // The quarter-point moment stations belong only to the explicit legacy
@@ -1834,9 +1889,7 @@ function renderLegacyPreview(){
 
 function isAiscMode(){return find('calculation-mode').value==='AISC36010'}
 function renderPrimaryPending(message){
- find('cb-summary-value').textContent='Cb = —'
- find('cb-summary-basis').textContent=''
- find('cb-calculation-body').textContent='Click Calculate to determine the current Cb.';find('cb1-note').textContent='Click Calculate to determine the current Cb.';
+ find('cb-calculation-body').textContent='Click Calculate to determine the current Cb.';
  find('h1').textContent='—';find('status').textContent='REVIEW REQUIRED';
  find('ring').style.background='#e9eff3';find('overview').textContent=message;
  for(const id of ['metrics','bars','checkrows','trace','warnings','factor-table','refline','member-design-summary'])find(id).textContent='';
@@ -1844,7 +1897,7 @@ function renderPrimaryPending(message){
  find('member-compliance-blockers').textContent='';find('member-compliance-checks').textContent='';find('member-compliance-trace').textContent='No current result.';
  document.getElementById('aisc-review-status').textContent=message;
  document.getElementById('aisc-review-class').textContent='';
- for(const key of ['classification','axial','strength'])find('flow-'+key).textContent='';
+ for(const key of ['classification','axial','limits','ltb','strength'])find('flow-'+key).textContent='';
  find('warn-count').textContent='';find('calc-info').textContent='AISC 360-10 · awaiting current calculation';
  find('active-calculation-source').textContent='AISC 360-10 reference calculation';
 }
@@ -1954,7 +2007,18 @@ function memberSteps(result,registry){
  return groups
 }
 function renderMemberSteps(result,registry){
- for(const [key,rows] of Object.entries(memberSteps(result,registry))){
+ const groups=memberSteps(result,registry)
+ const ltbLabels=['Mn · LTB','Mn · yielding']
+ const limitLabels=['Lp','Lr','Rpg','Mp','Mn · CFY']
+ groups.limits=groups.strength.filter(row=>limitLabels.includes(row[0]))
+ groups.ltb=groups.strength.filter(row=>ltbLabels.includes(row[0]))
+ groups.strength=groups.strength.filter(row=>row[0]!=='major flexure'&&!groups.limits.includes(row)&&!groups.ltb.includes(row))
+ for(const [key,rows] of Object.entries(groups)){
+  if(key==='ltb'&&!rows.length){
+   const major=result.limit_states.major_flexure
+   if(major?.status==='CALCULATED'&&major.trace?.ltb_clause==='NOT_APPLICABLE_LB_LE_LP')rows.push(['LTB','Lb ≤ Lp','N/A','F4.2'])
+   else rows.push(['LTB',major?.reason||'—',major?.status||'REVIEW_REQUIRED',major?.clause||'F'])
+  }
   find('flow-'+key).innerHTML=rows.length?'<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(([label,expression,value,id])=>'<tr><td>'+safe(label)+'</td><td>'+safe(expression)+'</td><td>'+safe(value)+'</td><td>'+(registry[id]?sourceMarkup({...registry[id],clause:id}):safe(id))+'</td></tr>').join('')+'</tbody></table>':'—'
  }
 }
@@ -1997,7 +2061,7 @@ function renderAiscPrimary(result,input,canonical){
  find('trace').innerHTML=`<div><span>Calculation source</span><strong>${safe(result.geometry_source||'AISC 360-10 member kernel')}</strong></div><div class="compliance-trace" style="grid-column:1/-1">${safe(JSON.stringify(traces,null,2))}</div>`;
  find('warnings').innerHTML=(result.warnings||[]).map(w=>`<div class="warning"><strong>${safe(w.code)}</strong>${safe(w.message)}</div>`).join('');
  find('warn-count').textContent='('+(result.warnings||[]).length+')';
- find('refline').innerHTML=`<a href="${sourceLibraryHref}" target="_blank" rel="noopener">AISC 360-10 source library</a> · Cb = ${safe(String(result.assumptions?.cb??'—'))} (${safe(result.assumptions?.cb_basis||'')}) · ${safe(result.source?.edition||'ANSI/AISC 360-10')}`;
+ find('refline').innerHTML=`<a href="${sourceLibraryHref}" target="_blank" rel="noopener">AISC 360-10 source library</a> · ${safe(result.source?.edition||'ANSI/AISC 360-10')}`;
  const factorLib=window.Aisc36010Resistance;
  const factorKeys=Object.keys(factorLib.allFactors().factors).filter(key=>result.assessment_scope!=='GROSS_MEMBER'||key!=='TENSION_RUPTURE');
  find('factor-table').innerHTML='<h4>AISC 360-10 · '+safe(result.mode)+' · φ / Ω</h4><div class="factor-grid">'+factorKeys.map(key=>{const f=factorLib.factorNotation(result.mode,key);return '<div class="factor-item"><span>'+safe(key)+'</span><strong>'+safe(f.symbol)+' = '+format(f.value,2)+'</strong><small>'+safe(f.clause)+'</small></div>'}).join('')+'</div>';
@@ -2037,7 +2101,7 @@ async function renderAiscReview(input,canonical,generation) {
   node.textContent='AISC 360-10 review calculation not available: '+error.message;
   if(isAiscMode()) renderPrimaryPending(node.textContent);
   document.getElementById('aisc-review-class').textContent='';
-  for(const key of ['classification','axial','strength'])find('flow-'+key).textContent='';
+  for(const key of ['classification','axial','limits','ltb','strength'])find('flow-'+key).textContent='';
   find('member-compliance-status').textContent='REVIEW_REQUIRED · '+error.message;
   find('member-compliance-blockers').innerHTML=`<div class="warning">${safe(error.message)}</div>`;
  }
@@ -2163,7 +2227,7 @@ function run(){
   else {
     find('member-compliance-status').textContent='Waiting for current AISC 360-10 member review…';
     find('member-compliance-blockers').textContent='';find('member-compliance-checks').textContent='';find('member-compliance-trace').textContent='Waiting for the current AISC 360-10 calculation.';
-    document.getElementById('aisc-review-class').textContent='';for(const key of ['classification','axial','strength'])find('flow-'+key).textContent='';
+    document.getElementById('aisc-review-class').textContent='';for(const key of ['classification','axial','limits','ltb','strength'])find('flow-'+key).textContent='';
   }
   document.getElementById('aisc-review-status').textContent='Waiting for current Section Properties…';
   document.getElementById('shared-status').textContent='Waiting for canonical Section Properties calculation…';
@@ -2218,7 +2282,7 @@ function markChanged(event){
   find('aisc-length-status').textContent='Enter the Frame Object length before switching to ratios.'
   return
  }
- if(sapComponentPacket)sapComponentEdited=true;
+ if(sapComponentPacket){sapComponentEdited=true;find('source-state').textContent='SAP2000 · edited manually'}
  const target=event?.target
  if(target&&(!isAcknowledgementControl(target)||find('cb-mode').value==='SAP_IMPORTED'))invalidateCbReview(target)
  if(target&&!isAcknowledgementControl(target))invalidateAcknowledgments()
@@ -2544,6 +2608,17 @@ find('file').addEventListener('change',async event=>{
   }catch(err){find('error').textContent='JSON import failed: '+err.message;find('error').style.display='block'}finally{event.target.value=''}
 })
 
+find('manual-source').setAttribute('aria-pressed',String(!sapComponentMode))
+find('sap-source').setAttribute('aria-pressed',String(sapComponentMode))
+if(sapComponentMode)find('manual-source').title='Open a separate manual calculation'
+find('manual-source').onclick=()=>{
+ if(sapComponentMode)window.open(location.pathname,'_blank','noopener')
+ else document.querySelector('.tab[data-tab="geometry"]').click()
+}
+find('sap-source').onclick=()=>{
+ find('sap-import').href='geekcalculus-sap2000://launch/26.2.0/?lang='+locale
+ find('sap-guide').showModal()
+}
 function initialiseSapComponent(){
  document.documentElement.classList.add('sap-component');
  const style=document.createElement('style');style.textContent='.sap-component a[href="./#/modules/steel"]{display:none}#sap-component-origin{padding:14px;margin-bottom:16px;border:1px solid #82a9b7;background:#edf7fa;overflow-wrap:anywhere}';document.head.append(style);
@@ -2564,10 +2639,10 @@ function initialiseSapComponent(){
    sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null;
    document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true;latest.method=packet.method;
    find('calculation-mode').value='AISC36010';updateInputs();
-   const source=packet.source;banner.textContent='SAP2000 · Frame '+source.frame+' · '+source.section+' · '+source.case+' · '+source.step_type+' '+source.step_num+' · x='+source.station_m+' m · '+packet.method+' | '+source.mapping+' | Packet Cb (source only)='+packet.source.Cb.value+' ('+packet.source.Cb.source+'); nominal AISC E/G; no stiffener/TFA credit. Review inputs and press Calculate. Values remain editable; export retains source.';
-   find('sap-import').textContent='SAP2000 · input loaded';find('sap-import').title='Confirmed source recorded above; no automatic model verification.';
+   const source=packet.source;banner.textContent='SAP2000 · Frame '+source.frame+' · '+source.section+' · '+source.case+' · '+source.step_type+' '+source.step_num+' · x='+source.station_m+' m · '+packet.method+' | '+source.mapping+' | nominal AISC E/G; no stiffener/TFA credit. Review inputs and press Calculate. Values remain editable; export retains source.';
+   find('source-state').textContent='SAP2000 · '+source.frame+' · '+source.case+' · x = '+source.station_m+' m';
    find('run').disabled=false;find('export').disabled=false;renderPrimaryPending('SAP input loaded. Review and calculate; no result yet.');find('dirtytext').textContent='SAP input loaded. Review and calculate.';if(packet.autoCalculate===true)await run();
-  }catch(error){find('run').disabled=true;find('export').disabled=true;sapComponentPacket=null;banner.textContent='SAP component input rejected: '+error.message;renderPrimaryPending(banner.textContent)}
+  }catch(error){find('run').disabled=true;find('export').disabled=true;sapComponentPacket=null;find('source-state').textContent='INPUT_REQUIRED';find('resolved-lengths').replaceChildren();document.dispatchEvent(new Event('ih-model-loaded'));banner.textContent='SAP component input rejected: '+error.message;renderPrimaryPending(banner.textContent)}
  });
 }
 if(sapComponentMode){initialiseSapComponent();refreshSymbols()}else reset()
@@ -2638,24 +2713,27 @@ new MutationObserver(()=>{
  const current=summary?.children.length?' · REVIEW_REQUIRED':''
  if(label.textContent!==current)label.textContent=current
 }).observe(host,{childList:true,subtree:true});
-byId('preset').addEventListener('click',()=>panel?.invalidate());
+document.addEventListener('ih-model-loaded',()=>panel?.resetMember())
 const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node&&node.value.trim()!==''?Number(node.value):NaN;};
 const display=message=>{const out=byId('dg25-output');if(out)out.textContent=message;};
 const solverModule=()=>import('./nonprismatic-eigenbuckling.mjs');
 let panel;
 import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
  panel=mountElasticMemberPanel(host,{
+  inputHost:byId('stability-fields'),
+  getFrameLength:()=>read('frame_length_mm'),
+  showResult:()=>{byId('elastic-analysis').open=true;byId('elastic-analysis').scrollIntoView({block:'start'})},
   getGeometry:()=>Object.fromEntries(['h_mm','bf_mm','tf_mm','tw_mm'].map(k=>[k,read(k)])),
   getMaterial:()=>({e_mpa:Number(document.querySelector('[data-section="material"] [data-key="e_mpa"]')?.value),g_mpa:read('g_mpa')}),
   getMethod:()=>document.querySelector('input[name="design-method"]:checked')?.value||'LRFD',
-  isEligible:()=>true
+  isEligible:()=>!sapComponentMode||!!sapComponentPacket
  });
-}).catch(error=>{host.textContent='INPUT_REQUIRED · Member stability module unavailable: '+error.message;});
+}).catch(error=>{byId('stability-fields').textContent=host.textContent='INPUT_REQUIRED · Member stability module unavailable: '+error.message;});
 document.addEventListener('input',event=>{
- if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.invalidate();
+ if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.syncMember();
 });
 document.addEventListener('change',event=>{
- if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.invalidate();
+ if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.syncMember();
 });
 byId('steel-material-grade').onchange=async event=>{
  const grade=event.target.value;if(grade==='custom')return;

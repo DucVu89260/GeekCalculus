@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## Symmetric I/H · unified inputs and LTB trace
+
+Reuse parent geometry and length in the elastic model, move boundary conditions to input, show resolved lengths first in section 04, isolate F1-1 at the LTB calculation. Use the installed SAP launcher and validated handoff, preserve manual mode. Verify report order, moment semantics and SAP mirror parity. No new resistance rules.
+
 ## I/H report navigation · 2026-12-19
 
 Reorder standalone and SAP I/H views into five sections. Present current expressions, results and clauses from existing traces, with the independent DG25 elastic analysis clearly scoped. Verify navigation, report, review states, Cb and mirror parity. No changes to resistance rules.

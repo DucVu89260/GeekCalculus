@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H station names · PR #50
+
+feat/ih-station-names at d063b39. I/H HTML and SAP mirror label the five I–J positions and the original station range by frame, case and step. Preserve offset labels and element IDs. No force or length changes. Updated hi-sap-popup.test.js. Ran node --test frontend/vue/tests/geometry/*.test.js from structural-platform in a sparse workspace, 60 passed. Next verify the dropdown in a live SAP session with an offset and a split element.
+
 ## Symmetric I/H · SAP stability and offsets · PR #49
 
 Branch feat/ih-sap-stability-offset, tested 282f4cd. Updated the Symmetric I/H HTML and nonprismatic-member-panel.mjs plus both SAP mirrors. P and M33 follow concurrent original records. Compare I–J and clear face quarters separately from confirmed Lb for Cb. Check releases and offsets from V2 assignments. SAP advanced models use the clear member without internal braces. Overwrite ratios cannot recover brace locations. Review support assumptions and supply LTB restraints manually. No Windows or resistance engine changes.

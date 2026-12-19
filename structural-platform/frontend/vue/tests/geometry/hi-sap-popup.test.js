@@ -229,3 +229,111 @@ test('ambiguous jump and invalid M33 fail closed, conservative option remains av
  values.basis='CONSERVATIVE'
  assert.equal(packet().source.Cb.value,1)
 })
+
+import {sapEndRestraint,mountElasticMemberPanel,memberPanelMarkup} from '../../public/nonprismatic-member-panel.mjs'
+function example330(){
+ const data=frame237([500,1200])
+ const {row,L,context,review,member,values}=data
+ const xJ=6.480113010572612,split=5.653403159622984
+ member.frame=row.frame='330'
+ const raw={end_offsets:{status:'ok',data:{Length1:0,Length2:L-xJ,AutoOffset:false,RZ:.5}},
+ releases:{status:'ok',data:{II:[false,false,false,false,false,true],JJ:[false,false,false,false,true,false],StartValue:[0,0,0,0,0,0],EndValue:[0,0,0,0,85,0]}}}
+ member.ends=context.sapEndData(raw,L)
+ review.dataset.rows=[0,3.240056505286306,split,split,xJ].map((x,i)=>({...row,...row.forces,element:i<3?'330-1':'330-2',record_id:String(i+1),station:x,M3:100*(1-x/xJ),P:-100}))
+ review.job.cases=review.dataset.rows.map(r=>({...r,station_m:r.station,forces:{...row.forces,M3:r.M3,P:r.P}}))
+ review.cbF11=cbF11
+ values.start=0;values.ltb=xJ;values.pattern='FACES'
+ return {...data,xJ,split,raw}
+}
+test('330 · full precision, clear length stations, no invented joint J force, distinct boundary records',()=>{
+ const {find,context,member,review,L,xJ,split,packet}=example330()
+ const rows=review.dataset.rows
+ const labels=[];Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
+ context.renderReview(review)
+ assert.equal(labels.filter(l=>l.includes('5.653 m')).length,2)
+ assert.match(labels.at(-1),/6\.480 m · Offset J/)
+ assert.equal(context.m33At(rows,L),null)
+ assert.equal(context.m33At(rows,split).method,'SAP')
+ assert.equal(context.m33At(rows,3*L/4).method,'≈')
+ assert.match(find('sap-p-plot').innerHTML,/SAP P \(kN\)/)
+ assert.match(find('sap-quarters').innerHTML,/7\.055 m/)
+ assert.match(find('sap-quarters').innerHTML,/6\.480 m/)
+ assert.equal(member.ends.faces.end,xJ)
+ const p=packet()
+ assert.equal(p.source.length.value,L)
+ assert.equal(p.input.member.lb_mm,1000*xJ)
+ assert.equal(p.source.profile.stations.at(-1).x_mm,1000*xJ)
+ assert.equal(p.source.trace.axial.split('; ').length,4)
+ assert.equal(p.source.trace.pure,false)
+ assert.ok(Math.abs(p.input.moment_diagram.ma-75)<1e-8)
+ assert.ok(Math.abs(p.source.Cb.value-5/3)<1e-8)
+ const mid=context.resolveSapProfile(member,review.job.cases[1],review.stationReferenceMember)
+ assert.ok(Math.abs(mid.profile.h-850)<1e-8)
+ assert.throws(()=>context.sapSegmentDiagram(review,review.job.cases[0],member,L,0,'I'))
+})
+test('offset origin is applied once and release flags distinguish axis, springs and unknowns',()=>{
+ const {raw,context}=example330()
+ raw.end_offsets.data.Length1=.25;raw.end_offsets.data.Length2=.75
+ const ends=context.sapEndData(raw,7)
+ assert.equal(ends.faces.clear,6)
+ assert.equal(sapEndRestraint(ends.releases[0],'major').suggested,'PINNED')
+ assert.equal(sapEndRestraint(ends.releases[0],'minor').suggested,'')
+ assert.equal(sapEndRestraint(ends.releases[1],'minor').suggested,'')
+ assert.match(sapEndRestraint(ends.releases[1],'minor').description,/spring 85/)
+ assert.equal(context.sapEndData({},7).faces,null)
+ const series=[.25,3.25,6.25].map(station=>({P:0,M2:0,V3:0,T:0,M3:10,station}))
+ const src={length:{value:7},ends}
+ const trace=context.sapTrace(series,src)
+ assert.equal(trace.moment,'0:10; 3000:10; 6000:10');assert.equal(trace.pure,true)
+ series[1].P=10;assert.equal(context.sapTrace(series,src).axial,'')
+ assert.equal(context.sapTrace(series.slice(1),src).moment,'')
+})
+test('Advanced disabled by default, refreshes reference loads but keeps same-frame restraints',async()=>{
+ const {packet}=example330()
+ let source=packet().source
+ const nodes=new Map()
+ function get(id){
+  if(!nodes.has(id))nodes.set(id,{id,defaultValue:'',value:'',children:[],addEventListener(k,f){this[k]=f},setAttribute(){},append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},querySelector(){return get('child')},closest(){return get('label-'+id)},insertAdjacentHTML(){}})
+  return nodes.get(id)
+ }
+ const inputs=[]
+ for(const [,kind,id,tail] of memberPanelMarkup.matchAll(/<(input|select) id="([^"]+)"([^>]*)>/g)){
+  const n=get(id);inputs.push(n);n.tagName=kind.toUpperCase()
+  n.type=tail.match(/type="([^"]+)"/)?.[1]
+  n.defaultValue=tail.match(/value="([^"]+)"/)?.[1]||''
+  if(kind==='select')Object.defineProperty(n,'selectedIndex',{set(){this.value=id==='dg25-axis'?'major':''}})
+ }
+ get('elastic-current-fields').querySelectorAll=()=>inputs
+ const host={prepend(){},querySelector:q=>get(q.slice(1))}
+ globalThis.document={getElementById:get,createElement:()=>get(Symbol())};globalThis.MutationObserver=class{observe(){}}
+ try{
+  const panel=mountElasticMemberPanel(host,{inputHost:get('parent'),getSapSource:()=>source,getProfile:()=>source.profile,getFrameLength:()=>7055,getGeometry:()=>({bf_mm:200,tw_mm:8,tf_mm:12,h_mm:500}),getMaterial:()=>({e_mpa:200000,g_mpa:77200}),getRestraints:()=>[7000,3000,3000,3000],getMethod:()=>'ASD',isEligible:()=>true})
+  assert.equal(get('stability-advanced').open,false);assert.equal(get('advanced-ltb').open,false)
+  assert.equal(get('dg25-end-i').value,'PINNED');assert.equal(get('dg25-end-j').value,'')
+  assert.equal(get('ltb-end-i').value,'')
+  assert.equal(get('ltb-run').disabled,true)
+  assert.equal(get('dg25-braces').closest().hidden,true)
+  assert.match(get('dg25-axial-profile').value,/^0:100/)
+  assert.match(get('ltb-moment-stations').value,/^0:100/)
+  get('stability-advanced').open=true;get('dg25-end-j').value='PINNED'
+  get('elastic-geometry-confirmed').checked=true;get('elastic-axial-confirmed').checked=true
+  await get('dg25-run-variable').onclick()
+  assert.match(get('dg25-output').textContent,/γe = /)
+  source={...source,case:'B',station_m:3,trace:{...source.trace,axial:'0:200; 6480:200'}}
+  panel.resetMember()
+  assert.equal(get('dg25-end-j').value,'PINNED')
+  assert.equal(get('dg25-axial-profile').value,'0:200; 6480:200')
+  assert.equal(get('elastic-result-summary').children.length,0)
+  assert.equal(get('elastic-geometry-confirmed').checked,false)
+  source={...source,trace:{...source.trace,pure:true,axial:''}}
+  panel.resetMember()
+  get('advanced-ltb').open=true
+  get('ltb-end-i').value='FORK';get('ltb-end-j').value='FORK'
+  get('elastic-geometry-confirmed').checked=true;get('ltb-reference-confirmed').checked=true
+  get('dg25-elements').value='16'
+  await get('ltb-run').onclick()
+  assert.match(get('dg25-output').textContent,/max .Mcr. = /)
+  source={...source,frame:'331'};panel.resetMember()
+  assert.equal(get('dg25-end-j').value,'');assert.equal(get('stability-advanced').open,false)
+ }finally{delete globalThis.document;delete globalThis.MutationObserver}
+})

@@ -1,5 +1,8 @@
 # Repository implementation plan
 
+## SAP I/H · stability inputs and offset stations
+Read existing V2 releases and offsets. Keep signed station records separate from interpolation, identify support faces, and provide P and M33 traces. Default advanced elastic solvers off, require actual restraints and compatible reference profiles. Check shared boundaries, partial releases, offset gaps, state reset and prismatic/tapered regression.
+
 ## SAP I/H · L22 and M33
 Link E4 Lz to minor length in the SAP workflow. Show signed M33 per frame, case and step, explicit segment selection with regular bracing and maximum Lb checks. Reuse F1-1 and verify interpolation, missing records, transitions and nonprismatic profiles.
 

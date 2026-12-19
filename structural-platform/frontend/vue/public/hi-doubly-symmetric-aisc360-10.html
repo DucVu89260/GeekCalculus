@@ -396,7 +396,7 @@ body{line-height:1.55}
 <div class="sap-grid"><label>Method<select id="sap-method"><option>LRFD</option><option>ASD</option></select></label><label>Lx (m)<input id="sap-major" type="number" min="0" step="any"></label><label>Ly (m)<input id="sap-minor" type="number" min="0" step="any"></label><label>Lb (m)<input id="sap-ltb" type="number" min="0" step="any"></label><label>Lz = L22 · E4 (m)<input id="sap-lz" type="number" readonly step="any"></label></div>
 <div class="sap-grid"><label>Cb<select id="sap-basis"><option value="F11">SAP M33 · F1-1</option><option value="CONSERVATIVE">Cb = 1 · Lb max</option></select></label>
 <label id="sap-pattern-wrap">LTB · I → J<select id="sap-pattern">
-<option value="AUTO">Auto · I / J</option><option value="I">I → J</option><option value="J">J → I</option><option value="CUSTOM">Lb max · x₀</option><option value="FACES">Face I → Face J · Lb = Lclear</option></select></label>
+<option value="AUTO">Auto · I / J</option><option value="I">I → J</option><option value="J">J → I</option><option value="CUSTOM">Lb max · x₀</option><option value="FACES">Offset-start → Offset-end · Lb = Lclear</option></select></label>
 <label id="sap-side-wrap" hidden>LTB<select id="sap-side"><option value="LEFT">← I</option><option value="RIGHT">J →</option></select></label>
 <label id="sap-start-wrap" hidden>LTB start · x₀ (m)<input id="sap-start" type="number" min="0" step="any"></label></div>
 <p id="sap-span"></p><p><label><input type="checkbox" id="sap-reviewed"> <span id="sap-terms"></span></label></p>
@@ -2777,26 +2777,14 @@ function sapEndData(raw,L){
  })
  return {releases,faces:valid?{i,j,end:L-j,clear:L-i-j,auto:!!auto,rz:field(o,'RZ')}:null}
 }
-function sapStationLimits(records){
- const limits=new Map()
- for(const r of records){
-  if(!Number.isFinite(r.station))continue
-  const key=sapSeriesKey(r),range=limits.get(key)??{start:Infinity,end:-Infinity}
-  range.start=Math.min(range.start,r.station)
-  range.end=Math.max(range.end,r.station)
-  limits.set(key,range)
- }
- return limits
-}
-function sapStationTag(x,member,range){
+function sapStationTag(x,member){
  const L=member?.length?.value,f=member?.ends?.faces
  const near=v=>Number.isFinite(v)&&Math.abs(v-x)<=1e-6
  const names=['Start','1/4L','1/2L','3/4L','End']
  const tags=names.filter((_,i)=>i===0?near(0):L>0&&near(L*i/4))
- if(near(range?.start))tags.push('release-start')
- if(near(range?.end))tags.push('release-end')
- const face=f?.i>0&&near(f.i)?' · Offset I':f?.j>0&&near(f.end)?' · Offset J':''
- return (tags.join(' / ')||'Station')+' · '+stationMetres(x)+' m'+face
+ if(near(f?.i))tags.push('Offset-start')
+ if(near(f?.end))tags.push('Offset-end')
+ return (tags.join(' / ')||'Station')+' · '+stationMetres(x)+' m'
 }
 function m33At(rows,x){
  const near=rows.filter(r=>Math.abs(r.station-x)<=1e-6)
@@ -2839,13 +2827,13 @@ function renderSapFaces(rows,member){
  const f=member.ends?.faces,L=member.length.value
  const present=x=>rows.some(r=>Math.abs(r.station-x)<=1e-6)
  const label=(k,x)=>k+' '+stationMetres(x)+' m '+(present(x)?'✓ SAP':panelText('· thiếu station','· missing station'))
- find('sap-faces').textContent=[label('I',0),...(f?[label('Face I',f.i),label('Face J',f.end),'Lclear = '+stationMetres(f.clear)+' m']:['Offset · '+panelText('chưa xác minh','unverified')]),label('J',L)].join('  |  ')
+ find('sap-faces').textContent=[label('Start (I)',0),...(f?[label('Offset-start',f.i),label('Offset-end',f.end),'Lclear = '+stationMetres(f.clear)+' m']:['Offset · '+panelText('chưa xác minh','unverified')]),label('End (J)',L)].join('  |  ')
  const sample=(a,b)=>[.25,.5,.75,1].map(t=>{
   const x=a+t*(b-a),v=m33At(rows,x)
   return '<td>'+stationMetres(x)+' m<br><strong>'+(v?v.method+' '+sapNum(v.value):'—')+'</strong></td>'
  }).join('')
  find('sap-quarters').innerHTML='<table><thead><tr><th>M33 (kN·m)</th><th>¼</th><th>½</th><th>¾</th><th>4/4</th></tr></thead><tbody><tr><th>I → J</th>'+sample(0,L)+'</tr>'+
-  (f&&(f.i||f.j)?'<tr><th>Face I → J</th>'+sample(f.i,f.end)+'</tr>':'')+'</tbody></table>'
+  (f&&(f.i||f.j)?'<tr><th>Offset-start → Offset-end</th>'+sample(f.i,f.end)+'</tr>':'')+'</tbody></table>'
 }
 
 
@@ -2926,9 +2914,8 @@ function showSapData(review){
  find('sap-discard').textContent=panelText('Bỏ danh sách','Discard list')
  find('sap-method').value=latest.method
  rows.replaceChildren()
- const limits=sapStationLimits(review.dataset.rows)
  for(const [i,r] of job.cases.entries()){
-  const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame),limits.get(sapSeriesKey(r)))
+  const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame))
   const option=new Option([tag,r.frame,r.output_case,r.step_type,r.step_num,r.element,/^position-\d+$/.test(r.record_id)?'':r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(v=>v!=null&&v!=='').join(' · '),String(i))
   option.disabled=r.concurrency!=='concurrent'
   rows.add(option)
@@ -3108,7 +3095,7 @@ function resetSapReview(){
  lbField.readOnly=faceMode
  const lb=lbField.valueAsNumber
  const local=detailed?sapInterval(f?.clear??L,lb,r?.station_m-(f?.i??0),faceMode?'I':pattern,find('sap-side').value,start.valueAsNumber-(f?.i??0)):null
- const span=local?{...local,start:local.start+(f?.i??0),origin:faceMode?'Face I → J':local.origin}:null
+ const span=local?{...local,start:local.start+(f?.i??0),origin:faceMode?'Offset-start → Offset-end':local.origin}:null
  find('sap-side-wrap').hidden=!span?.boundary
  if(!custom)start.value=span?.start??''
  find('sap-span').textContent=span?panelText('Đoạn giằng giả định từ ','Assumed brace interval from ')+span.origin+' · ['+stationMetres(span.start)+' – '+stationMetres(span.start+lb)+'] m · Lb = '+sapNum(lb,5)+' m':''

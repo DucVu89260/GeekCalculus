@@ -119,7 +119,7 @@ function frame237(depths=[800,300]){
  const row={frame:'237',record_id:'1',case_kind:'Combo',output_case:'ASD',step_type:'',step_num:0,station_m:0,element:'237-1',axes:'SAP2000_local_123',concurrency:'concurrent',
   forces:{P:60.08276655,V2:-69.10448,V3:-.02565,T:-.015956,M2:-.228988,M3:119.746642},force_units:{P:'kN',V2:'kN',V3:'kN',M2:'kN·m',M3:'kN·m',T:'kN·m'}}
  const job={schema_version:'sap-steel-handoff-1',standard:'AISC360-10',module:'symmetric_i',members:[member],cases:[row]}
- const dataset={rows:[0,.25,.5,.75,1].map(f=>({...row,station:lb*f,M3:row.forces.M3*(1-f),record_id:String(f)}))}
+ const dataset={rows:[0,.25,.5,.75,1].map(f=>({...row,station:lb*f,element_station:lb*f,M3:row.forces.M3*(1-f),record_id:String(f)}))}
  const review={job,dataset,prepareSymmetricComponent,stationReferenceMember:context.stationReferenceMember,comboMomentDiagram:context.comboMomentDiagram}
  const values={major:28.770750857115114,minor:lb,ltb:lb,z:'lb',method:'ASD',start:0,basis:'F11'}
  const packet=()=>validateComponentPacket(context.stationPacket(review,0,values))
@@ -191,7 +191,7 @@ test('brace intervals, regular spacing from either end, exact support, partial b
 test('M33 interpolates signed quarters and end without mixing combo, step or envelope',()=>{
  const {review,packet,lb}=frame237()
  const a=review.dataset.rows[0]
- review.dataset.rows=[{...a,M3:-100},{...a,station:lb*.6,M3:140},{...a,station:lb*1.2,M3:20},
+ review.dataset.rows=[{...a,M3:-100},{...a,station:lb*.6,element_station:lb*.6,record_id:"mid",M3:140},{...a,station:lb*1.2,element_station:lb*1.2,record_id:"end",M3:20},
   {...a,step_num:2,M3:999},{...a,output_case:'C2',M3:999},{...a,concurrency:'envelope',M3:999}]
  const p=packet(),d=p.input.moment_diagram
  assert.deepEqual([d.ma,d.mb,d.mc,d.md].map(n=>Math.round(n)),[0,100,110,60])
@@ -239,7 +239,7 @@ function example330(){
  const raw={end_offsets:{status:'ok',data:{Length1:0,Length2:L-xJ,AutoOffset:false,RZ:.5}},
  releases:{status:'ok',data:{II:[false,false,false,false,false,true],JJ:[false,false,false,false,true,false],StartValue:[0,0,0,0,0,0],EndValue:[0,0,0,0,85,0]}}}
  member.ends=context.sapEndData(raw,L)
- review.dataset.rows=[0,3.240056505286306,split,split,xJ].map((x,i)=>({...row,...row.forces,element:i<3?'330-1':'330-2',record_id:String(i+1),station:x,M3:100*(1-x/xJ),P:-100}))
+ review.dataset.rows=[0,3.240056505286306,split,split,xJ].map((x,i)=>({...row,...row.forces,element:i<3?'330-1':'330-2',record_id:String(i+1),station:x,element_station:i<3?x:x-split,M3:100*(1-x/xJ),P:-100}))
  review.job.cases=review.dataset.rows.map(r=>({...r,station_m:r.station,forces:{...row.forces,M3:r.M3,P:r.P}}))
  review.cbF11=cbF11
  values.start=0;values.ltb=xJ;values.pattern='FACES'
@@ -283,7 +283,7 @@ test('offset origin is applied once and release flags distinguish axis, springs 
  assert.equal(sapEndRestraint(ends.releases[1],'minor').suggested,'')
  assert.match(sapEndRestraint(ends.releases[1],'minor').description,/spring 85/)
  assert.equal(context.sapEndData({},7).faces,null)
- const series=[.25,3.25,6.25].map(station=>({P:0,M2:0,V3:0,T:0,M3:10,station}))
+ const series=[.25,3.25,6.25].map(station=>({P:0,M2:0,V3:0,T:0,M3:10,station,element:'a',element_station:station-.25}))
  const src={length:{value:7},ends}
  const trace=context.sapTrace(series,src)
  assert.equal(trace.moment,'0:10; 3000:10; 6000:10');assert.equal(trace.pure,true)
@@ -427,5 +427,33 @@ test('330 · interpolate independently up to and after a jump, use both sides fo
   assert.equal(segment(0,split,review.job.cases[0]).md,120)
   assert.equal(segment(split,xJ,review.job.cases[4]).source.samples[0].value,150)
   assert.throws(()=>segment(2*split-xJ,xJ,review.job.cases[4]),/M2\/4/)
+ }
+})
+
+test('ElmSta must increase within the source element even when ObjSta increases',()=>{
+ const {context,review,member,packet,L}=example330()
+ const raw=review.dataset.rows
+ for(const bad of [0,-1,undefined]){
+  raw[1].element_station=bad
+  const choices=context.sapStationChoices(review.job,review.dataset)
+  assert.equal(choices[0].concurrency,'concurrent')
+  assert.equal(choices[1].concurrency,'missing')
+  assert.equal(context.m33At(raw,L/4),null)
+  assert.equal(context.sapTrace(raw,member).complete,false)
+  assert.throws(packet,/ElmSta/)
+ }
+})
+test('signed six-force mapping and concurrent vectors remain intact through I/H transfer',()=>{
+ const {context,review,values}=example330()
+ const fields=['axial_kN','shear_y_kN','shear_x_kN','torsion_kNm','moment_y_kNm','moment_x_kNm']
+ const keys=['P','V2','V3','T','M2','M3']
+ values.basis='CONSERVATIVE'
+ for(const [i,r] of review.job.cases.entries()){
+  const expected=keys.map((_,k)=>(i+1)*(k+1.25)*(-1)**(i+k))
+  r.forces=Object.fromEntries(keys.map((k,j)=>[k,expected[j]]))
+  const p=validateComponentPacket(context.stationPacket(review,i,values))
+  assert.deepEqual(fields.map(k=>p.input.forces[k]),expected)
+  assert.equal(p.source.record_id,r.record_id)
+  assert.equal(p.source.station_m,r.station_m)
  }
 })

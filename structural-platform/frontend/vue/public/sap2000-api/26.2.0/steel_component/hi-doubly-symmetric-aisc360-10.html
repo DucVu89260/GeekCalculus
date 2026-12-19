@@ -380,7 +380,7 @@ body{line-height:1.55}
 <details id="sap-data" hidden>
 <summary id="sap-data-title"></summary>
 <p id="sap-instructions"></p>
-<label>Station · Frame · Case/Combo · Step · Element · Record<select id="sap-row"></select></label>
+<label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
 <div id="sap-m33" hidden>
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
@@ -2777,14 +2777,47 @@ function sapEndData(raw,L){
  })
  return {releases,faces:valid?{i,j,end:L-j,clear:L-i-j,auto:!!auto,rz:field(o,'RZ')}:null}
 }
-function sapStationTag(x,member){
+function sapMarks(member){
  const L=member?.length?.value,f=member?.ends?.faces
- const near=v=>Number.isFinite(v)&&Math.abs(v-x)<=1e-6
- const names=['Start','1/4L','1/2L','3/4L','End']
- const tags=names.filter((_,i)=>i===0?near(0):L>0&&near(L*i/4))
- if(near(f?.i))tags.push('Offset-start')
- if(near(f?.end))tags.push('Offset-end')
- return (tags.join(' / ')||'Station')+' · '+stationMetres(x)+' m'
+ return [['End-I',0],['Offset-start',f?.i],['1/4L',L/4],['1/2L',L/2],['3/4L',3*L/4],['Offset-end',f?.end],['End-J',L]]
+  .filter(([,x])=>Number.isFinite(x)&&L>0)
+}
+function sapStationTag(x,member){
+ const tags=sapMarks(member).filter(([,v])=>Math.abs(v-x)<=1e-6).map(([name])=>name)
+ return (tags.join(' / ')||'Station')+' ('+stationMetres(x)+' m)'
+}
+// Interpolate a complete concurrent vector only between adjacent original stations
+// on one uniquely identified SAP element. Never interpolate a step or an envelope.
+function sapStationChoices(job,dataset){
+ const originals=new Set(dataset.rows.map(r=>r.record_id))
+ const groups=new Map(),members=new Map(job.members.map(m=>[m.frame,m]))
+ for(const r of job.cases){
+  const key=sapSeriesKey(r)
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(r)
+ }
+ const choices=[]
+ for(const rows of groups.values()){
+  const member=members.get(rows[0].frame)
+  const raw=rows.filter(r=>r.concurrency==='concurrent'&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
+  const pending=new Set(rows)
+  for(const [name,x] of sapMarks(member)){
+   const hits=rows.filter(r=>Math.abs(r.station_m-x)<=1e-6)
+   if(hits.length){for(const r of hits)if(pending.delete(r))choices.push(r);continue}
+   if(!raw.length||choices.at(-1)?.station_m===x&&sapSeriesKey(choices.at(-1))===sapSeriesKey(rows[0]))continue
+   const lo=raw.filter(r=>r.station_m<x).at(-1),hi=raw.find(r=>r.station_m>x)
+   const pairs=lo&&hi?raw.filter(r=>r.station_m===lo.station_m&&r.element!=null).flatMap(a=>raw.filter(b=>b.station_m===hi.station_m&&a.element===b.element).map(b=>[a,b])):[]
+   const fields=['P','V2','V3','T','M2','M3']
+   if(pairs.length===1&&pairs[0].every(r=>fields.every(k=>Number.isFinite(r.forces[k])))){
+    const [a,b]=pairs[0],weight=(x-a.station_m)/(b.station_m-a.station_m)
+    const forces=Object.fromEntries(fields.map(k=>[k,a.forces[k]+weight*(b.forces[k]-a.forces[k])]))
+    choices.push({...a,station_m:x,forces,record_id:'approx-'+a.record_id+'-'+b.record_id+'-'+name,
+     provenance:{method:'linear',source_record_ids:[a.record_id,b.record_id],weight}})
+   }else choices.push({...rows[0],station_m:x,concurrency:'missing',element:null,record_id:null,forces:{}})
+  }
+  choices.push(...[...pending].sort((a,b)=>a.station_m-b.station_m))
+ }
+ return choices
 }
 function m33At(rows,x){
  const near=rows.filter(r=>Math.abs(r.station-x)<=1e-6)
@@ -2826,10 +2859,12 @@ function sapTrace(rows,member){
 function renderSapFaces(rows,member){
  const f=member.ends?.faces,L=member.length.value
  const present=x=>rows.some(r=>Math.abs(r.station-x)<=1e-6)
- const label=(k,x)=>k+' '+stationMetres(x)+' m '+(present(x)?'✓ SAP':panelText('· thiếu station','· missing station'))
- find('sap-faces').textContent=[label('Start (I)',0),...(f?[label('Offset-start',f.i),label('Offset-end',f.end),'Lclear = '+stationMetres(f.clear)+' m']:['Offset · '+panelText('chưa xác minh','unverified')]),label('End (J)',L)].join('  |  ')
+ const label=(k,x)=>k+' '+stationMetres(x)+' m '+(present(x)?'✓ SAP':m33At(rows,x)?'≈ M33':f&&(x<f.i||x>f.end)?panelText('· trong offset','· inside offset'):panelText('· thiếu station','· missing station'))
+ find('sap-faces').textContent=[label('End-I',0),...(f?[label('Offset-start',f.i),label('Offset-end',f.end),'Lclear = '+stationMetres(f.clear)+' m']:['Offset · '+panelText('chưa xác minh','unverified')]),label('End-J',L)].join('  |  ')
  const sample=(a,b)=>[.25,.5,.75,1].map(t=>{
   const x=a+t*(b-a),v=m33At(rows,x)
+  const sides=rows.filter(r=>Math.abs(r.station-x)<=1e-6&&Number.isFinite(r.M3))
+  if(!v&&sides.length>1)return '<td>'+stationMetres(x)+' m<br><strong>'+sides.map(r=>sapNum(r.M3,5)).join(' / ')+'</strong></td>'
   return '<td>'+stationMetres(x)+' m<br><strong>'+(v?v.method+' '+sapNum(v.value):'—')+'</strong></td>'
  }).join('')
  find('sap-quarters').innerHTML='<table><thead><tr><th>M33 (kN·m)</th><th>¼</th><th>½</th><th>¾</th><th>4/4</th></tr></thead><tbody><tr><th>I → J</th>'+sample(0,L)+'</tr>'+
@@ -2896,11 +2931,9 @@ async function readSapData(data){
   import(new URL('steel_component/sap-steel-report.mjs',base).href),import('./aisc360-10-verified-hi.mjs')])
  const {snapshot,dataset,positions}=data
  const job=prepareDesignJob({snapshot,dataset,positions,referenceLengthConfirmed:true})
- const order=new Map()
- for(const r of job.cases)if(!order.has(sapSeriesKey(r)))order.set(sapSeriesKey(r),order.size)
- job.cases.sort((a,b)=>order.get(sapSeriesKey(a))-order.get(sapSeriesKey(b))||a.station_m-b.station_m)
  const members=new Map(snapshot.members.map(m=>[m.frame,m]))
  for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
+ job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
  return {job,dataset,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
@@ -2916,14 +2949,17 @@ function showSapData(review){
  rows.replaceChildren()
  for(const [i,r] of job.cases.entries()){
   const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame))
-  const option=new Option([tag,r.frame,r.output_case,r.step_type,r.step_num,r.element,/^position-\d+$/.test(r.record_id)?'':r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(v=>v!=null&&v!=='').join(' · '),String(i))
+  const step=[r.step_type,r.step_num].filter(v=>v!=null&&v!=='').join(' ')||'—'
+  const ref=r.concurrency==='missing'?panelText('Không có dữ liệu','No data'):r.provenance?.method==='linear'?
+   '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(Boolean).join(' ')
+  const option=new Option([r.frame,r.output_case,tag,step,ref].join(' — '),String(i))
   option.disabled=r.concurrency!=='concurrent'
   rows.add(option)
  }
  rows.selectedIndex=job.cases.findIndex(r=>r.concurrency==='concurrent')
  rows.onchange=()=>{
   const r=job.cases[rows.selectedIndex],m=job.members.find(x=>x.frame===r?.frame)
-  find('sap-vector').textContent=r?[m.section,'L = '+stationMetres(m.length.value)+' m',...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
+  find('sap-vector').textContent=r?[r.provenance?.method==='linear'?panelText('≈ Nội suy','≈ Interpolated')+' · '+m.section:m.section,'L = '+stationMetres(m.length.value)+' m',...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
   if(!m||previousFrame!==m.frame){
    for(const key of ['major','minor','ltb'])find('sap-'+key).value=m?.unbraced_lengths[key].value??''
    find('sap-ltb').readOnly=false;find('sap-pattern').value='AUTO';find('sap-side').value='LEFT';find('sap-basis').value='F11'
@@ -3001,13 +3037,27 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
  const f=member.ends?.faces
  if(f&&(start<f.i-1e-6||end>f.end+1e-6))throw Error(panelText('Đoạn LTB vượt mặt liên kết. Kiểm tra vị trí giằng hoặc dùng Cb = 1.','LTB interval exceeds support faces. Verify bracing or choose Cb = 1.'))
  if(source.some(r=>r.station< -1e-6||r.station>member.length.value+1e-6))throw Error('SAP station outside I–J.')
+ // A physical jump between samples has two valid moments for Mmax.
+ // At an interval endpoint use only the element inside the interval.
+ const tol=Math.max(1e-6,lb*1e-8),jumps=[],excluded=new Set()
  for(let i=1;i<source.length;i++){
-  const a=source[i-1],b=source[i]
-  if(Math.abs(a.station-b.station)<1e-8&&a.station>=start-1e-6&&a.station<=end+1e-6&&Math.abs(a.M3-b.M3)>1e-6)
-   throw Error(panelText('M33 gián đoạn tại cùng station. Kiểm tra hai phía hoặc dùng Cb = 1.','M33 jump at a shared station. Review both sides or use Cb = 1.'))
+  const a=source[i-1],b=source[i],x=a.station
+  if(Math.abs(x-b.station)>1e-8||x<start-tol||x>end+tol||Math.abs(a.M3-b.M3)<=1e-6)continue
+  const near=source.filter(r=>Math.abs(r.station-x)<1e-8)
+  const left=source.filter(r=>r.station<x-tol).at(-1),right=source.find(r=>r.station>x+tol)
+  const inward=Math.abs(x-start)<=tol?right:Math.abs(x-end)<=tol?left:null
+  const hit=[1,2,3].find(k=>Math.abs(x-start-k*lb/4)<=tol)
+  const inside=near.filter(r=>inward&&r.element===inward.element)
+  if(near.length!==2||!a.element||!b.element||a.element===b.element||hit||
+    (Math.abs(x-start)<=tol||Math.abs(x-end)<=tol?inside.length!==1:
+     !left||!right||left.element===right.element||![left,right].every(p=>near.some(r=>r.element===p.element))))
+   throw Error('M33 · '+(hit?'M'+hit+'/4 · ':'')+stationMetres(x)+' m · '+panelText('Hai phía chưa xác định duy nhất. Kiểm tra hoặc dùng Cb = 1.','Ambiguous sides. Review or use Cb = 1.'))
+  if(inward)excluded.add(near.find(r=>r!==inside[0]))
+  jumps.push({station:x,values:near.map(r=>r.M3),ids:near.map(r=>r.record_id)})
  }
  const local={...member,unbraced_lengths:{...member.unbraced_lengths,ltb:{value:lb}}}
- const d=review.comboMomentDiagram(review.dataset,row,local,{segmentStart:start,segmentEnd:end,endsBraced:true},source)
+ const d=review.comboMomentDiagram(review.dataset,row,local,{segmentStart:start,segmentEnd:end,endsBraced:true},source.filter(r=>!excluded.has(r)))
+ d.source.jumps=jumps
  d.md=d.source.samples[4].value
  d.source.brace_pattern=pattern
  d.source.end_moment=d.md
@@ -3026,26 +3076,44 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
  find('sap-plot-help').textContent=panelText('Chấm tròn chọn station · Vùng xanh là đoạn LTB · ◇ Nội suy · M4/4 là moment cuối đoạn, không thay Mmax.','Dots select stations · Blue shows the LTB interval · ◇ Interpolated · M4/4 is the end moment, separate from Mmax.')
  plot.innerHTML='';if(!axial)find('sap-samples').innerHTML=''
  if(!series.length||!(L>0)||series.some(r=>!Number.isFinite(r.station)||!Number.isFinite(r[field])))return
- const scale=series.reduce((m,r)=>Math.max(m,Math.abs(r[field])),0)||1
- const X=x=>78+650*x/L,Y=m=>118-83*m/scale
- const out=['<svg viewBox="0 0 800 264" role="group" aria-label="SAP '+titleText+'">']
+ const low=series.reduce((v,r)=>Math.min(v,r[field]),0),high=series.reduce((v,r)=>Math.max(v,r[field]),0)||(!low?1:0)
+ const X=x=>88+670*x/L,Y=m=>224-178*(m-low)/(high-low)
+ const out=['<svg viewBox="0 0 800 306" role="group" aria-label="SAP '+titleText+'">']
  const line=(a,b,c,d,color,dash='')=>out.push('<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+color+'" stroke-dasharray="'+dash+'"/>')
  const label=(x,y,v,anchor='middle')=>out.push('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+v+'</text>')
- if(span)out.push('<rect x="'+X(span.start)+'" y="24" width="'+650*lb/L+'" height="189" fill="#dff3fa"/>')
- for(const v of [scale,0,-scale]){
-  line(78,Y(v),728,Y(v),v?'#d8e2eb':'#879cac')
-  label(70,Y(v)+4,sapNum(v,2),'end')
+ if(span)out.push('<rect x="'+X(span.start)+'" y="32" width="'+670*lb/L+'" height="204" fill="#e0f2fa"/>')
+ for(let i=0;i<=4;i++){
+  const m=low+(high-low)*i/4,x=X(L*i/4)
+  line(88,Y(m),758,Y(m),'#d4e0e6')
+  label(80,Y(m)+4,sapNum(m,2),'end')
+  line(x,32,x,242,'#c1d4df','3 4')
+  label(x,259,stationMetres(L*i/4))
+  label(x,277,['End-I','1/4L','1/2L','3/4L','End-J'][i])
  }
- label(78,249,'I · 0','start');label(403,249,'x (m) · I → J');label(728,249,'J · '+stationMetres(L),'end')
- if(faces)for(const x of [faces.i,faces.end])line(X(x),24,X(x),213,'#758da1','5 3')
+ label(88,18,titleText,'start')
+ label(423,299,panelText('Chiều dài x (m) · I → J','Length x (m) · I → J'))
+ line(88,28,88,241,'#25465a');line(88,241,766,241,'#25465a')
+ line(88,Y(0),758,Y(0),'#526f7d')
+ if(faces)for(const x of [faces.i,faces.end])line(X(x),32,X(x),240,'#758da1','5 3')
  const sx=X(row.station_m)
- line(sx,24,sx,215,'#b9490d','4 3')
- label(Math.max(116,Math.min(686,sx)),16,'x = '+stationMetres(row.station_m)+' m')
+ line(sx,32,sx,240,'#b9490d','4 3')
+ label(758,18,'x = '+stationMetres(row.station_m)+' m · '+titleText.split(' ')[0]+' = '+sapNum(row.forces[field]),'end')
  const ids=new Map(),key=sapSeriesKey(row)
  review.job.cases.forEach((r,i)=>{if(sapSeriesKey(r)===key&&r.concurrency==='concurrent')ids.set(r.record_id,i)})
- for(let i=1;i<series.length;i++){
-  const a=series[i-1],b=series[i]
-  if(a.element===b.element&&b.station>a.station)line(X(a.station),Y(a[field]),X(b.station),Y(b[field]),axial?'#067968':'#106787')
+ const sections=new Map()
+ for(const r of series){
+  if(!sections.has(r.station))sections.set(r.station,[])
+  sections.get(r.station).push(r)
+ }
+ let previous=[]
+ for(const group of sections.values()){
+  for(const a of previous)for(const b of group)if(a.element!=null&&a.element===b.element){
+   const x=X(a.station),y=Y(a[field]),u=X(b.station),v=Y(b[field])
+   out.push('<polygon points="'+x+','+Y(0)+' '+x+','+y+' '+u+','+v+' '+u+','+Y(0)+'" fill="'+(axial?'#067968':'#2464bf')+'" opacity=".10"/>')
+   line(x,y,u,v,axial?'#067968':'#13599e')
+  }
+  for(const r of group)line(X(r.station),Y(0),X(r.station),Y(r[field]),'#8daabd')
+  previous=group
  }
  for(const r of series){
   const index=ids.get(r.record_id)
@@ -3053,14 +3121,19 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
   const title='x = '+stationMetres(r.station)+' m · '+titleText+' = '+sapNum(r[field])
   out.push('<circle data-row="'+index+'" tabindex="0" role="button" aria-label="'+title+'" cx="'+X(r.station)+'" cy="'+Y(r[field])+'" r="5" fill="'+(axial?'#067968':'#106787')+'" stroke="white"><title>'+title+'</title></circle>')
  }
+ review.job.cases.forEach((r,index)=>{
+  if(r.provenance?.method!=='linear'||r.concurrency!=='concurrent'||sapSeriesKey(r)!==key||!Number.isFinite(r.forces[field]))return
+  const title='≈ '+stationMetres(r.station_m)+' m · '+titleText+' = '+sapNum(r.forces[field])
+  out.push('<circle data-row="'+index+'" tabindex="0" role="button" aria-label="'+title+'" cx="'+X(r.station_m)+'" cy="'+Y(r.forces[field])+'" r="4" fill="white" stroke="#106787" stroke-width="2"><title>'+title+'</title></circle>')
+ })
  if(Number.isFinite(row.forces[field]))out.push('<circle pointer-events="none" cx="'+sx+'" cy="'+Y(row.forces[field])+'" r="8" fill="none" stroke="#bc4b0f" stroke-width="2"/>')
  if(diagram){
   const samples=diagram.source.samples
   find('sap-samples').innerHTML=samples.map((s,i)=>{
    const x=X(s.station),y=Y(s.value),interpolated=s.method==='linear'
-   line(x,26,x,213,'#549bab','2 5')
+   line(x,32,x,238,'#549bab','2 5')
    out.push('<path pointer-events="none" transform="translate('+x+' '+y+')" d="M0 -6 L6 0 L0 6 L-6 0 Z" stroke="#b54b09" stroke-width="2" fill="'+(interpolated?'white':'#b54b09')+'"/>')
-   if(lb/L>.23)label(x,229,i+'/4')
+
    return '<span>M'+i+'/4 · '+stationMetres(s.station)+' m<b>'+sapNum(s.value)+'</b>'+(interpolated?panelText('◇ Nội suy','◇ Linear'):'SAP')+'</span>'
   }).join('')
  }
@@ -3108,6 +3181,7 @@ function resetSapReview(){
    const cb=sapReview.cbF11(diagram)
    if(!Number.isFinite(cb.value))throw Error(cb.reason)
    preview='F1-1 · |M|max = '+sapNum(diagram.mmax)+' kN·m · Cb ≈ '+sapNum(cb.value,4)
+   for(const j of diagram.source.jumps)preview+=' · M33('+stationMetres(j.station)+' m) = '+j.values.map(v=>sapNum(v,5)).join(' / ')+' kN·m'
   }catch(error){preview=error.message;diagram=null}
  }
  find('sap-cb-preview').textContent=preview
@@ -3159,7 +3233,7 @@ find('sap-apply').onclick=async()=>{
   if(review!==sapReview||index!==find('sap-row').selectedIndex||!find('sap-reviewed').checked)return
   const src=packet.source
   if(!src.frame||!src.case||!Number.isFinite(src.station_m))throw Error('Missing frame, case or station.')
-  const label=['SAP2000',src.frame,src.section,src.case,src.step_type,src.step_num,'x = '+stationMetres(src.station_m)+' m',packet.method].join(' · ')
+  const label=[src.provenance?.method==='linear'?panelText('SAP2000 ≈ Nội suy','SAP2000 ≈ Interpolated'):'SAP2000',src.frame,src.section,src.case,src.step_type,src.step_num,'x = '+stationMetres(src.station_m)+' m',packet.method].join(' · ')
   if(!confirm(label+'\n'+panelText('Thay dữ liệu I/H hiện tại bằng dữ liệu station này?','Replace current I/H inputs with this station?')))return
   ++sharedRequestSequence
   sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null

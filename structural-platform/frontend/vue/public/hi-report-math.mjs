@@ -184,6 +184,14 @@ const geometry = [
  ['Womega','mm⁴','Warping section modulus','Mô đun chống vênh']
 ]
 const legacy = [
+ ['Mmax','kN·m','Maximum absolute moment over Lb','Mô men lớn nhất theo trị tuyệt đối trên Lb'],
+ ['MA, MB, MC','kN·m','Moments at quarter points of Lb','Mô men tại ¼, ½ và ¾ đoạn Lb'],
+ ['Mcr','kN·m','Elastic critical moment','Mô men tới hạn đàn hồi'],
+ ['Pn, Vn','kN','Nominal axial and shear strengths','Sức kháng dọc trục và cắt danh định'],
+ ['Ω','—','Safety factor (ASD)','Hệ số an toàn (ASD)'],
+ ['CFY, FLB','—','Compression flange yielding and flange local buckling','Chảy dẻo cánh nén và mất ổn định cục bộ cánh'],
+ ['LTB','—','Lateral-torsional buckling','Mất ổn định uốn xoắn'],
+
  ['λf, λw','—','Flange and web width-to-thickness ratios','Độ mảnh cánh và bụng'],
  ['λp, λr','—','Compact and noncompact limits','Giới hạn độ mảnh của bản đặc chắc và không đặc chắc'],
  ['Cb','—','Lateral-torsional buckling modification factor','Hệ số điều chỉnh ổn định uốn xoắn'],
@@ -206,11 +214,14 @@ export function glossary(doc,aisc,t) {
     head.append(th)
   }
   const body=table.createTBody()
-  for(const [key,unit,en,vi] of [...common,...(aisc?geometry:legacy)]){
+  for(const [key,unit,en,vi] of [...common,...legacy,...(aisc?geometry:[])]){
     const row=body.insertRow()
-    row.insertCell().append(expression(key))
+    const symbolCell=row.insertCell()
+    if(['Ω','LTB','CFY, FLB'].includes(key))symbolCell.textContent=key
+    else symbolCell.append(expression(key))
     row.insertCell().textContent=t(en,vi)
     row.insertCell().textContent=unit
   }
   return table
 }
+

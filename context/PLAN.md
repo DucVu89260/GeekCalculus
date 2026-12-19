@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## I/H report navigation · 2026-12-19
+
+Reorder standalone and SAP I/H views into five sections. Present current expressions, results and clauses from existing traces, with the independent DG25 elastic analysis clearly scoped. Verify navigation, report, review states, Cb and mirror parity. No changes to resistance rules.
+
 ## STEEL-2026-12-18 — Symmetric I/H Cb calculation trace
 
 Extend PR #41: expose the existing AISC 360-10 F1-1 calculation in Input / Forces and Design Calculation, including Cb=1 (conservative, unbraced free end, zero moment), manually declared same-combo complete unbraced segment Mmax/MA/MB/MC, and unchanged reviewed SAP source points. Display Lb/relative quarter positions, absolute values, symbolic and numerical substitution and exact kernel Cb in report; preserve legacy isolation and invalidate source credit on edits/imported confirmations. No new member strength equations. Acceptance: independent F1-1 examples, invalid/missing confirmation, source mismatch, dirty-state/JSON, report trace and identical hosted mirrors; browser/Windows checks separate.

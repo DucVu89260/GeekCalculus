@@ -250,7 +250,26 @@ body{line-height:1.55}
 .dg25-notice{font-size:13px;line-height:1.5;color:#586b76;margin:9px 0}
 
 </style><script defer src="./test-environment.js"></script>
-</head><body>
+<style>
+#results-start.workspace{grid-template-columns:minmax(0,1fr)}
+#results-start>.shared-section,#engineering-warnings{margin:0}
+#engineering-warnings{border:0;box-shadow:none}
+#symbols-section{scroll-margin-top:95px}
+#symbols-table{padding:12px 18px}
+#symbols-table table,.flow-table,#cb-calculation-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px}
+#symbols-table :is(td,th),.flow-table :is(td,th),#cb-calculation-table :is(td,th){white-space:normal;text-align:left;padding:10px;border-bottom:1px solid #dce6eb;overflow-wrap:anywhere}
+#symbols-table th,.flow-table th{background:#edf4f8;color:#193e54}
+#symbols-table th:nth-child(2){width:60%}
+.flow-table th:nth-child(2),#cb-calculation-table th:nth-child(2){width:44%}
+.flow-table th:first-child,#cb-calculation-table th:first-child{width:17%}
+.flow-table td:nth-child(3){font-weight:650;color:#164e64}
+.flow-table small{display:block;color:#526878}
+#design-calculation h3{font-size:17px;color:#164e64;margin:22px 0 10px}
+#elastic-analysis,.scope-notes{margin:14px 0;border:1px solid #d7e2e9;border-radius:8px}
+#elastic-analysis>summary,.scope-notes>summary,#calculation-results summary{cursor:pointer;font-weight:650;color:#164e64;padding:12px}
+#elastic-analysis>summary{background:#eff7fc}
+@media(max-width:720px){.flow-table,#cb-calculation-table{min-width:620px}#cb-calculation-body,#symbols-table{overflow:auto}}
+</style></head><body>
 <div class="shell">
 
 <aside class="sidenav" aria-label="Navigation and report contents">
@@ -270,11 +289,10 @@ body{line-height:1.55}
   <div class="outline-header"><strong data-l10n="contents">Contents</strong><span aria-hidden="true">⌖</span></div>
   <nav class="outline-tree" aria-label="Engineering calculation table of contents">
     <a class="outline-link" href="#input-card" data-outline="input">01 &nbsp; Input Parameters</a>
-    <a class="outline-link" href="#calculation-results" data-outline="checks">02 &nbsp; Calculation Results</a>
-    <a class="outline-link" href="#elastic-member-host" data-outline="elastic">Ổn định cấu kiện / Member stability</a>
-    <a class="outline-link" href="#design-calculation" data-outline="details">03 &nbsp; Design Calculation</a>
-    <a class="outline-link" href="#aisc-review" data-outline="aisc">04 &nbsp; AISC 360-10 Verified Branches</a>
-    <a class="outline-link" href="#shared-section" data-outline="shared">05 &nbsp; Shared Section Properties</a>
+    <a class="outline-link" href="#shared-section" data-outline="shared">02 &nbsp; Section Properties</a>
+    <a class="outline-link" href="#calculation-results" data-outline="checks">03 &nbsp; Results Summary</a>
+    <a class="outline-link" href="#design-calculation" data-outline="details">04 &nbsp; Calculations and Member Stability</a>
+    <a class="outline-link" href="#symbols-section" data-outline="symbols">05 &nbsp; Symbols and Units</a>
   </nav>
   <div id="sidebar-step-slot"></div>
   <div class="sidebottom"><strong>AISC 360-10 · H/I MEMBER</strong><p data-l10n="footer">Local bounded calculation · review the stated scope.</p></div>
@@ -412,12 +430,28 @@ body{line-height:1.55}
  </fieldset>
 </div>
 <div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn" type="button" id="report-view">Report</button><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
-<section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>02 &nbsp; Calculation Results</h2><small id="calc-info">Browser · not saved to DB</small></header>
+<section class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
+<header class="cardhead"><h2 id="shared-section-heading">02 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></header>
+<div class="shared-body">
+<p class="shared-notice">Section Properties is the single numerical source for gross section geometry and advanced mechanics. The active AISC 360-10 calculation consumes these canonical properties. Legacy Excel values are retained only for explicit comparison.</p>
+<div id="shared-status" role="status" aria-live="polite">Calculating canonical section properties…</div>
+<div class="shared-summary" id="shared-summary"></div>
+<div id="shared-comparisons" class="shared-comparisons"></div>
+<details class="shared-reference"><summary>Section geometry and mechanics</summary>
+<div class="shared-search"><label for="shared-filter">Search formulas / Tìm công thức</label><input id="shared-filter" type="search" placeholder="A, Ix, Iy, J, Cw, shear area, warping…" autocomplete="off"></div>
+<div id="shared-formula-table"></div></details>
+<p class="shared-caveat">Geometry references describe the Section Properties mathematical model, not AISC 360-10 member-strength compliance. Advanced thin-wall properties are model-dependent. See the formula assumptions and comparison notes.</p>
+</div>
+</section>
+
+
+
+<section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>03 &nbsp; Results Summary</h2><small id="calc-info">Browser · not saved to DB</small></header>
 <div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3>
 <div id="cb-summary" role="status"><strong id="cb-summary-value">Cb = —</strong><span id="cb-summary-basis"></span><a href="#cb-calculation">Cb calculation · F1-1</a></div><div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
-<div id="refline" class="refline"></div><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div>
-<div class="resultsection"><h3>Limit State Checks</h3><div class="tablewrap"><table><thead><tr><th>Clause / source</th><th>Limit state</th><th>Demand</th><th>Available / nominal</th><th>D/C</th><th>Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></div>
+<div id="refline" class="refline"></div><details class="resultsection"><summary>Demand / Capacity · φ / Ω</summary><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div></details>
+<details class="resultsection" id="all-checks"><summary>Limit State Checks</summary><div class="tablewrap"><table><thead><tr><th>Clause / source</th><th>Limit state</th><th>Demand</th><th>Available / nominal</th><th>D/C</th><th>Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></details>
 <div class="details"><details><summary>⊞ &nbsp; Classification and intermediate results</summary><div class="tracegrid" id="trace"></div></details></div>
 
 <section class="card" id="member-compliance" aria-labelledby="member-compliance-heading">
@@ -425,24 +459,44 @@ body{line-height:1.55}
 <div class="compliance-body">
 <div id="member-compliance-status" class="compliance-status" role="status" aria-live="polite">Waiting for calculation</div>
 <div id="member-compliance-blockers" class="warning-list"></div>
-<div class="compliance-checks" id="member-compliance-checks"></div>
+<details><summary>Check status and utilization</summary><div class="compliance-checks" id="member-compliance-checks"></div></details>
 <details><summary>Member utilization and trace</summary><div id="member-compliance-trace" class="compliance-trace">No current result.</div></details>
 </div></section>
+<section class="card report-section" id="engineering-warnings" aria-labelledby="engineering-warnings-heading">
+<header class="cardhead"><h2 id="engineering-warnings-heading">Engineering warnings <span style="font-weight:400;color:#9aa5af" id="warn-count"></span></h2></header>
+<div class="warning-list" id="warnings"></div>
+<div class="warningbar hidden" id="legacy-warning"><div class="alert-icon">!</div><div><strong>Excel parity only — not approved for design</strong>The source workbook states AISC 360-05. This preview preserves legacy behavior for parity (signed Cb, weak-axis Fe and stiffeners). <b>Do not use this output for construction design or claim AISC 360-10 compliance.</b></div></div>
+</section>
+
 <div class="minor-note">All calculations are performed locally; no input is sent to a server.</div></section></div>
 
 
 
-<div id="elastic-member-host" style="scroll-margin-top:85px"><p>Loading member stability workspace…</p></div>
 <section class="card report-section" id="design-calculation" aria-labelledby="design-calculation-heading">
-<header class="cardhead"><h2 id="design-calculation-heading">03 &nbsp; Design Calculation</h2></header>
+<header class="cardhead"><h2 id="design-calculation-heading">04 &nbsp; Calculations and Member Stability</h2></header>
 <div class="aisc-review-body">
-<p class="contract-note">AISC 360-10 formula references and applicability. Current numerical results and branch traces are shown in the following verified-branches section.</p>
+<details class="scope-notes"><summary>Analysis assumptions · C2 / C3</summary><div class="resultsection" id="calculation-notes"><h3>Calculation notes</h3><ul>
+<li>Built-up, doubly symmetric I/H with homogeneous steel and rectangular plates. Hybrid steel and cover plates are not included. Hot-rolled development is pending.</li>
+<li>Gross-section member properties are used. Web openings will be developed in a later phase.</li>
+<li>External Direct Analysis to AISC 360-10 C2 is assumed. Under C3, K = 1; SAP2000 must be configured for the required method. The component does not verify the structural model.</li>
+<li>Lx, Ly, Lz and Lb remain independent physical restraint lengths. Nominal E/G are used in member resistance, without repeating the analysis stiffness reductions.</li>
+<li>For ASD, the external Direct Analysis follows C2.1(4): 1.6 times ASD analysis loads, followed by division of required strengths by 1.6. This calculator does not convert forces.</li>
+<li>Cb uses the F1-1 moment diagram for the actual Lb and one load combination/step, or Cb = 1 when the conservative method or unbraced free-end cantilever applies.</li>
+</ul><a href="./?standard=AISC360-10&amp;source_sha256=f9b15004cf51dbaec6c06588d81aa5256be268af87906e5ba863c289795f4e99&amp;pdf_page=81#/modules/steel/library/standards" target="_blank" rel="noopener">AISC 360-10 C3 · PDF page 81 · printed 16.1-25</a></div>
+
+</details>
+<div id="aisc-review"><div id="aisc-review-status" role="status"></div>
+<h3>Section classification · B4</h3><div id="aisc-review-class"></div>
+<div id="flow-classification" class="tablewrap"></div>
+<details id="elastic-analysis"><summary>Elastic buckling · Design Guide 25 <span id="solver-state"></span></summary><div id="elastic-member-host" style="scroll-margin-top:85px"><p>Loading member stability workspace…</p></div>
+</details>
+<h3>Axial strength · D / E</h3><div id="flow-axial" class="tablewrap"></div>
+</div>
 <section id="cb-calculation" class="cb-calculation" aria-labelledby="cb-calculation-heading">
 <h3 id="cb-calculation-heading">Cb calculation · AISC 360-10 F1-1</h3>
 <div id="cb-calculation-body" role="status">Click Calculate to determine the current Cb.</div>
 </section>
-<details class="aisc-formulas" open><summary>Formula Registry — AISC 360-10 clause and equation references</summary>
-<div id="aisc-review-formulas"></div></details>
+<div id="aisc-review-table"><h3>Flexure, shear and interaction · F / G / H</h3><div class="tablewrap" id="flow-strength"></div></div>
 </div>
 <section class="card calc-notebook" id="calculation-notebook" aria-label="Step-by-step calculation report">
   <header class="notebook-head"><div><h2>Calculation Details · Step by Step</h2><p>Stepwise engineering calculations · symbolic formulae · current substitutions · design code references <strong>Legacy Excel 360-05 · comparison only</strong></p></div>
@@ -456,48 +510,8 @@ body{line-height:1.55}
 </section>
 </section>
 
-<section class="card aisc-review-card" id="aisc-review" aria-labelledby="aisc-review-header">
-<header class="cardhead"><h2 id="aisc-review-header">04 &nbsp; AISC 360-10 Verified Branches</h2>
-<small>Source-linked checks and intermediate traces</small></header>
-<div class="aisc-review-body">
-<div class="aisc-review-disclaimer">Each row retains its clause, status, source trace and blocker. Missing or uncomputed limit states remain visible and never receive a zero demand or capacity.</div>
-<div id="aisc-review-status" role="status" aria-live="polite">Đang chờ tính toán từ Section Properties…</div>
-<div id="aisc-review-class"></div>
-<div id="aisc-review-table"></div>
-
-</div>
-</section>
-<section class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
-<header class="cardhead"><h2 id="shared-section-heading">05 &nbsp; Shared Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></header>
-<div class="shared-body">
-<p class="shared-notice">Section Properties is the single numerical source for gross section geometry and advanced mechanics. The active AISC 360-10 calculation consumes these canonical properties. Legacy Excel values are retained only for explicit comparison.</p>
-<div id="shared-status" role="status" aria-live="polite">Calculating canonical section properties…</div>
-<div class="shared-summary" id="shared-summary"></div>
-<div id="shared-comparisons" class="shared-comparisons"></div>
-<details open class="shared-reference"><summary>Shared formula report · section geometry / advanced mechanics</summary>
-<div class="shared-search"><label for="shared-filter">Search formulas / Tìm công thức</label><input id="shared-filter" type="search" placeholder="A, Ix, Iy, J, Cw, shear area, warping…" autocomplete="off"></div>
-<div id="shared-formula-table"></div></details>
-<p class="shared-caveat">Geometry references describe the Section Properties mathematical model, not AISC 360-10 member-strength compliance. Advanced thin-wall properties are model-dependent. See the formula assumptions and comparison notes.</p>
-</div>
-</section>
-
-
-
-<section class="card report-section" id="engineering-warnings" aria-labelledby="engineering-warnings-heading">
-<header class="cardhead"><h2 id="engineering-warnings-heading">Engineering warnings <span style="font-weight:400;color:#9aa5af" id="warn-count"></span></h2></header>
-<div class="warning-list" id="warnings"></div>
-<div class="warningbar hidden" id="legacy-warning"><div class="alert-icon">!</div><div><strong>Excel parity only — not approved for design</strong>The source workbook states AISC 360-05. This preview preserves legacy behavior for parity (signed Cb, weak-axis Fe and stiffeners). <b>Do not use this output for construction design or claim AISC 360-10 compliance.</b></div></div>
-</section>
-
-<div class="resultsection" id="calculation-notes"><h3>Calculation notes</h3><ul>
-<li>Built-up, doubly symmetric I/H with homogeneous steel and rectangular plates. Hybrid steel and cover plates are not included. Hot-rolled development is pending.</li>
-<li>Gross-section member properties are used. Web openings will be developed in a later phase.</li>
-<li>External Direct Analysis to AISC 360-10 C2 is assumed. Under C3, K = 1; SAP2000 must be configured for the required method. The component does not verify the structural model.</li>
-<li>Lx, Ly, Lz and Lb remain independent physical restraint lengths. Nominal E/G are used in member resistance, without repeating the analysis stiffness reductions.</li>
-<li>For ASD, the external Direct Analysis follows C2.1(4): 1.6 times ASD analysis loads, followed by division of required strengths by 1.6. This calculator does not convert forces.</li>
-<li>Cb uses the F1-1 moment diagram for the actual Lb and one load combination/step, or Cb = 1 when the conservative method or unbraced free-end cantilever applies.</li>
-</ul><a href="./?standard=AISC360-10&amp;source_sha256=f9b15004cf51dbaec6c06588d81aa5256be268af87906e5ba863c289795f4e99&amp;pdf_page=81#/modules/steel/library/standards" target="_blank" rel="noopener">AISC 360-10 C3 · PDF page 81 · printed 16.1-25</a></div>
-
+<section class="card report-section" id="symbols-section"><header class="cardhead"><h2>05 &nbsp; Symbols and Units</h2></header>
+<div class="tablewrap" id="symbols-table"></div></section>
 <div class="footer-note">GeekCalculus · Steel Design / Component · H/I Doubly Symmetric · Phase 1 Browser Preview · © 2026</div></main></div></div>
 <script src="./aisc360-10-resistance.js"></script>
 <script>
@@ -508,6 +522,24 @@ body{line-height:1.55}
  */
 // English is the canonical source. Translate presentation only, never calculation data.
 const HI_TRANSLATIONS = {
+ 'Results Summary':'Tổng hợp kết quả tính toán',
+ 'Calculations and Member Stability':'Thuyết minh tính toán và ổn định cấu kiện',
+ 'Symbols and Units':'Tổng hợp chú thích ký hiệu',
+ 'Section classification · B4':'Phân loại tiết diện · B4',
+ 'Elastic buckling · Design Guide 25':'Ổn định đàn hồi · Design Guide 25',
+ 'Analysis assumptions · C2 / C3':'Giả thiết phân tích · C2 / C3',
+ 'Axial strength · D / E':'Sức kháng kéo và nén · D / E',
+ 'Flexure, shear and interaction · F / G / H':'Uốn, cắt và tương tác · F / G / H',
+ 'Check status and utilization':'Trạng thái kiểm tra và hệ số sử dụng',
+ 'Basis':'Cơ sở áp dụng',
+ 'Section geometry and mechanics':'Công thức đặc trưng hình học và cơ học',
+ 'Parameter':'Thông số',
+ 'Mn · yielding':'Mn · chảy dẻo',
+ 'Vn · per flange':'Vn · mỗi cánh',
+ 'Vn · web':'Vn · bụng',
+ 'Pn · compression':'Pn · nén',
+ 'Pn · tension':'Pn · kéo',
+
  'Cb calculation · F1-1':'Tính Cb · F1-1',
  'Cb calculation · AISC 360-10 F1-1':'Tính Cb · AISC 360-10 F1-1',
  'Cb calculation method':'Phương pháp xác định Cb',
@@ -849,7 +881,7 @@ const HI_TRANSLATIONS = {
   "Mandatory warnings from Excel verification": "Có cảnh báo bắt buộc từ kiểm chứng Excel",
   "Stiffeners fail for the sample workbook. If stiffener conditions are not satisfied, enhanced tension-field resistance must not be used.": "Sườn tăng cứng không đạt theo workbook mẫu. Nếu các điều kiện sườn không đạt, không được sử dụng sức kháng tension-field được tăng thêm.",
   "PARAMETER": "THÔNG SỐ",
-  "FORMULA / SUBSTITUTION": "CÔNG THỨC / THAY SỐ",
+  "FORMULA / SUBSTITUTION": "EXPRESSION",
   "RESULT": "KẾT QUẢ",
   "STANDARD REFERENCE": "TRÍCH DẪN TIÊU CHUẨN",
   "Not applicable": "Không áp dụng",
@@ -1066,6 +1098,7 @@ function translateText(text) {
 }
 function localizePage() {
   document.documentElement.lang = locale;
+  if(document.readyState!=='loading')refreshSymbols()
   document.title = locale === 'vi' ? 'GeekCalculus — I/H đối xứng hai trục | Bản xem trước giai đoạn 1' : 'GeekCalculus — H/I Doubly Symmetric | Phase 1 Preview';
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
@@ -1615,10 +1648,18 @@ function cbCalculationRows(result,input){
 }
 function renderCbCalculation(result,input){
  const rows=cbCalculationRows(result,input),last=rows.at(-1)
- find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Formula / substitution</th><th>Result</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
- find('cb-summary-value').textContent=cbFinite(result.assumptions?.cb)?'Cb = '+last[2]:'Cb · Review required'
+ const substitution=rows.findIndex(row=>row[0]==='Substitution')
+ if(substitution>0){
+  rows[substitution-1]=['Cb',rows[substitution-1][1]+' = '+rows[substitution][1],rows[substitution][2]]
+  rows.splice(substitution,1)
+  last[0]='Basis'
+  last[2]='—'
+ }
+ const displayValue=cbFinite(result.assumptions?.cb)?cbNumber(result.assumptions.cb):'REVIEW_REQUIRED'
+ find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'<td>F1-1</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
+ find('cb-summary-value').textContent=cbFinite(result.assumptions?.cb)?'Cb = '+displayValue:'Cb · Review required'
  find('cb-summary-basis').textContent='Lb = '+cbNumber(input.member.lb_mm)+' mm · '+last[1]
- find('cb1-note').textContent='Cb = '+last[2]+' · '+last[1]
+ find('cb1-note').textContent='Cb = '+displayValue+' · '+last[1]
 }
 function syncAnalysisUi(){
  const direct=true
@@ -1803,7 +1844,7 @@ function renderPrimaryPending(message){
  find('member-compliance-blockers').textContent='';find('member-compliance-checks').textContent='';find('member-compliance-trace').textContent='No current result.';
  document.getElementById('aisc-review-status').textContent=message;
  document.getElementById('aisc-review-class').textContent='';
- document.getElementById('aisc-review-table').textContent='';
+ for(const key of ['classification','axial','strength'])find('flow-'+key).textContent='';
  find('warn-count').textContent='';find('calc-info').textContent='AISC 360-10 · awaiting current calculation';
  find('active-calculation-source').textContent='AISC 360-10 reference calculation';
 }
@@ -1864,6 +1905,60 @@ function renderMemberCompliance(result){
  }).join('')}</tbody></table></div>`:'<p class="contract-note">No numerical compliance checks are currently available. Review blockers and limit-state statuses below.</p>';
  find('member-compliance-trace').textContent=JSON.stringify({scope:card.scope,summary:card.summary,utilization:card.utilization,approval_basis:card.approval_basis},null,2);
 }
+function memberSteps(result,registry){
+ const cls=result.classification,states=result.limit_states,groups={classification:[],axial:[],strength:[]}
+ function add(group,label,id,value,unit=''){
+  const ids=String(id||'').split('/').map(v=>v.trim()).filter(v=>registry[v])
+  if(!Number.isFinite(value)||!ids.length)return
+  groups[group].push([label,ids.map(k=>registry[k].expression).join(' · '),cbNumber(value)+(unit?' '+unit:''),ids.join(' / ')])
+ }
+ const lim=cls.limits,rolled=cls.geometry_model.startsWith('ROLLED')
+ add('classification','λr,f · axial',rolled?'B4.1a-1':'B4.1a-2',cls.flangeCompressionLimit)
+ add('classification','λr,w · axial','B4.1a-5',cls.webCompressionLimit)
+ for(const [label,id,a,b] of [['λp,f / λr,f · x',rolled?'B4.1b-10':'B4.1b-11',lim.lpFlange,lim.lrMajorFlange],['λp,f / λr,f · y','B4.1b-13',lim.lpFlange,lim.lrMinorFlange],['λp,w / λr,w','B4.1b-15',lim.lpWeb,lim.lrWeb]]){
+  if(registry[id]&&Number.isFinite(a)&&Number.isFinite(b))groups.classification.push([label,registry[id].expression,cbNumber(a)+' / '+cbNumber(b),id])
+ }
+ const calculated=k=>states[k]?.status==='CALCULATED'?states[k]:null
+ const c=calculated('compression'),ct=c?.trace||{}
+ add('axial','Fe,x','E3-4',ct.fex_mpa,'MPa')
+ add('axial','Fe,y','E3-4',ct.fey_mpa,'MPa')
+ add('axial','Fe,z','E4-4',ct.fez_mpa,'MPa')
+ if(cls.axial==='SLENDER')add('axial','Qa','E7-16',ct.qa)
+ add('axial','Pn · compression',cls.axial==='SLENDER'?'E7-1':'E3-1',c?.nominal,'kN')
+ add('axial','Pn · tension','D2-1',calculated('tension')?.nominal,'kN')
+ const m=calculated('major_flexure'),tr=m?.trace||{},chapter=cls.flexureChapter
+ const f5=chapter==='F5',f4=chapter==='F4'
+ add('strength','Lp',f4||f5?'F4-7':'F2-5',tr.lp_mm,'mm')
+ add('strength','Lr',f5?'F5-5':f4?'F4-8':'F2-6',tr.lr_mm,'mm')
+ if(f5)add('strength','Rpg','F5-6',tr.rpg)
+ const first=str=>String(str||'').split('/')[0].trim()
+ const lt=first(tr.ltb_clause),fl=first(tr.flb_clause)
+ if(!f4&&!f5&&lt!=='F2-1')add('strength','Mp','F2-1',tr.mp_kNm,'kN·m')
+ if(f4)add('strength','Mn · CFY','F4-1',tr.mn_compression_flange_yielding_kNm,'kN·m')
+ if(f5&&lt!=='F5-1')add('strength','Mn · CFY','F5-1',tr.mn_yield_kNm,'kN·m')
+ add('strength',lt==='F2-1'||lt==='F5-1'?'Mn · yielding':'Mn · LTB',f5&&lt!=='F5-1'?'F5-2/'+lt:lt==='F2-1'?lt:tr.ltb_clause,tr.mn_ltb_kNm,'kN·m')
+ if(['F3-1','F3-2','F4-13','F4-14','F5-8','F5-9'].includes(fl))add('strength','Mn · FLB',f5?'F5-7/'+fl:fl,tr.mn_flb_kNm??tr.mn_compression_flange_local_buckling_kNm,'kN·m')
+ const minor=calculated('minor_flexure')
+ add('strength','Mn,y',cls.minorFlange==='COMPACT'?'F6-1':cls.minorFlange==='NONCOMPACT'?'F6-2':'F6-3/F6-4',minor?.nominal,'kN·m')
+ const web=calculated('shear_web')
+ if(web?.clause?.startsWith('G2'))add('strength','Vn · web','G2-1',web.nominal,'kN')
+ else if(web?.clause?.startsWith('G3'))add('strength','Vn · web','G3-2',web.nominal,'kN')
+ const weak=calculated('shear_flange')
+ add('strength','Vn · per flange','G7',weak?.trace?.nominal_per_flange_kN,'kN')
+ const h=calculated('interaction')
+ add('strength','η',h?.clause,h?.nominal)
+ for(const key of ['compression','tension','major_flexure','minor_flexure','shear_web','shear_flange','interaction']){
+  const r=states[key]
+  if(r&&r.status!=='CALCULATED'&&r.status!=='NOT_APPLICABLE')groups[['compression','tension'].includes(key)?'axial':'strength'].push([key.replaceAll('_',' '),r.reason||'—',r.status,r.clause||'—'])
+ }
+ return groups
+}
+function renderMemberSteps(result,registry){
+ for(const [key,rows] of Object.entries(memberSteps(result,registry))){
+  find('flow-'+key).innerHTML=rows.length?'<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(([label,expression,value,id])=>'<tr><td>'+safe(label)+'</td><td>'+safe(expression)+'</td><td>'+safe(value)+'</td><td>'+(registry[id]?sourceMarkup({...registry[id],clause:id}):safe(id))+'</td></tr>').join('')+'</tbody></table>':'—'
+ }
+}
+
 function renderGrossDesignSummary(result,input){
  const names={major_flexure:'Major-axis flexure Mnx',minor_flexure:'Minor-axis flexure Mny',compression:'Compression Pc',tension:'Gross tensile yielding Pt',shear_web:'Web shear',shear_flange:'Flange shear',interaction:'Interaction N–Mx–My (H1)'};
  find('member-design-summary').innerHTML=Object.entries(names).map(([key,label])=>{
@@ -1875,6 +1970,7 @@ function renderGrossDesignSummary(result,input){
 function renderAiscPrimary(result,input,canonical){
  renderCbCalculation(result,input)
  renderGrossDesignSummary(result,input);
+ if(result.member_compliance?.status!=='PASS')find('all-checks').open=true;
  const limits=result.limit_states,interaction=limits.interaction;
  const ratio=interaction?.status==='CALCULATED'&&Number.isFinite(interaction.nominal)?interaction.nominal:null;
  const complianceStatus=result.member_compliance?.status||result.overall_status||'REVIEW_REQUIRED';
@@ -1934,31 +2030,14 @@ async function renderAiscReview(input,canonical,generation) {
    '<strong>B4.1b Flexure:</strong> '+safe(cls.flexureChapter)+
    ' (flange: '+safe(cls.flexureFlange)+', web: '+safe(cls.flexureWeb)+')'+
    '<br>λf='+format(cls.lf,3)+' · λw='+format(cls.lw,3)+' · kc='+format(cls.kc,4);
-  const rows=Object.entries(verified.limit_states);
-  document.getElementById('aisc-review-table').innerHTML=
-   '<div class="tablewrap"><table class="aisc-results"><thead><tr><th>Limit state</th><th>Clause / source</th><th>Demand</th><th>Nominal / available '+safe(latest.method)+'</th><th>D/C</th><th>Status / trace</th></tr></thead><tbody>'+
-   rows.map(([name,row])=>{
-    const stateDemand=Number.isFinite(row.demand)?row.demand:demandForLimitState(name,input,verified);
-    const nominal=Number.isFinite(row.nominal)?unitText(row.nominal,row.unit):'—';
-    const available=Number.isFinite(row.available)?unitText(row.available,row.unit):'—';
-    const utilization=row.unit==='ratio'&&row.status==='CALCULATED'?(Number.isFinite(row.utilization)?row.utilization:row.nominal):row.status==='CALCULATED'&&Number.isFinite(stateDemand)&&row.available>0?stateDemand/row.available:null;
-    const dc=Number.isFinite(utilization)?format(100*utilization,2)+'%':'—';
-    const state=`<span class="pill ${row.status==='FAIL'||utilization>1?'fail':row.status==='CALCULATED'?'':'review'}">${safe(row.status)}</span>${row.reason?`<small>${safe(row.reason)}</small>`:''}<details><summary>Trace</summary><div class="compliance-trace">${safe(JSON.stringify(row.trace??{},null,2))}</div></details>`;
-    return `<tr><td><strong>${safe(row.id||name)}</strong></td><td>${sourceMarkup(row)}</td><td>${unitText(stateDemand,row.unit)}</td><td>${nominal}${available!=='—'?`<small>Available ${available}</small>`:''}</td><td>${dc}</td><td>${state}</td></tr>`;
-   }).join('')+
-   '</tbody></table></div>';
-  const connectionRules=new Set(['B4.3b','D2-2','D3-1','F13-1','H4-1']);
-  const used=Object.entries(module.FORMULAS||{}).filter(([id])=>verified.assessment_scope!=='GROSS_MEMBER'||!connectionRules.has(id));
-  document.getElementById('aisc-review-formulas').innerHTML='<div class="tablewrap"><table class="aisc-results"><thead><tr><th>Clause</th><th>Expression</th><th>Applicability</th></tr></thead><tbody>'+
-   used.map(([,f])=>`<tr><td>${sourceMarkup(f)}</td><td class="aisc-formula-text">${safe(f.expression||'—')}</td><td>${safe(f.applies||'—')}</td></tr>`).join('')+
-   '</tbody></table></div>';
+  if(isAiscMode())renderMemberSteps(verified,module.FORMULAS)
  }catch(error){
   if(generation!==sharedRequestSequence)return;
   verifiedResult=null;
   node.textContent='AISC 360-10 review calculation not available: '+error.message;
   if(isAiscMode()) renderPrimaryPending(node.textContent);
   document.getElementById('aisc-review-class').textContent='';
-  document.getElementById('aisc-review-table').textContent='';
+  for(const key of ['classification','axial','strength'])find('flow-'+key).textContent='';
   find('member-compliance-status').textContent='REVIEW_REQUIRED · '+error.message;
   find('member-compliance-blockers').innerHTML=`<div class="warning">${safe(error.message)}</div>`;
  }
@@ -2014,7 +2093,7 @@ function renderSharedReport(result){
   const entries=result.entries.filter(x=>x.key.startsWith(prefix));
   if(!entries.length)return '';
   return `<details class="shared-group" open><summary>${safe(title)} <span>${entries.length} entries</span></summary>
-  <div class="tablewrap"><table class="shared-table"><thead><tr><th>Property</th><th>Formula · substitution (shared engine)</th><th>Value</th><th>Method / status</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="shared-table"><thead><tr><th>Property</th><th>Expression</th><th>Result</th><th>Method / status</th></tr></thead><tbody>
   ${entries.map(p=>`<tr data-search="${safe((p.key+' '+p.symbol+' '+p.formula).toLowerCase())}">
   <td><strong>${safe(p.symbol)}</strong><small>${safe(p.key)}</small></td>
   <td><div class="shared-formula">${safe(p.formula||'—')}</div><div class="shared-substitution">↳ ${safe(p.substitution||'—')}</div></td>
@@ -2052,6 +2131,15 @@ document.getElementById('shared-filter')?.addEventListener('input',event=>{
  });
 });
 
+let symbolKey=''
+function refreshSymbols(){
+ const key=locale+'-'+isAiscMode()
+ if(symbolKey===key)return
+ symbolKey=key
+ import('./hi-report-math.mjs').then(({glossary})=>{
+  if(key===symbolKey)find('symbols-table').replaceChildren(glossary(document,isAiscMode(),(en,vi)=>locale==='vi'?vi:en))
+ }).catch(()=>{symbolKey='';find('symbols-table').textContent='Symbols unavailable.'})
+}
 function run(){
  if(sapComponentMode&&!sapComponentPacket){renderPrimaryPending('Waiting for reviewed SAP component input.');return Promise.resolve()}
   const generation=++sharedRequestSequence;
@@ -2060,6 +2148,9 @@ function run(){
   sharedResult=null;
   verifiedResult=null;
   const legacyMode=!isAiscMode();
+  for(const key of ['aisc-review','aisc-review-table'])find(key).classList.toggle('hidden',legacyMode)
+  find('all-checks').open=legacyMode
+  refreshSymbols()
   find('member-design-summary-section').classList.toggle('hidden',legacyMode);
   find('legacy-warning').classList.toggle('hidden',!legacyMode);
   find('calculation-notebook').classList.toggle('hidden',!legacyMode);
@@ -2072,7 +2163,7 @@ function run(){
   else {
     find('member-compliance-status').textContent='Waiting for current AISC 360-10 member review…';
     find('member-compliance-blockers').textContent='';find('member-compliance-checks').textContent='';find('member-compliance-trace').textContent='Waiting for the current AISC 360-10 calculation.';
-    document.getElementById('aisc-review-class').textContent='';document.getElementById('aisc-review-table').textContent='';
+    document.getElementById('aisc-review-class').textContent='';for(const key of ['classification','axial','strength'])find('flow-'+key).textContent='';
   }
   document.getElementById('aisc-review-status').textContent='Waiting for current Section Properties…';
   document.getElementById('shared-status').textContent='Waiting for canonical Section Properties calculation…';
@@ -2285,7 +2376,7 @@ function renderCalculationNotebook(){
   if(!latest.result)return
   const steps=applyStandardCitations(buildCalculationSteps(latest.input, latest.result))
   const existing=new Map([...document.querySelectorAll('.notebook-step')].map((node)=>[node.id,node.open]))
-  const rows=(list)=>`<div class="tablewrap"><table class="step-table"><thead><tr><th style="width:19%">THÔNG SỐ</th><th style="width:48%">CÔNG THỨC / THAY SỐ</th><th style="width:20%">KẾT QUẢ</th><th style="width:13%">TRÍCH DẪN TIÊU CHUẨN</th></tr></thead><tbody>${list.map(z=>{
+  const rows=(list)=>`<div class="tablewrap"><table class="step-table"><thead><tr><th style="width:19%">THÔNG SỐ</th><th style="width:48%">EXPRESSION</th><th style="width:20%">KẾT QUẢ</th><th style="width:13%">TRÍCH DẪN TIÊU CHUẨN</th></tr></thead><tbody>${list.map(z=>{
     const val=typeof z.value==='number'?(Number.isFinite(z.value)?format(z.value,typeof z.value==='number'&&Math.abs(z.value)<1?7:4):'Không áp dụng'):String(z.value)
     return `<tr><td data-label="Thông số"><div class="item">${z.label}</div></td><td data-label="Công thức"><div class="math-line">${z.formula}</div><span class="sub-line">↳ ${safe(z.subst)}</span>${z.remark?`<span class="sub-line" style="color:#a26b1a">⚠ ${safe(z.remark)}</span>`:''}</td><td data-label="Kết quả"><span class="result-number">${safe(val)} <span>${safe(z.unit||'')}</span></span>${z.indicator?`<span class="row-indicator ${z.indicator==='problem'?'problem':'caution'}">Cần rà soát</span>`:''}</td><td data-label="Trích dẫn tiêu chuẩn"><code style="font-size:13px;color:#718396">${safe(z.excel)}</code></td></tr>`
   }).join('')}</tbody></table></div>`
@@ -2479,7 +2570,7 @@ function initialiseSapComponent(){
   }catch(error){find('run').disabled=true;find('export').disabled=true;sapComponentPacket=null;banner.textContent='SAP component input rejected: '+error.message;renderPrimaryPending(banner.textContent)}
  });
 }
-if(sapComponentMode)initialiseSapComponent();else reset()
+if(sapComponentMode){initialiseSapComponent();refreshSymbols()}else reset()
 
 </script><a href="./#/modules/steel" style="position:fixed;z-index:20;right:18px;bottom:18px;background:#1d405f;color:white;padding:11px 17px;border-radius:10px;text-decoration:none;box-shadow:0 5px 15px #172b4655;font-weight:700;font-size:16px">← Steel Design / Symmetric I/H</a>
 <script>
@@ -2541,6 +2632,12 @@ updateLocale();updateActive();
 'use strict';
 const byId=id=>document.getElementById(id);
 const host=byId('elastic-member-host');
+new MutationObserver(()=>{
+ const summary=byId('elastic-result-summary')
+ const label=byId('solver-state')
+ const current=summary?.children.length?' · REVIEW_REQUIRED':''
+ if(label.textContent!==current)label.textContent=current
+}).observe(host,{childList:true,subtree:true});
 byId('preset').addEventListener('click',()=>panel?.invalidate());
 const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node&&node.value.trim()!==''?Number(node.value):NaN;};
 const display=message=>{const out=byId('dg25-output');if(out)out.textContent=message;};
@@ -2555,10 +2652,10 @@ import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
  });
 }).catch(error=>{host.textContent='INPUT_REQUIRED · Member stability module unavailable: '+error.message;});
 document.addEventListener('input',event=>{
- if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade'))panel?.invalidate();
+ if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.invalidate();
 });
 document.addEventListener('change',event=>{
- if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade'))panel?.invalidate();
+ if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.invalidate();
 });
 byId('steel-material-grade').onchange=async event=>{
  const grade=event.target.value;if(grade==='custom')return;

@@ -139,10 +139,21 @@ export function mountElasticMemberPanel(host,context){
  }
  function syncMember(){
   if(!parent)return
+  const profile=context.getProfile?.()
+  for(const id of ['separate-depths','separate-length']){
+   byId(id).disabled=!!profile
+   if(profile)byId(id).checked=false
+  }
+  byId('ltb-depth-stations').readOnly=!!profile
+  if(profile)byId('ltb-depth-stations').value=''
   const ends=byId('separate-depths').checked,length=byId('separate-length').checked
   const dims=linkedMemberDimensions(context.getGeometry(),context.getFrameLength(),{
    ends,length,hI:byId('dg25-hi').value,hJ:byId('dg25-hj').value,L:byId('dg25-L').value
   })
+  if(profile){
+   dims['dg25-hi']=profile.hI;dims['dg25-hj']=profile.hJ
+   dims['dg25-L']=profile.stations.at(-1).x_mm
+  }
   for(const [id,n] of Object.entries(dims)){
    const node=byId(id)
    node.readOnly=!(id==='dg25-L'?length:ends&&['dg25-hi','dg25-hj'].includes(id))
@@ -227,6 +238,8 @@ export function mountElasticMemberPanel(host,context){
 function stationInputs(){
  const hI=val('dg25-hi'),hJ=val('dg25-hj'),L=val('dg25-L');
  const common={bf_mm:val('dg25-bf'),tf_mm:val('dg25-tf'),tw_mm:val('dg25-tw')};
+ const linked=context.getProfile?.()
+ if(linked)return linked.stations.map(r=>({...r,...common}))
  const stations=[{x_mm:0,h_mm:hI,...common},{x_mm:L,h_mm:hJ,...common}]; checkCraneGeometry(stations); return stations;
 }
 async function solve(input){
@@ -240,6 +253,7 @@ async function runClicked(fn,benchmark=false){
 }
 byId('dg25-copy-current').onclick=()=>{
  try{
+  if(context.getProfile?.()){syncMember();return}
   assertEligible(false);
   const geometry=context.getGeometry();
   for(const [id,key] of [['dg25-hi','h_mm'],['dg25-hj','h_mm'],['dg25-bf','bf_mm'],['dg25-tf','tf_mm'],['dg25-tw','tw_mm']]){

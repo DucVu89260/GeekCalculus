@@ -1,5 +1,11 @@
 # Repository handoff
 
+## SAP I/H profile · PR #47
+
+Branch fix/sap-ih-profile, tested ec2404a. I/H HTML and mirrored elastic panel now use the actual I–J length and continuous piecewise linear h from SAP section segments, separate from the selected station h. Uniform profiles retain existing design. Variable depth is station reference only, no overall PASS. Unsupported assignments, varying plates and unresolved material stay gated. E4 source is explicit with linked or manual Lz. F1-1 start is derived only at endpoints or for a complete frame, otherwise review required.
+
+Sparse checkout, node --test frontend/vue/tests/geometry/*.test.js from structural-platform, 51 passed including an elastic solve. Test uses screenshot lengths with synthetic profile and M3. Verify RF7 assignment, material overwrite, bracing and stations on the actual Windows model next. No live SAP or browser run.
+
 ## Steel Component · SAP data transfer · PR #46
 
 Branch feat/component-sap-data-only, tested head fdfe753. The embedded panel ends at Get data on tab 3. It requires exactly one SAP process and checks the chosen model, PID, frames and cases. Hosted and engineering panels send gc-ih-v2-data to the current I/H page. I/H reviews the synchronized dataset, selected force record, lengths, Cb basis and design assumptions. Apply replaces inputs and invalidates old results. Calculate explicitly. Standalone V2 still has design and reports. No changes to the Windows kit or resistance equations. New component consumers should use this same V2 connection and session check.

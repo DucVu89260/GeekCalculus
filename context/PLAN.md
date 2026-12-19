@@ -1,5 +1,8 @@
 # Repository implementation plan
 
+## I/H SAP section profile
+Map full I–J symmetric profiles through the existing station resolver. Share verified geometry with elastic analysis, limit variable-depth resistance to station reference, review torsional restraint basis and show Cb segment coordinates. Check reversed taper, constant depth, segments, partial assignments and source lengths.
+
 ## Component SAP input only
 
 Keep the V2 popup through acquisition only. One SAP process and model per connected Component session. Return synchronized records to I/H, review station, assumptions and lengths in I/H, no dashboard or automatic design in the popup. Test stale PID, cases and data handoff. Standalone V2 remains independent.

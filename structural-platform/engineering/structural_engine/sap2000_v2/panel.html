@@ -209,7 +209,7 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <div class="result-filters" aria-label="Bộ lọc bảng nội lực">
 <label>Cấu kiện<select id="filter-frame" aria-label="Lọc cấu kiện"><option value="">Tất cả</option></select></label>
 <label>Section<select id="filter-section" aria-label="Lọc section"><option value="">Tất cả</option></select></label>
-<label>Vị trí dọc cấu kiện<select id="filter-position" aria-label="Lọc vị trí dọc cấu kiện"><option value="">Tất cả station</option><option value="five">Cả 5 vị trí</option><option value="0">start</option><option value="0.25">1/4 L</option><option value="0.5">1/2 L</option><option value="0.75">3/4 L</option><option value="1">end</option><option value="release_start">release-start</option><option value="release_end">release-end</option></select></label>
+<label>Vị trí dọc cấu kiện<select id="filter-position" aria-label="Lọc vị trí dọc cấu kiện"><option value="">Tất cả station</option><option value="five">Cả 5 vị trí</option><option value="0">Start</option><option value="0.25">1/4 L</option><option value="0.5">1/2 L</option><option value="0.75">3/4 L</option><option value="1">End</option><option value="offset_start">Offset-start</option><option value="offset_end">Offset-end</option></select></label>
 <label>Case / Combo<select id="filter-case" aria-label="Lọc Case hoặc Combo"><option value="">Tất cả</option></select></label>
 <label>Loại output<select id="filter-kind" aria-label="Lọc loại output"><option value="">Tất cả</option><option value="case">Case</option><option value="combination">Combo</option></select></label>
 <label>Step<select id="filter-step" aria-label="Lọc Step"><option value="">Tất cả</option></select></label>
@@ -221,11 +221,11 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <div id="extreme-scope-stage"><label for="scope">Tìm cực trị cho cấu kiện<select id="scope"><option value="per_frame">Theo từng cấu kiện</option><option value="selected">Cấu kiện được chọn</option><option value="global">Theo toàn bộ nhóm đã xuất</option></select></label></div>
 <div id="extreme-member-selection" class="actions" hidden><button id="extreme-member-open" type="button">Chọn cấu kiện</button><span id="extreme-member-selection-count" class="result-note" role="status"></span></div>
 <div class="extreme-filters" id="extreme-evaluation-stage">
-<label for="extreme-position">Vị trí khảo sát cực trị<select id="extreme-position"><option value="all">Tất cả station gốc</option><option value="end_i">start</option><option value="quarter">1/4 L</option><option value="mid">1/2 L</option><option value="three_quarter">3/4 L</option><option value="end_j">end</option><option value="release_start">release-start</option><option value="release_end">release-end</option><option value="five">Cả 5 vị trí</option></select></label>
+<label for="extreme-position">Vị trí khảo sát cực trị<select id="extreme-position"><option value="all">Tất cả station gốc</option><option value="end_i">Start</option><option value="quarter">1/4 L</option><option value="mid">1/2 L</option><option value="three_quarter">3/4 L</option><option value="end_j">End</option><option value="offset_start">Offset-start</option><option value="offset_end">Offset-end</option><option value="five">Cả 5 vị trí</option></select></label>
 <label for="extreme-component">Thành phần nội lực<select id="extreme-component"><option value="">Tất cả: P, V2, V3, T, M2, M3</option><option>P</option><option>V2</option><option>V3</option><option>T</option><option>M2</option><option>M3</option></select></label>
 </div>
 <div class="actions"><button id="extremes">Xác định Min / Max / Absolute</button><button id="extreme-json">Tải extreme JSON</button></div>
-<p class="result-note muted">release-start / release-end: station gốc nhỏ nhất / lớn nhất theo từng member, case/combo và step; không nội suy, không xác nhận gán release.</p>
+<p class="result-note muted">Offset-start = dI, Offset-end = L − dJ. Khi dI = dJ = 0, hai vị trí trùng Start (I) và End (J). Chỉ dùng station gốc khớp với End Length Offset.</p>
 <p class="result-note muted">x theo trục local 1, từ start (x = 0) đến end (x = L). Giữ dấu nội lực SAP2000. Mốc chia tư có thể nội suy tuyến tính; mốc theo toàn frame, chưa phải đoạn Lb.</p>
 <p class="result-note muted">Mỗi cực trị có bộ 6 lực tại dòng chi phối riêng. Không ghép các cực trị P/M2/M3/V2/V3 từ các dòng khác nhau thành một bộ lực liên kết. Bộ lọc mục 4.1 không tác động mục 4.2–4.3.</p>
 <p id="extreme-summary" class="result-note" role="status"></p><p id="extreme-missing" class="result-note position-warning"></p>
@@ -329,7 +329,7 @@ function applyPanelLanguage(lang=panelLanguage){
  'Bộ lọc chỉ áp dụng cho bảng này. JSON, CSV liên kết và mục 4.2–4.3 dùng toàn bộ dữ liệu đã xuất.':'These filters apply only to this table. JSON, connection CSV and sections4.2–4.3 use the entire exported dataset.',
  'Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.':'Envelope results remain visible and downloadable as JSON. Connection CSV accepts concurrent force vectors only; envelope/modal or Max/Min rows are not connection design vectors.',
  'Mỗi cực trị có bộ 6 lực tại dòng chi phối riêng. Không ghép các cực trị P/M2/M3/V2/V3 từ các dòng khác nhau thành một bộ lực liên kết. Bộ lọc mục 4.1 không tác động mục 4.2–4.3.':'Each extreme retains all six forces from its own governing row. Do not combine component extremes from different rows into one connection vector. Section4.1 filters do not affect sections4.2–4.3.',
- 'release-start / release-end: station gốc nhỏ nhất / lớn nhất theo từng member, case/combo và step; không nội suy, không xác nhận gán release.':'release-start / release-end: minimum / maximum original station per member, case/combo and step; no interpolation or confirmation of assigned releases.',
+ 'Offset-start = dI, Offset-end = L − dJ. Khi dI = dJ = 0, hai vị trí trùng Start (I) và End (J). Chỉ dùng station gốc khớp với End Length Offset.':'Offset-start = dI, Offset-end = L − dJ. With zero offsets these coincide with Start (I) and End (J). Only matching original SAP stations are used.',
  'x theo trục local 1, từ start (x = 0) đến end (x = L). Giữ dấu nội lực SAP2000. Mốc chia tư có thể nội suy tuyến tính; mốc theo toàn frame, chưa phải đoạn Lb.':'x follows local axis 1 from start (x = 0) to end (x = L). SAP2000 force signs are preserved. Quarter points may use linear interpolation over the full member, not an Lb segment.',
  'Mốc vị trí theo toàn chiều dài I–J, chưa phải đoạn không giằng Lb. Thiếu mốc chia tư sẽ nội suy tuyến tính có giữ dấu, từ hai station kẹp mốc trong cùng element/case/step; không ngoại suy. Bảng rút gọn số hiển thị; JSON giữ đầy đủ độ chính xác.':'Positions use the full I–J length, not the unbraced length Lb. Missing quarter points use signed linear interpolation between bracketing stations in the same element/case/step, without extrapolation. Display rounding does not change JSON precision.',
  'Với panel web, dùng launcher --web-url để mở trang có mã kết nối. Mã chỉ giữ trong phiên tab này; được khôi phục khi tải lại trang.':'For the web panel, open it through the launcher to receive a token. The token is retained only in this tab session.',
@@ -425,11 +425,11 @@ function updateCaseCount(){$('case-count').textContent=chosen.size+' / '+cases.l
 function tableRow(body,values){const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}body.append(tr)}
 const resultFilterIds=['filter-frame','filter-section','filter-position','filter-case','filter-kind','filter-step'];
 function memberLookup(){return new Map((dataset?.members||[]).map(m=>[m.frame,m]))}
-const positionMarks=[['0',0,'start'],['0.25',.25,'1/4 L'],['0.5',.5,'1/2 L'],['0.75',.75,'3/4 L'],['1',1,'end']];
+const positionMarks=[['0',0,'Start'],['0.25',.25,'1/4 L'],['0.5',.5,'1/2 L'],['0.75',.75,'3/4 L'],['1',1,'End']];
 function rowPositions(row,member){const length=member?.length;if(member?.units_code!==6||!Number.isFinite(length)||length<=0)return [];
  const tolerance=Math.max(1e-6,length*1e-8);return positionMarks.filter(([key,fraction])=>Math.abs(row.station-length*fraction)<=tolerance);}
 function filteredRows(ignorePosition=false){const members=memberLookup(),position=$('filter-position').value;
- const rows=!ignorePosition&&['release_start','release_end'].includes(position)?releaseBoundaryRows(dataset?.rows||[],position):!ignorePosition&&position?(positionData?.data||[]).filter(s=>position==='five'||s.fraction===Number(position)).flatMap(s=>s.rows):(dataset?.rows||[]);
+ const rows=!ignorePosition&&['offset_start','offset_end'].includes(position)?offsetRows(dataset?.rows||[],position):!ignorePosition&&position?(positionData?.data||[]).filter(s=>position==='five'||s.fraction===Number(position)).flatMap(s=>s.rows):(dataset?.rows||[]);
  return rows.filter(r=>
  (!$('filter-frame').value||r.frame===$('filter-frame').value)&&
  (!$('filter-section').value||members.get(r.frame)?.section===$('filter-section').value)&&
@@ -447,13 +447,41 @@ function populateFilters(){resetFilters();extremeFrames.clear();$('extreme-membe
  for(const [value,label] of [...new Map(pairs)].sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)}}
 }
 function sampleGroup(row){return JSON.stringify([row.frame,row.case_kind,row.output_case,row.step_type,row.step_num])}
-function releaseBoundaryRows(rows,position){
- const bounds=new Map(),choose=position==='release_start'?Math.min:Math.max;
- for(const row of rows){const key=sampleGroup(row);bounds.set(key,choose(bounds.get(key)??row.station,row.station))}
- return rows.filter(row=>row.station===bounds.get(sampleGroup(row)));
+function offsetTargets(){
+ const targets=new Map()
+ if(!dataset?.model||v2Snapshot?.model!==dataset.model||dataset.pid!=null&&v2Snapshot.pid!==dataset.pid)return targets
+ const members=memberLookup()
+ for(const m of v2Snapshot.members||[]){
+  const block=m.data?.assignments?.end_offsets,L=m.data?.geometry?.length_m,member=members.get(m.frame)
+  if(!['ok','empty'].includes(block?.status)||member?.units_code!==6||!Number.isFinite(member.length)||Math.abs(member.length-L)>1e-6)continue
+  const fields=Object.fromEntries(Object.entries(block.data||{}).map(([k,v])=>[k.toLowerCase(),v]))
+  const {length1:i,length2:j,autooffset:auto}=fields
+  if([L,i,j].every(Number.isFinite)&&i>=0&&j>=0&&L>i+j&&!(auto===true&&i===0&&j===0))
+   targets.set(m.frame,{offset_start:i,offset_end:L-j})
+ }
+ return targets
+}
+function offsetRows(rows,position,targets=offsetTargets()){
+ return rows.filter(r=>Number.isFinite(r.station)&&Math.abs(r.station-targets.get(r.frame)?.[position])<=1e-6)
+}
+async function requestExtremes(options){
+ const {position,dataset:source,frames}=options
+ if(!['offset_start','offset_end'].includes(position))return api('/extremes',options)
+ const selected=frames?new Set(frames):null
+ const raw=source.rows.filter(r=>!selected||selected.has(r.frame))
+ const rows=offsetRows(raw,position),matched=new Set(rows.map(sampleGroup))
+ if(!rows.length||raw.some(r=>!matched.has(sampleGroup(r))))throw Error(ui('Thiếu End Length Offset hoặc station gốc tại mặt liên kết. Kiểm tra hồ sơ và từng tổ hợp.','Missing End Length Offset or original face station. Check assignments and load combinations.'))
+ const result=await api('/extremes',{...options,dataset:{...source,rows},position:'all'})
+ return {...result,position}
 }
 function renderPositionNotice(){const box=$('position-notice');box.textContent='';box.classList.remove('position-warning');const selected=$('filter-position').value;if(!selected||!dataset)return;
- if(['release_start','release_end'].includes(selected)){box.textContent=ui('Station gốc nhỏ nhất/lớn nhất theo từng member, case/combo và step; không nội suy, không xác nhận gán release.','Minimum/maximum original station per member, case/combo and step; no interpolation or confirmation of assigned releases.');return}
+ if(['offset_start','offset_end'].includes(selected)){
+  const raw=filteredRows(true),matched=new Set(offsetRows(raw,selected).map(sampleGroup))
+  const missing=new Set(raw.filter(r=>!matched.has(sampleGroup(r))).map(sampleGroup)).size
+  box.classList.toggle('position-warning',missing>0)
+  box.textContent=missing?missing+ui(' nhóm thiếu End Length Offset hoặc station gốc. Đọc lại hình học và Assignments.',' groups missing End Length Offset or original station. Read geometry and assignments.'):ui('Chỉ lấy station gốc tại mặt liên kết.','Original stations at the offset face only.')
+  return
+ }
  if(!positionData){box.textContent='Chưa có kết quả lấy mẫu/nội suy. Hãy xuất lại nội lực.';return}
  const groups=new Set(filteredRows(true).map(sampleGroup));
  const samples=positionData.data.filter(s=>groups.has(sampleGroup(s))&&(selected==='five'||s.fraction===Number(selected)));
@@ -474,8 +502,8 @@ $('reset-filters').onclick=()=>{resetFilters();renderResults()};
 function renderResults(){renderPositionNotice();$('results').replaceChildren();$('missing-results').textContent=dataset?.missing_results?.length?ui('Không có kết quả (none): ','No results (none): ')+dataset.missing_results.map(r=>r.output_case+(r.frame?' / Frame '+r.frame:'')+' — '+r.reason).join('; '):'';if(!dataset){$('snapshot').textContent=ui('Chưa có dữ liệu xuất.','No exported data yet.');$('page').textContent='0 dòng';return}
  const rows=filteredRows(),members=memberLookup(),start=page*pageSize;
  const sectionBands=new Map([...new Set(dataset.rows.map(r=>members.get(r.frame)?.section||'—'))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map((name,index)=>[name,index%2]));
- const samples=new Map((positionData?.data||[]).flatMap(s=>s.rows.map(r=>[r.record_id,s])));
- for(const r of rows.slice(start,start+pageSize)){const sample=$('filter-position').value?samples.get(r.record_id):null;tableRow($('results'),[r.frame,members.get(r.frame)?.section||'—',members.get(r.frame)?.section_type||'—',r.element,displayNumber(r.station),rowPositions(r,members.get(r.frame)).map(m=>m[2]).join(', ')||'—',r.output_case,r.step_type+' '+r.step_num,...['P','V2','V3','T','M2','M3'].map(c=>displayForce(r[c])),sample?.method==='linear'?ui('Nội suy','Interpolated'):'SAP2000']);
+ const targets=offsetTargets();const samples=new Map((positionData?.data||[]).flatMap(s=>s.rows.map(r=>[r.record_id,s])));
+ for(const r of rows.slice(start,start+pageSize)){const sample=$('filter-position').value?samples.get(r.record_id):null;tableRow($('results'),[r.frame,members.get(r.frame)?.section||'—',members.get(r.frame)?.section_type||'—',r.element,displayNumber(r.station),rowPositions(r,members.get(r.frame)).map(m=>m[2]).concat(['offset_start','offset_end'].filter(k=>offsetRows([r],k,targets).length).map(k=>k==='offset_start'?'Offset-start':'Offset-end')).join(' / ')||'—',r.output_case,r.step_type+' '+r.step_num,...['P','V2','V3','T','M2','M3'].map(c=>displayForce(r[c])),sample?.method==='linear'?ui('Nội suy','Interpolated'):'SAP2000']);
  const tr=$('results').lastElementChild;tr.dataset.section=members.get(r.frame)?.section||'—';tr.classList.add('section-band-'+sectionBands.get(tr.dataset.section));tr.classList.toggle('interpolated',sample?.method==='linear');if(sample?.method==='linear')tr.title='Nội suy tuyến tính từ record '+sample.source_record_ids.join(' → ')+'; trọng số '+sample.weight;}
 
  $('snapshot').textContent=dataset.model+' · '+rows.length+ui(' dòng · ',' rows · ')+new Date(dataset.extracted_at).toLocaleString(panelLanguage==='en'?'en-GB':'vi-VN')+' · kN / m / kN.m';$('page').textContent=rows.length?(start+1)+'–'+Math.min(start+pageSize,rows.length)+' / '+rows.length+ui(' dòng (gốc SAP ',' rows (original SAP ')+dataset.rows.length+')':ui('0 dòng phù hợp / tổng ','0 matching rows / total ')+dataset.rows.length;syncButtons();}
@@ -606,7 +634,7 @@ $('section-summary').onclick=()=>run(async()=>{
  const allComponents=['M3','V2','P','M2','V3','T'];
  // Reuse compatible detailed results; otherwise process exported data once, never reread SAP.
  const reusable=extremeData?.scope==='per_frame'&&extremeData.position===$('extreme-position').value&&allComponents.every(c=>extremeData.components.includes(c));
- const result=reusable?extremeData:await api('/extremes',{dataset,scope:'per_frame',position:$('extreme-position').value,components:allComponents,...(selected?{frames}:{})});
+ const result=reusable?extremeData:await requestExtremes({dataset,scope:'per_frame',position:$('extreme-position').value,components:allComponents,...(selected?{frames}:{})});
  sectionSummaryData=buildSectionSummary(result,dataset.members||[]);if(selected)sectionSummaryData.selected_frames=frames;
  sectionSummaryPage=0;renderSectionSummary();message(ui('Đã tổng hợp cực trị theo Section từ dữ liệu đã xuất.','Section extremes summarized from the exported data.'));
 });
@@ -634,11 +662,11 @@ for(const id of ['extreme-position','extreme-component'])$(id).onchange=clearExt
 $('extreme-prev').onclick=()=>{extremePage--;renderExtremes()};$('extreme-next').onclick=()=>{extremePage++;renderExtremes()};
 $('extremes').onclick=()=>run(async()=>{clearExtremes(false);message(ui('Đang xác định extreme case…','Finding extreme cases…'));const component=$('extreme-component').value,selected=$('scope').value==='selected',frames=[...extremeFrames];
  if(selected&&!frames.length)throw new Error(ui('Chọn ít nhất một cấu kiện.','Select at least one member.'));
- extremeData=await api('/extremes',{dataset,scope:selected?'per_frame':$('scope').value,...(selected?{frames}:{}),position:$('extreme-position').value,...(component?{components:[component]}:{})});if(selected)extremeData.selected_frames=frames;renderExtremes();
+ extremeData=await requestExtremes({dataset,scope:selected?'per_frame':$('scope').value,...(selected?{frames}:{}),position:$('extreme-position').value,...(component?{components:[component]}:{})});if(selected)extremeData.selected_frames=frames;renderExtremes();
  message(extremeData.data.length?ui('Đã xác định cực trị và vị trí local tại từng dòng chi phối. Mở bộ lực để xem Case/Combo và các dòng đồng hạng.','Extremes and local positions found. Open View forces for governing Case/Combo and tied rows.'):ui('Không có dữ liệu tại vị trí khảo sát. Xem lý do và tải JSON để kiểm tra.','No data at the evaluation position. Review the reasons and download JSON to verify.'));});
 $('extreme-json').onclick=()=>download(extremeData,'sap2000-extremes.json');
 const v2Groups={identity:['Định danh / GUID / Groups','Identity / GUID / Groups'],sections:['Tiết diện / Kích thước / Properties','Sections / Dimensions / Properties'],materials:['Vật liệu / Material overwrite','Materials / Material overwrite'],geometry:['Hình học / Trục local','Geometry / Local axes'],assignments:['Releases / Offsets / Springs / Hinges','Releases / Offsets / Springs / Hinges'],modifiers:['Modifiers section và member','Section and member modifiers'],design_setup:['Preferences — Toàn model','Preferences — Model-wide'],design_overwrites:['Design overwrites AISC 360-10','AISC 360-10 design overwrites'],design_results:['Kết quả SAP Steel Design','SAP Steel Design results']};
-const v2SelectedGroups=new Set(['identity','sections','materials','geometry','modifiers']);
+const v2SelectedGroups=new Set(['identity','sections','materials','geometry','assignments','modifiers']);
 let v2Snapshot=null,v2Capabilities=null,v2Table=null;
 function syncV2Buttons(){
  $('design-members').disabled=!v2Snapshot||!dataset;$('design-summary').disabled=!v2Snapshot||!sectionSummaryData;
@@ -736,7 +764,7 @@ $('profile-target').onchange=renderV2Categories;
 $('profile-defaults').onclick=()=>{v2SelectedGroups.clear();for(const g of ['identity','sections','materials','geometry','modifiers'])v2SelectedGroups.add(g);renderV2Groups();syncButtons()};
 $('profile-all').onclick=()=>{for(const g of Object.keys(v2Groups))v2SelectedGroups.add(g);renderV2Groups();syncButtons()};
 $('profile-none').onclick=()=>{v2SelectedGroups.clear();renderV2Groups();syncButtons()};
-$('profile-read').onclick=()=>run(async()=>{if(!model)throw new Error(ui('Kết nối model trước.','Connect a model first.'));message(ui('Đang đọc hồ sơ V2; giữ nguyên model và chờ hoàn tất.','Reading V2 snapshot; keep the model unchanged and wait.'));const result=await api('/snapshot',{expected_model:model.model,groups:[...v2SelectedGroups],output_cases:[]});if(result.model!==model.model||result.pid!==model.pid)throw new Error('V2 snapshot model/PID mismatch');v2Snapshot=result;
+$('profile-read').onclick=()=>run(async()=>{if(!model)throw new Error(ui('Kết nối model trước.','Connect a model first.'));message(ui('Đang đọc hồ sơ V2; giữ nguyên model và chờ hoàn tất.','Reading V2 snapshot; keep the model unchanged and wait.'));const result=await api('/snapshot',{expected_model:model.model,groups:[...v2SelectedGroups],output_cases:[]});if(result.model!==model.model||result.pid!==model.pid)throw new Error('V2 snapshot model/PID mismatch');v2Snapshot=result;if(dataset){clearExtremes();renderResults()}
  $('profile-status').classList.toggle('v2-status-warning',result.status!=='ok');$('profile-status').textContent=result.members.length+ui(' frame · Trạng thái đọc: ',' frames · Read status: ')+result.status+' · '+result.extracted_at+' · kN / m / kN·m · '+JSON.stringify(result.coverage);renderV2Targets();
  if(result.force_dataset){dataset=result.force_dataset;positionData=null;page=0;clearExtremes();populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});renderResults()}
  message(ui('Đã đọc hồ sơ. Mở từng nhóm để xem dữ liệu, nguồn API và lý do thiếu.','Snapshot read. Expand groups for values, API sources and missing-data reasons.'));
@@ -940,7 +968,7 @@ $('steel-report-status').textContent=results.length+ui(' nhóm Frame/Combo · D/
  }catch(error){$('steel-report-status').textContent=error.message}finally{$('steel-run-report').disabled=false}
 };
 $('steel-e4-use-lb').onclick=()=>{for(const member of preparedJob?.members||[]){frameSettings[member.frame]??={};frameSettings[member.frame].lzSource='lb'}reviewInputs()};
-$('steel-read-lengths').onclick=()=>run(async()=>{if(!model||!dataset||!v2Snapshot||model.model!==dataset.model||v2Snapshot.model!==dataset.model)throw Error('Read snapshot and forces from the same model first.');const original=dataset,source=v2Snapshot,currentModel=model;$('steel-read-lengths').disabled=true;const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('steel-length-status').textContent=ui('Đang đọc overwrites / chiều dài…','Reading overwrites / lengths…');try{const result=await api('/snapshot',{expected_model:model.model,frames,groups:[...new Set([...(v2Snapshot.requested_groups||[]),'sections','materials','geometry','design_setup','design_overwrites'])],output_cases:[]});if(dataset!==original||v2Snapshot!==source||model!==currentModel||result.model!==model.model||result.pid!==model.pid)throw Error('Source changed while reading lengths; reopen the report.');v2Snapshot=result;renderV2Targets();reviewInputs();$('steel-length-status').textContent=ui('Đã đọc. Giá trị Program Determined vẫn cần xác nhận / nhập tay.','Read complete. Program Determined values still need confirmation / manual input.')}catch(error){$('steel-length-status').textContent=error.message;throw error}finally{$('steel-read-lengths').disabled=false}});
+$('steel-read-lengths').onclick=()=>run(async()=>{if(!model||!dataset||!v2Snapshot||model.model!==dataset.model||v2Snapshot.model!==dataset.model)throw Error('Read snapshot and forces from the same model first.');const original=dataset,source=v2Snapshot,currentModel=model;$('steel-read-lengths').disabled=true;const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('steel-length-status').textContent=ui('Đang đọc overwrites / chiều dài…','Reading overwrites / lengths…');try{const result=await api('/snapshot',{expected_model:model.model,frames,groups:[...new Set([...(v2Snapshot.requested_groups||[]),'sections','materials','geometry','design_setup','design_overwrites'])],output_cases:[]});if(dataset!==original||v2Snapshot!==source||model!==currentModel||result.model!==model.model||result.pid!==model.pid)throw Error('Source changed while reading lengths; reopen the report.');v2Snapshot=result;if(dataset){clearExtremes();renderResults()}renderV2Targets();reviewInputs();$('steel-length-status').textContent=ui('Đã đọc. Giá trị Program Determined vẫn cần xác nhận / nhập tay.','Read complete. Program Determined values still need confirmation / manual input.')}catch(error){$('steel-length-status').textContent=error.message;throw error}finally{$('steel-read-lengths').disabled=false}});
 
 /* Workspace navigation and member-level governing D/C dashboard.
    Uses the existing verified reportRows: no parallel strength calculations. */

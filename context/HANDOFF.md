@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Symmetric I/H · PR #45 · embedded SAP2000 panel
+
+I/H opens the hosted V2 HTML over the existing form. Only Model, Forces and Design are available in this view. A reviewed prismatic station is validated and confirmed before replacing current input. Standalone still supports Reports and its original launcher. No design formula changes.
+
+For embedded startup replace open-sap2000-v2-web.ps1 in the installed V2 folder using the separate download. The existing ZIP predates this update. Use Copy private token if requested, start connector and paste only in the trusted local connection field. Test Windows UAC, local network access, scan, station selection and cancel on a real model before deployment. Focused Node tests 46 passed with simulated popup messaging. Chromium executable, PowerShell and SAP2000 unavailable here.
+
 ## Symmetric I/H · PR #44 · unified inputs
 
 Branch feat/ih-unified-member-input, test commit c1fdf6c. Section 01 hosts stability fields and the existing SAP2000 26.2.0 launch path. The SAP workflow opens the connector-hosted I/H view after reviewed handoff, without injecting data into a separate manual session. I/H uses current h for both ends, bf/tf/tw and actual frame L by default, with independent elastic end-depth and real length overrides. Boundary conditions and N(x)/M(x) remain explicit. Section 04 starts with resolved lengths. F1-1 appears only at the LTB resistance step in the AISC calculation and printed report. MD reserved, no change to MA/MB/MC and Mmax per user AISC 360-10 p. 16.1-46. Shared panel changes opt in via inputHost.

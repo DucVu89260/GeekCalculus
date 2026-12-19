@@ -1,5 +1,9 @@
 # Repository implementation plan
 
+## Symmetric I/H · embedded SAP2000 V2 panel
+
+Reuse the hosted HTML in a modal. Preserve the authenticated loopback API, approved origins, standalone navigation and existing packet validation. Provide a no-browser Windows launcher mode. Check source/hosted parity, modal lifecycle, return path and rejection cases.
+
 ## Symmetric I/H · unified inputs and LTB trace
 
 Reuse parent geometry and length in the elastic model, move boundary conditions to input, show resolved lengths first in section 04, isolate F1-1 at the LTB calculation. Use the installed SAP launcher and validated handoff, preserve manual mode. Verify report order, moment semantics and SAP mirror parity. No new resistance rules.

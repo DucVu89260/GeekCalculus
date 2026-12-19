@@ -1,4 +1,4 @@
-param([string]$Uri, [switch]$Elevated, [ValidateSet('vi','en')][string]$Language='vi')
+param([string]$Uri, [switch]$Elevated, [switch]$Embedded, [ValidateSet('vi','en')][string]$Language='vi')
 function Read-ConnectorToken([string]$Path) {
     # Set-Content in older kits appended CR/LF to the serialized DPAPI value.
     # ConvertTo-SecureString expects hex without trailing whitespace.
@@ -14,13 +14,16 @@ $stage = 'validate launcher address'
 $root = 'C:\geek_calculus\SAP2000-API'
 try {
     if ($Uri) {
-        if ($Uri -cnotmatch '^geekcalculus-sap2000://launch/26\.2\.0/\?lang=(vi|en)$') { throw 'Unsupported SAP2000 launcher address.' }
+        if ($Uri -cnotmatch '^geekcalculus-sap2000://launch/26\.2\.0/\?lang=(vi|en)(&view=embedded)?$') { throw 'Unsupported SAP2000 launcher address.' }
         $Language = $Matches[1]
+        $Embedded = ($Matches[2] -eq '&view=embedded')
     } elseif (-not $Elevated) { throw 'Use the SAP2000-API button on GeekCalculus.' }
     if ($PSScriptRoot -ine $root) { throw "Extract the full kit to $root first." }
     if (-not $Elevated) {
         # Only validated language is forwarded; never execute a URL as shell code.
-        Start-Process powershell.exe -Verb RunAs -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$root\open-sap2000-v2-web.ps1`"",'-Elevated','-Language',$Language)
+        $launchArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$root\open-sap2000-v2-web.ps1`"",'-Elevated','-Language',$Language)
+        if ($Embedded) { $launchArgs += '-Embedded' }
+        Start-Process powershell.exe -Verb RunAs -ArgumentList $launchArgs
         exit
     }
     $admin = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -51,7 +54,39 @@ try {
         if ($_.Exception.Message -eq 'Unexpected local connector response. Stop the old connector with Ctrl+C before launching V2 from the web.') { throw }
         if ($_.Exception.Response) { throw 'Port 8010 belongs to a different connector. Stop its CMD with Ctrl+C when no export is active, then click SAP2000-API again.' }
     }
-    if ($ready) {
+    if ($Embedded) {
+        # The app stays in its own tab. No bearer in launcher arguments, URLs or logs.
+        Add-Type -AssemblyName System.Windows.Forms
+        $form = New-Object System.Windows.Forms.Form
+        $form.Text = 'GeekCalculus - SAP2000 V2'
+        $form.ClientSize = New-Object System.Drawing.Size(500,142)
+        $form.StartPosition = 'CenterScreen'
+        $hint = New-Object System.Windows.Forms.Label
+        $hint.SetBounds(14,12,470,45)
+        $hint.Text = 'If prompted by GeekCalculus, use Copy private token. Paste only into the trusted SAP2000 panel. Keep it private.'
+        $field = New-Object System.Windows.Forms.TextBox
+        $field.SetBounds(14,60,470,26)
+        $field.ReadOnly = $true
+        $field.Text = $token
+        $field.UseSystemPasswordChar = $true
+        $copy = New-Object System.Windows.Forms.Button
+        $copy.SetBounds(14,98,200,30)
+        $copy.Text = 'Copy private token'
+        $copy.Add_Click({ [System.Windows.Forms.Clipboard]::SetText($token); $copy.Text = 'Copied - clear after use' })
+        $ok = New-Object System.Windows.Forms.Button
+        $ok.SetBounds(278,98,206,30)
+        $ok.Text = if ($ready) { 'Return to GeekCalculus' } else { 'Start connector' }
+        $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+        $form.Controls.AddRange(@($hint,$field,$copy,$ok))
+        $form.AcceptButton = $ok
+        try { if ($form.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { exit } } finally { $form.Dispose() }
+        if (-not $ready) {
+            $env:SAP2000_V2_TOKEN = $token
+            Set-Location $root
+            & "$root\start-sap2000-v2.cmd" --no-browser
+            if ($LASTEXITCODE -ne 0) { throw 'Connector failed to start. See the message above.' }
+        }
+    } elseif ($ready) {
         $stage = 'open authenticated web panel'
         Start-Process ($web + '#token=' + [Uri]::EscapeDataString($token))
     } else {

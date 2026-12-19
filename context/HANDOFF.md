@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SAP I/H station review · PR #52
+
+fix/ih-station-interpolation tested aa6caf9. Updated I/H HTML and its mirror plus hi-sap-popup.test.js. Named stations first, unavailable endpoints disabled, unique same-element interpolation with source IDs, M33 and P axes. Distinct interior sides contribute to Mmax, ambiguous quarter samples require review. Original dataset preserved. Ran node --test frontend/vue/tests/geometry/*.test.js from structural-platform in sparse workspace, 63 passed. Next verify real Frame 330 values, station order and chart rendering on Windows SAP in browser. No live browser or SAP check here.
+
 ## End Length Offset station naming · PR #51
 
 fix/ih-end-offset-names at fded4e7. Symmetric I/H HTML and its mirror, V2 panel source and hosted index now use Offset-start at dI and Offset-end at L − dJ. These supersede the station extrema convention in #50. Explicit zeros share Start and End. Unknown offsets stay unverified. Panel extremes require matching original station groups. Tested hi-sap-popup.test.js including mock extremes endpoint, node --test frontend/vue/tests/geometry/*.test.js from structural-platform (61 passed), inline panel scripts parsed. Next validate with live SAP and Windows connector using both zero and positive end offsets.

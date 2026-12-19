@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Symmetric I/H · 2026-12-19 · PR #43
+
+Branch feat/ih-five-section-report, test commit 970642f. Standalone and SAP-hosted HTML, hi-report and hi-report-math share the same five-section layout. Section 04 reads expressions and result traces from existing AISC rules. The independent elastic solver stays REVIEW_REQUIRED and is not a nominal strength substitute. Section 05 uses the same glossary as print. No change to engine or force import contract.
+
+Sparse checkout with main-matched standards. node --test tests/geometry/*.test.js in the selected frontend subset passed 37/37 across the four I/H test files. Both report modules passed node --check. Parsed HTML for section order, anchors, unique IDs and solver nesting. Full Vite build, Chromium print preview and Windows SAP session unavailable here. Next verify localized A4 pagination and live SAP handoff in the native environment.
+
 ## STEEL-2026-12-18 — Explicit Symmetric I/H Cb calculation
 
 Branch `feat/ih-sap-unbraced-length-ratios`, draft PR #41. AISC 360-10 Section F1, Equation F1-1, physical PDF page 102 / printed 16.1-46, source PDF SHA-256 `f9b15004cf51dbaec6c06588d81aa5256be268af87906e5ba863c289795f4e99` (user-provided). Existing verified `cbF11` kernel remains authoritative and unchanged. Input UI exposes conservative Cb=1, quarter-point segment moments, confirmed unbraced free-end cantilever, and a reviewed SAP diagram when its frame/case/step/segment span and current station match. Mmax is the absolute maximum over the whole Lb, not the design section Mx; the UI rejects a smaller maximum than the current major-axis moment and the kernel rejects quarter-point magnitudes greater than Mmax. The manual input requires confirmation of both braced ends, concurrent load combination/step and whole-segment maximum. JSON imports and edited SAP packets cannot restore gradient credit without review. Legacy signed workbook inputs remain isolated. The design calculation and report show Lb, actual quarter-point stations, signed and absolute moments, equation, numerical substitution, Cb and basis; no separate strength calculation. The SAP-hosted HTML and report match the standalone blobs.

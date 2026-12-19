@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Steel Component · SAP data transfer · PR #46
+
+Branch feat/component-sap-data-only, tested head fdfe753. The embedded panel ends at Get data on tab 3. It requires exactly one SAP process and checks the chosen model, PID, frames and cases. Hosted and engineering panels send gc-ih-v2-data to the current I/H page. I/H reviews the synchronized dataset, selected force record, lengths, Cb basis and design assumptions. Apply replaces inputs and invalidates old results. Calculate explicitly. Standalone V2 still has design and reports. No changes to the Windows kit or resistance equations. New component consumers should use this same V2 connection and session check.
+
+Focused sparse checkout, node --test frontend/vue/tests/geometry/*.test.js from structural-platform, 48 passed. Inline script syntax and panel build parity passed. Next verify on Windows with a real connector, one vs multiple processes, station/step, then calculate and compare. Full build, real browser and SAP not run.
+
 ## Symmetric I/H · PR #45 · embedded SAP2000 panel
 
 I/H opens the hosted V2 HTML over the existing form. Only Model, Forces and Design are available in this view. A reviewed prismatic station is validated and confirmed before replacing current input. Standalone still supports Reports and its original launcher. No design formula changes.

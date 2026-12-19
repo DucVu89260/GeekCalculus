@@ -380,7 +380,7 @@ body{line-height:1.55}
 <details id="sap-data" hidden>
 <summary id="sap-data-title"></summary>
 <p id="sap-instructions"></p>
-<label>Frame · Case/Combo · Step · Station · Element · Record<select id="sap-row"></select></label>
+<label>Station · Frame · Case/Combo · Step · Element · Record<select id="sap-row"></select></label>
 <div id="sap-m33" hidden>
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
@@ -2777,10 +2777,26 @@ function sapEndData(raw,L){
  })
  return {releases,faces:valid?{i,j,end:L-j,clear:L-i-j,auto:!!auto,rz:field(o,'RZ')}:null}
 }
-function sapStationTag(x,member){
+function sapStationLimits(records){
+ const limits=new Map()
+ for(const r of records){
+  if(!Number.isFinite(r.station))continue
+  const key=sapSeriesKey(r),range=limits.get(key)??{start:Infinity,end:-Infinity}
+  range.start=Math.min(range.start,r.station)
+  range.end=Math.max(range.end,r.station)
+  limits.set(key,range)
+ }
+ return limits
+}
+function sapStationTag(x,member,range){
  const L=member?.length?.value,f=member?.ends?.faces
- return [[0,'I'],[L,'J'],[f?.i,f?.i>0?'Offset I':''],[f?.end,f?.j>0?'Offset J':'']]
-  .filter(([v,t])=>t&&Number.isFinite(v)&&Math.abs(v-x)<=1e-6).map(a=>a[1]).join(' / ')
+ const near=v=>Number.isFinite(v)&&Math.abs(v-x)<=1e-6
+ const names=['Start','1/4L','1/2L','3/4L','End']
+ const tags=names.filter((_,i)=>i===0?near(0):L>0&&near(L*i/4))
+ if(near(range?.start))tags.push('release-start')
+ if(near(range?.end))tags.push('release-end')
+ const face=f?.i>0&&near(f.i)?' · Offset I':f?.j>0&&near(f.end)?' · Offset J':''
+ return (tags.join(' / ')||'Station')+' · '+stationMetres(x)+' m'+face
 }
 function m33At(rows,x){
  const near=rows.filter(r=>Math.abs(r.station-x)<=1e-6)
@@ -2910,9 +2926,10 @@ function showSapData(review){
  find('sap-discard').textContent=panelText('Bỏ danh sách','Discard list')
  find('sap-method').value=latest.method
  rows.replaceChildren()
+ const limits=sapStationLimits(review.dataset.rows)
  for(const [i,r] of job.cases.entries()){
-  const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame))
-  const option=new Option([r.frame,r.output_case,r.step_type,r.step_num,'x = '+stationMetres(r.station_m)+' m',tag,r.element,r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(v=>v!=null&&v!=='').join(' · '),String(i))
+  const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame),limits.get(sapSeriesKey(r)))
+  const option=new Option([tag,r.frame,r.output_case,r.step_type,r.step_num,r.element,/^position-\d+$/.test(r.record_id)?'':r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(v=>v!=null&&v!=='').join(' · '),String(i))
   option.disabled=r.concurrency!=='concurrent'
   rows.add(option)
  }

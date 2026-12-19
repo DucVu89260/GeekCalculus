@@ -1,5 +1,9 @@
 # Repository handoff
 
+## End Length Offset station naming · PR #51
+
+fix/ih-end-offset-names at fded4e7. Symmetric I/H HTML and its mirror, V2 panel source and hosted index now use Offset-start at dI and Offset-end at L − dJ. These supersede the station extrema convention in #50. Explicit zeros share Start and End. Unknown offsets stay unverified. Panel extremes require matching original station groups. Tested hi-sap-popup.test.js including mock extremes endpoint, node --test frontend/vue/tests/geometry/*.test.js from structural-platform (61 passed), inline panel scripts parsed. Next validate with live SAP and Windows connector using both zero and positive end offsets.
+
 ## I/H station names · PR #50
 
 feat/ih-station-names at d063b39. I/H HTML and SAP mirror label the five I–J positions and the original station range by frame, case and step. Preserve offset labels and element IDs. No force or length changes. Updated hi-sap-popup.test.js. Ran node --test frontend/vue/tests/geometry/*.test.js from structural-platform in a sparse workspace, 60 passed. Next verify the dropdown in a live SAP session with an offset and a split element.

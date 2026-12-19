@@ -93,3 +93,17 @@ test('primary report Cb is the actual shared member result in both ASD and LRFD'
  }
  assert.match(report,/#cb-calculation-table/);assert.match(html,/renderCbCalculation\(result,input\)/);
 });
+
+test('summary stays consistent with F1-1 and drops stale results on review or edits',()=>{
+ const h=harness();
+ for(const [diagram,expected] of [[valid,'Cb = 2.27272727'],[{mode:'CONSERVATIVE'},'Cb = 1'],[{...valid,ma:105},'Cb · Review required']]){
+  const result=h.evaluate(diagram).result;
+  h.call('renderCbCalculation',result,{member:{lb_mm:4000}});
+  assert.equal(h.find('cb-summary-value').textContent,expected);
+  assert.match(h.find('cb-summary-basis').textContent,/Lb = 4000 mm/);
+ }
+ assert.match(html,/function renderPrimaryPending[^]*?find\('cb-summary-value'\).textContent='Cb = —'/);
+ assert.match(html,/href="#cb-calculation"/);
+ assert.match(report,/aisc \? document.querySelector\('#cb-summary-value'\)/);
+ assert.match(report,/\[mode,method,status,cbLabel\]/);
+});

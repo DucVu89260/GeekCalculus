@@ -251,6 +251,8 @@ test('330 · full precision, clear length stations, no invented joint J force, d
  const labels=[];Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
  context.renderReview(review)
  assert.equal(labels.filter(l=>l.includes('5.653 m')).length,2)
+ assert.match(labels[0],/^Start \/ release-start · 0[.]000 m/)
+ assert.match(labels.at(-1),/^release-end · /)
  assert.match(labels.at(-1),/6\.480 m · Offset J/)
  assert.equal(context.m33At(rows,L),null)
  assert.equal(context.m33At(rows,split).method,'SAP')
@@ -336,4 +338,19 @@ test('Advanced disabled by default, refreshes reference loads but keeps same-fra
   source={...source,frame:'331'};panel.resetMember()
   assert.equal(get('dg25-end-j').value,'');assert.equal(get('stability-advanced').open,false)
  }finally{delete globalThis.document;delete globalThis.MutationObserver}
+})
+
+test('station names use I–J quarters and original SAP bounds per step, not generated rows',()=>{
+ const {find,context,review,L}=example330()
+ const labels=[]
+ Object.assign(find('sap-row'),{replaceChildren(){},add(o){labels.push(o.label)}})
+ const base=review.job.cases[0]
+ for(const i of [1,2,3,4])review.job.cases.push({...base,station_m:L*i/4,record_id:'position-'+(i+1)})
+ review.dataset.rows.push({...review.dataset.rows[0],step_num:99,station:L})
+ context.renderReview(review)
+ assert.deepEqual(labels.slice(-4).map(l=>l.split(' · ')[0]),['1/4L','1/2L','3/4L','End'])
+ assert.ok(labels.every(l=>!l.includes('position-')))
+ assert.match(labels[4],/^release-end · /)
+ assert.match(labels[2],/330-1/)
+ assert.match(labels[3],/330-2/)
 })

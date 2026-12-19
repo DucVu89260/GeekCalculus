@@ -158,6 +158,7 @@ body{background:#f5f6f8;color:#202d3b}
 .aisc-bracing-form{padding:8px;background:#eef5f9;border-radius:6px}
 .aisc-bracing-form input[readonly]{background:#e1e8ed;color:#42596a;border-color:#d2dde4}
 #cb-input-panel{margin-top:15px}#cb-quarter-inputs{margin-top:12px}#cb-input-panel .confirmation{margin:8px 0}
+#cb-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:12px 14px;margin:0 0 12px;border-left:4px solid #206589;background:#eff7fc;color:#163c56;overflow-wrap:anywhere}#cb-summary-value{font-size:21px;font-variant-numeric:tabular-nums}#cb-summary-basis{flex:1 1 180px;font-size:14px}#cb-summary a{color:#155e83;text-decoration:underline}#cb-calculation{scroll-margin-top:90px}.cb-calculation tbody tr:last-child{font-weight:700;background:#e4f1fb}
 .cb-calculation{margin:12px 0 18px;padding:12px;border:1px solid #d6e0e6;border-radius:8px;background:#f8fbfc}.cb-calculation h3{margin:0 0 10px;color:#214d6b;font-size:18px}.cb-calculation table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px}.cb-calculation th,.cb-calculation td{padding:8px;border:1px solid #d6e0e6;text-align:left;overflow-wrap:anywhere}.cb-calculation th{background:#eaf2f7}.cb-calculation th:first-child{width:22%}.cb-calculation th:nth-child(2){width:53%}.cb-calculation tr:last-child{font-weight:700;background:#e9f3f1}.cb-calculation small{display:block;color:#536779}
 @media(max-width:750px){.aisc-review-body{padding:10px}.aisc-results{min-width:680px}}
 .language-switch{display:flex;gap:4px;align-items:center;padding:3px;border:1px solid #9eb2c5;border-radius:9px;background:#eaf0f5}.language-switch button{min-width:52px;min-height:40px;padding:9px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--navy);font-weight:700}.language-switch button[aria-pressed="true"]{background:var(--navy);color:white}.topbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}@media(max-width:600px){.topbar{padding:12px;gap:10px;flex-wrap:wrap}.page{padding:14px}}
@@ -412,7 +413,8 @@ body{line-height:1.55}
 </div>
 <div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn" type="button" id="report-view">Report</button><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
 <section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>02 &nbsp; Calculation Results</h2><small id="calc-info">Browser · not saved to DB</small></header>
-<div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3><div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
+<div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3>
+<div id="cb-summary" role="status"><strong id="cb-summary-value">Cb = —</strong><span id="cb-summary-basis"></span><a href="#cb-calculation">Cb calculation · F1-1</a></div><div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
 <div id="refline" class="refline"></div><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div>
 <div class="resultsection"><h3>Limit State Checks</h3><div class="tablewrap"><table><thead><tr><th>Clause / source</th><th>Limit state</th><th>Demand</th><th>Available / nominal</th><th>D/C</th><th>Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></div>
@@ -506,6 +508,21 @@ body{line-height:1.55}
  */
 // English is the canonical source. Translate presentation only, never calculation data.
 const HI_TRANSLATIONS = {
+ 'Cb calculation · F1-1':'Tính Cb · F1-1',
+ 'Cb calculation · AISC 360-10 F1-1':'Tính Cb · AISC 360-10 F1-1',
+ 'Cb calculation method':'Phương pháp xác định Cb',
+ 'Quarter-point moments · F1-1':'Mô men tại các điểm chia tư · F1-1',
+ 'Conservative · Cb = 1':'Bảo thủ · Cb = 1',
+ 'Unbraced free-end cantilever · Cb = 1':'Công xôn có đầu tự do không giằng · Cb = 1',
+ 'Conservative selection — no moment-gradient credit.':'Lấy Cb = 1 theo lựa chọn bảo thủ.',
+ 'F1-1 · same braced segment and load combination.':'F1-1 · cùng đoạn giằng và tổ hợp tải trọng.',
+ 'Cantilever / overhang with unbraced free end.':'Công xôn có đầu tự do không giằng.',
+ 'Maximum over the entire Lb':'Lớn nhất trên toàn đoạn Lb',
+ 'Absolute moments':'Trị tuyệt đối của mô men',
+ 'Formula / substitution':'Công thức / thay số',
+ 'Click Calculate to determine the current Cb.':'Nhấn Tính toán để cập nhật Cb.',
+ 'Cb · Review required':'Cb · Cần kiểm tra',
+
   "Lateral-torsional buckling factor Cb · AISC 360-10 F1-1": "Hệ số mất ổn định uốn xoắn Cb · AISC 360-10 F1-1",
   "Use the major-axis moment diagram for the current load combination and the actual unbraced segment Lb, not the frame object length.": "Dùng biểu đồ mô men trục mạnh của tổ hợp hiện tại trên đúng đoạn không giằng Lb, không dùng chiều dài Frame Object.",
   "Cb calculation method": "Phương pháp xác định Cb",
@@ -1599,6 +1616,8 @@ function cbCalculationRows(result,input){
 function renderCbCalculation(result,input){
  const rows=cbCalculationRows(result,input),last=rows.at(-1)
  find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Formula / substitution</th><th>Result</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
+ find('cb-summary-value').textContent=cbFinite(result.assumptions?.cb)?'Cb = '+last[2]:'Cb · Review required'
+ find('cb-summary-basis').textContent='Lb = '+cbNumber(input.member.lb_mm)+' mm · '+last[1]
  find('cb1-note').textContent='Cb = '+last[2]+' · '+last[1]
 }
 function syncAnalysisUi(){
@@ -1774,6 +1793,8 @@ function renderLegacyPreview(){
 
 function isAiscMode(){return find('calculation-mode').value==='AISC36010'}
 function renderPrimaryPending(message){
+ find('cb-summary-value').textContent='Cb = —'
+ find('cb-summary-basis').textContent=''
  find('cb-calculation-body').textContent='Click Calculate to determine the current Cb.';find('cb1-note').textContent='Click Calculate to determine the current Cb.';
  find('h1').textContent='—';find('status').textContent='REVIEW REQUIRED';
  find('ring').style.background='#e9eff3';find('overview').textContent=message;

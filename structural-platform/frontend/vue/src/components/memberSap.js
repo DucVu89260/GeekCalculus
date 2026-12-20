@@ -45,7 +45,7 @@ function sapStationChoices(job,dataset){
  const choices=[]
  for(const rows of groups.values()){
   const member=members.get(rows[0].frame)
-  const raw=rows.filter(r=>r.concurrency==='concurrent'&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
+  const raw=rows.filter(r=>sapCanDesign(r)&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
   const pending=new Set(rows)
   for(const [name,x] of sapMarks(member)){
    const hits=rows.filter(r=>Math.abs(r.station_m-x)<=1e-6)
@@ -73,6 +73,14 @@ function checkSapData({model,pid,snapshot,dataset,positions}){
 function sapSeriesKey(r){
  return JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_type,r.step_num])
 }
+function sapCanDesign(row){
+ return row?.concurrency==='concurrent'&&!/^(max|min)$/i.test(String(row.step_type??'').trim())
+}
+function sapReviewDataset(data){
+ const dataset=data.envelope?{...data.dataset,rows:data.envelope.sourceRows}:data.dataset
+ checkSapData({...data,dataset})
+ return dataset
+}
 export { acceptsPanelMessage, sapStationTag, sapSeriesKey, sapOrderedPair }
 export const shapes = { shs_rhs: 'tube', chs: 'pipe', angle: 'angle', circle: 'circular' }
 export const axes = { n:'P', mx:'M3', my:'M2', vy:'V2', vx:'V3', torque:'T' }
@@ -80,8 +88,8 @@ const positive = n => Number.isFinite(n) && n > 0
 const required = n => positive(n) ? n : ''
 
 export function memberReview(data, profile, prepareDesignJob) {
-  checkSapData(data)
-  const {snapshot, dataset, positions} = data
+  const dataset = sapReviewDataset(data)
+  const {snapshot, positions} = data
   const ids = new Set()
   for (const r of dataset.rows) {
     if (r.record_id == null || ids.has(r.record_id) || !Number.isFinite(r.station))
@@ -104,7 +112,7 @@ export function memberReview(data, profile, prepareDesignJob) {
     rows:sapStationChoices(job,dataset),excluded:job.members.length-members.size}
 }
 export function canUse(r) {
-  return r?.concurrency==='concurrent' && Object.values(axes).every(k=>Number.isFinite(r.forces[k]))
+  return sapCanDesign(r) && Object.values(axes).every(k=>Number.isFinite(r.forces[k]))
 }
 export function memberInput(review,profile,index,method) {
   const row=review.rows[index], m=review.members.get(row?.frame)

@@ -124,3 +124,19 @@ test('Combo changes never mix stations. Program lengths and missing geometry req
   assert.equal(values.diameter, '')
   assert.equal(values.lv, '')
 })
+
+test('I/H envelope shortlist keeps every original station for review, never interpolates Max/Min', () => {
+  for (const step_type of ['Max', 'Min']) {
+    const d = fixture()
+    const sourceRows = d.dataset.rows.map((r) => ({ ...r, step_type }))
+    d.envelope = { sourceRows }
+    d.dataset.rows = sourceRows.slice(0, 1)
+    const review = memberReview(d, 'chs', prepareDesignJob)
+    assert.equal(review.rows.length, sourceRows.length)
+    assert.equal(review.originals.size, sourceRows.length)
+    assert.ok(review.rows.every((r) => r.provenance.method !== 'linear'))
+    assert.throws(() => memberInput(review, 'chs', 0, 'ASD'))
+    d.envelope.sourceRows = [...sourceRows, { ...sourceRows[0], frame: 'other' }]
+    assert.throws(() => memberReview(d, 'chs', prepareDesignJob), /Frame mismatch/)
+  }
+})

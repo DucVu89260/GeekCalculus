@@ -667,6 +667,7 @@ test('166 · 39 original stations per branch remain selectable and exportable af
  Object.assign(find('sap-row'),{replaceChildren(){},add(o){options.push(o)}})
  context.renderReview(review)
  assert.equal(options.filter(o=>!o.disabled).length,78)
+ assert.match(find('sap-source-counts').textContent,/78 bản ghi gốc · 0 đồng thời · 78 chỉ tra cứu/)
  for(const plot of ['sap-plot','sap-p-plot'])assert.equal(find(plot).innerHTML.match(/data-row=/g).length,39)
  const mid=job.cases.findIndex(r=>r.station_m===5.25&&r.step_type==='Max')
  context.selectSapRow(mid)

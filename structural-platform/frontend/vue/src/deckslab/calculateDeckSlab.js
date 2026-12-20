@@ -21,17 +21,19 @@ export function calculateDeckSlab(p) {
   }
   const unitWidth = 1;
   const deckD = number(p.deckWeight);
+  const miscD = Number(p.additionalDead ?? 0);
+  if (!Number.isFinite(miscD) || miscD < 0) throw new Error('Invalid additional dead load');
   const concreteD = number(p.concreteUnitWeight) * H/1000 * number(p.concreteVolumeFactor);
   const constructionLive = number(p.constructionLive);
   const point = number(p.pointConstruction);
   const loadFactor = p.method === 'LRFD';
   // SDI construction combinations: uniform and concentrated construction loads are separate alternatives.
-  const deadConstruction = (loadFactor ? 1.6*concreteD+1.2*deckD : concreteD+deckD);
+  const deadConstruction = (loadFactor ? 1.6*concreteD+1.2*(deckD+miscD) : concreteD+deckD+miscD);
   const uniformConstruction = deadConstruction + (loadFactor ? 1.4 : 1)*constructionLive;
   const pointConstruction = (loadFactor ? 1.4 : 1)*point;
   const construction = {
     concreteWeight: concreteD,
-    deadLoad: concreteD+deckD,
+    deadLoad: concreteD+deckD+miscD,
     uniform: { q: uniformConstruction, M: uniformConstruction*L*L/8, V: uniformConstruction*L/2 },
     concentrated: { q: deadConstruction, P: pointConstruction,
       M: deadConstruction*L*L/8+pointConstruction*L/4,
@@ -41,7 +43,7 @@ export function calculateDeckSlab(p) {
   const mm = L*1000, E = number(p.deckModulusMpa), I = number(p.deckInertiaCm4);
   construction.deflectionLimitMm = Math.min(mm/180,19);
   construction.deflectionMm = positive(E) && positive(I)
-    ? 5*(concreteD+deckD)*Math.pow(mm,4)/(384*E*I*1e4) : null;
+    ? 5*(concreteD+deckD+miscD)*Math.pow(mm,4)/(384*E*I*1e4) : null;
   construction.deflection = construction.deflectionMm === null
     ? {status:'REVIEW_REQUIRED',ratio:null}
     : check(construction.deflectionMm,construction.deflectionLimitMm);
@@ -51,7 +53,7 @@ export function calculateDeckSlab(p) {
   construction.shear = check(Vconstruction,p.deckShearCapacity);
   construction.requiredMoment = Mconstruction;
   construction.requiredShear = Vconstruction;
-  const serviceDead = concreteD + deckD + number(p.superimposedDead);
+  const serviceDead = concreteD + deckD + miscD + number(p.superimposedDead);
   const serviceLive = number(p.serviceLive);
   const serviceQ = loadFactor ? 1.2*serviceDead+1.6*serviceLive : serviceDead+serviceLive;
   const service = {

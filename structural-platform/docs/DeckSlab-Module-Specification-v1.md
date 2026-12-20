@@ -1,0 +1,78 @@
+# DeckSlab Module Specification v1
+
+Status: UI/geometry specification integrated in GeekCalculus; **engineering calculation remains preliminary**. Main navigation: Steel Design → Component → DeckSlab; direct route `#/modules/steel/deckslab`.
+
+## 1. Scope and exclusions
+- Steel deck as **unshored/shored permanent formwork (construction stage)**, followed by **deck–concrete slab** during service.
+- **No steel beam–slab composite action**, no SAP2000 API.
+- Initial structural calculations: one-way simply supported 1 m design strip; existing preliminary ASD/LRFD demands and manufacturer-input capacities only.
+- Two-span and three-span continuous configurations are visually exposed as **preview only**: any calculated M/V/D/C from a simply supported beam is suppressed.
+- Concentrated/line loads (`CONCEN`) are reserved for the subsequent version. Construction live and construction concentrated alternatives are tracked independently.
+
+## 2. Reference hierarchy and scope
+1. **SDI Floor Deck Design Manual, Second Edition (FDDM2, June 2020)** — workflow, steel deck profiles, unshored spans and design examples. https://sdi.org/publications/publications/design-manual/floor-deck-design-manual-second-edition-no-fddm2/
+2. **ANSI/SDI C-2017** — composite steel floor deck–slabs; form during construction and reinforcement for positive moment during service. https://sdi.org/publications/publications/misc-publications/ansi-sdi-c-2017-standard-for-composite-steel-floor-deck-slabs/
+3. **ANSI/SDI NC-2017** — non-composite floor deck / permanent formwork. https://sdi.org/publications/publications/misc-publications/ansi-sdi-nc-2017-standard-for-non-composite-steel-floor-deck/
+4. **ANSI/SDI SD-2022 including Supplement 1 (2026)** — current consolidated steel deck standard; adopted code year must govern applicable edition. https://sdi.org/codes-standards/sdi-standards/
+5. **AISI S100** for effective-width/cold-formed resistance, **ACI 318** for RC reinforcement and negative moments, **ASCE 7** for loads and code-required combinations.
+
+FDDM2 was written around the 2017 standards; do **not** claim that copying an FDDM2 example proves SD-2022 compliance. The selected code version, supplements and load combination derivations need explicit traceability before design release.
+
+## 3. Input schema — geometry
+`profile.name`; `pitchMm = sr`; `topFlatMm = wt`; `bottomFlatMm = wb`; `deckDepthMm = hr`; `designThicknessMm = t`; `slabTotalDepthMm = tc`; `steelDensityKgM3`; `concreteUnitWeightKnM3`; `steelModulusMpa`; `meshMiscPercent`.
+
+All geometry is in mm; optional catalogue and profile attributes (gauge, corner radii, embossments, reentrant ribs, stud diameter/spacing, sheet coating) are **out of scope for v1**, even if displayed later. Flat widths are input independently; symmetric rib web offset is
+`a = (sr - wt - wb)/2 > 0`.
+The centerline points for one rib are
+`(0,hr) → (wt,hr) → (wt+a,0) → (wt+a+wb,0) → (sr,hr)`.
+The preview displays 3 pitches. Render is an **idealized centerline**, not a fabrication drawing or SDI-approved effective section.
+
+## 4. Geometry model and dimensional formulae
+For segment `i`:
+- `l_i = √(Δx_i²+Δy_i²)`; gross thin-wall strip area `A_i = t l_i`; segment centroid `y_i=(y1+y2)/2`.
+- `A_steel,pitch = Σ A_i`; `ȳ = Σ(A_i y_i)/ΣA_i`.
+- `Ixx,gross,pitch = Σ[A_i(y_i-ȳ)² + (A_i/12)(Δy_i² + t²(Δx_i/l_i)²)]`.
+- Multiply pitch properties by `1000/sr` to convert to 1 m width (mm²/m, mm⁴/m).
+- `S_top,gross = Ixx/(hr - ȳ)`, `S_bottom,gross = Ixx/ȳ`. **Do not use gross S to automatically claim moment resistance**.
+- `V_concrete = [tc·sr - Σ((y_i+y_{i+1})/2 · Δx_i)]/(1000·sr)`, m³/m² (y from bottom of trough). This models deck profile displacing concrete; ignores metal volume, corner radii and embossments.
+- `m_deck = A_steel,1m × density / 10^6` kg/m² (area in mm²/m).
+- `g_deck = m_deck × 9.80665 / 1000` kN/m².
+- `g_concrete = γ_concrete × V_concrete` kN/m².
+- `MEDL = (g_deck + g_concrete) × (1 + meshMiscPercent/100)`.
+
+**Important:** non-prismatic embossments, effective-width reductions, bending resistance, web crippling, shoring and composite bond still require separate engineering engines. Geometric `Ixx,gross` is not necessarily the effective flexural stiffness used in deflection checks.
+
+## 5. Span/support model
+- `single`: 1 simply supported span `L1`, numerical calculation allowed.
+- `two`: 2 continuous spans, lengths `L1,L2`, schematic only until verified stiffness solver exists.
+- `three`: 3 continuous spans `L1,L2,L3`, schematic only.
+- Future: arbitrary spans, end restraints, internal support width, temporary shores and staged shoring removal, moving loads, continuity over supports, decking direction.
+- Construction and service can have **different effective supports** after reshoring. Do not silently reuse a shored-stage span for service.
+
+## 6. Load taxonomy
+- **MEDL**: calculated deck steel + wet/hardened concrete + mesh/rebar/misc percentage; consistent with user terminology, with construction treatment of mesh weight.
+- **COL**: suspended MEP/ceiling dead load, kN/m². Not a construction live load.
+- **MELL**: floor live load, kN/m².
+- **CONCEN**: point or line load; deferred, no auto distribution.
+- Separate stage-specific construction loading: `L_CONST` uniform + optional `P_CONST` as an alternative with explicit distribution assumptions; verified design load combinations to be audited against SDI and ASCE 7.
+
+## 7. Checks and release policy
+- Construction: positive/negative moment (after continuous beam engine), shear, effective deflection under wet concrete, bearing/local web crippling, temporary shoring, ponding during placement.
+- Service: positive-moment deck–slab flexure and longitudinal shear-bond from qualifying data, shear, negative-moment reinforcement, short/long term deflection, concentrated and line loads, vibration, fire and connection/diaphragm interfaces.
+- Missing validated profile-specific bending/shear resistance → `REVIEW_REQUIRED`.
+- A numeric PASS is only `PRELIMINARY_PASS` until mandatory design checks are covered.
+
+## 8. UI specification and implementation
+- Top heading and reference/status; two-stage tab, ASD/LRFD.
+- 01 Profile Geometry: independently editable dimensions with responsive SVG 3-pitch profile.
+- 02 Gross Sectional Properties: As, ȳ, Igross, S top/bottom, mass, concrete volume.
+- 03 Analysis Model: single/2/3 span support schematic; multi-span numerical outputs are blocked.
+- 04 Loads: MEDL auto, COL and MELL inputs in service card, CONCEN marked future.
+- Construction and service inputs plus summary D/C and lined Engineering Notebook-style commentary continue from Phase A.
+- No network/API, no database writes; Vue state only.
+
+## 9. Validation and upcoming engineering work
+- Geometry invariant checks: positive dimensions; pitch > top+bottom; `tc>hr`, `t>0`; finite numbers.
+- Golden geometric bench: flat sheet limit, trapezoid area, centroid/inertia, concrete volume; representative manufacturer profile comparison.
+- Beam solver: exact stiffness method with independent reaction checks, 1/2/3 spans, unequal spans, shear/moment diagrams and SDI examples.
+- Only after source-specific benchmarking: capacity calculations with AISI S100 effective sections and qualifying deck–slab tests; tie outputs to clause, source year, inputs, equation and D/C in print report.

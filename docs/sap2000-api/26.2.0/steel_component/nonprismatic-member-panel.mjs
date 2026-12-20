@@ -159,12 +159,20 @@ export function mountElasticMemberPanel(host,context){
    const field=byId(id)
    field.readOnly=!manual
    field.value=manual?'':trace?.[key]??''
+   if(!manual&&context.displayDigits!=null){
+    field.dataset.rawProfile=field.value
+    field.value=field.value.replace(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi,v=>Number(v).toFixed(context.displayDigits))
+   }
    field.placeholder=manual?'x (mm) : value ; …':'—'
   }
   byId('sap-ref-info').textContent=manual?'Manual reference · N(x) nén dương / compression positive. M(x) signed.':
    [trace?.axial?'N(x) = −P · kN':'N(x) unavailable · cần nén liên tục trên toàn đoạn',
     !trace?.moment?'M33 unavailable · kiểm tra station và gián đoạn':trace.pure?'M(x) = M33 · kN·m':'M33 · tham khảo, tải kết hợp không dùng cho LTB uốn thuần'].join(' | ')
   updateGates()
+ }
+ function referenceText(id){
+  const field=byId(id)
+  return field.readOnly&&field.dataset?.rawProfile!=null?field.dataset.rawProfile:field.value
  }
  function updateGates(){
   if(!advanced)return
@@ -184,7 +192,7 @@ export function mountElasticMemberPanel(host,context){
   const lengths=context.getRestraints().map(n=>Number.isFinite(n)?n.toFixed(3):'—')
   const title=s?[s.frame,s.case,s.step_type,s.step_num,'x = '+s.station_m.toFixed(3)+' m'].join(' · '):'Manual'
   const profile=s?.profile
-  const note=profile?' · hI / hJ = '+profile.hI+' / '+profile.hJ+' mm · L = '+(s.length.value*1000).toFixed(3)+' mm':''
+  const note=profile?' · hI / hJ = '+profile.hI.toFixed(3)+' / '+profile.hJ.toFixed(3)+' mm · L = '+(s.length.value*1000).toFixed(3)+' mm':''
   document.getElementById('stability-source').textContent=(s&&context.sourceEdited?.()?'SAP gốc · Input đã sửa / Original SAP reference · edited inputs · ':'')+title+note+' · Lx / Ly / Lb / Lz (mm) = '+lengths.join(' / ')
   document.getElementById('stability-ends').textContent=s?['I','J'].map((end,i)=>{
    const flags=s.ends?.releases?.[i]
@@ -248,7 +256,8 @@ export function mountElasticMemberPanel(host,context){
   for(const [id,n] of Object.entries(dims)){
    const node=byId(id)
    node.readOnly=!(id==='dg25-L'?length:ends&&['dg25-hi','dg25-hj'].includes(id))
-   if(node.readOnly)node.value=Number.isFinite(n)&&n>0?String(n):''
+   if(node.readOnly&&context.writeNumber)context.writeNumber(node,Number.isFinite(n)&&n>0?n:null)
+   else if(node.readOnly)node.value=Number.isFinite(n)&&n>0?String(n):''
   }
   showBasis()
   invalidate()
@@ -275,7 +284,7 @@ export function mountElasticMemberPanel(host,context){
   }
   syncMember()
  }
- const val=id=>{const raw=byId(id).value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n))throw Error('Enter a valid numeric value: '+id);return n;};
+ const val=id=>{const raw=byId(id).value.trim(),n=context.readNumber?context.readNumber(byId(id)):Number(raw);if(!raw||!Number.isFinite(n))throw Error('Enter a valid numeric value: '+id);return n;};
  const display=result=>{byId('dg25-output').textContent=result;};
  const benchDisplay=result=>{byId('elastic-benchmark-output').textContent=result;};
  const material=()=>context.getMaterial().e_mpa;
@@ -365,7 +374,7 @@ byId('dg25-copy-current').onclick=()=>{
   const geometry=context.getGeometry();
   for(const [id,key] of [['dg25-hi','h_mm'],['dg25-hj','h_mm'],['dg25-bf','bf_mm'],['dg25-tf','tf_mm'],['dg25-tw','tw_mm']]){
    const n=geometry[key]; if(!Number.isFinite(n)||n<=0)throw Error('Review parent geometry: '+key);
-   byId(id).value=String(n);
+   if(context.writeNumber)context.writeNumber(byId(id),n);else byId(id).value=String(n);
   }
   byId('dg25-braces').value=''; byId('ltb-depth-stations').value='';
   invalidate('INPUT_REQUIRED · Copied current equal-flange section. Enter actual member length, geometry and loads.');
@@ -390,7 +399,7 @@ byId('dg25-run-eigen').onclick=()=>runClicked(async token=>{
 byId('dg25-run-variable').onclick=()=>runClicked(async token=>{
  if(!byId('elastic-axial-confirmed').checked)throw Error('Confirm the reference axial load pattern');
  const stations=stationInputs(),e=material();
- const profile=byId('dg25-axial-profile').value.trim().split(';').map(part=>{
+ const profile=referenceText('dg25-axial-profile').trim().split(';').map(part=>{
   const fields=part.split(':').map(v=>v.trim());
   if(fields.length!==2||fields.some(v=>v===''||!Number.isFinite(Number(v))))throw Error('Enter x_mm:compression_kN pairs separated by semicolons');
   return {x_mm:Number(fields[0]),compression_kN:Number(fields[1])};
@@ -403,14 +412,14 @@ byId('dg25-run-variable').onclick=()=>runClicked(async token=>{
  };
  const result=(await solverModule()).solveNonprismaticVariableAxialBuckling(input);
  if(token!==generation)return;
- setResult('Variable compression · '+result.axis,'γe',result.gamma_e.toFixed(5),input,result);
- display('ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED\nPlane: '+result.axis+'\nγe = '+result.gamma_e.toFixed(5)+' (dimensionless)\nElements = '+result.elements+
+ setResult('Variable compression · '+result.axis,'γe',result.gamma_e.toFixed(context.displayDigits??5),input,result);
+ display('ELASTIC_EIGENVALUE_ONLY / REVIEW_REQUIRED\nPlane: '+result.axis+'\nγe = '+result.gamma_e.toFixed(context.displayDigits??5)+' (dimensionless)\nElements = '+result.elements+
  '\nElastic reference stress at input geometry/load stations (not Fcr):\n'+result.station_elastic_stress.map(row=>
-  'x = '+row.x_mm.toFixed(2)+' mm; Nref = '+row.reference_compression_kN.toFixed(3)+' kN; Fe = '+(row.elastic_buckling_stress_MPa===null?'N/A (zero compression)':row.elastic_buckling_stress_MPa.toFixed(3)+' MPa')).join('\n')+
+  'x = '+row.x_mm.toFixed(context.displayDigits??2)+' mm; Nref = '+row.reference_compression_kN.toFixed(3)+' kN; Fe = '+(row.elastic_buckling_stress_MPa===null?'N/A (zero compression)':row.elastic_buckling_stress_MPa.toFixed(3)+' MPa')).join('\n')+
  '\n'+result.limitations.join('\n'));
 });
 function ltbRows(id,fields,optional=false){
- const raw=byId(id).value.trim();if(!raw&&optional)return [];
+ const raw=referenceText(id).trim();if(!raw&&optional)return [];
  if(!raw)throw Error('Enter '+id);
  return raw.split(';').map(row=>{
   const vals=row.split(':').map(v=>v.trim());
@@ -446,13 +455,13 @@ byId('ltb-run').onclick=()=>runClicked(async token=>{
  const result=refinedCount>count?refined:coarse;
  const delta=100*Math.abs(coarse.gamma_e-refined.gamma_e)/result.gamma_e;
  if(token!==generation)return;
- setResult('Elastic lateral-torsional buckling', 'γe · max |Mcr|',result.gamma_e.toFixed(6)+' · '+result.critical_moment_max_kNm.toFixed(3)+' kN·m',{...input,element_count:refinedCount>count?refinedCount:count},{...result,mesh_difference_percent:delta,mesh_comparison:{coarse_elements:coarse.elements,refined_elements:refined.elements}});
+ setResult('Elastic lateral-torsional buckling', 'γe · max |Mcr|',result.gamma_e.toFixed(context.displayDigits??6)+' · '+result.critical_moment_max_kNm.toFixed(3)+' kN·m',{...input,element_count:refinedCount>count?refinedCount:count},{...result,mesh_difference_percent:delta,mesh_comparison:{coarse_elements:coarse.elements,refined_elements:refined.elements}});
  display('ELASTIC_LTB_ONLY / REVIEW_REQUIRED'+(delta>0.5?' / MESH_REFINEMENT_REQUIRED':'')+
-  '\nγe,LTB = '+result.gamma_e.toFixed(6)+' (dimensionless)\nmax |Mcr| = '+result.critical_moment_max_kNm.toFixed(3)+' kN·m'+
-  '\nMesh '+coarse.elements+' → '+refined.elements+' elements; difference '+delta.toFixed(4)+'% (target ≤ 0.5%)'+
+  '\nγe,LTB = '+result.gamma_e.toFixed(context.displayDigits??6)+' (dimensionless)\nmax |Mcr| = '+result.critical_moment_max_kNm.toFixed(3)+' kN·m'+
+  '\nMesh '+coarse.elements+' → '+refined.elements+' elements; difference '+delta.toFixed(context.displayDigits??4)+'% (target ≤ 0.5%)'+
   '\nCritical eigenmode residual = '+result.mode_residual.toExponential(3)+
   '\nStation | h (mm) | Mref (kN·m) | Mcr (kN·m, signed) | Fe,LTB (MPa)\n'+
-  result.station_results.map(r=>[r.x_mm.toFixed(2),r.h_mm.toFixed(2),r.reference_moment_kNm.toFixed(3),r.critical_moment_kNm.toFixed(3),r.elastic_bending_stress_MPa===null?'N/A':r.elastic_bending_stress_MPa.toFixed(3)].join(' | ')).join('\n')+
+  result.station_results.map(r=>[r.x_mm.toFixed(context.displayDigits??2),r.h_mm.toFixed(context.displayDigits??2),r.reference_moment_kNm.toFixed(3),r.critical_moment_kNm.toFixed(3),r.elastic_bending_stress_MPa===null?'N/A':r.elastic_bending_stress_MPa.toFixed(3)].join(' | ')).join('\n')+
   '\n'+result.limitations.join('\n'));
 });
 byId('ltb-benchmark').onclick=()=>runClicked(async token=>{
@@ -464,7 +473,7 @@ byId('ltb-benchmark').onclick=()=>runClicked(async token=>{
    reference_confirmed:true,moment_stations:[{x_mm:0,moment_kNm:0},{x_mm:L/2,moment_kNm:L/4000},{x_mm:L,moment_kNm:0}],
    point_loads:[{x_mm:L/2,force_kN:1,height_mm}]});
   const err=100*Math.max(...expected[i].map(v=>Math.abs(r.gamma_e-v)/v));
-  lines.push([L,height_mm,r.gamma_e.toFixed(3),expected[i].join(' / '),err.toFixed(2)+'%'].join(' | '));
+  lines.push([L,height_mm,r.gamma_e.toFixed(3),expected[i].join(' / '),err.toFixed(context.displayDigits??2)+'%'].join(' | '));
  }
  if(token===benchmarkGeneration)benchDisplay(lines.join('\n')+'\nELASTIC_LTB_ONLY / REVIEW_REQUIRED. Source DOI: 10.3390/app15137572. Independent elastic benchmark, not DG25 nominal strength.');
 },true);
@@ -485,19 +494,19 @@ byId('dg25-run-example52').onclick=()=>runClicked(async token=>{
  if(token===benchmarkGeneration)benchDisplay('AISC DG25 1st ed., Example 5.2 — Tapered Column with Simple Bracing\n'+
   'Material: Fy=55 ksi; E=29,000 ksi · independent of current input preset\n'+
   'In-plane elastic Pex (successive approximations, published): 3,980 kip\n'+
-  'GeekCalculus FEM Pex: '+pexKip.toFixed(2)+' kip ('+output.pcr_kN.toFixed(2)+' kN)\n'+
+  'GeekCalculus FEM Pex: '+pexKip.toFixed(context.displayDigits??2)+' kip ('+output.pcr_kN.toFixed(context.displayDigits??2)+' kN)\n'+
   'Difference vs publication: '+tolPct.toFixed(3)+'%\n'+
   'Out-of-plane reference for isolated lower 90 in. segment (Eq 5.3-11): 318 kip\n'+
-  'FEM isolated lower 90-in PIN-PIN segment: '+lowerKip.toFixed(2)+' kip (direct DG25 comparison)\n'+
-  'FEM full column, continuous rotation across brace at 90 in.: '+weakKip.toFixed(2)+' kip (different model, not comparable to 318)\n'+
+  'FEM isolated lower 90-in PIN-PIN segment: '+lowerKip.toFixed(context.displayDigits??2)+' kip (direct DG25 comparison)\n'+
+  'FEM full column, continuous rotation across brace at 90 in.: '+weakKip.toFixed(context.displayDigits??2)+' kip (different model, not comparable to 318)\n'+
   'Compression benchmark nominal Pn (major / lower / upper): '+
-   benchmark.planes.in_plane.critical.Pn_kip.toFixed(2)+' / '+
-   benchmark.planes.out_of_plane_lower.critical.Pn_kip.toFixed(2)+' / '+
-   benchmark.planes.out_of_plane_upper.critical.Pn_kip.toFixed(2)+' kip; AISC published: 168 / 139 / 158 kip\n'+
-  'Qs·Qa critical lower: '+benchmark.planes.out_of_plane_lower.critical.Q.toFixed(4)+
+   benchmark.planes.in_plane.critical.Pn_kip.toFixed(context.displayDigits??2)+' / '+
+   benchmark.planes.out_of_plane_lower.critical.Pn_kip.toFixed(context.displayDigits??2)+' / '+
+   benchmark.planes.out_of_plane_upper.critical.Pn_kip.toFixed(context.displayDigits??2)+' kip; AISC published: 168 / 139 / 158 kip\n'+
+  'Qs·Qa critical lower: '+benchmark.planes.out_of_plane_lower.critical.Q.toFixed(context.displayDigits??4)+
    '; governing: '+benchmark.governing+
-   '; D/C LRFD='+benchmark.design_utilization.LRFD.toFixed(4)+
-   ', ASD='+benchmark.design_utilization.ASD.toFixed(4)+
+   '; D/C LRFD='+benchmark.design_utilization.LRFD.toFixed(context.displayDigits??4)+
+   ', ASD='+benchmark.design_utilization.ASD.toFixed(context.displayDigits??4)+
    ' (published 0.0903 / 0.0901)\n'+
   'Scope: elastic flexural buckling ONLY. Section Q, compression design, torsion and overall AISC member PASS not established.\n'+
   'Source: DG25 first edition, Example 5.2, pp. 38–48.');
@@ -509,11 +518,11 @@ byId('dg25-run-example53').onclick=()=>runClicked(async token=>{
  const r=m.calculateDG25Example53LowerLTB({...m.DG25_EXAMPLE_53_LOWER,...loads,method});
  if(token===benchmarkGeneration)benchDisplay('AISC DG25 1st ed. — Example 5.3, lower unbraced length, deep end\n'+
   'Method: '+method+' · material Fy=55 ksi, E=29,000 ksi (publication)\n'+
-  'Cb='+r.intermediate.cb_stress.toFixed(4)+'; Rpg='+r.intermediate.r_pg.toFixed(4)+'; FeLTB='+r.intermediate.fe_ltb_cb1_ksi.toFixed(3)+' ksi\n'+
-  'Mn LTB='+r.result.mn_ltb_kipin.toFixed(2)+' kip-in · D/C='+r.result.dc_ltb.toFixed(4)+'\n'+
-  'Mn FLB='+r.result.mn_flb_kipin.toFixed(2)+' kip-in · D/C='+r.result.dc_flb.toFixed(4)+'\n'+
-  'Mn tension flange rupture='+r.result.mn_tfr_kipin.toFixed(2)+' kip-in · D/C='+r.result.dc_tfr.toFixed(4)+'\n'+
-  'Governing at tested end: '+r.result.governing_known_limit_state+'; D/C='+r.result.dc_governing_known.toFixed(4)+'\n'+
+  'Cb='+r.intermediate.cb_stress.toFixed(context.displayDigits??4)+'; Rpg='+r.intermediate.r_pg.toFixed(context.displayDigits??4)+'; FeLTB='+r.intermediate.fe_ltb_cb1_ksi.toFixed(3)+' ksi\n'+
+  'Mn LTB='+r.result.mn_ltb_kipin.toFixed(context.displayDigits??2)+' kip-in · D/C='+r.result.dc_ltb.toFixed(context.displayDigits??4)+'\n'+
+  'Mn FLB='+r.result.mn_flb_kipin.toFixed(context.displayDigits??2)+' kip-in · D/C='+r.result.dc_flb.toFixed(context.displayDigits??4)+'\n'+
+  'Mn tension flange rupture='+r.result.mn_tfr_kipin.toFixed(context.displayDigits??2)+' kip-in · D/C='+r.result.dc_tfr.toFixed(context.displayDigits??4)+'\n'+
+  'Governing at tested end: '+r.result.governing_known_limit_state+'; D/C='+r.result.dc_governing_known.toFixed(context.displayDigits??4)+'\n'+
   'REVIEW_REQUIRED: publication example subcase only; not full tapered member verification.');
 },true);
  refreshEligibility();

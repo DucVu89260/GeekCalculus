@@ -249,6 +249,16 @@ body{line-height:1.55}
 .dg25-preset select{min-width:235px;padding:8px;border:1px solid #bed0d7;border-radius:7px;background:#fff;color:#1e475d}
 .dg25-notice{font-size:13px;line-height:1.5;color:#586b76;margin:9px 0}
 
+.shared-section>summary.cardhead{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px}
+.shared-section>summary::-webkit-details-marker{display:none}
+.shared-section>summary:focus-visible{outline:2px solid #1683a5;outline-offset:-3px}
+.shared-section>summary small{margin-left:auto}
+.shared-section>summary::after{content:"";width:9px;height:9px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:5px}
+.shared-section[open]>summary::after{transform:rotate(45deg)}
+.shared-section:not([open])>summary{border-bottom:0}
+.field span em,.metric small,.shared-stat small,.shared-table .shared-result small,.result-number span{font-size:15px;font-weight:700;color:#3c586c}
+#geometry .sectiontitle>span,#forces .sectiontitle>span,#input-card>.cardhead small{font-size:16px;font-weight:700}
+.ih-unit{font-size:calc(1em + 2px);font-weight:700}
 </style><script defer src="./test-environment.js"></script>
 <style>
 #results-start.workspace{grid-template-columns:minmax(0,1fr)}
@@ -299,6 +309,9 @@ body{line-height:1.55}
 #sap-samples b{display:block;font-size:15px;color:#0d5770}
 #sap-m33 small,#sap-ratios{display:block;color:#456172;margin:7px 0}
 #sap-cb-preview{display:block;color:#135971;font-weight:600;margin-top:8px}
+#sap-review-warning,#sap-major-help{padding:10px 12px;border-left:3px solid #b77916;background:#fff8e8;color:#704408;margin:10px 0}
+#sap-major-help input{max-width:10em}
+#sap-major-help p,#sap-review-warning p{margin:0 0 6px}
 #sap-data [hidden]{display:none!important}
 #sap-quarters{overflow:auto}
 #sap-quarters table{width:100%;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
@@ -379,8 +392,18 @@ body{line-height:1.55}
 <p id="sap-profile" role="status" hidden></p>
 <details id="sap-data" hidden>
 <summary id="sap-data-title"></summary>
+<p id="sap-source-counts" role="status"></p>
 <p id="sap-instructions"></p>
 <label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
+<div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
+<p id="sap-force-source"></p>
+<p id="sap-selected-force"></p>
+<button type="button" class="btn primary" id="sap-one-csv"></button>
+<button type="button" class="btn" id="sap-all-csv"></button>
+<details id="sap-envelope-details"><summary id="sap-envelope-title"></summary><div id="sap-governing" style="overflow-x:auto"></div></details>
+<div id="sap-extrema" style="overflow-x:auto"></div>
+<button type="button" class="btn" id="sap-reselect"></button>
+<button type="button" class="btn" id="sap-force-json"></button></div>
 <div id="sap-m33" hidden>
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
@@ -393,14 +416,17 @@ body{line-height:1.55}
 <strong>P · kN (+ kéo / tension, − nén / compression)</strong><div id="sap-p-plot"></div>
 </div>
 <p id="sap-vector"></p><small id="sap-ratios"></small>
-<div class="sap-grid"><label>Method<select id="sap-method"><option>LRFD</option><option>ASD</option></select></label><label>Lx (m)<input id="sap-major" type="number" min="0" step="any"></label><label>Ly (m)<input id="sap-minor" type="number" min="0" step="any"></label><label>Lb (m)<input id="sap-ltb" type="number" min="0" step="any"></label><label>Lz = L22 · E4 (m)<input id="sap-lz" type="number" readonly step="any"></label></div>
-<div class="sap-grid"><label>Cb<select id="sap-basis"><option value="F11">SAP M33 · F1-1</option><option value="CONSERVATIVE">Cb = 1 · Lb max</option></select></label>
+<div id="sap-major-help" hidden><p id="sap-major-note"></p>
+<label>Unbraced Length Ratio (Major) <input id="sap-major-ratio" type="number" min="0" step="any" placeholder="Lx / L"></label>
+<button type="button" class="btn" id="sap-major-frame"></button></div>
+<div class="sap-grid"><label>Method<select id="sap-method"><option>LRFD</option><option>ASD</option></select></label><label>Lx <span class="ih-unit">(m)</span><input id="sap-major" type="number" min="0" step="any"></label><label>Ly <span class="ih-unit">(m)</span><input id="sap-minor" type="number" min="0" step="any"></label><label>Lb <span class="ih-unit">(m)</span><input id="sap-ltb" type="number" min="0" step="any"></label><label>Lz = L22 · E4 <span class="ih-unit">(m)</span><input id="sap-lz" type="number" readonly step="any"></label></div>
+<div id="sap-design-fields"><div class="sap-grid"><label>Cb<select id="sap-basis"><option value="F11">SAP M33 · F1-1</option><option value="CONSERVATIVE">Cb = 1 · Lb max</option></select></label>
 <label id="sap-pattern-wrap">LTB · I → J<select id="sap-pattern">
 <option value="AUTO">Auto · I / J</option><option value="I">I → J</option><option value="J">J → I</option><option value="CUSTOM">Lb max · x₀</option><option value="FACES">Offset-start → Offset-end · Lb = Lclear</option></select></label>
 <label id="sap-side-wrap" hidden>LTB<select id="sap-side"><option value="LEFT">← I</option><option value="RIGHT">J →</option></select></label>
-<label id="sap-start-wrap" hidden>LTB start · x₀ (m)<input id="sap-start" type="number" min="0" step="any"></label></div>
+<label id="sap-start-wrap" hidden>LTB start · x₀ <span class="ih-unit">(m)</span><input id="sap-start" type="number" min="0" step="any"></label></div>
 <p id="sap-span"></p><p><label><input type="checkbox" id="sap-reviewed"> <span id="sap-terms"></span></label></p>
-<button type="button" class="btn primary" id="sap-apply"></button>
+<button type="button" class="btn primary" id="sap-apply"></button></div>
 <button type="button" class="btn" id="sap-discard"></button>
 <p id="sap-feedback" role="alert"></p>
 </details>
@@ -527,8 +553,8 @@ body{line-height:1.55}
  </fieldset>
 </div>
 <div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn" type="button" id="report-view">Report</button><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
-<section class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
-<header class="cardhead"><h2 id="shared-section-heading">02 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></header>
+<details class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
+<summary class="cardhead"><h2 id="shared-section-heading">02 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></summary>
 <div class="shared-body">
 <p class="shared-notice">Section Properties is the single numerical source for gross section geometry and advanced mechanics. The active AISC 360-10 calculation consumes these canonical properties. Legacy Excel values are retained only for explicit comparison.</p>
 <div id="shared-status" role="status" aria-live="polite">Calculating canonical section properties…</div>
@@ -539,7 +565,7 @@ body{line-height:1.55}
 <div id="shared-formula-table"></div></details>
 <p class="shared-caveat">Geometry references describe the Section Properties mathematical model, not AISC 360-10 member-strength compliance. Advanced thin-wall properties are model-dependent. See the formula assumptions and comparison notes.</p>
 </div>
-</section>
+</details>
 
 
 
@@ -1607,7 +1633,9 @@ const latest = { input: structuredClone(fixture), result: null, changed: false, 
 const sapComponentNonce=new URLSearchParams(location.search).get('sap_component');
 const sapComponentMode=Boolean(sapComponentNonce);let sapComponentPacket=null,sapComponentEdited=false;
 const find = id => document.getElementById(id)
-const format = (value, digits = 3) => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat('en-US',{maximumFractionDigits:digits}).format(value) : '—'
+const displayFormat = new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3})
+const format = value => Number.isFinite(value) ? displayFormat.format(Object.is(Number(value.toFixed(3)),-0)?0:value) : '—'
+const displayJsonNumber = (_,v) => typeof v==='number'?Number(v.toFixed(3)):v
 function safe(text) { return String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
 const checknames = {
   major_axis_flexure: 'Uốn trục mạnh (Mx)', minor_axis_flexure:'Uốn trục yếu (My)',
@@ -1621,7 +1649,7 @@ function controlsIn(block){return block.matches('[data-key]')?[block]:block.quer
 const lengthPairs=[['ratio_major','lx_mm'],['ratio_minor','ly_mm'],['ratio_ltb','lb_mm']]
 const validLengthNumber=v=>typeof v==='number'&&Number.isFinite(v)&&v>0
 const lengthField=key=>document.querySelector('#aisc-length-inputs [data-key="'+key+'"]')
-const lengthValue=node=>node.value.trim()===''?null:Number(node.value)
+const lengthValue=node=>readForceDisplay(node)
 function ratioProduct(L,ratio){
  if(!validLengthNumber(L)||!validLengthNumber(ratio)||!validLengthNumber(L*ratio))return null
  return L*ratio
@@ -1636,14 +1664,14 @@ function syncLengthUi(){
  for(const [ratioKey,lengthKey] of lengthPairs){
   const ratio=lengthField(ratioKey),length=lengthField(lengthKey)
   ratio.readOnly=!ratioMode;length.readOnly=ratioMode
-  if(ratioMode)length.value=ratioProduct(L,lengthValue(ratio))??''
-  else ratio.value=ratioQuotient(L,lengthValue(length))??''
+  if(ratioMode)writeForceDisplay(length,ratioProduct(L,lengthValue(ratio)))
+  else writeForceDisplay(ratio,ratioQuotient(L,lengthValue(length)))
  }
  lengthField('frame_length_mm').readOnly=!!sapComponentPacket&&validLengthNumber(sapComponentPacket.source.length?.value)&&sapComponentPacket.source.length?.unit==='m'
  const basis=sapComponentPacket?.source?.Lz?.source
  const link=basis==='declared_Lz_equals_Lb'?'lb_mm':basis==='declared_Lz_equals_Ly'?'ly_mm':null
  lengthField('lz_mm').readOnly=!!link
- if(link)lengthField('lz_mm').value=lengthField(link).value
+ if(link)writeForceDisplay(lengthField('lz_mm'),lengthValue(lengthField(link)))
  find('aisc-length-status').textContent=link?'SAP2000 · E4 · Lz = '+(link==='lb_mm'?'Lb':'Ly'):ratioMode
   ? 'Calculated lengths in mm = Frame Object length × Unbraced Length Ratio. Lz remains independent.'
   : 'Manual lengths govern; ratios are displayed only when the Frame Object length is provided.'
@@ -1708,7 +1736,7 @@ function writeForceDisplay(node,value){
 }
 function readForceDisplay(node){
  const saved=forceDisplay.get(node)
- return saved&&saved.text===node.value?saved.value:lengthValue(node)
+ return saved&&saved.text===node.value?saved.value:String(node.value).trim()===''?null:Number(node.value)
 }
 function cbSourceText(d){
  const p=d?.source
@@ -1772,9 +1800,12 @@ function invalidateCbReview(target){
  }
  syncCbUi()
 }
+function withUnits(value){
+ return safe(value).replace(/ (kN·m|kN|MPa|mm[²³⁴⁶]?)(?=\s|$)/g,' <span class="ih-unit">$1</span>')
+}
 function cbNumber(x){
  if(!cbFinite(x))return '—'
- return x!==0&&(Math.abs(x)<.0001||Math.abs(x)>=1e9)?x.toExponential(6):Number(x.toPrecision(9)).toString()
+ return x!==0&&(Math.abs(x)<.0005||Math.abs(x)>=1e9)?x.toExponential(3):threeDecimals(x)
 }
 function cbCalculationRows(result,input){
  const d=result.assumptions?.cb_diagram??input.moment_diagram??{mode:'CONSERVATIVE'}
@@ -1810,7 +1841,7 @@ function renderCbCalculation(result,input){
  }
  const tr=result.limit_states?.major_flexure?.trace
  if(cbFinite(tr?.lp_mm)&&input.member.lb_mm<=tr.lp_mm)rows.push(['LTB','Lb ≤ Lp','Cb does not increase resistance'])
- find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'<td>'+(row[0]==='LTB'?'F':'F1-1')+'</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
+ find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+withUnits(v)+'</td>').join('')+'<td>'+(row[0]==='LTB'?'F':'F1-1')+'</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
 }
 function renderLengths(){
  const m=Object.fromEntries(['lx_mm','ly_mm','lb_mm','lz_mm','frame_length_mm','ratio_major','ratio_minor','ratio_ltb'].map(k=>[k,lengthValue(lengthField(k))]))
@@ -1818,7 +1849,7 @@ function renderLengths(){
  find('resolved-lengths').innerHTML='<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+
  [['Lx','lx_mm','ratio_major','E3'],['Ly','ly_mm','ratio_minor','E3'],['Lb','lb_mm','ratio_ltb','F'],['Lz','lz_mm',null,'E4']].map(([name,k,r,clause])=>{
   const expr=ratios&&r?'L × '+r.replace('ratio_','Ratio · ')+' = '+cbNumber(m.frame_length_mm)+' × '+cbNumber(m[r]):'01 · '+name
-  return '<tr><td>'+name+'</td><td>'+expr+'</td><td>'+(validLengthNumber(m[k])?cbNumber(m[k])+' mm':'—')+'</td><td>'+clause+'</td></tr>'
+  return '<tr><td>'+name+'</td><td>'+expr+'</td><td>'+(validLengthNumber(m[k])?cbNumber(m[k])+' <span class="ih-unit">mm</span>':'—')+'</td><td>'+clause+'</td></tr>'
  }).join('')+'</tbody></table>'
 }
 function syncAnalysisUi(){
@@ -1826,14 +1857,14 @@ function syncAnalysisUi(){
  for(const id of ['aisc-kx','aisc-ky','aisc-kz']){
   const node=find(id);if(!node)continue
   node.readOnly=direct;node.setAttribute('aria-readonly',String(direct))
-  if(direct)node.value='1'
+  if(direct)writeForceDisplay(node,1)
  }
  for(const [id,value] of [['aisc-e','200000'],['aisc-g','77200']]){
   const node=find(id);if(!node)continue
   // AISC nominal elastic constants are defaults, not a forced override:
   // user may declare specified material values (e.g. DG25 source E=29,000 ksi).
   node.readOnly=false;node.removeAttribute('aria-readonly')
-  if(node.value==='')node.value=value
+  if(node.value==='')writeForceDisplay(node,Number(value))
  }
 }
 function syncGeometryUi(){
@@ -1850,12 +1881,13 @@ function updateInputs(){
   fields.forEach(block => controlsIn(block).forEach(node => {
     const key = node.dataset.key, value = latest.input[block.dataset.section][key]
     if(node.type==='checkbox')node.checked=Boolean(value)
-    else if(block.dataset.section==='forces'&&node.type==='number')writeForceDisplay(node,value)
+    else if(node.type==='number')writeForceDisplay(node,value)
     else node.value = value===null||value===undefined?'':value
   }))
   document.querySelectorAll('[data-tfa-panel]').forEach((group,index)=>group.querySelectorAll('[data-panel-key]').forEach(node=>{
     const value=latest.input.tension_field_action.adjacent_panels[index]?.[node.dataset.panelKey]
     if(node.type==='checkbox')node.checked=Boolean(value)
+    else if(node.type==='number')writeForceDisplay(node,value)
     else node.value=value===null||value===undefined?'':String(value)
   }))
   document.querySelectorAll('[data-panel-key]').forEach(node=>{
@@ -1894,7 +1926,7 @@ function readInputs(){
         if(!node.hasAttribute('data-optional')&&!['lx_mm','ly_mm','lb_mm','lz_mm'].includes(node.dataset.key))throw new Error(`Vui lòng nhập giá trị số cho: ${node.dataset.key}.`)
         value=null
       }else{
-        value=block.dataset.section==='forces'?readForceDisplay(node):Number(node.value)
+        value=readForceDisplay(node)
         if(!Number.isFinite(value))throw new Error(`Giá trị không hợp lệ: ${node.dataset.key}.`)
       }
     }else value=node.value
@@ -1918,7 +1950,7 @@ function readInputs(){
     const row={}
     group.querySelectorAll('[data-panel-key]').forEach(node=>{
       if(node.type==='checkbox')row[node.dataset.panelKey]=node.checked
-      else if(node.type==='number')row[node.dataset.panelKey]=node.value.trim()===''?null:Number(node.value)
+      else if(node.type==='number')row[node.dataset.panelKey]=readForceDisplay(node)
       else row[node.dataset.panelKey]=boolSelect(node)
     })
     const check=group.parentElement.querySelector('[data-panel-key="other_boundary_stiffeners_verified"]')
@@ -2042,7 +2074,7 @@ function sourceMarkup(row){
  const pageText=[physicalPages.length?`PDF page ${physicalPages.join(', ')}`:'',printedPages.length?`printed ${printedPages.join(', ')}`:''].filter(Boolean).join(' · ');
  return `${clause==='—'?'—':`<a href="${href}" target="_blank" rel="noopener" title="Open AISC 360-10 source at the cited page">${safe(clause)}</a>`}${pageText?`<small>${safe(pageText)}</small>`:''}`
 }
-function unitText(value,unit){return Number.isFinite(value)?`${format(value,4)}${unit?` ${safe(unit)}`:''}`:'—'}
+function unitText(value,unit){return Number.isFinite(value)?`${format(value,4)}${unit?` <span class="ih-unit">${safe(unit)}</span>`:''}`:'—'}
 function demandForLimitState(key,input,result){
  const f=input.forces||{};
  const values={
@@ -2128,7 +2160,7 @@ function renderMemberSteps(result,registry){
    if(major?.status==='CALCULATED'&&major.trace?.ltb_clause==='NOT_APPLICABLE_LB_LE_LP')rows.push(['LTB','Lb ≤ Lp','N/A','F4.2'])
    else rows.push(['LTB',major?.reason||'—',major?.status||'REVIEW_REQUIRED',major?.clause||'F'])
   }
-  find('flow-'+key).innerHTML=rows.length?'<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(([label,expression,value,id])=>'<tr><td>'+safe(label)+'</td><td>'+safe(expression)+'</td><td>'+safe(value)+'</td><td>'+(registry[id]?sourceMarkup({...registry[id],clause:id}):safe(id))+'</td></tr>').join('')+'</tbody></table>':'—'
+  find('flow-'+key).innerHTML=rows.length?'<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(([label,expression,value,id])=>'<tr><td>'+safe(label)+'</td><td>'+safe(expression)+'</td><td>'+withUnits(value)+'</td><td>'+(registry[id]?sourceMarkup({...registry[id],clause:id}):safe(id))+'</td></tr>').join('')+'</tbody></table>':'—'
  }
 }
 
@@ -2167,7 +2199,7 @@ function renderAiscPrimary(result,input,canonical){
   const pct=100*demand[key]/row.available;return `<div class="barrow"><div class="barlabel"><span>${safe(key)}</span><strong>${format(pct,2)}%</strong></div><div class="bar ${pct>100?'fail':''}"><div style="width:${Math.max(0,Math.min(pct,100))}%"></div></div></div>`;
  }).join('');
  const traces={source:result.source,assumptions:result.assumptions,member_lengths:input.member,classification:result.classification,limit_states:Object.fromEntries(Object.entries(limits).map(([key,row])=>[key,{status:row.status,clause:row.clause,unit:row.unit,trace:row.trace,source:row.source}]))};
- find('trace').innerHTML=`<div><span>Calculation source</span><strong>${safe(result.geometry_source||'AISC 360-10 member kernel')}</strong></div><div class="compliance-trace" style="grid-column:1/-1">${safe(JSON.stringify(traces,null,2))}</div>`;
+ find('trace').innerHTML=`<div><span>Calculation source</span><strong>${safe(result.geometry_source||'AISC 360-10 member kernel')}</strong></div><div class="compliance-trace" style="grid-column:1/-1">${safe(JSON.stringify(traces,displayJsonNumber,2))}</div>`;
  find('warnings').innerHTML=(result.warnings||[]).map(w=>`<div class="warning"><strong>${safe(w.code)}</strong>${safe(w.message)}</div>`).join('');
  find('warn-count').textContent='('+(result.warnings||[]).length+')';
  find('refline').innerHTML=`<a href="${sourceLibraryHref}" target="_blank" rel="noopener">AISC 360-10 source library</a> · ${safe(result.source?.edition||'ANSI/AISC 360-10')}`;
@@ -2241,7 +2273,7 @@ function formatShared(value,unit){
  if(value===null||value===undefined)return '—';
  if(typeof value==='number')return Number.isFinite(value)?format(value,6):'—';
  if(typeof value==='string')return safe(value);
- if(typeof value==='object')return safe(JSON.stringify(value));
+ if(typeof value==='object')return safe(JSON.stringify(value,displayJsonNumber));
  return safe(String(value));
 }
 function renderSharedReport(result){
@@ -2270,7 +2302,7 @@ function renderSharedReport(result){
   <div class="tablewrap"><table class="shared-table"><thead><tr><th>Property</th><th>Expression</th><th>Result</th><th>Method / status</th></tr></thead><tbody>
   ${entries.map(p=>`<tr data-search="${safe((p.key+' '+p.symbol+' '+p.formula).toLowerCase())}">
   <td><strong>${safe(p.symbol)}</strong><small>${safe(p.key)}</small></td>
-  <td><div class="shared-formula">${safe(p.formula||'—')}</div><div class="shared-substitution">↳ ${safe(p.substitution||'—')}</div></td>
+  <td><div class="shared-formula">${safe(p.formula||'—')}</div><div class="shared-substitution">↳ ${safe(String(p.substitution||'—').replace(/-?\d+\.\d{4,}(?:[eE][+-]?\d+)?/g,n=>cbNumber(Number(n))))}</div></td>
   <td class="shared-result">${formatShared(p.value,p.unit)} <small>${safe(p.unit)}</small></td>
   <td><span class="shared-method">${safe(p.method||'—')}</span><small>${safe(p.status)}${p.reason?' · '+safe(p.reason):''}</small></td>
   </tr>`).join('')}</tbody></table></div></details>`;
@@ -2828,7 +2860,7 @@ function sapStationChoices(job,dataset){
  const choices=[]
  for(const rows of groups.values()){
   const member=members.get(rows[0].frame)
-  const raw=rows.filter(r=>r.concurrency==='concurrent'&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
+  const raw=rows.filter(r=>sapCanDesign(r)&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
   const pending=new Set(rows)
   for(const [name,x] of sapMarks(member)){
    const hits=rows.filter(r=>Math.abs(r.station_m-x)<=1e-6)
@@ -2927,7 +2959,7 @@ function resolveSapProfile(member,row,resolve){
 function restrictStationResult(result,profile){
  if(!profile?.variable)return
  const card=result.member_compliance
- const reason='SAP · hI = '+profile.hI+' mm · hJ = '+profile.hJ+' mm · Station reference only. Tapered member strength not verified.'
+ const reason='SAP · hI = '+sapNum(profile.hI)+' mm · hJ = '+sapNum(profile.hJ)+' mm · Station reference only. Tapered member strength not verified.'
  if(card.status!=='FAIL')card.status='REVIEW_REQUIRED'
  result.overall_status=card.status
  card.scope='PRISMATIC_REFERENCE_AT_STATION';card.summary=reason
@@ -2942,7 +2974,7 @@ function showSapProfile(profile){
   const field=document.querySelector('[data-section="section"] [data-key="'+key+'"]')
   if(field)field.readOnly=!!profile
  }
- note.textContent=profile?'SAP · hI = '+profile.hI+' mm · hJ = '+profile.hJ+' mm · h(x) = '+Number(profile.h.toFixed(3))+' mm'+(profile.variable?panelText(' · Nội suy tuyến tính từng đoạn. D/C chỉ tham khảo tại station. Chưa xác minh sức kháng toàn thanh vát.',' · Piecewise linear depth. Station D/C only. Tapered member strength unverified.'):''):''
+ note.textContent=profile?'SAP · hI = '+sapNum(profile.hI)+' mm · hJ = '+sapNum(profile.hJ)+' mm · h(x) = '+sapNum(profile.h)+' mm'+(profile.variable?panelText(' · Nội suy tuyến tính từng đoạn. D/C chỉ tham khảo tại station. Chưa xác minh sức kháng toàn thanh vát.',' · Piecewise linear depth. Station D/C only. Tapered member strength unverified.'):''):''
 }
 function discardSapData(){
  sapReview=null;find('sap-data').hidden=true;find('sap-p-plot').innerHTML='';find('sap-quarters').innerHTML='';find('sap-plot').innerHTML='';find('sap-samples').innerHTML='';find('sap-row').replaceChildren()
@@ -2952,25 +2984,204 @@ function checkSapData({model,pid,snapshot,dataset,positions}){
    dataset.pid!=null&&dataset.pid!==pid||positions?.model!==model||!dataset.rows?.length||
    dataset.rows.some(r=>!snapshot.members?.some(m=>m.frame===r.frame)))throw Error('SAP2000 · Model / PID / Frame mismatch.')
 }
+// Both readers measure the I–J distance from global joint coordinates in kN–m.
+// Recover only missing geometry, never an effective length or a ProgDet ratio.
+function sapLengthSnapshot(snapshot,dataset){
+ if(snapshot.model!==dataset.model||dataset.units!=='kN_m_C'||snapshot.units?.system!=='kN_m_C')return snapshot
+ const lengths=new Map((dataset.members||[]).map(m=>[m.frame,m]))
+ return {...snapshot,members:snapshot.members.map(m=>{
+  const other=lengths.get(m.frame),geometry=m.data?.geometry
+  if(geometry?.length_m>0||!m.data||other?.units_code!==6||!(other.length>0)||!Number.isFinite(other.length))return m
+  return {...m,data:{...m.data,geometry:{...geometry,length_m:other.length}}}
+ })}
+}
+// The reducer indexes governing records. Its shortlist must never define the
+// selectable stations. Validate the complete source before preparing the job.
+function sapReviewDataset(data){
+ const dataset=data.envelope?{...data.dataset,rows:data.envelope.sourceRows}:data.dataset
+ checkSapData({...data,dataset})
+ return dataset
+}
 async function readSapData(data){
- checkSapData(data)
+ const dataset=sapReviewDataset(data)
  const base=panelBase(location.href)
  const [{prepareDesignJob},{prepareSymmetricComponent},{comboMomentDiagram,stationReferenceMember},{cbF11}]=await Promise.all([
   import(new URL('design_handoff.mjs',base).href),import('./sap-component-bridge.mjs'),
   import(new URL('steel_component/sap-steel-report.mjs',base).href),import('./aisc360-10-verified-hi.mjs')])
- const {snapshot,dataset,positions}=data
- const job=prepareDesignJob({snapshot,dataset,positions,referenceLengthConfirmed:true})
+ const {snapshot,positions}=data
+ const job=prepareDesignJob({snapshot:sapLengthSnapshot(snapshot,dataset),dataset,positions,referenceLengthConfirmed:true})
  const members=new Map(snapshot.members.map(m=>[m.frame,m]))
  for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
  job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
- return {job,dataset,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
+ const envelope=new Map(data.envelope?.index)
+ const groups=new Map()
+ for(const r of dataset.rows){
+  const group=envelope.get(r.record_id)?.group
+  if(group)groups.set(sapEnvelopeKey(r),group)
+ }
+ return {job,dataset,envelope,groups,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
+// Envelope extrema can be inspected individually, never as simultaneous design demands.
+function sapCanDesign(row){
+ return row?.concurrency==='concurrent'&&!/^(max|min)$/i.test(String(row.step_type??'').trim())
+}
+function sapMajorHelp(m){
+ const major=m?.unbraced_lengths?.major,L=m?.length?.value
+ const show=!!major&&!(major.value>0)
+ find('sap-major-help').hidden=!show
+ writeForceDisplay(find('sap-major-ratio'),null)
+ if(!show)return
+ const reason=major.ProgDet===true||major.sap_status==='program_determined'?'Program Determined':
+  major.sap_status==='getter_unavailable'?panelText('Không đọc được Overwrite','Overwrite unavailable'):
+  major.sap_status==='invalid_ratio'?panelText('Tỷ lệ không hợp lệ','Invalid ratio'):panelText('Thiếu dữ liệu Major','Major data unavailable')
+ const usable=Number.isFinite(L)&&L>0
+ find('sap-major-ratio').disabled=find('sap-major-frame').disabled=!usable
+ find('sap-major-note').textContent='SAP #18 · '+reason+' · '+(usable?
+  panelText('Nhập tỷ lệ Major hoặc Lx (m) theo bảng thiết kế SAP. Chỉ dùng Lx = L nếu hai chiều dài thực sự trùng nhau.','Enter the Major ratio or Lx (m) from the SAP design report. Use Lx = L only if confirmed.'):
+  panelText('Thiếu chiều dài I–J. Đọc lại hình học.','Missing I–J length. Reload geometry.'))
+ find('sap-major-frame').textContent=panelText('Xác nhận','Confirm')+' Lx = L = '+stationMetres(L)+' m'
+}
+function syncSapMajor(ratioInput){
+ const row=sapReview?.job.cases[find('sap-row').selectedIndex]
+ const L=sapReview?.job.members.find(m=>m.frame===row?.frame)?.length?.value
+ if(!(L>0)||find('sap-major-help').hidden)return
+ const ratio=find('sap-major-ratio'),major=find('sap-major')
+ const v=ratioInput?sapNumeric(ratio)*L:sapNumeric(major)/L
+ const target=ratioInput?major:ratio
+ writeForceDisplay(target,Number.isFinite(v)&&v>0?v:null)
+}
+find('sap-major-frame').onclick=()=>{
+ writeForceDisplay(find('sap-major-ratio'),1)
+ syncSapMajor(true)
+ resetSapReview()
+}
+// Review evidence only. Never infer force concurrence from a combination name or type.
+function sapEnvelopeKey(r){
+ const branch=String(r.step_type??'').trim().toLowerCase()
+ return JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_num,['max','min'].includes(branch)?null:branch])
+}
+function sapEnvelopeGroup(review,row){
+ return review.envelope?.get(row.record_id)?.group??review.groups?.get(sapEnvelopeKey(row))
+}
+function sapEnvelopeTable(review,row){
+ const group=sapEnvelopeGroup(review,row)
+ if(!group)return ''
+ const cell=item=>{
+  if(!item)return '<td>—</td>'
+  const i=review.job.cases.findIndex(r=>r.record_id===item.record_id&&r.frame===row.frame&&r.output_case===row.output_case&&r.case_kind===row.case_kind&&r.step_num===row.step_num)
+  const text=sapNum(item.value)+' · x = '+stationMetres(item.station)+' m'+(item.ties>1?' × '+item.ties:'')
+  return '<td>'+(i<0?text:'<button type="button" class="btn" data-station="'+i+'">'+text+'</button>')+'</td>'
+ }
+ return '<table><caption>'+panelText('Cực trị trên toàn Frame','Frame extrema')+' · '+group.count+' '+panelText('bản ghi gốc · × số lần trùng','source records · × tie count')+
+  '</caption><thead><tr><th>SAP</th><th>Max</th><th>Min</th></tr></thead><tbody>'+
+  ['P','V2','V3','T','M2','M3'].map(k=>'<tr><th>'+k+(['P','V2','V3'].includes(k)?' (kN)':' (kN·m)')+'</th>'+cell(group.limits[k]?.max)+cell(group.limits[k]?.min)+'</tr>').join('')+'</tbody></table>'
+}
+find('sap-governing').onclick=e=>{
+ const station=e.target.closest('button[data-station]')
+ if(station)selectSapRow(Number(station.dataset.station))
+}
+// Trace active additive components from SAP metadata only. The label is
+// explanatory and cannot grant design eligibility or modify source records.
+function sapEnvelopePaths(catalog,name,field){
+ const stack=[{name,path:[]}],visited=new Set(),paths=[]
+ while(stack.length){
+  const node=stack.pop()
+  if(visited.has(node.name))continue
+  visited.add(node.name)
+  const combo=catalog['combination:'+node.name]
+  const type=field(combo?.kind,'ComboType')
+  if(type===1){
+   paths.push([...node.path,node.name+' (Envelope)'].join(' → '))
+   continue
+  }
+  if(type!==0)continue
+  const [names,kinds,factors]=['CName','CNameType','SF'].map(k=>field(combo.components,k))
+  if(![names,kinds,factors].every(Array.isArray)||names.length!==kinds.length||names.length!==factors.length)continue
+  names.forEach((child,i)=>{
+   if(kinds[i]===1&&Number.isFinite(factors[i])&&factors[i]!==0)
+    stack.push({name:child,path:[...node.path,node.name+' (Linear Additive)']})
+  })
+ }
+ return paths
+}
+function sapForceReview(review,row){
+ const loads=review.loadReview?.loads
+ const catalog=loads?.cases_and_combinations||{}
+ const item=catalog['combination:'+row.output_case]
+ const field=(block,key)=>Object.entries(block?.data||{}).find(([k])=>k.toLowerCase()===key.toLowerCase())?.[1]
+ const combo=/^(combo|combination)$/i.test(row.case_kind)
+ const code=combo?field(item?.kind,'ComboType'):null
+ const type=Number.isInteger(code)?['Linear Additive','Envelope','Absolute Additive','SRSS','Range Additive'][code]:null
+ const names=combo?field(item?.components,'CName'):null
+ const paths=combo?sapEnvelopePaths(catalog,row.output_case,field):[]
+ const rows=review.dataset.rows.filter(x=>x.frame===row.frame&&x.case_kind===row.case_kind&&x.output_case===row.output_case)
+ const counts=new Map()
+ for(const r of rows){
+  const step=[r.step_type,r.step_num].filter(x=>x!=null&&x!=='').join(' ')||'—'
+  counts.set(step,(counts.get(step)||0)+1)
+ }
+ const parts=['Frame '+row.frame,row.output_case,...Array.from(counts,([step,n])=>step+' × '+n)]
+ if(combo)parts.push(type||panelText('Chưa đọc được loại tổ hợp','Combo type unavailable'))
+ if(paths.length)parts.push(panelText('Nguồn bao nội lực','Envelope source')+' · '+paths.join(' / '))
+ if(Array.isArray(names)&&names.length)parts.push(panelText('Thành phần','Components')+' → '+names.join(', '))
+ const member=review.job.members.find(m=>m.frame===row.frame)
+ const records=rows.map(({record_id,element,station,element_station,step_type,step_num,concurrency,P,V2,V3,T,M2,M3})=>
+  ({record_id,element,station,element_station,step_type,step_num,concurrency,P,V2,V3,T,M2,M3}))
+ // Only show original pairs at the very same station and element side.
+ const extrema=records.filter(x=>x.station===row.station_m&&x.element===row.element&&x.step_num===row.step_num&&/^(max|min)$/i.test(x.step_type))
+ const table=extrema.length===2&&new Set(extrema.map(x=>x.step_type.toLowerCase())).size===2&&
+  extrema.some(x=>x.record_id===row.record_id)&&row.element!=null?
+  '<table><caption>'+panelText('Cực trị riêng từng thành phần','Individual component extrema')+' · x = '+stationMetres(row.station_m)+' m</caption>'+
+  '<thead><tr><th>Step</th><th>P (kN)</th><th>V2 (kN)</th><th>V3 (kN)</th><th>T (kN·m)</th><th>M2 (kN·m)</th><th>M3 (kN·m)</th></tr></thead><tbody>'+
+  extrema.map(x=>'<tr><th>'+(/^max$/i.test(x.step_type)?'Max':'Min')+'</th>'+['P','V2','V3','T','M2','M3'].map(k=>'<td>'+sapNum(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':''
+ return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',envelope_paths:paths,frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
+  units:review.dataset.units,axes:review.dataset.axes,extracted_at:review.dataset.extracted_at,unbraced_lengths:member?.unbraced_lengths,
+  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:sapEnvelopeGroup(review,row),records,load_review:review.loadReview??null}}
+}
+// CSV exports original SAP values, including both sides of a shared station.
+function sapReviewCsv(review,row,one){
+ const records=sapForceReview(review,row).data.records.filter(r=>!one||r.record_id===row.record_id)
+ if(!records.length||one&&records.length!==1)throw Error('Missing or ambiguous original SAP record.')
+ const quote=v=>{
+  if(typeof v==='number')return Number.isFinite(v)?String(v):''
+  const s=String(v??'')
+  return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'
+ }
+ return ['Frame,Kind,Case,Step,StepNumber,Station_m,Element,ElementStation_m,Record,Concurrency,P_kN,V2_kN,V3_kN,T_kNm,M2_kNm,M3_kNm',
+  ...records.map(r=>[row.frame,row.case_kind,row.output_case,r.step_type,r.step_num,r.station,r.element,r.element_station,
+   r.record_id,r.concurrency,r.P,r.V2,r.V3,r.T,r.M2,r.M3].map(quote).join(','))].join('\r\n')
+}
+for(const [id,one] of [['sap-one-csv',true],['sap-all-csv',false]]){
+ find(id).onclick=()=>{
+  const row=sapReview?.job.cases[find('sap-row').selectedIndex]
+  if(!row||sapCanDesign(row))return
+  const csv=sapReviewCsv(sapReview,row,one)
+  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=url;a.download=('SAP-'+row.frame+(one?'-record-'+row.record_id:'-all-stations')).replace(/[^a-z0-9_-]/gi,'_')+'.csv'
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }
+}
+find('sap-force-json').onclick=()=>{
+ const row=sapReview?.job.cases[find('sap-row').selectedIndex]
+ if(!row||sapCanDesign(row))return
+ const url=URL.createObjectURL(new Blob([JSON.stringify(sapForceReview(sapReview,row).data,null,2)],{type:'application/json'}))
+ const a=document.createElement('a')
+ a.href=url;a.download='sap-ih-frame-'+String(row.frame).replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+find('sap-reselect').onclick=()=>find('sap-source').click()
 function showSapData(review){
  const {job}=review,box=find('sap-data'),rows=find('sap-row')
  let previousFrame=null
  sapReview=review
  find('sap-data-title').textContent=['SAP2000',job.model,'PID '+job.pid,job.members.length+' Frame',job.cases.length+' records'].join(' · ')
+ const sourceRows=review.dataset.rows
+ const concurrent=sourceRows.filter(sapCanDesign).length
+ find('sap-source-counts').textContent=panelText(
+  'SAP2000 → I/H · '+sourceRows.length+' bản ghi gốc · '+concurrent+' đồng thời · '+(sourceRows.length-concurrent)+' chỉ tra cứu và xuất',
+  'SAP2000 → I/H · '+sourceRows.length+' original records · '+concurrent+' concurrent · '+(sourceRows.length-concurrent)+' for inspection and export only')
  find('sap-instructions').textContent=panelText('Chọn một bộ nội lực đồng thời. Kiểm tra chiều dài từ SAP và bổ sung ô trống. Dữ liệu hiện tại giữ nguyên đến khi áp dụng.','Select a concurrent vector. Review SAP lengths and fill gaps. Current inputs remain unchanged until applied.')
  find('sap-apply').textContent=panelText('Áp dụng vào I/H','Apply to I/H')
  find('sap-discard').textContent=panelText('Bỏ danh sách','Discard list')
@@ -2980,25 +3191,28 @@ function showSapData(review){
   const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame))
   const step=[r.step_type,r.step_num].filter(v=>v!=null&&v!=='').join(' ')||'—'
   const ref=r.concurrency==='missing'?panelText('Không có dữ liệu','No data'):r.provenance?.method==='linear'?
-   '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(Boolean).join(' ')
-  const option=new Option([r.frame,r.output_case,tag,step,ref].join(' — '),String(i))
-  option.disabled=r.concurrency!=='concurrent'
+   '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id].filter(Boolean).join(' ')
+  const governing=review.envelope?.get(r.record_id)?.labels.join(', ')
+  const option=new Option([r.frame,r.output_case,tag,step,(governing?governing+' · ':'')+ref+(r.concurrency!=='missing'&&!sapCanDesign(r)?panelText(' · Xuất nội lực',' · Export forces'):'')].join(' — '),String(i))
+  option.disabled=r.concurrency==='missing'
   rows.add(option)
  }
- rows.selectedIndex=job.cases.findIndex(r=>r.concurrency==='concurrent')
+ const first=job.cases.findIndex(sapCanDesign)
+ rows.selectedIndex=first>=0?first:job.cases.findIndex(r=>r.concurrency!=='missing')
  rows.onchange=()=>{
   const r=job.cases[rows.selectedIndex],m=job.members.find(x=>x.frame===r?.frame)
   find('sap-vector').textContent=r?[r.provenance?.method==='linear'?panelText('≈ Nội suy','≈ Interpolated')+' · '+m.section:m.section,'L = '+stationMetres(m.length.value)+' m',...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
   if(!m||previousFrame!==m.frame){
-   for(const key of ['major','minor','ltb'])find('sap-'+key).value=m?.unbraced_lengths[key].value??''
+   sapMajorHelp(m)
+   for(const key of ['major','minor','ltb'])writeForceDisplay(find('sap-'+key),m?.unbraced_lengths[key].value)
    find('sap-ltb').readOnly=false;find('sap-pattern').value='AUTO';find('sap-side').value='LEFT';find('sap-basis').value='F11'
    populateSapSeries(review,m?.frame)
   }
-  if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')find('sap-start').value=''
+  if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')writeForceDisplay(find('sap-start'),null)
   if(m?.section_type?.key==='nonprismatic'){
    try{
     const {profile}=resolveSapProfile(m,r,review.stationReferenceMember)
-    find('sap-vector').textContent+=' · hI / hJ / h(x) = '+[profile.hI,profile.hJ,profile.h].map(v=>Number(v.toFixed(3))).join(' / ')+' mm'
+    find('sap-vector').textContent+=' · hI / hJ / h(x) = '+[profile.hI,profile.hJ,profile.h].map(sapNum).join(' / ')+' mm'
    }catch(error){find('sap-vector').textContent+=' · '+error.message}
   }
   if(r&&m)renderSapFaces(sapSeriesRows(review.dataset,r),m)
@@ -3012,13 +3226,13 @@ function sapSeriesKey(r){
 }
 function selectSapRow(index){
  const rows=find('sap-row')
- if(index<0||!sapReview||sapReview.job.cases[index]?.concurrency!=='concurrent')return
+ if(!sapReview?.job.cases[index]||sapReview.job.cases[index].concurrency==='missing')return
  rows.selectedIndex=index;rows.onchange()
 }
 function populateSapSeries(review,frame){
  const series=find('sap-series'),groups=new Map()
  review.job.cases.forEach((r,i)=>{
-  if(r.frame!==frame||r.concurrency!=='concurrent')return
+  if(r.frame!==frame||r.concurrency==='missing')return
   const key=sapSeriesKey(r)
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(i)
@@ -3026,12 +3240,13 @@ function populateSapSeries(review,frame){
  series.innerHTML=''
  for(const [id,indices] of groups){
   const r=review.job.cases[indices[0]]
-  series.add(new Option([r.output_case,r.case_kind,r.step_type,r.step_num].filter(v=>v!=null&&v!=='').join(' · '),id))
+  series.add(new Option([r.output_case,r.case_kind,r.step_type,r.step_num,sapCanDesign(r)?'':panelText('Xuất nội lực','Export forces')].filter(v=>v!=null&&v!=='').join(' · '),id))
  }
  series.onchange=()=>{
   const x=review.job.cases[find('sap-row').selectedIndex].station_m
+  const element=review.job.cases[find('sap-row').selectedIndex].element
   const distance=i=>Math.abs(review.job.cases[i].station_m-x)
-  selectSapRow(groups.get(series.value).reduce((a,b)=>distance(b)<distance(a)?b:a))
+  selectSapRow(groups.get(series.value).reduce((a,b)=>distance(b)<distance(a)||(distance(b)===distance(a)&&review.job.cases[b].element===element&&review.job.cases[a].element!==element)?b:a))
  }
 }
 // A spacing alone does not specify a brace grid. Show the assumed origin and require review.
@@ -3056,10 +3271,11 @@ function sapInterval(L,lb,x,pattern,side,custom){
 }
 function sapSeriesRows(dataset,row){
  const key=sapSeriesKey(row)
- return dataset.rows.filter(r=>sapSeriesKey(r)===key&&r.concurrency==='concurrent')
+ return dataset.rows.filter(r=>sapSeriesKey(r)===key&&r.concurrency===row.concurrency)
   .sort((a,b)=>a.station-b.station)
 }
 function sapSegmentDiagram(review,row,member,lb,start,pattern){
+ if(!sapCanDesign(row))throw Error('Cb requires a concurrent SAP diagram.')
  const source=sapSeriesRows(review.dataset,row)
  if(!source.length||source.some(r=>!Number.isFinite(r.station)||!Number.isFinite(r.M3)))throw Error(panelText('Thiếu dữ liệu M33 đồng thời.','Missing concurrent M33 data.'))
  const end=start+lb
@@ -3097,7 +3313,8 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
  d.source.end_moment=d.md
  return d
 }
-function sapNum(v,n=3){return Number.isFinite(v)?Number(v.toFixed(n)).toString():'—'}
+function sapNumeric(node){return readForceDisplay(node)??NaN}
+function sapNum(v){return Number.isFinite(v)?threeDecimals(v):'—'}
 function drawSapM33(review,row,L,span,lb,diagram){
  drawSapSeries(review,row,L,span,lb,diagram,'M3')
  drawSapSeries(review,row,L,null,null,null,'P')
@@ -3133,7 +3350,7 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
  line(sx,32,sx,240,'#b9490d','4 3')
  label(758,18,'x = '+stationMetres(row.station_m)+' m · '+titleText.split(' ')[0]+' = '+sapNum(row.forces[field]),'end')
  const ids=new Map(),key=sapSeriesKey(row)
- review.job.cases.forEach((r,i)=>{if(sapSeriesKey(r)===key&&r.concurrency==='concurrent')ids.set(r.record_id,i)})
+ review.job.cases.forEach((r,i)=>{if(sapSeriesKey(r)===key&&r.concurrency===row.concurrency)ids.set(r.record_id,i)})
  const sections=new Map()
  for(const r of series){
   if(!sections.has(r.station))sections.set(r.station,[])
@@ -3156,7 +3373,7 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
   out.push('<circle data-row="'+index+'" tabindex="0" role="button" aria-label="'+title+'" cx="'+X(r.station)+'" cy="'+Y(r[field])+'" r="5" fill="'+(axial?'#067968':'#106787')+'" stroke="white"><title>'+title+'</title></circle>')
  }
  review.job.cases.forEach((r,index)=>{
-  if(r.provenance?.method!=='linear'||r.concurrency!=='concurrent'||sapSeriesKey(r)!==key||!Number.isFinite(r.forces[field]))return
+  if(r.provenance?.method!=='linear'||r.concurrency!==row.concurrency||sapSeriesKey(r)!==key||!Number.isFinite(r.forces[field]))return
   const title='≈ '+stationMetres(r.station_m)+' m · '+titleText+' = '+sapNum(r.forces[field])
   out.push('<circle data-row="'+index+'" tabindex="0" role="button" aria-label="'+title+'" cx="'+X(r.station_m)+'" cy="'+Y(r.forces[field])+'" r="4" fill="white" stroke="#106787" stroke-width="2"><title>'+title+'</title></circle>')
  })
@@ -3185,26 +3402,60 @@ function resetSapReview(){
  const start=find('sap-start')
  const job=sapReview?.job,r=job?.cases[find('sap-row').selectedIndex]
  const member=job?.members.find(m=>m.frame===r?.frame),L=member?.length?.value
- find('sap-lz').value=find('sap-minor').value
+ writeForceDisplay(find('sap-lz'),readForceDisplay(find('sap-minor')))
  find('sap-m33').hidden=!r
  find('sap-ratios').textContent=member?'SAP · Unbraced Length Ratio · '+['major','minor','ltb'].map((k,i)=>{
   const item=member.unbraced_lengths[k]
   return ['Major','Minor','LTB'][i]+' '+(item.sap_status==='provided'?sapNum(item.sap_ratio,6):item.ProgDet?'Program Determined':'—')
  }).join(' · '):''
+ const viewOnly=!!r&&!sapCanDesign(r)
+ find('sap-review-warning').hidden=!viewOnly
+ find('sap-design-fields').hidden=viewOnly
+ find('sap-apply').hidden=viewOnly
+ find('sap-reviewed').disabled=viewOnly
+ if(viewOnly){
+  const evidence=sapForceReview(sapReview,r)
+  find('sap-force-source').textContent=evidence.label
+  find('sap-extrema').innerHTML=evidence.table
+  find('sap-governing').innerHTML=sapEnvelopeTable(sapReview,r)
+  find('sap-envelope-details').hidden=!sapEnvelopeGroup(sapReview,r)
+  find('sap-envelope-title').textContent=panelText('Tra nhanh Max/Min toàn Frame','Frame Max/Min summary')
+  find('sap-selected-force').textContent=[r.step_type,'x = '+stationMetres(r.station_m)+' m',r.element,'#'+r.record_id,
+   ...['P','V2','V3','T','M2','M3'].map(k=>k+' = '+sapNum(r.forces[k])+' '+r.force_units[k])].join(' · ')
+  find('sap-one-csv').textContent=panelText('Xuất station đang chọn · CSV','Export selected station · CSV')
+  find('sap-all-csv').textContent=panelText('Xuất mọi station của Frame và Case/Combo này · CSV','Export all stations for this frame and case/combo · CSV')
+  find('sap-force-json').textContent=panelText('Tải JSON kiểm tra nội lực','Download force review JSON')
+  const available=job.cases.some(c=>c.frame===r.frame&&sapCanDesign(c))
+  find('sap-review-note').textContent=panelText('Có thể chọn và xuất từng station. H1 và Cb cần nội lực cùng trạng thái tải. ','Select and export any station. H1 and Cb require a common load state. ')+(available?
+   panelText('Để tính, chọn bộ nội lực đồng thời của Frame này.','For design, select concurrent forces for this frame.'):
+   panelText('Để tính, đọc Case/Combo hoặc bước tải có nội lực đồng thời.','For design, read a concurrent case, combination or step.'))
+  if(evidence.data.envelope_paths.length)find('sap-review-note').textContent=panelText(
+   'Có thể xuất mọi station. Để tính H1 và Cb, dùng từng tổ hợp đầy đủ ứng với một nhánh của Envelope, giữ các tải khác và hệ số tương ứng.',
+   'All stations can be exported. For H1 and Cb use full combinations for individual envelope branches, preserving the other loads and applicable factors.')
+  find('sap-reselect').textContent=panelText('Chọn lại Case/Combo trong SAP2000 API','Reselect case or combination in SAP2000 API')
+  find('sap-apply').disabled=true
+  if(find('sap-ltb').readOnly)writeForceDisplay(find('sap-ltb'),find('sap-ltb').previousLb)
+  find('sap-ltb').readOnly=false
+  find('sap-cb-preview').textContent=''
+  find('sap-span').textContent=''
+  drawSapM33(sapReview,r,L,null,null,null)
+  find('sap-plot-help').textContent=panelText('Chọn chấm trên M33 hoặc P để đọc và xuất station của Step đang chọn.','Select a point on M33 or P to inspect and export its station.')
+  return
+ }
  const pattern=find('sap-pattern').value,custom=pattern==='CUSTOM'
  find('sap-pattern-wrap').hidden=!detailed
  find('sap-start-wrap').hidden=!detailed||!custom
  const f=member?.ends?.faces,faceMode=detailed&&pattern==='FACES'
  const lbField=find('sap-ltb')
- if(faceMode&&!lbField.readOnly)lbField.previousLb=lbField.value
- if(faceMode)lbField.value=f?.clear??''
- else if(lbField.readOnly&&lbField.previousLb!=null)lbField.value=lbField.previousLb
+ if(faceMode&&!lbField.readOnly)lbField.previousLb=readForceDisplay(lbField)
+ if(faceMode)writeForceDisplay(lbField,f?.clear)
+ else if(lbField.readOnly)writeForceDisplay(lbField,lbField.previousLb)
  lbField.readOnly=faceMode
- const lb=lbField.valueAsNumber
- const local=detailed?sapInterval(f?.clear??L,lb,r?.station_m-(f?.i??0),faceMode?'I':pattern,find('sap-side').value,start.valueAsNumber-(f?.i??0)):null
+ const lb=sapNumeric(lbField)
+ const local=detailed?sapInterval(f?.clear??L,lb,r?.station_m-(f?.i??0),faceMode?'I':pattern,find('sap-side').value,sapNumeric(start)-(f?.i??0)):null
  const span=local?{...local,start:local.start+(f?.i??0),origin:faceMode?'Offset-start → Offset-end':local.origin}:null
  find('sap-side-wrap').hidden=!span?.boundary
- if(!custom)start.value=span?.start??''
+ if(!custom)writeForceDisplay(start,span?.start)
  find('sap-span').textContent=span?panelText('Đoạn giằng giả định từ ','Assumed brace interval from ')+span.origin+' · ['+stationMetres(span.start)+' – '+stationMetres(span.start+lb)+'] m · Lb = '+sapNum(lb,5)+' m':''
  let diagram=null,preview='Cb = 1'
  if(detailed&&r){
@@ -3220,7 +3471,10 @@ function resetSapReview(){
  }
  find('sap-cb-preview').textContent=preview
  if(r)drawSapM33(sapReview,r,L,span,lb,diagram)
- find('sap-apply').disabled=!r||(detailed&&!diagram)
+ const major=sapNumeric(find('sap-major'))
+ const missingMajor=!Number.isFinite(major)||major<=0
+ if(missingMajor&&r)find('sap-feedback').textContent=panelText('Cần xác định Lx trước khi áp dụng.','Confirm Lx before applying.')
+ find('sap-apply').disabled=!r||missingMajor||(detailed&&!diagram)
 
  find('sap-terms').textContent=panelText('Xác nhận cùng trạng thái phân tích, phương pháp tải, L theo I–J và chiều dài giằng, I/H hàn tổ hợp, DAM, bụng không sườn, ','Confirm analysis state, demand method, I–J reference and bracing lengths, welded built-up I/H, DAM, unstiffened web, ')+
  'Lz = L22 = Ly, '+
@@ -3231,7 +3485,7 @@ function resetSapReview(){
 function stationPacket(review,index,values){
  const {job,prepareSymmetricComponent}=review
  const row=job.cases[index],member=structuredClone(job.members.find(m=>m.frame===row?.frame))
- if(!member||!Number.isFinite(row.station_m)||row.concurrency!=='concurrent')throw Error('Select a concurrent SAP station.')
+ if(!member||!Number.isFinite(row.station_m)||!sapCanDesign(row))throw Error('Select a concurrent SAP station.')
  for(const key of ['major','minor','ltb']){
   const length=member.unbraced_lengths[key]
   if(length.value!==values[key])Object.assign(length,{value:values[key],source:'manual',manual_fallback:true,status:'provided'})
@@ -3253,7 +3507,8 @@ function stationPacket(review,index,values){
 }
 find('sap-data').oninput=event=>{
  if(['sap-reviewed','sap-row','sap-series'].includes(event.target.id))return
- if(event.target.id==='sap-pattern')find('sap-start').value=''
+ if(['sap-major','sap-major-ratio'].includes(event.target.id))syncSapMajor(event.target.id==='sap-major-ratio')
+ if(event.target.id==='sap-pattern')writeForceDisplay(find('sap-start'),null)
  resetSapReview()
 }
 find('sap-discard').onclick=discardSapData
@@ -3262,7 +3517,7 @@ find('sap-apply').onclick=async()=>{
  if(!review||!find('sap-reviewed').checked){find('sap-feedback').textContent=panelText('Cần xác nhận dữ liệu trước khi áp dụng.','Confirm inputs before applying.');return}
  try{
   const values={pattern:find('sap-pattern').value,method:find('sap-method').value,basis:find('sap-basis').value}
-  for(const k of ['major','minor','ltb','start'])values[k]=find('sap-'+k).valueAsNumber
+  for(const k of ['major','minor','ltb','start'])values[k]=sapNumeric(find('sap-'+k))
   const {packet,input}=await prepareSapPacket({packet:stationPacket(review,index,values)})
   if(review!==sapReview||index!==find('sap-row').selectedIndex||!find('sap-reviewed').checked)return
   const src=packet.source
@@ -3383,12 +3638,13 @@ new MutationObserver(()=>{
  if(label.textContent!==current)label.textContent=current
 }).observe(host,{childList:true,subtree:true});
 document.addEventListener('ih-model-loaded',()=>panel?.resetMember())
-const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node&&node.value.trim()!==''?Number(node.value):NaN;};
+const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node?readForceDisplay(node)??NaN:NaN;};
 const display=message=>{const out=byId('dg25-output');if(out)out.textContent=message;};
 const solverModule=()=>import('./nonprismatic-eigenbuckling.mjs');
 let panel;
 import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
  panel=mountElasticMemberPanel(host,{
+  readNumber:readForceDisplay,writeNumber:writeForceDisplay,displayDigits:3,
   inputHost:byId('stability-fields'),
   getProfile:()=>sapComponentPacket?.source.profile,
   getSapSource:()=>sapComponentPacket?.source,
@@ -3397,7 +3653,7 @@ import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
   getFrameLength:()=>read('frame_length_mm'),
   showResult:()=>{byId('elastic-analysis').open=true;byId('elastic-analysis').scrollIntoView({block:'start'})},
   getGeometry:()=>Object.fromEntries(['h_mm','bf_mm','tf_mm','tw_mm'].map(k=>[k,read(k)])),
-  getMaterial:()=>({e_mpa:Number(document.querySelector('[data-section="material"] [data-key="e_mpa"]')?.value),g_mpa:read('g_mpa')}),
+  getMaterial:()=>({e_mpa:read('e_mpa'),g_mpa:read('g_mpa')}),
   getMethod:()=>document.querySelector('input[name="design-method"]:checked')?.value||'LRFD',
   isEligible:()=>!sapComponentMode||!!sapComponentPacket
  });
@@ -3423,9 +3679,9 @@ byId('steel-material-grade').onchange=async event=>{
   ['[data-section="member"] [data-key="g_mpa"]',m.g_mpa]
  ]){
   const node=document.querySelector(selector);if(!node)throw Error('Missing main material input: '+selector);
-  node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));
+  node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));writeForceDisplay(node,value);
  }
- display('Material preset '+m.label+' selected. E = '+m.e_mpa+' MPa; G = '+m.g_mpa+' MPa. Fu remains user-confirmed. No full-member AISC design conclusion is implied.');
+ display('Material preset '+m.label+' selected. E = '+format(m.e_mpa)+' MPa; G = '+format(m.g_mpa)+' MPa. Fu remains user-confirmed. No full-member AISC design conclusion is implied.');
 };
  
 })();

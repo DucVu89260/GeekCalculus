@@ -54,7 +54,8 @@ const result = computed(()=>{
       totalDepthMm:Number(profile.value.slabTotalDepthMm),deckDepthMm:Number(profile.value.deckDepthMm),
       concreteUnitWeight:Number(profile.value.concreteUnitWeightKnM3),
       concreteVolumeFactor:g.concrete.volumeFactor,
-      deckWeight:g.steel.weightKnM2+misc
+      deckWeight:g.steel.weightKnM2,
+      additionalDead:misc
    }),error:null}
  }
  catch(e){ return {value:null,error:e.message} }

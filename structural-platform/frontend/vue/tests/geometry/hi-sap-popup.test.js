@@ -457,3 +457,69 @@ test('signed six-force mapping and concurrent vectors remain intact through I/H 
   assert.equal(p.source.station_m,r.station_m)
  }
 })
+
+test('column Major overwrite recovers missing I–J geometry from the matching metric force export',()=>{
+ const {context}=popup()
+ const snapshot={model:'model',units:{system:'kN_m_C'},sections:{},materials:{},members:[{frame:'C',data:{
+  design_overwrites:[{item:18,status:'ok',data:{Value:1.5,ProgDet:false}}]}}]}
+ const dataset={model:'model',units:'kN_m_C',axes:'SAP2000_local_123',members:[{frame:'C',units_code:6,length:8}],rows:[]}
+ const read=()=>prepareDesignJob({snapshot:context.sapLengthSnapshot(snapshot,dataset),dataset,referenceLengthConfirmed:true}).members[0].unbraced_lengths.major.value
+ assert.equal(read(),12)
+ assert.equal(snapshot.members[0].data.geometry,undefined)
+ dataset.members[0].units_code=4;assert.equal(read(),null)
+ dataset.members[0].units_code=6;snapshot.members[0].data.design_overwrites[0].data.ProgDet=true
+ assert.equal(read(),null)
+})
+test('Program Determined Major is explicitly confirmed or entered as ratio, preserving separate Ly and Lb',()=>{
+ const {context,find,review,member,L,values}=frame237()
+ review.cbF11=cbF11
+ Object.assign(member.unbraced_lengths.major,{value:null,ProgDet:true,sap_status:'program_determined'})
+ member.unbraced_lengths.minor.value=2;member.unbraced_lengths.ltb.value=3
+ find('sap-row').replaceChildren=()=>{}
+ context.renderReview(review)
+ assert.equal(find('sap-major').value,'')
+ assert.match(find('sap-major-note').textContent,/Program Determined/)
+ assert.ok(find('sap-apply').disabled)
+ find('sap-reviewed').checked=true
+ find('sap-major-frame').onclick()
+ assert.equal(find('sap-reviewed').checked,false)
+ assert.equal(find('sap-major').valueAsNumber,L)
+ find('sap-major-ratio').value='2'
+ find('sap-data').oninput({target:{id:'sap-major-ratio'}})
+ assert.equal(find('sap-major').valueAsNumber,2*L)
+ assert.equal(find('sap-minor').valueAsNumber,2)
+ assert.equal(find('sap-ltb').valueAsNumber,3)
+ const packet=context.stationPacket(review,0,{...values,major:2*L,basis:'CONSERVATIVE'})
+ assert.equal(packet.input.member.lx_mm,2*L*1000)
+ assert.equal(packet.source.unbraced_lengths.major.source,'manual')
+ find('sap-major').value='';find('sap-data').oninput({target:{id:'sap-major'}})
+ assert.equal(find('sap-major-ratio').value,'')
+})
+test('Frame 20 Max/Min without simultaneous results stays inspectable but cannot be applied',()=>{
+ const {context,find,review,member,values}=frame237()
+ member.frame='20';member.length.value=10.5;review.cbF11=cbF11
+ member.unbraced_lengths.major.value=21
+ const options=[]
+ Object.assign(find('sap-row'),{replaceChildren(){options.length=0},add(o){options.push(o)}})
+ const make=(step_type,concurrency,M3,id)=>({...review.job.cases[0],frame:'20',step_type,concurrency,record_id:id,station:0,M3,P:2,forces:{...review.job.cases[0].forces,M3,P:2}})
+ const max=make('Max','nonconcurrent',90,'1'),min=make('Min','nonconcurrent',-60,'2')
+ review.job.cases=review.dataset.rows=[max,min]
+ context.renderReview(review)
+ assert.equal(find('sap-row').selectedIndex,0)
+ assert.equal(options[0].disabled,false)
+ assert.match(options[0].label,/Chỉ xem/)
+ assert.match(find('sap-vector').textContent,/M3 = 90/)
+ assert.equal(find('sap-major').valueAsNumber,21)
+ assert.ok(find('sap-apply').disabled)
+ assert.match(find('sap-plot').innerHTML,/M33 = 90/)
+ assert.doesNotMatch(find('sap-plot').innerHTML,/M33 = -60/)
+ context.selectSapRow(1)
+ assert.match(find('sap-vector').textContent,/M3 = -60/)
+ assert.throws(()=>context.stationPacket(review,1,{...values,basis:'CONSERVATIVE'}),/concurrent/)
+ assert.equal(context.sapCanDesign({...max,concurrency:'concurrent'}),false)
+ review.job.cases.push(make('','concurrent',30,'3'))
+ context.renderReview(review)
+ assert.equal(find('sap-row').selectedIndex,2)
+ assert.equal(find('sap-review-warning').hidden,true)
+ assert.equal(find('sap-design-fields').hidden,false)
+})

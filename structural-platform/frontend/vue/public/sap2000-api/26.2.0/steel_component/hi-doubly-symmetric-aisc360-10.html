@@ -299,6 +299,9 @@ body{line-height:1.55}
 #sap-samples b{display:block;font-size:15px;color:#0d5770}
 #sap-m33 small,#sap-ratios{display:block;color:#456172;margin:7px 0}
 #sap-cb-preview{display:block;color:#135971;font-weight:600;margin-top:8px}
+#sap-review-warning,#sap-major-help{padding:10px 12px;border-left:3px solid #b77916;background:#fff8e8;color:#704408;margin:10px 0}
+#sap-major-help input{max-width:10em}
+#sap-major-help p,#sap-review-warning p{margin:0 0 6px}
 #sap-data [hidden]{display:none!important}
 #sap-quarters{overflow:auto}
 #sap-quarters table{width:100%;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
@@ -381,6 +384,8 @@ body{line-height:1.55}
 <summary id="sap-data-title"></summary>
 <p id="sap-instructions"></p>
 <label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
+<div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
+<button type="button" class="btn" id="sap-reselect"></button></div>
 <div id="sap-m33" hidden>
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
@@ -393,14 +398,17 @@ body{line-height:1.55}
 <strong>P · kN (+ kéo / tension, − nén / compression)</strong><div id="sap-p-plot"></div>
 </div>
 <p id="sap-vector"></p><small id="sap-ratios"></small>
+<div id="sap-major-help" hidden><p id="sap-major-note"></p>
+<label>Unbraced Length Ratio (Major) <input id="sap-major-ratio" type="number" min="0" step="any" placeholder="Lx / L"></label>
+<button type="button" class="btn" id="sap-major-frame"></button></div>
 <div class="sap-grid"><label>Method<select id="sap-method"><option>LRFD</option><option>ASD</option></select></label><label>Lx (m)<input id="sap-major" type="number" min="0" step="any"></label><label>Ly (m)<input id="sap-minor" type="number" min="0" step="any"></label><label>Lb (m)<input id="sap-ltb" type="number" min="0" step="any"></label><label>Lz = L22 · E4 (m)<input id="sap-lz" type="number" readonly step="any"></label></div>
-<div class="sap-grid"><label>Cb<select id="sap-basis"><option value="F11">SAP M33 · F1-1</option><option value="CONSERVATIVE">Cb = 1 · Lb max</option></select></label>
+<div id="sap-design-fields"><div class="sap-grid"><label>Cb<select id="sap-basis"><option value="F11">SAP M33 · F1-1</option><option value="CONSERVATIVE">Cb = 1 · Lb max</option></select></label>
 <label id="sap-pattern-wrap">LTB · I → J<select id="sap-pattern">
 <option value="AUTO">Auto · I / J</option><option value="I">I → J</option><option value="J">J → I</option><option value="CUSTOM">Lb max · x₀</option><option value="FACES">Offset-start → Offset-end · Lb = Lclear</option></select></label>
 <label id="sap-side-wrap" hidden>LTB<select id="sap-side"><option value="LEFT">← I</option><option value="RIGHT">J →</option></select></label>
 <label id="sap-start-wrap" hidden>LTB start · x₀ (m)<input id="sap-start" type="number" min="0" step="any"></label></div>
 <p id="sap-span"></p><p><label><input type="checkbox" id="sap-reviewed"> <span id="sap-terms"></span></label></p>
-<button type="button" class="btn primary" id="sap-apply"></button>
+<button type="button" class="btn primary" id="sap-apply"></button></div>
 <button type="button" class="btn" id="sap-discard"></button>
 <p id="sap-feedback" role="alert"></p>
 </details>
@@ -2828,7 +2836,7 @@ function sapStationChoices(job,dataset){
  const choices=[]
  for(const rows of groups.values()){
   const member=members.get(rows[0].frame)
-  const raw=rows.filter(r=>r.concurrency==='concurrent'&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
+  const raw=rows.filter(r=>sapCanDesign(r)&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
   const pending=new Set(rows)
   for(const [name,x] of sapMarks(member)){
    const hits=rows.filter(r=>Math.abs(r.station_m-x)<=1e-6)
@@ -2952,6 +2960,17 @@ function checkSapData({model,pid,snapshot,dataset,positions}){
    dataset.pid!=null&&dataset.pid!==pid||positions?.model!==model||!dataset.rows?.length||
    dataset.rows.some(r=>!snapshot.members?.some(m=>m.frame===r.frame)))throw Error('SAP2000 · Model / PID / Frame mismatch.')
 }
+// Both readers measure the I–J distance from global joint coordinates in kN–m.
+// Recover only missing geometry, never an effective length or a ProgDet ratio.
+function sapLengthSnapshot(snapshot,dataset){
+ if(snapshot.model!==dataset.model||dataset.units!=='kN_m_C'||snapshot.units?.system!=='kN_m_C')return snapshot
+ const lengths=new Map((dataset.members||[]).map(m=>[m.frame,m]))
+ return {...snapshot,members:snapshot.members.map(m=>{
+  const other=lengths.get(m.frame),geometry=m.data?.geometry
+  if(geometry?.length_m>0||!m.data||other?.units_code!==6||!(other.length>0)||!Number.isFinite(other.length))return m
+  return {...m,data:{...m.data,geometry:{...geometry,length_m:other.length}}}
+ })}
+}
 async function readSapData(data){
  checkSapData(data)
  const base=panelBase(location.href)
@@ -2959,13 +2978,48 @@ async function readSapData(data){
   import(new URL('design_handoff.mjs',base).href),import('./sap-component-bridge.mjs'),
   import(new URL('steel_component/sap-steel-report.mjs',base).href),import('./aisc360-10-verified-hi.mjs')])
  const {snapshot,dataset,positions}=data
- const job=prepareDesignJob({snapshot,dataset,positions,referenceLengthConfirmed:true})
+ const job=prepareDesignJob({snapshot:sapLengthSnapshot(snapshot,dataset),dataset,positions,referenceLengthConfirmed:true})
  const members=new Map(snapshot.members.map(m=>[m.frame,m]))
  for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
  job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
  return {job,dataset,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
+// Envelope extrema can be inspected individually, never as simultaneous design demands.
+function sapCanDesign(row){
+ return row?.concurrency==='concurrent'&&!/^(max|min)$/i.test(String(row.step_type??'').trim())
+}
+function sapMajorHelp(m){
+ const major=m?.unbraced_lengths?.major,L=m?.length?.value
+ const show=!!major&&!(major.value>0)
+ find('sap-major-help').hidden=!show
+ find('sap-major-ratio').value=''
+ if(!show)return
+ const reason=major.ProgDet===true||major.sap_status==='program_determined'?'Program Determined':
+  major.sap_status==='getter_unavailable'?panelText('Không đọc được Overwrite','Overwrite unavailable'):
+  major.sap_status==='invalid_ratio'?panelText('Tỷ lệ không hợp lệ','Invalid ratio'):panelText('Thiếu dữ liệu Major','Major data unavailable')
+ const usable=Number.isFinite(L)&&L>0
+ find('sap-major-ratio').disabled=find('sap-major-frame').disabled=!usable
+ find('sap-major-note').textContent='SAP #18 · '+reason+' · '+(usable?
+  panelText('Nhập tỷ lệ Major hoặc Lx (m) theo bảng thiết kế SAP. Chỉ dùng Lx = L nếu hai chiều dài thực sự trùng nhau.','Enter the Major ratio or Lx (m) from the SAP design report. Use Lx = L only if confirmed.'):
+  panelText('Thiếu chiều dài I–J. Đọc lại hình học.','Missing I–J length. Reload geometry.'))
+ find('sap-major-frame').textContent=panelText('Xác nhận','Confirm')+' Lx = L = '+stationMetres(L)+' m'
+}
+function syncSapMajor(ratioInput){
+ const row=sapReview?.job.cases[find('sap-row').selectedIndex]
+ const L=sapReview?.job.members.find(m=>m.frame===row?.frame)?.length?.value
+ if(!(L>0)||find('sap-major-help').hidden)return
+ const ratio=find('sap-major-ratio'),major=find('sap-major')
+ const v=ratioInput?ratio.valueAsNumber*L:major.valueAsNumber/L
+ const target=ratioInput?major:ratio
+ target.value=Number.isFinite(v)&&v>0?v:''
+}
+find('sap-major-frame').onclick=()=>{
+ find('sap-major-ratio').value='1'
+ syncSapMajor(true)
+ resetSapReview()
+}
+find('sap-reselect').onclick=()=>find('sap-source').click()
 function showSapData(review){
  const {job}=review,box=find('sap-data'),rows=find('sap-row')
  let previousFrame=null
@@ -2980,16 +3034,18 @@ function showSapData(review){
   const tag=sapStationTag(r.station_m,job.members.find(m=>m.frame===r.frame))
   const step=[r.step_type,r.step_num].filter(v=>v!=null&&v!=='').join(' ')||'—'
   const ref=r.concurrency==='missing'?panelText('Không có dữ liệu','No data'):r.provenance?.method==='linear'?
-   '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id,r.concurrency==='concurrent'?'':r.concurrency].filter(Boolean).join(' ')
-  const option=new Option([r.frame,r.output_case,tag,step,ref].join(' — '),String(i))
-  option.disabled=r.concurrency!=='concurrent'
+   '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id].filter(Boolean).join(' ')
+  const option=new Option([r.frame,r.output_case,tag,step,ref+(r.concurrency!=='missing'&&!sapCanDesign(r)?panelText(' · Chỉ xem',' · View only'):'')].join(' — '),String(i))
+  option.disabled=r.concurrency==='missing'
   rows.add(option)
  }
- rows.selectedIndex=job.cases.findIndex(r=>r.concurrency==='concurrent')
+ const first=job.cases.findIndex(sapCanDesign)
+ rows.selectedIndex=first>=0?first:job.cases.findIndex(r=>r.concurrency!=='missing')
  rows.onchange=()=>{
   const r=job.cases[rows.selectedIndex],m=job.members.find(x=>x.frame===r?.frame)
   find('sap-vector').textContent=r?[r.provenance?.method==='linear'?panelText('≈ Nội suy','≈ Interpolated')+' · '+m.section:m.section,'L = '+stationMetres(m.length.value)+' m',...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
   if(!m||previousFrame!==m.frame){
+   sapMajorHelp(m)
    for(const key of ['major','minor','ltb'])find('sap-'+key).value=m?.unbraced_lengths[key].value??''
    find('sap-ltb').readOnly=false;find('sap-pattern').value='AUTO';find('sap-side').value='LEFT';find('sap-basis').value='F11'
    populateSapSeries(review,m?.frame)
@@ -3012,13 +3068,13 @@ function sapSeriesKey(r){
 }
 function selectSapRow(index){
  const rows=find('sap-row')
- if(index<0||!sapReview||sapReview.job.cases[index]?.concurrency!=='concurrent')return
+ if(!sapReview?.job.cases[index]||sapReview.job.cases[index].concurrency==='missing')return
  rows.selectedIndex=index;rows.onchange()
 }
 function populateSapSeries(review,frame){
  const series=find('sap-series'),groups=new Map()
  review.job.cases.forEach((r,i)=>{
-  if(r.frame!==frame||r.concurrency!=='concurrent')return
+  if(r.frame!==frame||r.concurrency==='missing')return
   const key=sapSeriesKey(r)
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(i)
@@ -3026,7 +3082,7 @@ function populateSapSeries(review,frame){
  series.innerHTML=''
  for(const [id,indices] of groups){
   const r=review.job.cases[indices[0]]
-  series.add(new Option([r.output_case,r.case_kind,r.step_type,r.step_num].filter(v=>v!=null&&v!=='').join(' · '),id))
+  series.add(new Option([r.output_case,r.case_kind,r.step_type,r.step_num,sapCanDesign(r)?'':panelText('Chỉ xem','View only')].filter(v=>v!=null&&v!=='').join(' · '),id))
  }
  series.onchange=()=>{
   const x=review.job.cases[find('sap-row').selectedIndex].station_m
@@ -3056,10 +3112,11 @@ function sapInterval(L,lb,x,pattern,side,custom){
 }
 function sapSeriesRows(dataset,row){
  const key=sapSeriesKey(row)
- return dataset.rows.filter(r=>sapSeriesKey(r)===key&&r.concurrency==='concurrent')
+ return dataset.rows.filter(r=>sapSeriesKey(r)===key&&r.concurrency===row.concurrency)
   .sort((a,b)=>a.station-b.station)
 }
 function sapSegmentDiagram(review,row,member,lb,start,pattern){
+ if(!sapCanDesign(row))throw Error('Cb requires a concurrent SAP diagram.')
  const source=sapSeriesRows(review.dataset,row)
  if(!source.length||source.some(r=>!Number.isFinite(r.station)||!Number.isFinite(r.M3)))throw Error(panelText('Thiếu dữ liệu M33 đồng thời.','Missing concurrent M33 data.'))
  const end=start+lb
@@ -3133,7 +3190,7 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
  line(sx,32,sx,240,'#b9490d','4 3')
  label(758,18,'x = '+stationMetres(row.station_m)+' m · '+titleText.split(' ')[0]+' = '+sapNum(row.forces[field]),'end')
  const ids=new Map(),key=sapSeriesKey(row)
- review.job.cases.forEach((r,i)=>{if(sapSeriesKey(r)===key&&r.concurrency==='concurrent')ids.set(r.record_id,i)})
+ review.job.cases.forEach((r,i)=>{if(sapSeriesKey(r)===key&&r.concurrency===row.concurrency)ids.set(r.record_id,i)})
  const sections=new Map()
  for(const r of series){
   if(!sections.has(r.station))sections.set(r.station,[])
@@ -3156,7 +3213,7 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
   out.push('<circle data-row="'+index+'" tabindex="0" role="button" aria-label="'+title+'" cx="'+X(r.station)+'" cy="'+Y(r[field])+'" r="5" fill="'+(axial?'#067968':'#106787')+'" stroke="white"><title>'+title+'</title></circle>')
  }
  review.job.cases.forEach((r,index)=>{
-  if(r.provenance?.method!=='linear'||r.concurrency!=='concurrent'||sapSeriesKey(r)!==key||!Number.isFinite(r.forces[field]))return
+  if(r.provenance?.method!=='linear'||r.concurrency!==row.concurrency||sapSeriesKey(r)!==key||!Number.isFinite(r.forces[field]))return
   const title='≈ '+stationMetres(r.station_m)+' m · '+titleText+' = '+sapNum(r.forces[field])
   out.push('<circle data-row="'+index+'" tabindex="0" role="button" aria-label="'+title+'" cx="'+X(r.station_m)+'" cy="'+Y(r.forces[field])+'" r="4" fill="white" stroke="#106787" stroke-width="2"><title>'+title+'</title></circle>')
  })
@@ -3191,6 +3248,25 @@ function resetSapReview(){
   const item=member.unbraced_lengths[k]
   return ['Major','Minor','LTB'][i]+' '+(item.sap_status==='provided'?sapNum(item.sap_ratio,6):item.ProgDet?'Program Determined':'—')
  }).join(' · '):''
+ const viewOnly=!!r&&!sapCanDesign(r)
+ find('sap-review-warning').hidden=!viewOnly
+ find('sap-design-fields').hidden=viewOnly
+ find('sap-reviewed').disabled=viewOnly
+ if(viewOnly){
+  const available=job.cases.some(c=>c.frame===r.frame&&sapCanDesign(c))
+  find('sap-review-note').textContent=panelText('Chỉ xem · Các thành phần nội lực có thể đạt cực trị ở các trạng thái khác nhau. Không dùng chung để tính H1 hoặc Cb. ','View only · Components may peak in different states. H1 and Cb require concurrent results. ')+(available?
+   panelText('Chọn tổ hợp cùng Frame không ghi “Chỉ xem”.','Select a designable combination for this frame.'):
+   panelText('Đọc lại Case/Combo thành phần có nội lực đồng thời.','Read a constituent case or combination with concurrent forces.'))
+  find('sap-reselect').textContent=panelText('Chọn lại Case/Combo trong SAP2000 API','Reselect case or combination in SAP2000 API')
+  find('sap-apply').disabled=true
+  if(find('sap-ltb').readOnly)find('sap-ltb').value=find('sap-ltb').previousLb??''
+  find('sap-ltb').readOnly=false
+  find('sap-cb-preview').textContent=''
+  find('sap-span').textContent=''
+  drawSapM33(sapReview,r,L,null,null,null)
+  find('sap-plot-help').textContent=panelText('M33 và P hiển thị riêng theo Step đang chọn.','Separate M33 and P plots for the selected step.')
+  return
+ }
  const pattern=find('sap-pattern').value,custom=pattern==='CUSTOM'
  find('sap-pattern-wrap').hidden=!detailed
  find('sap-start-wrap').hidden=!detailed||!custom
@@ -3220,7 +3296,10 @@ function resetSapReview(){
  }
  find('sap-cb-preview').textContent=preview
  if(r)drawSapM33(sapReview,r,L,span,lb,diagram)
- find('sap-apply').disabled=!r||(detailed&&!diagram)
+ const major=find('sap-major').valueAsNumber
+ const missingMajor=!Number.isFinite(major)||major<=0
+ if(missingMajor&&r)find('sap-feedback').textContent=panelText('Cần xác định Lx trước khi áp dụng.','Confirm Lx before applying.')
+ find('sap-apply').disabled=!r||missingMajor||(detailed&&!diagram)
 
  find('sap-terms').textContent=panelText('Xác nhận cùng trạng thái phân tích, phương pháp tải, L theo I–J và chiều dài giằng, I/H hàn tổ hợp, DAM, bụng không sườn, ','Confirm analysis state, demand method, I–J reference and bracing lengths, welded built-up I/H, DAM, unstiffened web, ')+
  'Lz = L22 = Ly, '+
@@ -3231,7 +3310,7 @@ function resetSapReview(){
 function stationPacket(review,index,values){
  const {job,prepareSymmetricComponent}=review
  const row=job.cases[index],member=structuredClone(job.members.find(m=>m.frame===row?.frame))
- if(!member||!Number.isFinite(row.station_m)||row.concurrency!=='concurrent')throw Error('Select a concurrent SAP station.')
+ if(!member||!Number.isFinite(row.station_m)||!sapCanDesign(row))throw Error('Select a concurrent SAP station.')
  for(const key of ['major','minor','ltb']){
   const length=member.unbraced_lengths[key]
   if(length.value!==values[key])Object.assign(length,{value:values[key],source:'manual',manual_fallback:true,status:'provided'})
@@ -3253,6 +3332,7 @@ function stationPacket(review,index,values){
 }
 find('sap-data').oninput=event=>{
  if(['sap-reviewed','sap-row','sap-series'].includes(event.target.id))return
+ if(['sap-major','sap-major-ratio'].includes(event.target.id))syncSapMajor(event.target.id==='sap-major-ratio')
  if(event.target.id==='sap-pattern')find('sap-start').value=''
  resetSapReview()
 }

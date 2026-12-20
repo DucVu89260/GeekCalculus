@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SAP Major length and force review · PR #56
+
+fix/ih-sap-major-and-envelope-review tested 49bad54. I/H HTML and SAP mirror recover missing I–J geometry from the matching metric force member. Major ratio entry and explicit Lx=L remain manual. Max/Min and nonconcurrent rows support review only. Updated hi-sap-popup.test.js. Ran node --test frontend/vue/tests/geometry/*.test.js from sparse structural-platform workspace (70 passed). Next verify the actual column overwrite #18 and Frame 20 combination dependencies in Windows. No live model or browser test here.
+
 ## I/H force display · PR #55
 
 fix/ih-display-three-decimals tested cedd662. Symmetric I/H HTML and SAP mirror display section forces, Cb moments and segment coordinates at three decimals. Full values survive input reads until a real edit. Updated hi-cb-calculation.test.js. Ran node --test frontend/vue/tests/geometry/*.test.js in sparse structural-platform workspace, 67 passed. Next visually confirm decimal separators in the target browser locale. No live browser check here.

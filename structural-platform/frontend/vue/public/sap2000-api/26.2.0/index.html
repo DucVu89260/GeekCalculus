@@ -1158,13 +1158,25 @@ async function prepareWorkflowData(target='forces'){
   if(positions.model!==expected.model)throw Error(ui('Dữ liệu station không thuộc model đang kết nối.','Station data belongs to a different model.'));
   if(model?.model!==expected.model||model?.pid!==expected.pid||workflowSignature()!==signature)throw Error(ui('Model hoặc Case/Combo đã đổi khi đang xuất.','Model or Case/Combo selection changed while exporting.'));
   if(inIH){
+   // Only inspect load definitions for review-only results. Older connectors may lack this getter.
+   let loadReview=null
+   if(target==='design'&&forces.rows.some(r=>r.concurrency==='nonconcurrent'||/^(max|min)$/i.test(String(r.step_type??'').trim()))){
+    let diagnostics
+    try{
+     diagnostics=await api('/snapshot',{expected_model:expected.model,frames:chosenFrames,groups:['identity','loads'],output_cases:outputCases})
+    }catch{loadReview={status:'unavailable'}}
+    if(diagnostics){
+     if(diagnostics.model!==expected.model||diagnostics.pid!==expected.pid)throw Error('Diagnostic model/PID mismatch.')
+     loadReview={status:diagnostics.model_data?.loads?'read':'unavailable',extracted_at:diagnostics.extracted_at,loads:diagnostics.model_data?.loads}
+    }
+   }
    const finalPick=await api('/selection')
    soleComponentSession((await api('/instances')).data,expected)
    if(finalPick.pid!==expected.pid||finalPick.model!==expected.model||JSON.stringify([...new Set(finalPick.frames||[])].sort())!==JSON.stringify(chosenFrames)
       ||workflowSignature()!==signature||forces.pid!=null&&forces.pid!==expected.pid)
     throw Error(ui('Phiên, Frame hoặc Case/Combo đã đổi. Vui lòng lấy lại dữ liệu.','Session, frame or case changed. Read again.'))
    if(target==='design'){
-    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,dataset:forces,positions,pid:expected.pid,model:expected.model},location.origin)
+    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,dataset:forces,positions,loadReview,pid:expected.pid,model:expected.model},location.origin)
     return
    }
   }

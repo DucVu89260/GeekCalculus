@@ -1689,10 +1689,31 @@ function cbManualImport(d){
  for(const k of cbMomentKeys)result[k]=cbFinite(d[k])?d[k]:null
  return result
 }
+// Round only the visible string. A real edit, even retyping 0.000, replaces the stored value.
+const forceDisplay=new WeakMap()
+function threeDecimals(value){
+ const text=value.toFixed(3)
+ return text==='-0.000'?'0.000':text
+}
+function writeForceDisplay(node,value){
+ if(!forceDisplay.has(node)){
+  node.addEventListener?.('input',()=>forceDisplay.set(node,null))
+  node.addEventListener?.('blur',()=>{
+   if(!forceDisplay.get(node)&&node.value.trim()!==''&&Number.isFinite(Number(node.value)))
+    writeForceDisplay(node,Number(node.value))
+  })
+ }
+ node.value=cbFinite(value)?threeDecimals(value):''
+ forceDisplay.set(node,cbFinite(value)?{text:node.value,value}:null)
+}
+function readForceDisplay(node){
+ const saved=forceDisplay.get(node)
+ return saved&&saved.text===node.value?saved.value:lengthValue(node)
+}
 function cbSourceText(d){
  const p=d?.source
  if(!p)return ''
- const span=cbFinite(p.start_m)&&cbFinite(p.end_m)?' · '+p.start_m+'–'+p.end_m+' m':''
+ const span=cbFinite(p.start_m)&&cbFinite(p.end_m)?' · '+threeDecimals(p.start_m)+'–'+threeDecimals(p.end_m)+' m':''
  return [p.frame,p.case,p.step,p.step_num].filter(v=>v!=null&&v!=='').join(' · ')+span
 }
 function syncCbUi(){
@@ -1706,7 +1727,7 @@ function syncCbUi(){
  find('cb-free-end-row').classList.toggle('hidden',!cantilever)
  for(const k of cbMomentKeys)find('cb-'+k).readOnly=imported
  const endMoment=imported&&quarter?d?.source?.samples?.[4]?.value:null
- find('cb-md').value=Number.isFinite(endMoment)?String(endMoment):''
+ writeForceDisplay(find('cb-md'),endMoment)
  find('cb-case').readOnly=imported
  for(const id of cbConfirmIds)find(id).disabled=imported
  find('cb-sap-provenance').textContent=imported?cbSourceText(d):''
@@ -1717,7 +1738,7 @@ function setCbInputs(d,allowSap=false){
  const imported=allowSap&&sapCbDiagramEligible(sapComponentPacket,lengthValue(lengthField('lb_mm')))
  const mode=imported?'SAP_IMPORTED':d.is_unbraced_cantilever===true||d.requested_mode==='CANTILEVER'?'CANTILEVER':d.mode==='CONSERVATIVE'?'CONSERVATIVE':'QUARTER_POINTS'
  find('cb-mode').value=mode
- for(const k of cbMomentKeys)find('cb-'+k).value=cbFinite(d[k])?String(d[k]):''
+ for(const k of cbMomentKeys)writeForceDisplay(find('cb-'+k),d[k])
  find('cb-case').value=imported?cbSourceText(d):d.case_label??''
  find('cb-ends').checked=d.ends_braced===true&&(!allowSap||imported)
  find('cb-case-confirm').checked=d.same_case===true&&(!allowSap||imported)
@@ -1731,7 +1752,7 @@ function readCbDiagram(){
  if(mode==='SAP_IMPORTED')return !sapComponentEdited&&sapCbDiagramEligible(sapComponentPacket,lengthValue(lengthField('lb_mm')))?structuredClone(sapComponentPacket.input.moment_diagram):{mode:'UNCONFIRMED'}
  if(mode==='CANTILEVER')return find('cb-free-end').checked?{mode:'QUARTER_POINTS',is_unbraced_cantilever:true}:{mode:'UNCONFIRMED',requested_mode:'CANTILEVER'}
  const d={mode:'QUARTER_POINTS',case_label:find('cb-case').value.trim(),ends_braced:find('cb-ends').checked,same_case:find('cb-case-confirm').checked,segment_maximum_confirmed:find('cb-max-confirm').checked}
- for(const k of cbMomentKeys)d[k]=lengthValue(find('cb-'+k))
+ for(const k of cbMomentKeys)d[k]=readForceDisplay(find('cb-'+k))
  if(cbMomentKeys.some(k=>!cbFinite(d[k]))){d.mode='UNCONFIRMED';d.input_problem='Enter all four segment moments, including zero where applicable.'}
  return d
 }
@@ -1829,6 +1850,7 @@ function updateInputs(){
   fields.forEach(block => controlsIn(block).forEach(node => {
     const key = node.dataset.key, value = latest.input[block.dataset.section][key]
     if(node.type==='checkbox')node.checked=Boolean(value)
+    else if(block.dataset.section==='forces'&&node.type==='number')writeForceDisplay(node,value)
     else node.value = value===null||value===undefined?'':value
   }))
   document.querySelectorAll('[data-tfa-panel]').forEach((group,index)=>group.querySelectorAll('[data-panel-key]').forEach(node=>{
@@ -1872,7 +1894,7 @@ function readInputs(){
         if(!node.hasAttribute('data-optional')&&!['lx_mm','ly_mm','lb_mm','lz_mm'].includes(node.dataset.key))throw new Error(`Vui lòng nhập giá trị số cho: ${node.dataset.key}.`)
         value=null
       }else{
-        value=Number(node.value)
+        value=block.dataset.section==='forces'?readForceDisplay(node):Number(node.value)
         if(!Number.isFinite(value))throw new Error(`Giá trị không hợp lệ: ${node.dataset.key}.`)
       }
     }else value=node.value

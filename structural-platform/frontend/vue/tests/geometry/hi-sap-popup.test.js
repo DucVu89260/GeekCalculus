@@ -785,3 +785,63 @@ test('numeric fields render a decimal point and spaced thousands without losing 
  assert.equal(context.readForceDisplay(node),12345.6789)
  assert.ok(Number.isNaN(context.displayInputNumber('1 2.34')))
 })
+test('116 · M2 Max at 11.350 uses the chosen CR branch and concurrent static D with a named step',()=>{
+ const {context,review,find,member}=frame244Branch()
+ const name='ASD_D+COL+0.75CR+0.45WX1-',frame='116'
+ member.frame=frame;member.length.value=12;member.ends=context.sapEndData(null,12)
+ const combo=(ComboType,CName,CNameType,SF)=>({kind:{data:{ComboType}},components:{data:{CName,CNameType,SF}}})
+ const catalog={['combination:'+name]:combo(0,['D','COLL','CR_ENVE','WX1-'],[0,0,1,0],[1,1,.75,.45]),
+  'combination:CR_ENVE':combo(1,['CR1','CR2'],[0,0],[1,1])}
+ const raw=[],leaves=[],keys=['P','V2','V3','T','M2','M3']
+ for(const [i,station] of [0,6,6.89,6.89,11.35,11.35,12].entries()){
+  const base={frame,station,element:'116-'+(i<3?1:i<5?2:3),element_station:station-(i<3?0:i<5?6.89:11.35),step_num:0,V2:0,V3:0,T:0,M3:0}
+  for(const [output_case,M2,P] of [['D',2,-20],['COLL',1,-2],['CR1',3,-4],['CR2',1,8],['WX1-',.167/.45,0]]){
+   catalog['case:'+output_case]={type:{status:'ok',data:{CaseType:2,SubType:1}},geometric_nonlinearity:{data:{NLGeomType:1}}}
+   leaves.push({...base,output_case,M2,P,case_kind:'case',record_id:output_case+i,step_type:'Last Step',concurrency:'concurrent'})
+  }
+  for(const step_type of ['Max','Min'])raw.push({...base,record_id:String(i+(step_type==='Max'?1:8)),output_case:name,
+    case_kind:'combination',step_type,concurrency:'nonconcurrent',M2:step_type==='Max'?5.417:3.917,P:step_type==='Max'?-16:-25})
+ }
+ review.dataset.rows=raw
+ review.job.cases=raw.map(r=>({...review.job.cases[0],...r,station_m:r.station,forces:Object.fromEntries(keys.map(k=>[k,r[k]]))}))
+ review.loadReview={loads:{cases_and_combinations:catalog},branchData:{rows:[...structuredClone(raw),...leaves]}}
+ context.renderReview(review);context.selectSapRow(10)
+ find('sap-component-choice').value='M2'
+ find('sap-resolve').onclick()
+ assert.equal(find('sap-branch-error').textContent,'')
+ const current=vm.runInContext('sapReview',context)
+ const selected=current.job.cases[find('sap-row').selectedIndex]
+ assert.equal(selected.station_m,11.35)
+ assert.equal(selected.element,'116-3')
+ assert.equal(selected.forces.M2,5.417)
+ assert.equal(selected.forces.P,-25)
+ assert.match(selected.output_case,/CR_ENVE → CR1/)
+ const d=leaves.filter(r=>r.output_case==='D')
+ for(const r of d){
+  r.step_type='Step';r.step_num=2
+  review.loadReview.branchData.rows.push({...r,record_id:r.record_id+'first',step_num:1,M2:0})
+ }
+ const resolve=()=>context.resolveIHBranch(review,review.job.cases[10],'M2')
+ assert.equal(resolve().trace.finalSteps[0].step,2)
+ raw[1].T=.5
+ assert.throws(resolve,/Max|Min|đường bao|envelope/)
+
+})
+test('static case metadata, single state and paired identical extrema are checked independently',()=>{
+ const {context,review,catalog}=frame244Branch()
+ const resolve=()=>context.resolveIHBranch(review,review.job.cases[8],'M3')
+ const rows=review.loadReview.branchData.rows,ds=rows.filter(r=>r.output_case==='D')
+ const data=catalog['case:D'].type.data
+ data.CaseType=5;assert.throws(resolve,/CaseType = 5/)
+ delete data.CaseType;data.LoadCaseType='1'
+ ds[0].step_num=1;assert.throws(resolve,/Step|step|bước/)
+ ds[0].step_num=0
+ ds.forEach(r=>r.step_type='Max')
+ assert.throws(resolve,/Max\/Min/)
+ rows.push(...ds.map(r=>({...r,step_type:'Min',record_id:r.record_id+'min'})))
+ assert.equal(resolve().series[4].M3,-1712.005)
+ rows.at(-1).T+=.000001
+ assert.throws(resolve,/Max/)
+ rows.splice(0,rows.length,...rows.filter(r=>r.output_case!=='D'))
+ assert.throws(resolve,/D .*0 records/)
+})

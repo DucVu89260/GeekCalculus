@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Expose SAP record counts in I/H after import · PR #63
+
+fix/ih-show-sap-record-counts tested 7cfa7d9. 87 local tests passed. Includes both I/H views and hi-sap-popup. Check live Pages after publishing.
+
 ## Verify I/H material precision in the DG25 workspace · PR #62
 
 fix/ih-workspace-material-check tested 34eda33. DG25 UI tests 3/3 local. Replace obsolete source-string expectation with E/G getter behavior, no production change. Check next push workflow for publication.

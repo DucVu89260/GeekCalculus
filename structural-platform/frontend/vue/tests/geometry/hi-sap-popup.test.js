@@ -71,6 +71,17 @@ test('embedded extraction sends synchronized source data only and skips design',
  responses['/frame-forces'].pid=44
  await assert.rejects(ctx.prepareWorkflowData('design'))
  assert.equal(sent.length,1)
+ responses['/frame-forces'].pid=12
+ responses['/frame-forces'].rows[0].step_type='Max'
+ const loads={cases_and_combinations:{'combination:C1':{kind:{data:{ComboType:0}}}}}
+ ctx.api=async(path,body)=>body?.groups?.includes('loads')?{...model,model_data:{loads}}:responses[path]
+ await ctx.prepareWorkflowData('design')
+ assert.equal(sent.at(-1).data.loadReview.loads,loads)
+ ctx.api=async(path,body)=>body?.groups?.includes('loads')?{...model,pid:23}:responses[path]
+ await assert.rejects(ctx.prepareWorkflowData('design'),/PID mismatch/)
+ ctx.api=async(path,body)=>{if(body?.groups?.includes('loads'))throw Error('unsupported');return responses[path]}
+ await ctx.prepareWorkflowData('design')
+ assert.equal(sent.at(-1).data.loadReview.status,'unavailable')
  assert.match(panel,/component-import #design-workspace > #workflow-design-handoff ~ \*/)
 })
 import {prepareDesignJob} from '../../public/sap2000-api/26.2.0/design_handoff.mjs'
@@ -524,4 +535,29 @@ test('Frame 20 Max/Min without simultaneous results stays inspectable but cannot
  assert.equal(find('sap-row').selectedIndex,2)
  assert.equal(find('sap-review-warning').hidden,true)
  assert.equal(find('sap-design-fields').hidden,false)
+})
+
+test('166 · full ratios do not resolve Max 0, inspect raw extrema only on the selected element side',()=>{
+ const {context,review,member,find,values}=frame237()
+ find('sap-row').replaceChildren=()=>{}
+ member.frame='166';member.length.value=10.5;review.cbF11=cbF11
+ for(const k of ['major','minor','ltb'])Object.assign(member.unbraced_lengths[k],{value:10.5,sap_ratio:1,sap_status:'provided'})
+ const output_case='WY2+'
+ const sample=(record_id,element,step_type,M3)=>({...review.job.cases[0],frame:'166',output_case,case_kind:'combination',record_id,element,station:1.009,station_m:1.009,step_type,step_num:0,concurrency:'nonconcurrent',M3,P:-5,forces:{...review.job.cases[0].forces,M3,P:-5}})
+ const a=sample('4','166-1','Max',91.1234567),b=sample('5','166-2','Min',-76)
+ review.job.cases=[a,b]
+ review.dataset.rows=[a,b,{...b,frame:'167'},{...b,output_case:'Other'}]
+ review.loadReview={loads:{cases_and_combinations:{'combination:WY2+':{kind:{data:{ComboType:0}},components:{data:{CName:['D','W']}}}}}}
+ context.renderReview(review)
+ assert.match(find('sap-force-source').textContent,/Linear Additive.*D, W/)
+ assert.equal(find('sap-extrema').innerHTML,'')
+ assert.equal(find('sap-apply').disabled,true)
+ assert.throws(()=>context.stationPacket(review,0,values),/concurrent/)
+ review.dataset.rows.push(sample('43','166-1','Min',-45))
+ const info=context.sapForceReview(review,a)
+ assert.match(info.table,/91[.]123.*-45[.]000/)
+ assert.doesNotMatch(info.table,/-76/)
+ assert.equal(info.data.records.length,3)
+ assert.equal(info.data.records[0].M3,91.1234567)
+ assert.equal(info.data.unbraced_lengths.major.sap_ratio,1)
 })

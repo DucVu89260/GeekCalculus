@@ -64,7 +64,7 @@ test('embedded extraction sends synchronized source data only and skips design',
  const responses={'/instances':{data:[model]},'/selection':selection,'/snapshot':{...model,members:[{frame:'F1'}]},'/frame-forces':{model:'a',rows:[{frame:'F1'}]},'/position-samples':{model:'a'}}
  const ctx={model,dataset:responses['/frame-forces'],inIH:true,ihSession:'session',location:{origin},window:{parent:{postMessage:(data,to)=>sent.push({data,to})}},workflowState:()=>({connected:true,cases:1,ready:true}),busy:false,
  workflowSelectedCases:()=>[{name:'C1'}],workflowSignature:()=>1,run:f=>f(),ui:(vi,en)=>en,message(){},$:()=>({}),v2SelectedGroups:[],api:async path=>responses[path],updateWorkflowHandoff(){}}
- vm.runInNewContext(panel.match(/function soleComponentSession[^]*?\n}/)[0]+'\n'+panel.match(/async function prepareWorkflowData[^]*?\n}/)[0],ctx)
+ vm.runInNewContext(panel.match(/function soleComponentSession[^]*?\n}/)[0]+'\n'+panel.match(/function reduceIHEnvelopes[^]*?\n}/)[0]+'\n'+panel.match(/async function prepareWorkflowData[^]*?\n}/)[0],ctx)
  await ctx.prepareWorkflowData('design')
  assert.equal(sent.length,1);assert.equal(sent[0].to,origin);assert.equal(sent[0].data.type,'gc-ih-v2-data')
  assert.equal(sent[0].data.dataset,responses['/frame-forces']);assert.equal(sent[0].data.packet,undefined)
@@ -560,4 +560,60 @@ test('166 · full ratios do not resolve Max 0, inspect raw extrema only on the s
  assert.equal(info.data.records.length,3)
  assert.equal(info.data.records[0].M3,91.1234567)
  assert.equal(info.data.unbraced_lengths.major.sap_ratio,1)
+})
+
+const reduceIH=vm.runInNewContext('('+panel.match(/function reduceIHEnvelopes[^]*?\n}/)[0]+')')
+function envelopeRow(id,step_type,station,M3){
+ return {frame:'166',case_kind:'combination',output_case:'WY2+',record_id:String(id),element:'166-1',
+  station,element_station:station,step_type,step_num:0,concurrency:'nonconcurrent',P:-10,V2:0,V3:2,T:-3,M2:1,M3}
+}
+test('166 · signed frame extrema use original values, no cross-station design vector or synthetic quarter',()=>{
+ const {context,find}=popup()
+ const rows=[envelopeRow(1,'Max',0,-12),envelopeRow(2,'Max',2,-8),envelopeRow(3,'Max',5,-7.123455),
+  envelopeRow(4,'Max',5,-7.123454),envelopeRow(5,'Min',0,-20),envelopeRow(6,'Min',2,-44),envelopeRow(7,'Min',5,-23)]
+ rows[3].element='166-2';rows[2].P=-6;rows[6].V3=-11
+ const dataset={model:'a',units:'kN_m_C',axes:'SAP2000_local_123',rows}
+ const before=structuredClone(dataset)
+ const result=reduceIH(dataset,{model:'a',data:[{method:'linear',rows:[envelopeRow('position-2','Max',2.625,900)]}]})
+ assert.deepEqual(dataset,before)
+ assert.equal(result.positions.data.length,0)
+ assert.equal(result.dataset.rows.length,6)
+ const envelope=new Map(result.envelope.index),limits=envelope.get('4').group.limits
+ assert.equal(limits.M3.max.value,-7.123454)
+ assert.equal(limits.M3.max.element,'166-2')
+ assert.equal(limits.M3.min.value,-44)
+ assert.equal(limits.V3.min.record_id,'7')
+ assert.equal(limits.T.max.ties,4)
+ assert.equal(limits.P.max.record_id,'3')
+ const snapshot={model:'a',pid:1,units:{system:'kN_m_C'},members:[{frame:'166',data:{geometry:{length_m:10.5}}}],sections:{},materials:{}}
+ const job=prepareDesignJob({...result,snapshot})
+ job.cases=context.sapStationChoices(job,result.dataset)
+ const review={job,dataset:{...dataset,rows:result.envelope.sourceRows},envelope}
+ const options=[]
+ Object.assign(find('sap-row'),{replaceChildren(){},add(o){options.push(o)}})
+ context.renderReview(review)
+ assert.equal(options.length,6)
+ assert.ok(options.some(o=>o.label.includes('M3 Max')))
+ assert.match(find('sap-governing').innerHTML,/-7[.]123 .*5[.]000 m/)
+ assert.equal(context.sapSeriesRows(review.dataset,job.cases[0]).length,4)
+ assert.ok(job.cases.every(r=>!context.sapCanDesign(r)))
+ assert.equal(job.cases.find(r=>r.record_id==='4').forces.P,-10)
+ const i=job.cases.findIndex(r=>r.record_id==='6')
+ find('sap-governing').onclick({target:{closest:()=>({dataset:{station:String(i)}})}})
+ assert.equal(find('sap-row').selectedIndex,i)
+ assert.match(find('sap-vector').textContent,/M3 = -44[.]000/)
+ assert.equal(find('sap-apply').disabled,true)
+})
+test('one-sided Max stays one-sided, other steps, frames, cases and simultaneous inputs remain independent',()=>{
+ const a=envelopeRow(1,'Max',0,-2),b={...a,record_id:'2',step_num:1,M3:24},c={...a,record_id:'3',frame:'20',M3:99},
+ d={...a,record_id:'4',output_case:'Other',M3:123},e={...a,record_id:'5',step_type:'Step',concurrency:'concurrent',M3:300}
+ const result=reduceIH({rows:[a,b,c,d,e]},{data:[{rows:[{...e,record_id:'position-1'}]},{source_record_ids:['1'],rows:[e]}]})
+ const index=new Map(result.envelope.index)
+ assert.equal(index.get('1').group.limits.M3.max.value,-2)
+ assert.equal(index.get('1').group.limits.M3.min,undefined)
+ assert.equal(index.size,4)
+ assert.equal(result.dataset.rows.at(-1),e)
+ assert.equal(result.positions.data.length,1)
+ assert.equal(result.positions.data[0].rows[0].record_id,'position-1')
+ assert.equal(reduceIH({rows:[e]},{}).envelope,undefined)
 })

@@ -3101,6 +3101,53 @@ function resolveIHBranch(review,row,component){
  if(parent.some((r,i)=>keys.some(k=>!near(r[k],native[i][k]))))
   throw Error(panelText('Kết quả SAP đã thay đổi. Hãy đọc lại.','SAP results changed. Read again.'))
  const field=(block,key)=>Object.entries(block?.data||{}).find(([k])=>k.toLowerCase()===key.toLowerCase())?.[1]
+ // A static case is identified by CSI metadata, not by the localized display label of its step.
+ const resolvedCases=new Map(),finalSteps=[]
+ let stationIndex=at,ordinate=component
+ function staticRows(name,entry){
+  if(resolvedCases.has(name))return resolvedCases.get(name)
+  const raw=inputs.get(name)||[],meta=entry?.type
+  const param=meta?.signature?.find(p=>p.by_ref&&/(^|\.)eLoadCaseType&?$/i.test(p.type))
+  const code=field(meta,'CaseType')??field(meta,'LoadCaseType')??(param&&field(meta,param.name))
+  const type=({'1':1,'2':2,'linearstatic':1,'nonlinearstatic':2})[String(code).replace(/[ _-]/g,'').toLowerCase()]
+  const step=r=>String(r.step_type??'').trim().toLowerCase()
+  const groups=new Map()
+  for(const r of raw){
+   const key=JSON.stringify([step(r),r.step_num,r.concurrency])
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(r)
+  }
+  const fail=(vi,en)=>{
+   const labels=Array.from(groups.values()).slice(0,5).map(g=>[step(g[0])||'∅',g[0].step_num,g[0].concurrency,'×'+g.length].join(' '))
+   throw Error([name,panelText(vi,en),'CaseType = '+(code??meta?.status??'?'),'Frame '+row.frame,raw.length+' records',...labels].join(' · '))
+  }
+  if(!raw.length)fail('SAP chưa trả nội lực tải thành phần','No constituent forces from SAP')
+  if(![1,2].includes(type)||meta?.status&&meta.status!=='ok')fail('Chưa xác minh được loại tải tĩnh','Static case type not verified')
+  if(raw.some(r=>r.concurrency!=='concurrent'||!Number.isFinite(r.step_num)))
+   fail('Tải thành phần chưa đồng thời hoặc thiếu Step','Nonconcurrent case or missing step')
+  let rows=raw
+  if(raw.some(r=>/^(max|min)$/.test(step(r)))){
+   const hi=raw.filter(r=>step(r)==='max'),lo=raw.filter(r=>step(r)==='min')
+   if(groups.size!==2||!hi.length||!lo.length||hi[0].step_num!==lo[0].step_num)
+    fail('Thiếu cặp Max/Min cùng Step','A matching Max/Min pair is required')
+   align(hi,name);align(lo,name)
+   if(hi.some((r,i)=>keys.some(k=>r[k]!==lo[i][k])))
+    fail('Max và Min khác nhau, cần nội lực cùng bước tải','Max and Min differ, a simultaneous step is required')
+   rows=hi
+  }else if(type===2&&groups.size>1&&raw.every(r=>step(r)==='step')){
+   // A final saved step is only a candidate. Require full SAP envelope reconciliation below.
+   const final=raw.reduce((last,r)=>Math.max(last,r.step_num),-Infinity)
+   rows=raw.filter(r=>r.step_num===final)
+   align(rows,name)
+   finalSteps.push({name,step:final})
+  }else{
+   if(groups.size!==1||/envel|abs|srss|max|min|range|peak|modal|mode|spectrum/i.test(step(raw[0])))
+    fail('Nhiều bước tải hoặc kết quả tổng hợp','Multiple steps or aggregated result')
+   align(rows,name)
+  }
+  resolvedCases.set(name,rows)
+  return rows
+ }
  const active=new Set(),memo=new Map()
  function solve(name,kind,sign){
   const id=JSON.stringify([name,kind,sign])
@@ -3110,13 +3157,8 @@ function resolveIHBranch(review,row,component){
   const block=catalog[(kind===1?'combination:':'case:')+name]
   let result
   if(kind===0){
-   const rows=inputs.get(name)||[]
-   if(![1,2].includes(field(block?.type,'CaseType'))||!rows.length||
-      rows.some(r=>!sapCanDesign(r)||!['','step','last'].includes(String(r.step_type??'').trim().toLowerCase())||
-       r.step_type!==rows[0].step_type||r.step_num!==rows[0].step_num))
-    throw Error(name+' · '+panelText('Cần một trạng thái tải tĩnh đồng thời.','One concurrent static result required.'))
-   align(rows,name)
-   result={value:rows[at][component],terms:new Map([[name,1]]),path:[],ties:false}
+   const rows=staticRows(name,block)
+   result={value:rows[stationIndex][ordinate],terms:new Map([[name,1]]),path:[],ties:false}
   }else{
    const type=field(block?.kind,'ComboType')
    const [names,kinds,scales]=['CName','CNameType','SF'].map(k=>field(block?.components,k))
@@ -3150,13 +3192,27 @@ function resolveIHBranch(review,row,component){
  const sign=direction==='max'?1:-1,chosen=solve(row.output_case,1,sign)
  if(!chosen.path.length||!near(chosen.value,native[at][component]))
   throw Error(panelText('Không tái lập được cực trị SAP tại station đã chọn.','Cannot reproduce the selected SAP extreme.'))
- const terms=[...chosen.terms].map(([name,factor])=>({name,factor,record_id:inputs.get(name)[at].record_id}))
+ if(finalSteps.length){
+  for(const side of ['max','min']){
+   const reference=review.dataset.rows.filter(r=>r.frame===row.frame&&r.case_kind===row.case_kind&&
+    r.output_case===row.output_case&&r.step_num===row.step_num&&String(r.step_type).trim().toLowerCase()===side)
+   align(reference,row.output_case+' '+side)
+   for(const [i,ref] of reference.entries())for(const key of keys){
+    memo.clear()
+    stationIndex=i;ordinate=key
+    const check=solve(row.output_case,1,side==='max'?1:-1)
+    if(!near(check.value,ref[key]))throw Error([row.output_case,ref.element,stationMetres(ref.station)+' m',key,side,
+     panelText('Bước cuối không tái lập được đường bao SAP','Final step does not reproduce SAP envelope')].join(' · '))
+   }
+  }
+ }
+ const terms=[...chosen.terms].map(([name,factor])=>({name,factor,record_id:resolvedCases.get(name)[at].record_id}))
  const label=component+' '+row.step_type+' · '+chosen.path.join(' / ')
  const name=row.output_case+' · '+label
  const series=native.map((original,i)=>{
   const r={...original,step_type:'Branch',output_case:name,record_id:'ih-branch-'+original.record_id,concurrency:'concurrent'}
   for(const k of keys){
-   r[k]=terms.reduce((sum,t)=>sum+t.factor*inputs.get(t.name)[i][k],0)
+   r[k]=terms.reduce((sum,t)=>sum+t.factor*resolvedCases.get(t.name)[i][k],0)
    if(!Number.isFinite(r[k])||sign*(r[k]-original[k])>0&&!near(r[k],original[k]))
     throw Error(k+' · '+panelText('Nội lực nhánh vượt đường bao SAP.','Branch exceeds SAP envelope.'))
   }
@@ -3164,7 +3220,7 @@ function resolveIHBranch(review,row,component){
  })
  if(!near(series[at][component],native[at][component]))throw Error('SAP · Branch sum mismatch')
  return {series,at,trace:{parent:row.output_case,selected:row.record_id,component,step:row.step_type,
-  station:row.station_m,element:row.element,label,terms,ties:chosen.ties,extracted_at:source.extracted_at}}
+  station:row.station_m,element:row.element,label,terms,finalSteps,ties:chosen.ties,extracted_at:source.extracted_at}}
 }
 find('sap-resolve').onclick=()=>{
  const current=sapReview,base=current.originalReview||current
@@ -3227,6 +3283,17 @@ function sapEnvelopePaths(catalog,name,field){
  }
  return paths
 }
+function sapCaseSteps(review,frame){
+ const groups=new Map()
+ for(const r of review.loadReview?.branchData?.rows??[]){
+  if(r.frame!==frame||r.case_kind!=='case')continue
+  const {output_case,step_type,step_num,concurrency}=r
+  const id=JSON.stringify([output_case,step_type,step_num,concurrency])
+  if(!groups.has(id))groups.set(id,{output_case,step_type,step_num,concurrency,count:0})
+  groups.get(id).count++
+ }
+ return Array.from(groups.values())
+}
 function sapForceReview(review,row){
  const loads=review.loadReview?.loads
  const catalog=loads?.cases_and_combinations||{}
@@ -3259,7 +3326,7 @@ function sapForceReview(review,row){
   extrema.map(x=>'<tr><th>'+(/^max$/i.test(x.step_type)?'Max':'Min')+'</th>'+['P','V2','V3','T','M2','M3'].map(k=>'<td>'+sapNum(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':''
  return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',envelope_paths:paths,frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
   units:review.dataset.units,axes:review.dataset.axes,extracted_at:review.dataset.extracted_at,unbraced_lengths:member?.unbraced_lengths,
-  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:sapEnvelopeGroup(review,row),records,load_review:review.loadReview?{...review.loadReview,branchData:undefined}:null}}
+  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:sapEnvelopeGroup(review,row),records,load_review:review.loadReview?{...review.loadReview,branchData:undefined,case_steps:sapCaseSteps(review,row.frame),case_records:review.loadReview.branchData?.rows.filter(r=>r.frame===row.frame&&r.case_kind==='case')}:null}}
 }
 // CSV exports original SAP values, including both sides of a shared station.
 function sapReviewCsv(review,row,one){
@@ -3538,6 +3605,7 @@ function resetSapReview(){
  find('sap-branch-result').hidden=!branch
  if(branch)find('sap-branch-result').textContent=branch.label+' · x = '+stationMetres(branch.station)+' m · '+
   branch.terms.map(t=>t.factor+' × '+t.name).join(' + ')+
+  (branch.finalSteps?.length?panelText(' · Đã đối chiếu bước cuối với Max/Min toàn thanh',' · Final steps checked against Max/Min along frame'):'')+
   (branch.ties?panelText(' · Có nhánh bằng nhau, lấy nhánh đầu.',' · Tied, first branch selected.'):'')+
   panelText(' · Kiểm tra riêng nhánh này. Chưa bao D/C.',' · Single branch, no D/C envelope.')
  const viewOnly=!!r&&!sapCanDesign(r)

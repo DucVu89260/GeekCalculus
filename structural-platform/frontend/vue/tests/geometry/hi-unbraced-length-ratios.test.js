@@ -20,7 +20,7 @@ function harness(){
  const call=(name,...args)=>{context.args=args;return vm.runInContext(name+'(...args)',context)};
  const fixture=structuredClone(vm.runInContext('fixture',context));
  function update(m){for(const key of memberKeys)nodes[key].value=m[key]??'';call('syncLengthUi')}
- const read=()=>Object.fromEntries(memberKeys.map(k=>[k,k==='length_input_mode'?nodes[k].value:nodes[k].value===''?null:Number(nodes[k].value)]));
+ const read=()=>Object.fromEntries(memberKeys.map(k=>[k,k==='length_input_mode'?nodes[k].value:call('lengthValue',nodes[k])]));
  return {nodes,fixture,update,read,call,context,status}
 }
 const near=(a,b,tol=1e-10)=>assert.ok(Math.abs(a-b)<=tol*Math.max(1,Math.abs(b)),`Expected ${a} near ${b}`);
@@ -35,7 +35,7 @@ test('ratio and absolute input modes retain same dimensions; independent Lz is n
  const h=harness();h.update(h.fixture.member);assert.equal(h.read().lb_mm,5500);
  h.nodes.length_input_mode.value='ABSOLUTE';h.call('syncLengthUi');
  assert.equal(h.nodes.lx_mm.readOnly,false);assert.equal(h.nodes.ratio_major.readOnly,true);
- h.nodes.ly_mm.value=2500;h.call('syncLengthUi');near(h.read().ratio_minor,2500/12000);
+ h.nodes.ly_mm.value=2500;h.call('syncLengthUi');assert.equal(h.nodes.ratio_minor.value,'0.208');near(h.read().ratio_minor,2500/12000);
  h.nodes.length_input_mode.value='RATIO';h.call('syncLengthUi');
  near(h.read().ly_mm,2500);assert.equal(h.read().lz_mm,12000);
 });

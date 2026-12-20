@@ -845,3 +845,59 @@ test('static case metadata, single state and paired identical extrema are checke
  rows.splice(0,rows.length,...rows.filter(r=>r.output_case!=='D'))
  assert.throws(resolve,/D .*0 records/)
 })
+test('116 · show invalid LTB beside Apply, confirm end anchor, require verified mapping and preserve SAP geometry',async()=>{
+ const {context,review,find,member,row}=frame237()
+ member.length.value=12;row.station_m=11.35
+ member.nonprismatic_assignment=null
+ for(const [k,x] of Object.entries(member.unbraced_lengths))x.value=k==='major'?11.352:6.888
+ review.cbF11=cbF11
+ review.dataset.rows=[0,6,6.89,11.35,12].map((station,i)=>({...review.dataset.rows[0],station,element_station:station,record_id:String(i+1),M3:100+station}))
+ find('sap-row').replaceChildren=()=>{}
+ context.renderReview(review)
+ find('sap-pattern').value='CUSTOM'
+ context.writeForceDisplay(find('sap-start'),6.888)
+ context.resetSapReview()
+ assert.equal(find('sap-apply').disabled,true)
+ assert.match(find('sap-feedback').textContent,/13.776.*4.462 ≤ x₀ ≤ 5.112/)
+ assert.match(find('sap-feedback').textContent,/ánh xạ/)
+ assert.equal(find('sap-end-anchor').hidden,false)
+ find('sap-end-anchor').onclick()
+ assert.equal(find('sap-start').value,'5.112')
+ assert.equal(find('sap-apply').disabled,true)
+ find('sap-full-map').checked=true
+ context.resetSapReview()
+ assert.equal(find('sap-feedback').textContent,'')
+ assert.equal(find('sap-apply').disabled,false)
+ assert.match(find('sap-terms').textContent,/M33/)
+ assert.equal(find('sap-reviewed').checked,false)
+ const v={method:'ASD',major:11.352,minor:6.888,ltb:6.888,start:context.sapNumeric(find('sap-start')),basis:'F11',pattern:'CUSTOM'}
+ assert.throws(()=>context.stationPacket(review,0,v),/ánh xạ/)
+ const p=validateComponentPacket(context.stationPacket(review,0,{...v,fullConfirmed:true}))
+ assert.equal(p.source.profile.reference.assignment_source,'manual_full_clear')
+ assert.equal(p.input.member.lb_mm,6888)
+ assert.equal(member.nonprismatic_assignment,null)
+ let confirmation=''
+ context.prepareSapPacket=async({packet})=>({packet:validateComponentPacket(packet),input:packet.input})
+ context.confirm=message=>{confirmation=message;return false}
+ find('sap-method').value='ASD'
+ find('sap-reviewed').checked=true
+ await find('sap-apply').onclick()
+ assert.equal(find('sap-feedback').textContent,'')
+ assert.match(confirmation,/11.350 m/)
+ assert.equal(context.latest.input,'draft')
+})
+test('partial nonprismatic property maps object coordinates to the parent and clips segment stations',()=>{
+ const {context,review,member,row}=frame237([900,500,300])
+ member.length.value=12
+ row.station_m=11.35
+ const data=member.nonprismatic_assignment.data
+ Object.assign(data,{sVarRelStartLoc:.25,sVarTotalLength:24})
+ const resolve=()=>context.resolveSapProfile(member,row,review.stationReferenceMember,true)
+ const {profile}=resolve()
+ assert.equal(profile.hI,700);assert.equal(profile.hJ,400)
+ assert.equal(profile.stations[1].x_mm,6000)
+ assert.ok(Math.abs(profile.h-(500-200*5.35/12))<1e-6)
+ assert.equal(profile.reference.property_start_m,6)
+ assert.equal(data.sVarRelStartLoc,.25)
+ data.sVarRelStartLoc=.7;assert.throws(resolve,/partial/)
+})

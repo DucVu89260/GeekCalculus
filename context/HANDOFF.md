@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H Apply diagnostics · PR #67
+
+fix/ih-apply-feedback-and-station-mapping tested 0bdde27. Both I/H pages and hi-sap-popup. Node --test for available geometry tests and symmetric-ih-dg25-ui passed 95 checks. Synthetic 12 m member, custom interval, click/cancel, missing and partial nonprismatic assignments. Verify actual bracing and assignment in SAP on Windows. No connector changes.
+
 ## I/H nonlinear static steps · PR #65
 
 fix/ih-static-step-diagnostics tested 48d99bf. Both I/H HTML pages and hi-sap-popup. Node --test for available geometry and DG25 tests passed 93 checks. Separate private JSON replay verified the station side and rejection of missing/mismatched leaf forces. Actual leaf results unavailable. Recheck on Windows with fresh output and case_records. No connector or design formula changes.

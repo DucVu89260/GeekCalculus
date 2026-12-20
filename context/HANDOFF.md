@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Pages SAP station parity · PR #61
+
+fix/pages-sap-station-parity tested 4f852c3. Frontend of run 50596717138 failed in member-sap parity before Pages build. Aligned memberSap.js with I/H helpers, tested full sourceRows and Max/Min eligibility. 84 local Node tests passed including member-sap.test.js. Confirm publish via push job and generated docs. Live Windows SAP verification separate.
+
 ## All SAP envelope stations · PR #60
 
 fix/ih-all-envelope-stations tested 654b0e2. I/H HTML, matching SAP mirror and hi-sap-popup tests. Use validated original records for station selection and CSV. Signed extrema remain an independent summary. Show active nested Envelope paths when SAP metadata is available. No changes to connector classification or design eligibility. 76 Node checks in five suites, script syntax and synthetic connector classification checks passed. No live model/browser or deployment verification.

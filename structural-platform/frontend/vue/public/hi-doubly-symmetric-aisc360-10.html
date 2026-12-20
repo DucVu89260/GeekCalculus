@@ -299,7 +299,19 @@ body{line-height:1.55}
 #sap-m33{background:white;border:1px solid #bfd5df;border-radius:10px;padding:12px;margin:10px 0}
 #sap-m33 .plot-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 #sap-m33 .plot-head select{flex:1;min-width:150px}
-#sap-plot{overflow-x:auto}
+#sap-plot,.sap-elevation,.sap-segments{overflow-x:auto}
+.sap-elevation svg{min-width:535px;display:block;width:100%;font:13px system-ui;fill:#23465b;cursor:crosshair}
+.sap-elevation circle{cursor:pointer}
+.sap-elevation circle:is(:hover,:focus){stroke:#b84f14;stroke-width:3}
+.sap-card-head,.sap-x-tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0;color:#15596b}
+.sap-card-head{justify-content:space-between}
+.sap-segments table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sap-segments td,.sap-segments th{padding:8px 10px;border-bottom:1px solid #d8e3eb;text-align:left}
+.sap-segments .sap-current{background:#e1f4f6;color:#0b5164;font-weight:650}
+#sap-x{width:145px}
+#sap-x-message{color:#913d0c}
+#sap-applied-profile{margin:10px 0 22px}
+
 #sap-plot svg{width:100%;min-width:535px;display:block;font:13px system-ui;fill:#365366}
 #sap-plot line,#sap-plot text{pointer-events:none}
 #sap-plot circle[data-row]{cursor:pointer}
@@ -415,6 +427,8 @@ body{line-height:1.55}
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
 <div id="sap-faces"></div>
+<div id="sap-elevation"></div>
+<div class="sap-x-tools"><label for="sap-x">Station x (m)</label><input id="sap-x" type="number" step="any"><button class="btn" type="button" id="sap-x-go"></button><span role="alert" id="sap-x-message"></span></div>
 <div id="sap-plot"></div>
 <div id="sap-samples"></div>
 <output id="sap-cb-preview" aria-live="polite"></output>
@@ -443,6 +457,7 @@ body{line-height:1.55}
 </details>
 <div class="tabstrip" role="tablist"><button class="tab active" data-tab="geometry" role="tab" aria-selected="true">Geometry</button><button class="tab" data-tab="member" role="tab" aria-selected="false">Material & lengths</button><button class="tab" data-tab="forces" role="tab" aria-selected="false">Forces</button><button class="tab" data-tab="stability-input" role="tab" aria-selected="false">Member stability</button><button class="tab" data-tab="shear" role="tab" aria-selected="false">Shear & stiffeners</button></div>
 <div class="tab-panel" id="geometry" role="tabpanel"><div class="sectiontitle"><h3>Doubly symmetric I/H section</h3><span>Sharp-corner · mm</span></div>
+<div id="sap-applied-profile" hidden></div>
 <div class="shapegrid"><div class="formgrid" data-section="section">
 <label class="field"><span>Overall depth <em>h</em></span><input type="number" step="any" data-key="h_mm"></label>
 <label class="field"><span>Flange width <em>bf</em></span><input type="number" step="any" data-key="bf_mm"></label>
@@ -2871,7 +2886,7 @@ function sapOrderedPair(a,b){
 }
 // Interpolate a complete concurrent vector only between adjacent original stations
 // on one uniquely identified SAP element. Never interpolate a step or an envelope.
-function sapStationChoices(job,dataset){
+function sapStationChoices(job,dataset,marks=null){
  const originals=new Map(dataset.rows.map(r=>[r.record_id,r]))
  const groups=new Map(),members=new Map(job.members.map(m=>[m.frame,m]))
  for(const r of job.cases){
@@ -2884,7 +2899,7 @@ function sapStationChoices(job,dataset){
   const member=members.get(rows[0].frame)
   const raw=rows.filter(r=>sapCanDesign(r)&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
   const pending=new Set(rows)
-  for(const [name,x] of sapMarks(member)){
+  for(const [name,x] of marks??sapMarks(member)){
    const hits=rows.filter(r=>Math.abs(r.station_m-x)<=1e-6)
    if(hits.length){for(const r of hits)if(pending.delete(r))choices.push(r);continue}
    if(!raw.length||choices.at(-1)?.station_m===x&&sapSeriesKey(choices.at(-1))===sapSeriesKey(rows[0]))continue
@@ -2895,7 +2910,7 @@ function sapStationChoices(job,dataset){
     const [a,b]=pairs[0],weight=(x-a.station_m)/(b.station_m-a.station_m)
     const forces=Object.fromEntries(fields.map(k=>[k,a.forces[k]+weight*(b.forces[k]-a.forces[k])]))
     choices.push({...a,station_m:x,forces,record_id:'approx-'+a.record_id+'-'+b.record_id+'-'+name,
-     provenance:{method:'linear',source_record_ids:[a.record_id,b.record_id],weight}})
+     provenance:{...(marks?a.provenance:null),method:'linear',source_record_ids:[a.record_id,b.record_id],weight}})
    }else choices.push({...rows[0],station_m:x,concurrency:'missing',element:null,record_id:null,forces:{}})
   }
   choices.push(...[...pending].sort((a,b)=>a.station_m-b.station_m))
@@ -2962,7 +2977,7 @@ function sapAssignment(m){
  const missing=block?.status!=='ok'||total==null||relative==null
  return {total,relative,missing,manual:missing&&[total,relative].every(v=>v==null||v===0)}
 }
-function resolveSapProfile(member,row,resolve,fullConfirmed=false){
+function resolveSapProfile(member,row,resolve,fullConfirmed=false,side=null){
  const variable=member.section_type?.key==='nonprismatic'
  const L=member.length?.value,f=member.ends?.faces,clear=f?.clear??L
  const a=sapAssignment(member)
@@ -2980,26 +2995,77 @@ function resolveSapProfile(member,row,resolve,fullConfirmed=false){
   // Resolve in the full property coordinate system. Retain the original object assignment.
   mapped={...member,length:{...member.length,value:propertyLength},nonprismatic_assignment:{status:'ok',data:{sVarTotalLength:0,sVarRelStartLoc:0}}}
  }
- const at=x=>variable?resolve(mapped,{station_m:origin+Math.min(clear,Math.max(0,x-(f?.i??0)))}):{member,reference:null}
- const selected=at(row.station_m)
- if(variable)selected.member={...selected.member,length:member.length,nonprismatic_assignment:member.nonprismatic_assignment}
- if(member.length?.unit!=='m'||!Number.isFinite(L)||L<=0||!Number.isFinite(row.station_m)||row.station_m< -1e-6||row.station_m>L+1e-6)throw Error('Check I–J length / station (m).')
- const dims=selected.member.geometry?.value
- const inside=selected.reference?.segment_layout.map(s=>s.end_m-origin).filter(x=>x>1e-9&&x<clear-1e-9)??[]
- const points=[0,...inside,clear]
- if(selected.reference)Object.assign(selected.reference,{property_start_m:origin,property_length_m:propertyLength,object_station_m:row.station_m,assignment_source:a.missing?'manual_full_clear':'SAP'})
- if(selected.reference&&f)Object.assign(selected.reference,{object_station_m:row.station_m,clear_start_m:f.i,clear_end_m:f.end})
- const stations=points.map(x=>{
-  const d=at(x+(f?.i??0)).member.geometry?.value
-  if(!['h','bf_top','bf_bottom','tf_top','tf_bottom','tw'].every(k=>Number.isFinite(d?.[k])&&d[k]>0)||
-    d.h<=d.tf_top+d.tf_bottom||Math.abs(d.bf_top-d.bf_bottom)>1e-6||Math.abs(d.tf_top-d.tf_bottom)>1e-6||
-    ['bf_top','tf_top','tw'].some(k=>Math.abs(d[k]-dims[k])>1e-6))
-   throw Error('I/H · Check symmetry, flange and web dimensions along I–J.')
-  return {x_mm:1000*x,h_mm:d.h}
+ const x=row.station_m,offset=f?.i??0,eps=1e-6
+ if(member.length?.unit!=='m'||!Number.isFinite(L)||L<=0||!Number.isFinite(x)||x< -eps||x>L+eps||!(clear>0))throw Error('Check I–J length / station (m).')
+ const defs=variable?mapped.nonprismatic_segments:[{length_type:2,length:clear,start_section:member.section,end_section:member.section}]
+ if(!Array.isArray(defs)||!defs.length||defs.some(d=>![1,2].includes(d.length_type)||!Number.isFinite(d.length)||d.length<=0))throw Error('SAP · Invalid segment lengths')
+ const sum=t=>defs.reduce((n,d)=>n+(d.length_type===t?d.length:0),0)
+ const abs=sum(2),weights=sum(1)
+ if(!weights&&abs<propertyLength-1e-4)throw Error(panelText('Tổng Absolute chưa phủ hết chiều dài tiết diện.','Absolute segments do not cover the property.'))
+ const scale=abs>propertyLength||!weights?propertyLength/abs:1
+ const remaining=Math.max(0,propertyLength-abs)
+ let cursor=0
+ const layout=defs.map((d,i)=>{
+  const start_m=cursor
+  cursor+=d.length_type===2?d.length*scale:remaining*d.length/weights
+  const end_m=i===defs.length-1?propertyLength:cursor
+  return {...d,index:i+1,start_m,end_m,span_m:end_m-start_m,absolute_length_scale:scale}
  })
+ const parts=[],keys=['h','bf_top','bf_bottom','tf_top','tf_bottom','tw']
+ const check=d=>{
+  if(keys.some(k=>!Number.isFinite(d?.[k])||d[k]<=0)||d.h<=d.tf_top+d.tf_bottom||
+    Math.abs(d.bf_top-d.bf_bottom)>eps||Math.abs(d.tf_top-d.tf_bottom)>eps)throw Error('I/H · Check symmetry, flange and web dimensions along I–J.')
+  return d
+ }
+ // Validate endpoint materials and plate geometry using the existing station resolver.
+ // Each segment is resolved in its own coordinates so a plate step retains both faces.
+ const sample=(seg,u)=>{
+  if(!variable)return {member,reference:null}
+  const local={...mapped,length:{...mapped.length,value:seg.span_m},nonprismatic_segments:[{...seg,length_type:1,length:1}]}
+  return resolve(local,{station_m:Math.max(0,Math.min(seg.span_m,u-seg.start_m))})
+ }
+ for(const seg of layout){
+  const a=Math.max(origin,seg.start_m),b=Math.min(origin+clear,seg.end_m)
+  if(b-a<=1e-9)continue
+  const left=check(sample(seg,a).member.geometry?.value),right=check(sample(seg,b).member.geometry?.value)
+  parts.push({seg,from:offset+a-origin,to:offset+b-origin,left,right})
+ }
+ if(!parts.length)throw Error('SAP · No active segments')
+ const differs=(a,b)=>keys.some(k=>Math.abs(a[k]-b[k])>eps)
+ const stepped=parts.some((p,i)=>i&&differs(parts[i-1].right,p.left))
+ const at=Math.max(offset,Math.min(offset+clear,x))
+ const hits=parts.filter(p=>at>=p.from-eps&&at<=p.to+eps)
+ let part=hits[0],ambiguous=false
+ if(!part||hits.length>2)throw Error('SAP · Ambiguous segment layout')
+ if(hits.length===2&&differs(hits[0].right,hits[1].left)){
+  if(side==='J')part=hits[1]
+  else if(side!=='I')ambiguous=true
+ }
+ const selected=sample(part.seg,origin+at-offset)
+ const dims=check(selected.member.geometry?.value)
+ if(variable)selected.member={...selected.member,length:member.length,nonprismatic_assignment:member.nonprismatic_assignment,nonprismatic_segments:member.nonprismatic_segments}
+ const stations=[{x_mm:0,h_mm:parts[0].left.h},...parts.map(p=>({x_mm:1000*(p.to-offset),h_mm:p.right.h}))]
+ if(selected.reference)Object.assign(selected.reference,{property_start_m:origin,property_length_m:propertyLength,
+  object_station_m:x,station_m:at-offset,effective_station_m:origin+at-offset,frame_fraction:(at-offset)/clear,
+  assignment_source:a.missing?'manual_full_clear':'SAP',clear_start_m:offset,clear_end_m:offset+clear,
+  segment_layout:layout,segment_index:part.seg.index,segment_start_m:part.seg.start_m,segment_end_m:part.seg.end_m,
+  boundary_segment_indices:hits.map(p=>p.seg.index),side,absolute_length_scale:scale,
+  basis:'SAP segments · linear h within each segment · object station from I · absolute scale '+scale})
  const profile={stations,frameLengthMm:L*1000,hI:stations[0].h_mm,hJ:stations.at(-1).h_mm,h:dims.h,
-  variable:stations.some(p=>Math.abs(p.h_mm-stations[0].h_mm)>1e-6),type:member.section_type.key,reference:selected.reference}
+  variable:stepped||stations.some(p=>Math.abs(p.h_mm-stations[0].h_mm)>eps),type:member.section_type.key,reference:selected.reference,
+  parts,stepped,ambiguous,side,scale,offset,clear,station:x,dimensions:dims,segment:part.seg.index,section:member.section}
  return {member:selected.member,profile}
+}
+// The I side ends at this station. The J side starts here. Do not infer a side from row order.
+function sapSegmentSide(review,row){
+ if(!row.element)return null
+ let before=false,after=false
+ for(const r of sapSeriesRows(review.dataset,row)){
+  if(r.element!==row.element)continue
+  if(r.station<row.station_m-1e-6)before=true
+  if(r.station>row.station_m+1e-6)after=true
+ }
+ return before===after?null:before?'I':'J'
 }
 function restrictStationResult(result,profile){
  if(!profile?.variable)return
@@ -3012,6 +3078,12 @@ function restrictStationResult(result,profile){
  result.sap_profile=profile
 }
 function showSapProfile(profile){
+ const applied=find('sap-applied-profile')
+ applied.hidden=!profile?.parts
+ applied.innerHTML=profile?.parts?sapProfileMarkup(profile):''
+ find('stability-advanced').hidden=!!profile?.stepped
+ if(profile?.stepped)find('stability-advanced').open=false
+ if(profile?.stepped)applied.insertAdjacentText('beforeend',panelText('Thay đổi bản thép tại nút · chỉ kiểm tra tiết diện. Bộ giải đàn hồi yêu cầu bản liên tục.','Plate step · section check only. Elastic solver requires continuous plates.'))
  const note=find('sap-profile')
  note.hidden=!profile
  if(!sapComponentMode)find('calculation-mode').disabled=!!profile?.variable
@@ -3391,6 +3463,7 @@ find('sap-force-json').onclick=()=>{
 }
 find('sap-reselect').onclick=()=>find('sap-source').click()
 function showSapData(review,preferred){
+ review={...review,job:{...review.job,cases:[...review.job.cases]}}
  const {job}=review,box=find('sap-data'),rows=find('sap-row')
  let previousFrame=null
  sapReview=review
@@ -3430,7 +3503,7 @@ function showSapData(review,preferred){
    populateSapSeries(review,m?.frame)
   }
   if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')writeForceDisplay(find('sap-start'),null)
-  find('sap-full-map').checked=false
+  if(previousFrame!==m?.frame)find('sap-full-map').checked=false
   if(r&&m)renderSapFaces(sapSeriesRows(review.dataset,r),m)
   previousFrame=m?.frame
   find('sap-apply').disabled=!r;resetSapReview()
@@ -3532,16 +3605,103 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
 }
 function sapNumeric(node){return readForceDisplay(node)??NaN}
 function sapNum(v){return Number.isFinite(v)?threeDecimals(v):'—'}
+function sapSideWarning(){
+ return panelText('Tiết diện thay đổi đột ngột. Chọn bản ghi SAP đúng phần tử phía I hoặc J tại nút.','Plate step: select a SAP record on the I or J element at this joint.')
+}
+function sapPickX(review,row,x){
+ const m=review.job.members.find(m=>m.frame===row.frame),list=find('sap-row')
+ if(!Number.isFinite(x)||x<0||x>m.length.value)throw Error(panelText('Nhập x trong khoảng I–J.','Enter x within I–J.'))
+ const group=review.job.cases.filter(r=>sapSeriesKey(r)===sapSeriesKey(row)&&r.concurrency===row.concurrency)
+ const exact=group.filter(r=>Math.abs(r.station_m-x)<=1e-6)
+ if(exact.length>1)throw Error(panelText('Nhiều bản ghi tại x này. Chọn chấm phía I/J hoặc dòng SAP.','Multiple records here. Select the I/J marker or SAP row.'))
+ if(exact.length)return selectSapRow(review.job.cases.indexOf(exact[0]))
+ if(!sapCanDesign(row))throw Error(panelText('Chọn nhánh đồng thời trước khi nội suy.','Select a concurrent branch before interpolating.'))
+ const [r]=sapStationChoices({members:[m],cases:group},review.dataset,[['x'+x,x]])
+ if(!sapCanDesign(r)||r.provenance?.method!=='linear')throw Error(panelText('Thiếu hai station cùng phần tử để nội suy.','Two bounding stations on the same element are required.'))
+ const i=review.job.cases.length
+ review.job.cases.push(r)
+ list.add(new Option([r.frame,r.output_case,sapStationTag(x,m),r.step_type+' '+r.step_num,'≈ '+r.provenance.source_record_ids.join(' → ')].join(' — '),String(i)))
+ selectSapRow(i)
+}
+function sapProfileMarkup(profile,review,row,span,lb){
+ const {parts,frameLengthMm,station,dimensions:d,offset,clear}=profile
+ const L=frameLengthMm/1000,X=x=>88+670*x/L
+ const esc=s=>String(s??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ const hMax=Math.max(...parts.flatMap(p=>[p.left.h,p.right.h]))
+ const y=d=>58+85*d.h/hMax
+ const v=['<svg viewBox="0 0 800 218" role="group" aria-label="SAP I/H · I → J">']
+ const line=(x,a,b,color)=>v.push('<line x1="'+x+'" x2="'+x+'" y1="'+a+'" y2="'+b+'" stroke="'+color+'" stroke-dasharray="4 3"/>')
+ const rect=(a,b,fill)=>v.push('<rect x="'+X(a)+'" y="28" width="'+Math.max(0,X(b)-X(a))+'" height="134" fill="'+fill+'"/>')
+ rect(0,offset,'#e5e9ed');rect(offset+clear,L,'#e5e9ed')
+ if(span)rect(span.start,span.start+lb,'#d7f0fa')
+ const label=(x,y,s,anchor='middle')=>v.push('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+esc(s)+'</text>')
+ label(88,17,'hI = '+sapNum(profile.hI)+' mm','start')
+ label(758,17,'hJ = '+sapNum(profile.hJ)+' mm','end')
+ for(const p of parts){
+  const a=X(p.from),b=X(p.to),c=y(p.left),e=y(p.right),t=Math.max(2,85*p.left.tf_top/hMax)
+  const current=p.seg.index===profile.segment&&!profile.ambiguous
+  v.push('<path d="M'+a+' 58 H'+b+' V'+e+' L'+a+' '+c+' Z" fill="'+(current?'#71bcd2':'#c2d6e2')+'" stroke="#1d5065"/>')
+  v.push('<path stroke="#173d50" stroke-width="'+t+'" d="M'+a+' 58 H'+b+' M'+a+' '+c+' L'+b+' '+e+'"/>')
+  line(a,45,164,'#678493')
+  if(b-a>40)label((a+b)/2,43,'S'+p.seg.index+(b-a>115?' · '+sapNum(p.to-p.from)+' m':''))
+ }
+ line(X(offset+clear),45,164,'#678493')
+ for(let i=0;i<=4;i++)label(X(L*i/4),206,stationMetres(L*i/4))
+ line(X(station),49,185,'#c24c0e')
+ label(423,17,'x = '+stationMetres(station)+' m')
+ if(review){
+  const counts=new Map()
+  review.job.cases.forEach((r,i)=>{
+   if(r.concurrency!==row.concurrency||sapSeriesKey(r)!==sapSeriesKey(row)||!Number.isFinite(r.station_m))return
+   const n=counts.get(r.station_m)||0
+   counts.set(r.station_m,n+1)
+   const text=stationMetres(r.station_m)+' m · '+esc(r.element)+' #'+esc(r.record_id)
+   v.push('<circle role="button" tabindex="0" data-row="'+i+'" aria-label="'+text+'" cx="'+X(r.station_m)+'" cy="'+(174+12*(n%2))+'" r="5" stroke="#166377" fill="'+(row===r?'#e26f21':r.provenance?.method==='linear'?'white':'#166377')+'"><title>'+text+'</title></circle>')
+  })
+ }
+ v.push('</svg>')
+ const ei=k=>['—','Linear','Parabolic','Cubic'][k]||'—'
+ const headers=['#','Start → End','SAP','xI → xJ (m)','L (m)','h (mm)','bf × tw × tf (mm)','EI33','EI22']
+ const table=parts.map(p=>{
+  const s=p.seg
+  const cells=[s.index,s.start_section+' → '+s.end_section,(s.length_type===2?'Abs · ':'Var · ')+sapNum(s.length),sapNum(p.from)+' → '+sapNum(p.to),sapNum(p.to-p.from),sapNum(p.left.h)+' → '+sapNum(p.right.h),[p.left.bf_top,p.left.tw,p.left.tf_top].map(sapNum).join(' × '),ei(s.EI33_variation),ei(s.EI22_variation)]
+  return '<tr'+(s.index===profile.segment&&!profile.ambiguous?' class="sap-current"':'')+'>'+cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>'
+ }).join('')
+ const section=profile.ambiguous?sapSideWarning():'S'+profile.segment+' · H '+[d.h,d.bf_top,d.tw,d.tf_top].map(sapNum).join(' × ')+' mm'
+ return '<div class="sap-card-head"><strong>'+esc(profile.section)+' · '+(profile.type==='nonprismatic'?'Non-prismatic':'Prismatic')+'</strong><b>'+esc(section)+'</b></div>'+
+ '<div class="sap-elevation">'+v.join('')+'</div><small>'+panelText('Sơ đồ cánh trên thẳng · phóng đại chiều cao · vùng xám là offset','Top aligned schematic · depth exaggerated · grey offsets')+' · Lclear = '+sapNum(clear)+' m'+
+ (profile.scale!==1?' · Absolute × '+sapNum(profile.scale):'')+'</small><div class="sap-segments"><table><thead><tr>'+headers.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div>'
+}
+function renderSapGeometry(review,row,member,span,lb){
+ const host=find('sap-elevation'),out=find('sap-x-message'),input=find('sap-x')
+ out.textContent=''
+ writeForceDisplay(input,row.station_m)
+ const go=x=>{try{sapPickX(review,row,x)}catch(error){
+  out.textContent=error.message
+  find('sap-reviewed').checked=false
+  find('sap-apply').disabled=true
+ }}
+ find('sap-x-go').textContent=panelText('Chọn station','Select station')
+ find('sap-x-go').onclick=()=>go(sapNumeric(input))
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go(sapNumeric(input))}}
+ try{
+  const {profile}=resolveSapProfile(member,row,review.stationReferenceMember,find('sap-full-map').checked,sapSegmentSide(review,row))
+  host.innerHTML=sapProfileMarkup(profile,review,row,span,lb)
+  bindSapStationPlot(host,member.length.value)
+  return profile
+ }catch(error){host.textContent=error.message;return null}
+}
+
 function drawSapM33(review,row,L,span,lb,diagram){
  drawSapSeries(review,row,L,span,lb,diagram,'M3')
- drawSapSeries(review,row,L,null,null,null,'P')
+ drawSapSeries(review,row,L,span,lb,null,'P')
 }
 function drawSapSeries(review,row,L,span,lb,diagram,field){
  const axial=field==='P',titleText=axial?'P (kN)':'M33 (kN·m)'
  const faces=review.job.members.find(m=>m.frame===row.frame)?.ends?.faces
  const series=sapSeriesRows(review.dataset,row),plot=find(axial?'sap-p-plot':'sap-plot')
  find('sap-series').value=sapSeriesKey(row)
- find('sap-plot-help').textContent=panelText('Chấm tròn chọn station · Vùng xanh là đoạn LTB · ◇ Nội suy · M4/4 là moment cuối đoạn, không thay Mmax.','Dots select stations · Blue shows the LTB interval · ◇ Interpolated · M4/4 is the end moment, separate from Mmax.')
+ find('sap-plot-help').textContent=panelText('Chọn chấm SAP hoặc bấm trên biểu đồ để nội suy · Vùng xanh là đoạn LTB · ◇ Nội suy · M4/4 là moment cuối đoạn, không thay Mmax.','Select SAP dots or click a chart to interpolate · Blue shows the LTB interval · ◇ Interpolated · M4/4 is the end moment, separate from Mmax.')
  plot.innerHTML='';if(!axial)find('sap-samples').innerHTML=''
  if(!series.length||!(L>0)||series.some(r=>!Number.isFinite(r.station)||!Number.isFinite(r[field])))return
  const low=series.reduce((v,r)=>Math.min(v,r[field]),0),high=series.reduce((v,r)=>Math.max(v,r[field]),0)||(!low?1:0)
@@ -3606,9 +3766,19 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
   }).join('')
  }
  plot.innerHTML=out.join('')+'</svg>'
+ bindSapStationPlot(plot,L)
+}
+function bindSapStationPlot(plot,L){
  const choose=e=>{
   const index=e.target.closest?.('[data-row]')?.dataset.row
-  if(index!=null){e.preventDefault();selectSapRow(Number(index))}
+  if(index!=null){e.preventDefault();selectSapRow(Number(index));return}
+  const svg=e.target.closest?.('svg')
+  if(!svg||e.type!=='click')return
+  const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x
+  if(x>=88&&x<=758){
+   writeForceDisplay(find('sap-x'),(x-88)*L/670)
+   find('sap-x-go').onclick()
+  }
  }
  plot.onclick=choose
  plot.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')choose(e)}
@@ -3666,6 +3836,7 @@ function resetSapReview(){
   find('sap-ltb').readOnly=false
   find('sap-cb-preview').textContent=''
   find('sap-span').textContent=''
+  renderSapGeometry(sapReview,r,member,null,null)
   drawSapM33(sapReview,r,L,null,null,null)
   find('sap-plot-help').textContent=panelText('Chọn chấm trên M33 hoặc P để đọc và xuất station của Step đang chọn.','Select a point on M33 or P to inspect and export its station.')
   return
@@ -3726,11 +3897,11 @@ function resetSapReview(){
    }
   }else issues.push(preview)
  }
- if(variable&&r){
-  try{
-   const {profile}=resolveSapProfile(member,r,sapReview.stationReferenceMember,find('sap-full-map').checked)
-   find('sap-map-info').textContent='hI / hJ / h(x) = '+[profile.hI,profile.hJ,profile.h].map(sapNum).join(' / ')+' mm'
-  }catch(error){issues.push(error.message)}
+ if(r){
+  const profile=renderSapGeometry(sapReview,r,member,span,lb)
+  if(!profile)issues.push(find('sap-elevation').textContent)
+  else if(profile.ambiguous)issues.push(sapSideWarning())
+  else if(variable)find('sap-map-info').textContent='hI / hJ / h(x) = '+[profile.hI,profile.hJ,profile.h].map(sapNum).join(' / ')+' mm'
  }
  const missingMajor=!Number.isFinite(major)||major<=0
  if(missingMajor&&r)issues.push(panelText('Cần xác định Lx trước khi áp dụng.','Confirm Lx before applying.'))
@@ -3752,7 +3923,8 @@ function stationPacket(review,index,values){
   const length=member.unbraced_lengths[key]
   if(length.value!==values[key])Object.assign(length,{value:values[key],source:'manual',manual_fallback:true,status:'provided'})
  }
- const {member:local,profile}=resolveSapProfile(member,row,review.stationReferenceMember,values.fullConfirmed===true)
+ const {member:local,profile}=resolveSapProfile(member,row,review.stationReferenceMember,values.fullConfirmed===true,sapSegmentSide(review,row))
+ if(profile.ambiguous)throw Error(sapSideWarning())
  if(!(values.minor>0))throw Error('E4 · L22 / Ly required.')
  const options={lz_m:values.minor,lz_source:'declared_Lz_equals_Ly',mappingConfirmed:true,builtUpConfirmed:true,damConfirmed:true,unstiffenedConfirmed:true,cbOneConfirmed:values.basis==='CONSERVATIVE'}
  if(values.pattern==='FACES'&&!options.cbOneConfirmed){
@@ -3769,6 +3941,12 @@ function stationPacket(review,index,values){
  return packet
 }
 find('sap-data').oninput=event=>{
+ if(event.target.id==='sap-x'){
+  find('sap-reviewed').checked=false
+  find('sap-apply').disabled=true
+  find('sap-x-message').textContent=panelText('Nhấn Enter để cập nhật station.','Press Enter to update the station.')
+  return
+ }
  if(['sap-reviewed','sap-row','sap-series'].includes(event.target.id))return
  if(['sap-major','sap-major-ratio'].includes(event.target.id))syncSapMajor(event.target.id==='sap-major-ratio')
  if(event.target.id==='sap-pattern')writeForceDisplay(find('sap-start'),null)

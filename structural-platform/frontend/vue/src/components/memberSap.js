@@ -34,7 +34,7 @@ function sapOrderedPair(a,b){
 }
 // Interpolate a complete concurrent vector only between adjacent original stations
 // on one uniquely identified SAP element. Never interpolate a step or an envelope.
-function sapStationChoices(job,dataset){
+function sapStationChoices(job,dataset,marks=null){
  const originals=new Map(dataset.rows.map(r=>[r.record_id,r]))
  const groups=new Map(),members=new Map(job.members.map(m=>[m.frame,m]))
  for(const r of job.cases){
@@ -47,7 +47,7 @@ function sapStationChoices(job,dataset){
   const member=members.get(rows[0].frame)
   const raw=rows.filter(r=>sapCanDesign(r)&&originals.has(r.record_id)).sort((a,b)=>a.station_m-b.station_m)
   const pending=new Set(rows)
-  for(const [name,x] of sapMarks(member)){
+  for(const [name,x] of marks??sapMarks(member)){
    const hits=rows.filter(r=>Math.abs(r.station_m-x)<=1e-6)
    if(hits.length){for(const r of hits)if(pending.delete(r))choices.push(r);continue}
    if(!raw.length||choices.at(-1)?.station_m===x&&sapSeriesKey(choices.at(-1))===sapSeriesKey(rows[0]))continue
@@ -58,7 +58,7 @@ function sapStationChoices(job,dataset){
     const [a,b]=pairs[0],weight=(x-a.station_m)/(b.station_m-a.station_m)
     const forces=Object.fromEntries(fields.map(k=>[k,a.forces[k]+weight*(b.forces[k]-a.forces[k])]))
     choices.push({...a,station_m:x,forces,record_id:'approx-'+a.record_id+'-'+b.record_id+'-'+name,
-     provenance:{method:'linear',source_record_ids:[a.record_id,b.record_id],weight}})
+     provenance:{...(marks?a.provenance:null),method:'linear',source_record_ids:[a.record_id,b.record_id],weight}})
    }else choices.push({...rows[0],station_m:x,concurrency:'missing',element:null,record_id:null,forces:{}})
   }
   choices.push(...[...pending].sort((a,b)=>a.station_m-b.station_m))

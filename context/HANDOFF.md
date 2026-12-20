@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H envelope branches · PR #64
+
+fix/ih-concurrent-envelope-branches tested c263a2c. V2 panel and hosted popup read static components, both I/H pages reconstruct a selected extreme and keep its branch fixed. Full-length LTB with offsets defaults to Cb=1. Spaced groups and decimal point are presentation only. Node --test on available geometry tests and symmetric-ih-dg25-ui.test.cjs passed 91 checks including synthetic Frame 244. Verify against Windows SAP static constituent rows and D/C separately. No envelope interaction sweep.
+
 ## Expose SAP record counts in I/H after import · PR #63
 
 fix/ih-show-sap-record-counts tested 7cfa7d9. 87 local tests passed. Includes both I/H views and hi-sap-popup. Check live Pages after publishing.

@@ -6,7 +6,7 @@ import vm from 'node:vm'
 const read=name=>readFileSync(new URL('../../public/'+name,import.meta.url),'utf8')
 const html=read('hi-doubly-symmetric-aisc360-10.html')
 const panel=read('sap2000-api/26.2.0/index.html')
-const code=html.slice(html.indexOf('const sapDialog='),html.indexOf('function initialiseSapComponent(){'))
+const code=html.slice(html.indexOf('const cbFinite='),html.indexOf('function sapCbDiagramEligible'))+html.slice(html.indexOf('const forceDisplay='),html.indexOf('function cbSourceText'))+html.slice(html.indexOf('const sapDialog='),html.indexOf('function initialiseSapComponent(){'))
 const origin='https://ducvu89260.github.io'
 function popup(){
  const nodes={},find=id=>nodes[id]??={value:'',get valueAsNumber(){return this.value===''?NaN:Number(this.value)},add(){},setAttribute(k,v){this[k]=v}}
@@ -91,7 +91,7 @@ test('full signed vector from selected combo and station, no invented Lz or enve
  assert.equal(find('sap-row').selectedIndex,0)
  assert.equal(find('sap-reviewed').checked,false)
  find('sap-minor').value='2.5';find('sap-row').selectedIndex=1;find('sap-row').onchange()
- assert.equal(find('sap-lz').value,'2.5')
+ assert.equal(find('sap-lz').value,'2.500')
  assert.match(find('sap-vector').textContent,/M3 = 90/)
  const values={method:'ASD',basis:'CONSERVATIVE',major:6,minor:3,ltb:3,lz:6}
  const packet=validateComponentPacket(context.stationPacket(review,0,values))
@@ -211,13 +211,13 @@ test('M33 renders, switches combo at same x, picks a station and clears confirma
  context.renderReview(review)
  assert.match(find('sap-plot').innerHTML,/<svg/)
  assert.match(find('sap-samples').innerHTML,/M4\/4/)
- assert.match(find('sap-cb-preview').textContent,/1[.]6667/)
+ assert.match(find('sap-cb-preview').textContent,/1[.]667/)
  find('sap-reviewed').checked=true
  find('sap-plot').onclick({target:{closest:()=>({dataset:{row:'2'}})},preventDefault(){}})
  assert.equal(find('sap-row').selectedIndex,2);assert.equal(find('sap-reviewed').checked,false)
  find('sap-series').value=context.sapSeriesKey(review.job.cases[5]);find('sap-series').onchange()
- assert.equal(find('sap-row').selectedIndex,7);assert.match(find('sap-cb-preview').textContent,/Cb ≈ 1$/)
- assert.equal(find('sap-lz').value,2)
+ assert.equal(find('sap-row').selectedIndex,7);assert.match(find('sap-cb-preview').textContent,/Cb ≈ 1[.]000$/)
+ assert.equal(find('sap-lz').value,'2.000')
 })
 test('ambiguous jump and invalid M33 fail closed, conservative option remains available',()=>{
  const {review,packet,values}=frame237()
@@ -483,10 +483,12 @@ test('Program Determined Major is explicitly confirmed or entered as ratio, pres
  find('sap-reviewed').checked=true
  find('sap-major-frame').onclick()
  assert.equal(find('sap-reviewed').checked,false)
- assert.equal(find('sap-major').valueAsNumber,L)
+ assert.equal(find('sap-major').value,(L).toFixed(3))
+ assert.equal(context.sapNumeric(find('sap-major')),L)
  find('sap-major-ratio').value='2'
  find('sap-data').oninput({target:{id:'sap-major-ratio'}})
- assert.equal(find('sap-major').valueAsNumber,2*L)
+ assert.equal(find('sap-major').value,(2*L).toFixed(3))
+ assert.equal(context.sapNumeric(find('sap-major')),2*L)
  assert.equal(find('sap-minor').valueAsNumber,2)
  assert.equal(find('sap-ltb').valueAsNumber,3)
  const packet=context.stationPacket(review,0,{...values,major:2*L,basis:'CONSERVATIVE'})

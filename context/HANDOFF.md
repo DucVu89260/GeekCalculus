@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Verify I/H material precision in the DG25 workspace · PR #62
+
+fix/ih-workspace-material-check tested 34eda33. DG25 UI tests 3/3 local. Replace obsolete source-string expectation with E/G getter behavior, no production change. Check next push workflow for publication.
+
 ## Pages SAP station parity · PR #61
 
 fix/pages-sap-station-parity tested 4f852c3. Frontend of run 50596717138 failed in member-sap parity before Pages build. Aligned memberSap.js with I/H helpers, tested full sourceRows and Max/Min eligibility. 84 local Node tests passed including member-sap.test.js. Confirm publish via push job and generated docs. Live Windows SAP verification separate.

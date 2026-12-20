@@ -249,6 +249,16 @@ body{line-height:1.55}
 .dg25-preset select{min-width:235px;padding:8px;border:1px solid #bed0d7;border-radius:7px;background:#fff;color:#1e475d}
 .dg25-notice{font-size:13px;line-height:1.5;color:#586b76;margin:9px 0}
 
+.shared-section>summary.cardhead{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px}
+.shared-section>summary::-webkit-details-marker{display:none}
+.shared-section>summary:focus-visible{outline:2px solid #1683a5;outline-offset:-3px}
+.shared-section>summary small{margin-left:auto}
+.shared-section>summary::after{content:"";width:9px;height:9px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:5px}
+.shared-section[open]>summary::after{transform:rotate(45deg)}
+.shared-section:not([open])>summary{border-bottom:0}
+.field span em,.metric small,.shared-stat small,.shared-table .shared-result small,.result-number span{font-size:15px;font-weight:700;color:#3c586c}
+#geometry .sectiontitle>span,#forces .sectiontitle>span,#input-card>.cardhead small{font-size:16px;font-weight:700}
+.ih-unit{font-size:calc(1em + 2px);font-weight:700}
 </style><script defer src="./test-environment.js"></script>
 <style>
 #results-start.workspace{grid-template-columns:minmax(0,1fr)}
@@ -401,12 +411,12 @@ body{line-height:1.55}
 <div id="sap-major-help" hidden><p id="sap-major-note"></p>
 <label>Unbraced Length Ratio (Major) <input id="sap-major-ratio" type="number" min="0" step="any" placeholder="Lx / L"></label>
 <button type="button" class="btn" id="sap-major-frame"></button></div>
-<div class="sap-grid"><label>Method<select id="sap-method"><option>LRFD</option><option>ASD</option></select></label><label>Lx (m)<input id="sap-major" type="number" min="0" step="any"></label><label>Ly (m)<input id="sap-minor" type="number" min="0" step="any"></label><label>Lb (m)<input id="sap-ltb" type="number" min="0" step="any"></label><label>Lz = L22 · E4 (m)<input id="sap-lz" type="number" readonly step="any"></label></div>
+<div class="sap-grid"><label>Method<select id="sap-method"><option>LRFD</option><option>ASD</option></select></label><label>Lx <span class="ih-unit">(m)</span><input id="sap-major" type="number" min="0" step="any"></label><label>Ly <span class="ih-unit">(m)</span><input id="sap-minor" type="number" min="0" step="any"></label><label>Lb <span class="ih-unit">(m)</span><input id="sap-ltb" type="number" min="0" step="any"></label><label>Lz = L22 · E4 <span class="ih-unit">(m)</span><input id="sap-lz" type="number" readonly step="any"></label></div>
 <div id="sap-design-fields"><div class="sap-grid"><label>Cb<select id="sap-basis"><option value="F11">SAP M33 · F1-1</option><option value="CONSERVATIVE">Cb = 1 · Lb max</option></select></label>
 <label id="sap-pattern-wrap">LTB · I → J<select id="sap-pattern">
 <option value="AUTO">Auto · I / J</option><option value="I">I → J</option><option value="J">J → I</option><option value="CUSTOM">Lb max · x₀</option><option value="FACES">Offset-start → Offset-end · Lb = Lclear</option></select></label>
 <label id="sap-side-wrap" hidden>LTB<select id="sap-side"><option value="LEFT">← I</option><option value="RIGHT">J →</option></select></label>
-<label id="sap-start-wrap" hidden>LTB start · x₀ (m)<input id="sap-start" type="number" min="0" step="any"></label></div>
+<label id="sap-start-wrap" hidden>LTB start · x₀ <span class="ih-unit">(m)</span><input id="sap-start" type="number" min="0" step="any"></label></div>
 <p id="sap-span"></p><p><label><input type="checkbox" id="sap-reviewed"> <span id="sap-terms"></span></label></p>
 <button type="button" class="btn primary" id="sap-apply"></button></div>
 <button type="button" class="btn" id="sap-discard"></button>
@@ -535,8 +545,8 @@ body{line-height:1.55}
  </fieldset>
 </div>
 <div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn" type="button" id="report-view">Report</button><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
-<section class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
-<header class="cardhead"><h2 id="shared-section-heading">02 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></header>
+<details class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
+<summary class="cardhead"><h2 id="shared-section-heading">02 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></summary>
 <div class="shared-body">
 <p class="shared-notice">Section Properties is the single numerical source for gross section geometry and advanced mechanics. The active AISC 360-10 calculation consumes these canonical properties. Legacy Excel values are retained only for explicit comparison.</p>
 <div id="shared-status" role="status" aria-live="polite">Calculating canonical section properties…</div>
@@ -547,7 +557,7 @@ body{line-height:1.55}
 <div id="shared-formula-table"></div></details>
 <p class="shared-caveat">Geometry references describe the Section Properties mathematical model, not AISC 360-10 member-strength compliance. Advanced thin-wall properties are model-dependent. See the formula assumptions and comparison notes.</p>
 </div>
-</section>
+</details>
 
 
 
@@ -1615,7 +1625,9 @@ const latest = { input: structuredClone(fixture), result: null, changed: false, 
 const sapComponentNonce=new URLSearchParams(location.search).get('sap_component');
 const sapComponentMode=Boolean(sapComponentNonce);let sapComponentPacket=null,sapComponentEdited=false;
 const find = id => document.getElementById(id)
-const format = (value, digits = 3) => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat('en-US',{maximumFractionDigits:digits}).format(value) : '—'
+const displayFormat = new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3})
+const format = value => Number.isFinite(value) ? displayFormat.format(Object.is(Number(value.toFixed(3)),-0)?0:value) : '—'
+const displayJsonNumber = (_,v) => typeof v==='number'?Number(v.toFixed(3)):v
 function safe(text) { return String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
 const checknames = {
   major_axis_flexure: 'Uốn trục mạnh (Mx)', minor_axis_flexure:'Uốn trục yếu (My)',
@@ -1629,7 +1641,7 @@ function controlsIn(block){return block.matches('[data-key]')?[block]:block.quer
 const lengthPairs=[['ratio_major','lx_mm'],['ratio_minor','ly_mm'],['ratio_ltb','lb_mm']]
 const validLengthNumber=v=>typeof v==='number'&&Number.isFinite(v)&&v>0
 const lengthField=key=>document.querySelector('#aisc-length-inputs [data-key="'+key+'"]')
-const lengthValue=node=>node.value.trim()===''?null:Number(node.value)
+const lengthValue=node=>readForceDisplay(node)
 function ratioProduct(L,ratio){
  if(!validLengthNumber(L)||!validLengthNumber(ratio)||!validLengthNumber(L*ratio))return null
  return L*ratio
@@ -1644,14 +1656,14 @@ function syncLengthUi(){
  for(const [ratioKey,lengthKey] of lengthPairs){
   const ratio=lengthField(ratioKey),length=lengthField(lengthKey)
   ratio.readOnly=!ratioMode;length.readOnly=ratioMode
-  if(ratioMode)length.value=ratioProduct(L,lengthValue(ratio))??''
-  else ratio.value=ratioQuotient(L,lengthValue(length))??''
+  if(ratioMode)writeForceDisplay(length,ratioProduct(L,lengthValue(ratio)))
+  else writeForceDisplay(ratio,ratioQuotient(L,lengthValue(length)))
  }
  lengthField('frame_length_mm').readOnly=!!sapComponentPacket&&validLengthNumber(sapComponentPacket.source.length?.value)&&sapComponentPacket.source.length?.unit==='m'
  const basis=sapComponentPacket?.source?.Lz?.source
  const link=basis==='declared_Lz_equals_Lb'?'lb_mm':basis==='declared_Lz_equals_Ly'?'ly_mm':null
  lengthField('lz_mm').readOnly=!!link
- if(link)lengthField('lz_mm').value=lengthField(link).value
+ if(link)writeForceDisplay(lengthField('lz_mm'),lengthValue(lengthField(link)))
  find('aisc-length-status').textContent=link?'SAP2000 · E4 · Lz = '+(link==='lb_mm'?'Lb':'Ly'):ratioMode
   ? 'Calculated lengths in mm = Frame Object length × Unbraced Length Ratio. Lz remains independent.'
   : 'Manual lengths govern; ratios are displayed only when the Frame Object length is provided.'
@@ -1716,7 +1728,7 @@ function writeForceDisplay(node,value){
 }
 function readForceDisplay(node){
  const saved=forceDisplay.get(node)
- return saved&&saved.text===node.value?saved.value:lengthValue(node)
+ return saved&&saved.text===node.value?saved.value:String(node.value).trim()===''?null:Number(node.value)
 }
 function cbSourceText(d){
  const p=d?.source
@@ -1780,9 +1792,12 @@ function invalidateCbReview(target){
  }
  syncCbUi()
 }
+function withUnits(value){
+ return safe(value).replace(/ (kN·m|kN|MPa|mm[²³⁴⁶]?)(?=\s|$)/g,' <span class="ih-unit">$1</span>')
+}
 function cbNumber(x){
  if(!cbFinite(x))return '—'
- return x!==0&&(Math.abs(x)<.0001||Math.abs(x)>=1e9)?x.toExponential(6):Number(x.toPrecision(9)).toString()
+ return x!==0&&(Math.abs(x)<.0005||Math.abs(x)>=1e9)?x.toExponential(3):threeDecimals(x)
 }
 function cbCalculationRows(result,input){
  const d=result.assumptions?.cb_diagram??input.moment_diagram??{mode:'CONSERVATIVE'}
@@ -1818,7 +1833,7 @@ function renderCbCalculation(result,input){
  }
  const tr=result.limit_states?.major_flexure?.trace
  if(cbFinite(tr?.lp_mm)&&input.member.lb_mm<=tr.lp_mm)rows.push(['LTB','Lb ≤ Lp','Cb does not increase resistance'])
- find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v)+'</td>').join('')+'<td>'+(row[0]==='LTB'?'F':'F1-1')+'</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
+ find('cb-calculation-body').innerHTML='<table id="cb-calculation-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+withUnits(v)+'</td>').join('')+'<td>'+(row[0]==='LTB'?'F':'F1-1')+'</td></tr>').join('')+'</tbody></table><small>AISC 360-10 · Section F1, Eq. F1-1 · printed page 16.1-46.</small>'
 }
 function renderLengths(){
  const m=Object.fromEntries(['lx_mm','ly_mm','lb_mm','lz_mm','frame_length_mm','ratio_major','ratio_minor','ratio_ltb'].map(k=>[k,lengthValue(lengthField(k))]))
@@ -1826,7 +1841,7 @@ function renderLengths(){
  find('resolved-lengths').innerHTML='<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+
  [['Lx','lx_mm','ratio_major','E3'],['Ly','ly_mm','ratio_minor','E3'],['Lb','lb_mm','ratio_ltb','F'],['Lz','lz_mm',null,'E4']].map(([name,k,r,clause])=>{
   const expr=ratios&&r?'L × '+r.replace('ratio_','Ratio · ')+' = '+cbNumber(m.frame_length_mm)+' × '+cbNumber(m[r]):'01 · '+name
-  return '<tr><td>'+name+'</td><td>'+expr+'</td><td>'+(validLengthNumber(m[k])?cbNumber(m[k])+' mm':'—')+'</td><td>'+clause+'</td></tr>'
+  return '<tr><td>'+name+'</td><td>'+expr+'</td><td>'+(validLengthNumber(m[k])?cbNumber(m[k])+' <span class="ih-unit">mm</span>':'—')+'</td><td>'+clause+'</td></tr>'
  }).join('')+'</tbody></table>'
 }
 function syncAnalysisUi(){
@@ -1834,14 +1849,14 @@ function syncAnalysisUi(){
  for(const id of ['aisc-kx','aisc-ky','aisc-kz']){
   const node=find(id);if(!node)continue
   node.readOnly=direct;node.setAttribute('aria-readonly',String(direct))
-  if(direct)node.value='1'
+  if(direct)writeForceDisplay(node,1)
  }
  for(const [id,value] of [['aisc-e','200000'],['aisc-g','77200']]){
   const node=find(id);if(!node)continue
   // AISC nominal elastic constants are defaults, not a forced override:
   // user may declare specified material values (e.g. DG25 source E=29,000 ksi).
   node.readOnly=false;node.removeAttribute('aria-readonly')
-  if(node.value==='')node.value=value
+  if(node.value==='')writeForceDisplay(node,Number(value))
  }
 }
 function syncGeometryUi(){
@@ -1858,12 +1873,13 @@ function updateInputs(){
   fields.forEach(block => controlsIn(block).forEach(node => {
     const key = node.dataset.key, value = latest.input[block.dataset.section][key]
     if(node.type==='checkbox')node.checked=Boolean(value)
-    else if(block.dataset.section==='forces'&&node.type==='number')writeForceDisplay(node,value)
+    else if(node.type==='number')writeForceDisplay(node,value)
     else node.value = value===null||value===undefined?'':value
   }))
   document.querySelectorAll('[data-tfa-panel]').forEach((group,index)=>group.querySelectorAll('[data-panel-key]').forEach(node=>{
     const value=latest.input.tension_field_action.adjacent_panels[index]?.[node.dataset.panelKey]
     if(node.type==='checkbox')node.checked=Boolean(value)
+    else if(node.type==='number')writeForceDisplay(node,value)
     else node.value=value===null||value===undefined?'':String(value)
   }))
   document.querySelectorAll('[data-panel-key]').forEach(node=>{
@@ -1902,7 +1918,7 @@ function readInputs(){
         if(!node.hasAttribute('data-optional')&&!['lx_mm','ly_mm','lb_mm','lz_mm'].includes(node.dataset.key))throw new Error(`Vui lòng nhập giá trị số cho: ${node.dataset.key}.`)
         value=null
       }else{
-        value=block.dataset.section==='forces'?readForceDisplay(node):Number(node.value)
+        value=readForceDisplay(node)
         if(!Number.isFinite(value))throw new Error(`Giá trị không hợp lệ: ${node.dataset.key}.`)
       }
     }else value=node.value
@@ -1926,7 +1942,7 @@ function readInputs(){
     const row={}
     group.querySelectorAll('[data-panel-key]').forEach(node=>{
       if(node.type==='checkbox')row[node.dataset.panelKey]=node.checked
-      else if(node.type==='number')row[node.dataset.panelKey]=node.value.trim()===''?null:Number(node.value)
+      else if(node.type==='number')row[node.dataset.panelKey]=readForceDisplay(node)
       else row[node.dataset.panelKey]=boolSelect(node)
     })
     const check=group.parentElement.querySelector('[data-panel-key="other_boundary_stiffeners_verified"]')
@@ -2050,7 +2066,7 @@ function sourceMarkup(row){
  const pageText=[physicalPages.length?`PDF page ${physicalPages.join(', ')}`:'',printedPages.length?`printed ${printedPages.join(', ')}`:''].filter(Boolean).join(' · ');
  return `${clause==='—'?'—':`<a href="${href}" target="_blank" rel="noopener" title="Open AISC 360-10 source at the cited page">${safe(clause)}</a>`}${pageText?`<small>${safe(pageText)}</small>`:''}`
 }
-function unitText(value,unit){return Number.isFinite(value)?`${format(value,4)}${unit?` ${safe(unit)}`:''}`:'—'}
+function unitText(value,unit){return Number.isFinite(value)?`${format(value,4)}${unit?` <span class="ih-unit">${safe(unit)}</span>`:''}`:'—'}
 function demandForLimitState(key,input,result){
  const f=input.forces||{};
  const values={
@@ -2136,7 +2152,7 @@ function renderMemberSteps(result,registry){
    if(major?.status==='CALCULATED'&&major.trace?.ltb_clause==='NOT_APPLICABLE_LB_LE_LP')rows.push(['LTB','Lb ≤ Lp','N/A','F4.2'])
    else rows.push(['LTB',major?.reason||'—',major?.status||'REVIEW_REQUIRED',major?.clause||'F'])
   }
-  find('flow-'+key).innerHTML=rows.length?'<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(([label,expression,value,id])=>'<tr><td>'+safe(label)+'</td><td>'+safe(expression)+'</td><td>'+safe(value)+'</td><td>'+(registry[id]?sourceMarkup({...registry[id],clause:id}):safe(id))+'</td></tr>').join('')+'</tbody></table>':'—'
+  find('flow-'+key).innerHTML=rows.length?'<table class="flow-table"><thead><tr><th>Parameter</th><th>Expression</th><th>Result</th><th>Clause</th></tr></thead><tbody>'+rows.map(([label,expression,value,id])=>'<tr><td>'+safe(label)+'</td><td>'+safe(expression)+'</td><td>'+withUnits(value)+'</td><td>'+(registry[id]?sourceMarkup({...registry[id],clause:id}):safe(id))+'</td></tr>').join('')+'</tbody></table>':'—'
  }
 }
 
@@ -2175,7 +2191,7 @@ function renderAiscPrimary(result,input,canonical){
   const pct=100*demand[key]/row.available;return `<div class="barrow"><div class="barlabel"><span>${safe(key)}</span><strong>${format(pct,2)}%</strong></div><div class="bar ${pct>100?'fail':''}"><div style="width:${Math.max(0,Math.min(pct,100))}%"></div></div></div>`;
  }).join('');
  const traces={source:result.source,assumptions:result.assumptions,member_lengths:input.member,classification:result.classification,limit_states:Object.fromEntries(Object.entries(limits).map(([key,row])=>[key,{status:row.status,clause:row.clause,unit:row.unit,trace:row.trace,source:row.source}]))};
- find('trace').innerHTML=`<div><span>Calculation source</span><strong>${safe(result.geometry_source||'AISC 360-10 member kernel')}</strong></div><div class="compliance-trace" style="grid-column:1/-1">${safe(JSON.stringify(traces,null,2))}</div>`;
+ find('trace').innerHTML=`<div><span>Calculation source</span><strong>${safe(result.geometry_source||'AISC 360-10 member kernel')}</strong></div><div class="compliance-trace" style="grid-column:1/-1">${safe(JSON.stringify(traces,displayJsonNumber,2))}</div>`;
  find('warnings').innerHTML=(result.warnings||[]).map(w=>`<div class="warning"><strong>${safe(w.code)}</strong>${safe(w.message)}</div>`).join('');
  find('warn-count').textContent='('+(result.warnings||[]).length+')';
  find('refline').innerHTML=`<a href="${sourceLibraryHref}" target="_blank" rel="noopener">AISC 360-10 source library</a> · ${safe(result.source?.edition||'ANSI/AISC 360-10')}`;
@@ -2249,7 +2265,7 @@ function formatShared(value,unit){
  if(value===null||value===undefined)return '—';
  if(typeof value==='number')return Number.isFinite(value)?format(value,6):'—';
  if(typeof value==='string')return safe(value);
- if(typeof value==='object')return safe(JSON.stringify(value));
+ if(typeof value==='object')return safe(JSON.stringify(value,displayJsonNumber));
  return safe(String(value));
 }
 function renderSharedReport(result){
@@ -2278,7 +2294,7 @@ function renderSharedReport(result){
   <div class="tablewrap"><table class="shared-table"><thead><tr><th>Property</th><th>Expression</th><th>Result</th><th>Method / status</th></tr></thead><tbody>
   ${entries.map(p=>`<tr data-search="${safe((p.key+' '+p.symbol+' '+p.formula).toLowerCase())}">
   <td><strong>${safe(p.symbol)}</strong><small>${safe(p.key)}</small></td>
-  <td><div class="shared-formula">${safe(p.formula||'—')}</div><div class="shared-substitution">↳ ${safe(p.substitution||'—')}</div></td>
+  <td><div class="shared-formula">${safe(p.formula||'—')}</div><div class="shared-substitution">↳ ${safe(String(p.substitution||'—').replace(/-?\d+\.\d{4,}(?:[eE][+-]?\d+)?/g,n=>cbNumber(Number(n))))}</div></td>
   <td class="shared-result">${formatShared(p.value,p.unit)} <small>${safe(p.unit)}</small></td>
   <td><span class="shared-method">${safe(p.method||'—')}</span><small>${safe(p.status)}${p.reason?' · '+safe(p.reason):''}</small></td>
   </tr>`).join('')}</tbody></table></div></details>`;
@@ -2935,7 +2951,7 @@ function resolveSapProfile(member,row,resolve){
 function restrictStationResult(result,profile){
  if(!profile?.variable)return
  const card=result.member_compliance
- const reason='SAP · hI = '+profile.hI+' mm · hJ = '+profile.hJ+' mm · Station reference only. Tapered member strength not verified.'
+ const reason='SAP · hI = '+sapNum(profile.hI)+' mm · hJ = '+sapNum(profile.hJ)+' mm · Station reference only. Tapered member strength not verified.'
  if(card.status!=='FAIL')card.status='REVIEW_REQUIRED'
  result.overall_status=card.status
  card.scope='PRISMATIC_REFERENCE_AT_STATION';card.summary=reason
@@ -2950,7 +2966,7 @@ function showSapProfile(profile){
   const field=document.querySelector('[data-section="section"] [data-key="'+key+'"]')
   if(field)field.readOnly=!!profile
  }
- note.textContent=profile?'SAP · hI = '+profile.hI+' mm · hJ = '+profile.hJ+' mm · h(x) = '+Number(profile.h.toFixed(3))+' mm'+(profile.variable?panelText(' · Nội suy tuyến tính từng đoạn. D/C chỉ tham khảo tại station. Chưa xác minh sức kháng toàn thanh vát.',' · Piecewise linear depth. Station D/C only. Tapered member strength unverified.'):''):''
+ note.textContent=profile?'SAP · hI = '+sapNum(profile.hI)+' mm · hJ = '+sapNum(profile.hJ)+' mm · h(x) = '+sapNum(profile.h)+' mm'+(profile.variable?panelText(' · Nội suy tuyến tính từng đoạn. D/C chỉ tham khảo tại station. Chưa xác minh sức kháng toàn thanh vát.',' · Piecewise linear depth. Station D/C only. Tapered member strength unverified.'):''):''
 }
 function discardSapData(){
  sapReview=null;find('sap-data').hidden=true;find('sap-p-plot').innerHTML='';find('sap-quarters').innerHTML='';find('sap-plot').innerHTML='';find('sap-samples').innerHTML='';find('sap-row').replaceChildren()
@@ -2993,7 +3009,7 @@ function sapMajorHelp(m){
  const major=m?.unbraced_lengths?.major,L=m?.length?.value
  const show=!!major&&!(major.value>0)
  find('sap-major-help').hidden=!show
- find('sap-major-ratio').value=''
+ writeForceDisplay(find('sap-major-ratio'),null)
  if(!show)return
  const reason=major.ProgDet===true||major.sap_status==='program_determined'?'Program Determined':
   major.sap_status==='getter_unavailable'?panelText('Không đọc được Overwrite','Overwrite unavailable'):
@@ -3010,12 +3026,12 @@ function syncSapMajor(ratioInput){
  const L=sapReview?.job.members.find(m=>m.frame===row?.frame)?.length?.value
  if(!(L>0)||find('sap-major-help').hidden)return
  const ratio=find('sap-major-ratio'),major=find('sap-major')
- const v=ratioInput?ratio.valueAsNumber*L:major.valueAsNumber/L
+ const v=ratioInput?sapNumeric(ratio)*L:sapNumeric(major)/L
  const target=ratioInput?major:ratio
- target.value=Number.isFinite(v)&&v>0?v:''
+ writeForceDisplay(target,Number.isFinite(v)&&v>0?v:null)
 }
 find('sap-major-frame').onclick=()=>{
- find('sap-major-ratio').value='1'
+ writeForceDisplay(find('sap-major-ratio'),1)
  syncSapMajor(true)
  resetSapReview()
 }
@@ -3046,15 +3062,15 @@ function showSapData(review){
   find('sap-vector').textContent=r?[r.provenance?.method==='linear'?panelText('≈ Nội suy','≈ Interpolated')+' · '+m.section:m.section,'L = '+stationMetres(m.length.value)+' m',...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
   if(!m||previousFrame!==m.frame){
    sapMajorHelp(m)
-   for(const key of ['major','minor','ltb'])find('sap-'+key).value=m?.unbraced_lengths[key].value??''
+   for(const key of ['major','minor','ltb'])writeForceDisplay(find('sap-'+key),m?.unbraced_lengths[key].value)
    find('sap-ltb').readOnly=false;find('sap-pattern').value='AUTO';find('sap-side').value='LEFT';find('sap-basis').value='F11'
    populateSapSeries(review,m?.frame)
   }
-  if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')find('sap-start').value=''
+  if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')writeForceDisplay(find('sap-start'),null)
   if(m?.section_type?.key==='nonprismatic'){
    try{
     const {profile}=resolveSapProfile(m,r,review.stationReferenceMember)
-    find('sap-vector').textContent+=' · hI / hJ / h(x) = '+[profile.hI,profile.hJ,profile.h].map(v=>Number(v.toFixed(3))).join(' / ')+' mm'
+    find('sap-vector').textContent+=' · hI / hJ / h(x) = '+[profile.hI,profile.hJ,profile.h].map(sapNum).join(' / ')+' mm'
    }catch(error){find('sap-vector').textContent+=' · '+error.message}
   }
   if(r&&m)renderSapFaces(sapSeriesRows(review.dataset,r),m)
@@ -3154,7 +3170,8 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
  d.source.end_moment=d.md
  return d
 }
-function sapNum(v,n=3){return Number.isFinite(v)?Number(v.toFixed(n)).toString():'—'}
+function sapNumeric(node){return readForceDisplay(node)??NaN}
+function sapNum(v){return Number.isFinite(v)?threeDecimals(v):'—'}
 function drawSapM33(review,row,L,span,lb,diagram){
  drawSapSeries(review,row,L,span,lb,diagram,'M3')
  drawSapSeries(review,row,L,null,null,null,'P')
@@ -3242,7 +3259,7 @@ function resetSapReview(){
  const start=find('sap-start')
  const job=sapReview?.job,r=job?.cases[find('sap-row').selectedIndex]
  const member=job?.members.find(m=>m.frame===r?.frame),L=member?.length?.value
- find('sap-lz').value=find('sap-minor').value
+ writeForceDisplay(find('sap-lz'),readForceDisplay(find('sap-minor')))
  find('sap-m33').hidden=!r
  find('sap-ratios').textContent=member?'SAP · Unbraced Length Ratio · '+['major','minor','ltb'].map((k,i)=>{
   const item=member.unbraced_lengths[k]
@@ -3259,7 +3276,7 @@ function resetSapReview(){
    panelText('Đọc lại Case/Combo thành phần có nội lực đồng thời.','Read a constituent case or combination with concurrent forces.'))
   find('sap-reselect').textContent=panelText('Chọn lại Case/Combo trong SAP2000 API','Reselect case or combination in SAP2000 API')
   find('sap-apply').disabled=true
-  if(find('sap-ltb').readOnly)find('sap-ltb').value=find('sap-ltb').previousLb??''
+  if(find('sap-ltb').readOnly)writeForceDisplay(find('sap-ltb'),find('sap-ltb').previousLb)
   find('sap-ltb').readOnly=false
   find('sap-cb-preview').textContent=''
   find('sap-span').textContent=''
@@ -3272,15 +3289,15 @@ function resetSapReview(){
  find('sap-start-wrap').hidden=!detailed||!custom
  const f=member?.ends?.faces,faceMode=detailed&&pattern==='FACES'
  const lbField=find('sap-ltb')
- if(faceMode&&!lbField.readOnly)lbField.previousLb=lbField.value
- if(faceMode)lbField.value=f?.clear??''
- else if(lbField.readOnly&&lbField.previousLb!=null)lbField.value=lbField.previousLb
+ if(faceMode&&!lbField.readOnly)lbField.previousLb=readForceDisplay(lbField)
+ if(faceMode)writeForceDisplay(lbField,f?.clear)
+ else if(lbField.readOnly)writeForceDisplay(lbField,lbField.previousLb)
  lbField.readOnly=faceMode
- const lb=lbField.valueAsNumber
- const local=detailed?sapInterval(f?.clear??L,lb,r?.station_m-(f?.i??0),faceMode?'I':pattern,find('sap-side').value,start.valueAsNumber-(f?.i??0)):null
+ const lb=sapNumeric(lbField)
+ const local=detailed?sapInterval(f?.clear??L,lb,r?.station_m-(f?.i??0),faceMode?'I':pattern,find('sap-side').value,sapNumeric(start)-(f?.i??0)):null
  const span=local?{...local,start:local.start+(f?.i??0),origin:faceMode?'Offset-start → Offset-end':local.origin}:null
  find('sap-side-wrap').hidden=!span?.boundary
- if(!custom)start.value=span?.start??''
+ if(!custom)writeForceDisplay(start,span?.start)
  find('sap-span').textContent=span?panelText('Đoạn giằng giả định từ ','Assumed brace interval from ')+span.origin+' · ['+stationMetres(span.start)+' – '+stationMetres(span.start+lb)+'] m · Lb = '+sapNum(lb,5)+' m':''
  let diagram=null,preview='Cb = 1'
  if(detailed&&r){
@@ -3296,7 +3313,7 @@ function resetSapReview(){
  }
  find('sap-cb-preview').textContent=preview
  if(r)drawSapM33(sapReview,r,L,span,lb,diagram)
- const major=find('sap-major').valueAsNumber
+ const major=sapNumeric(find('sap-major'))
  const missingMajor=!Number.isFinite(major)||major<=0
  if(missingMajor&&r)find('sap-feedback').textContent=panelText('Cần xác định Lx trước khi áp dụng.','Confirm Lx before applying.')
  find('sap-apply').disabled=!r||missingMajor||(detailed&&!diagram)
@@ -3333,7 +3350,7 @@ function stationPacket(review,index,values){
 find('sap-data').oninput=event=>{
  if(['sap-reviewed','sap-row','sap-series'].includes(event.target.id))return
  if(['sap-major','sap-major-ratio'].includes(event.target.id))syncSapMajor(event.target.id==='sap-major-ratio')
- if(event.target.id==='sap-pattern')find('sap-start').value=''
+ if(event.target.id==='sap-pattern')writeForceDisplay(find('sap-start'),null)
  resetSapReview()
 }
 find('sap-discard').onclick=discardSapData
@@ -3342,7 +3359,7 @@ find('sap-apply').onclick=async()=>{
  if(!review||!find('sap-reviewed').checked){find('sap-feedback').textContent=panelText('Cần xác nhận dữ liệu trước khi áp dụng.','Confirm inputs before applying.');return}
  try{
   const values={pattern:find('sap-pattern').value,method:find('sap-method').value,basis:find('sap-basis').value}
-  for(const k of ['major','minor','ltb','start'])values[k]=find('sap-'+k).valueAsNumber
+  for(const k of ['major','minor','ltb','start'])values[k]=sapNumeric(find('sap-'+k))
   const {packet,input}=await prepareSapPacket({packet:stationPacket(review,index,values)})
   if(review!==sapReview||index!==find('sap-row').selectedIndex||!find('sap-reviewed').checked)return
   const src=packet.source
@@ -3463,12 +3480,13 @@ new MutationObserver(()=>{
  if(label.textContent!==current)label.textContent=current
 }).observe(host,{childList:true,subtree:true});
 document.addEventListener('ih-model-loaded',()=>panel?.resetMember())
-const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node&&node.value.trim()!==''?Number(node.value):NaN;};
+const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node?readForceDisplay(node)??NaN:NaN;};
 const display=message=>{const out=byId('dg25-output');if(out)out.textContent=message;};
 const solverModule=()=>import('./nonprismatic-eigenbuckling.mjs');
 let panel;
 import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
  panel=mountElasticMemberPanel(host,{
+  readNumber:readForceDisplay,writeNumber:writeForceDisplay,displayDigits:3,
   inputHost:byId('stability-fields'),
   getProfile:()=>sapComponentPacket?.source.profile,
   getSapSource:()=>sapComponentPacket?.source,
@@ -3477,7 +3495,7 @@ import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
   getFrameLength:()=>read('frame_length_mm'),
   showResult:()=>{byId('elastic-analysis').open=true;byId('elastic-analysis').scrollIntoView({block:'start'})},
   getGeometry:()=>Object.fromEntries(['h_mm','bf_mm','tf_mm','tw_mm'].map(k=>[k,read(k)])),
-  getMaterial:()=>({e_mpa:Number(document.querySelector('[data-section="material"] [data-key="e_mpa"]')?.value),g_mpa:read('g_mpa')}),
+  getMaterial:()=>({e_mpa:read('e_mpa'),g_mpa:read('g_mpa')}),
   getMethod:()=>document.querySelector('input[name="design-method"]:checked')?.value||'LRFD',
   isEligible:()=>!sapComponentMode||!!sapComponentPacket
  });
@@ -3503,9 +3521,9 @@ byId('steel-material-grade').onchange=async event=>{
   ['[data-section="member"] [data-key="g_mpa"]',m.g_mpa]
  ]){
   const node=document.querySelector(selector);if(!node)throw Error('Missing main material input: '+selector);
-  node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));
+  node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));writeForceDisplay(node,value);
  }
- display('Material preset '+m.label+' selected. E = '+m.e_mpa+' MPa; G = '+m.g_mpa+' MPa. Fu remains user-confirmed. No full-member AISC design conclusion is implied.');
+ display('Material preset '+m.label+' selected. E = '+format(m.e_mpa)+' MPa; G = '+format(m.g_mpa)+' MPa. Fu remains user-confirmed. No full-member AISC design conclusion is implied.');
 };
  
 })();

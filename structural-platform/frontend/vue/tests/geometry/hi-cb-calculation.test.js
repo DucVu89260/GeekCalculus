@@ -29,12 +29,12 @@ test('F1-1 UI and arithmetic show the actual Lb positions, signed inputs and abs
  const h=harness();h.call('setCbInputs',valid);
  const d=h.call('readCbDiagram'),r=h.evaluate(d);
  near(r.cb.value,25/11);
- assert.match(r.rows.find(x=>x[0]==='MA')[1],/1000 mm/);
- assert.match(r.rows.find(x=>x[0]==='MB')[1],/2000 mm/);
- assert.match(r.rows.find(x=>x[0]==='MC')[1],/3000 mm.*-50/);
- assert.equal(r.rows.find(x=>x[0]==='MC')[2],'50 kN·m');
+ assert.match(r.rows.find(x=>x[0]==='MA')[1],/1000[.]000 +mm/);
+ assert.match(r.rows.find(x=>x[0]==='MB')[1],/2000[.]000 +mm/);
+ assert.match(r.rows.find(x=>x[0]==='MC')[1],/3000[.]000 +mm.*-50/);
+ assert.equal(r.rows.find(x=>x[0]==='MC')[2],'50.000 kN·m');
  assert.match(r.rows.find(x=>x[0]==='Substitution')[1],/12.5 × 100.*3 × 50.*4 × 0.*3 × 50/);
- near(Number(r.rows.at(-1)[2]),r.cb.value);
+ assert.equal(r.rows.at(-1)[2],r.cb.value.toFixed(3));
  h.call('renderCbCalculation',r.result,{member:{lb_mm:4000}});
  assert.match(h.find('cb-calculation-body').innerHTML,/id="cb-calculation-table"/);
  assert.match(h.find('cb-calculation-body').innerHTML,/ULS1/);
@@ -89,19 +89,19 @@ test('primary report Cb is the actual shared member result in both ASD and LRFD'
  for(const method of ['ASD','LRFD']){
   const input={method,material:{fy_mpa:345,e_mpa:200000},section:{h_mm:800,bf_mm:250,tf_mm:16,tw_mm:24,fabrication:'BUILT_UP',web_attachment:'WELDED'},member:{kx:1,ky:1,kz:1,lx_mm:5000,ly_mm:4000,lz_mm:4000,lb_mm:4000,g_mpa:77200},forces:{axial_kN:-120,moment_x_kNm:100,moment_y_kNm:20,shear_x_kN:0,shear_y_kN:0,torsion_kNm:0},moment_diagram:valid,holes:{pattern:'STRAIGHT',top_flange_count:0,bottom_flange_count:0,web_count:0,critical_path_confirmed:true}};
   const result=calculateIH36010(input,props,lib),rows=h.call('cbCalculationRows',result,input);
-  near(result.assumptions.cb,25/11);near(Number(rows.at(-1)[2]),result.limit_states.major_flexure.trace.cb);
+  near(result.assumptions.cb,25/11);assert.equal(rows.at(-1)[2],result.limit_states.major_flexure.trace.cb.toFixed(3));
  }
  assert.match(report,/#cb-calculation-table/);assert.match(html,/renderCbCalculation\(result,input\)/);
 });
 
 test('F1-1 stays with LTB in 04, never in 03 or page headers, and edits clear the previous calculation',()=>{
  const h=harness();
- for(const [diagram,expected] of [[valid,'2.27272727'],[{mode:'CONSERVATIVE'},'>1<'],[{...valid,ma:105},'REVIEW_REQUIRED']]){
+ for(const [diagram,expected] of [[valid,'2.273'],[{mode:'CONSERVATIVE'},'>1.000<'],[{...valid,ma:105},'REVIEW_REQUIRED']]){
   h.call('renderCbCalculation',h.evaluate(diagram).result,{member:{lb_mm:4000}});
   const trace=h.find('cb-calculation-body').innerHTML;
   assert.ok(trace.includes(expected));
-  assert.match(trace,/4000 mm/);
-  if(expected==='REVIEW_REQUIRED')assert.ok(!trace.includes('2.27272727'))
+  assert.match(trace,/4000[.]000 .*mm/);
+  if(expected==='REVIEW_REQUIRED')assert.ok(!trace.includes('2.273'))
  }
  assert.match(html,/function renderPrimaryPending[^]*?find\('cb-calculation-body'\).textContent=/);
  assert.doesNotMatch(html,/#cb-summary|id="cb-summary|cb1-note|Packet Cb/);
@@ -121,10 +121,10 @@ test('resolved lengths use major, minor, LTB then independent torsion for ratios
  const h=harness(),m={length_input_mode:'RATIO',frame_length_mm:2000,lx_mm:6000,ly_mm:1000,lb_mm:1500,lz_mm:5000,ratio_major:3,ratio_minor:.5,ratio_ltb:.75}
  h.context.lengthField=k=>({value:String(m[k]??'')})
  h.call('renderLengths')
- const value=()=>h.find('resolved-lengths').innerHTML
- assert.match(value(),/Lx.*2000 × 3.*6000 mm.*Ly.*1000 mm.*Lb.*1500 mm.*Lz.*5000 mm/)
- m.length_input_mode='ABSOLUTE';m.lb_mm=2600;h.call('renderLengths');assert.match(value(),/2600 mm/);assert.doesNotMatch(value(),/×|1500 mm/)
- m.lb_mm=null;h.call('renderLengths');assert.doesNotMatch(value(),/2600 mm|NaN/)
+ const value=()=>h.find('resolved-lengths').innerHTML.replace(/<[^>]+>/g,' ')
+ assert.match(value(),/Lx.*2000[.]000 × 3.*6000[.]000 +mm.*Ly.*1000[.]000 +mm.*Lb.*1500[.]000 +mm.*Lz.*5000[.]000 +mm/)
+ m.length_input_mode='ABSOLUTE';m.lb_mm=2600;h.call('renderLengths');assert.match(value(),/2600[.]000 +mm/);assert.doesNotMatch(value(),/×|1500[.]000 +mm/)
+ m.lb_mm=null;h.call('renderLengths');assert.doesNotMatch(value(),/2600[.]000 +mm|NaN/)
 });
 test('elastic inputs link to the actual frame geometry, with independent end and real length overrides',async()=>{
  const {linkedMemberDimensions}=await import('../../public/nonprismatic-member-panel.mjs')
@@ -186,8 +186,8 @@ test('three decimals for section forces preserve exact values until explicitly e
  assert.equal(h.call('readForceDisplay',node),12.123456)
  node.value='';events.input();events.blur()
  assert.equal(h.call('readForceDisplay',node),null)
- assert.match(html,/block.dataset.section==='forces'.*writeForceDisplay\(node,value\)/)
- assert.match(html,/block.dataset.section==='forces'\?readForceDisplay\(node\)/)
+ assert.match(html,/node.type==='number'\)writeForceDisplay\(node,value\)/)
+ assert.match(html,/value=readForceDisplay\(node\)/)
 })
 test('Cb station label and all five moments use three decimals without changing Cb inputs',()=>{
  const h=harness()
@@ -204,4 +204,10 @@ test('Cb station label and all five moments use three decimals without changing 
  h.call('setCbInputs',d,true)
  assert.equal(h.find('cb-md').value,'931.194')
  assert.equal(h.call('readCbDiagram').source.samples[4].value,931.1944763665756)
+})
+
+test('Section Properties starts collapsed and stays under user control during refresh',()=>{
+ assert.match(html,/<details class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">\s*<summary class="cardhead">/)
+ assert.doesNotMatch(html,/find\('shared-section'\)\.open\s*=/)
+ assert.match(html,/\.field span em,[^{]+\{font-size:15px;font-weight:700/)
 })

@@ -396,7 +396,10 @@ body{line-height:1.55}
 <label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
 <div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
 <p id="sap-force-source"></p>
-<div id="sap-governing" style="overflow-x:auto"></div>
+<p id="sap-selected-force"></p>
+<button type="button" class="btn primary" id="sap-one-csv"></button>
+<button type="button" class="btn" id="sap-all-csv"></button>
+<details id="sap-envelope-details"><summary id="sap-envelope-title"></summary><div id="sap-governing" style="overflow-x:auto"></div></details>
 <div id="sap-extrema" style="overflow-x:auto"></div>
 <button type="button" class="btn" id="sap-reselect"></button>
 <button type="button" class="btn" id="sap-force-json"></button></div>
@@ -2991,22 +2994,32 @@ function sapLengthSnapshot(snapshot,dataset){
   return {...m,data:{...m.data,geometry:{...geometry,length_m:other.length}}}
  })}
 }
+// The reducer indexes governing records. Its shortlist must never define the
+// selectable stations. Validate the complete source before preparing the job.
+function sapReviewDataset(data){
+ const dataset=data.envelope?{...data.dataset,rows:data.envelope.sourceRows}:data.dataset
+ checkSapData({...data,dataset})
+ return dataset
+}
 async function readSapData(data){
- checkSapData(data)
+ const dataset=sapReviewDataset(data)
  const base=panelBase(location.href)
  const [{prepareDesignJob},{prepareSymmetricComponent},{comboMomentDiagram,stationReferenceMember},{cbF11}]=await Promise.all([
   import(new URL('design_handoff.mjs',base).href),import('./sap-component-bridge.mjs'),
   import(new URL('steel_component/sap-steel-report.mjs',base).href),import('./aisc360-10-verified-hi.mjs')])
- const {snapshot,dataset,positions}=data
+ const {snapshot,positions}=data
  const job=prepareDesignJob({snapshot:sapLengthSnapshot(snapshot,dataset),dataset,positions,referenceLengthConfirmed:true})
  const members=new Map(snapshot.members.map(m=>[m.frame,m]))
  for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
  job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
- // Charts and JSON retain every original SAP station, including tied extrema.
  const envelope=new Map(data.envelope?.index)
- const source=data.envelope?{...dataset,rows:data.envelope.sourceRows}:dataset
- return {job,dataset:source,envelope,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
+ const groups=new Map()
+ for(const r of dataset.rows){
+  const group=envelope.get(r.record_id)?.group
+  if(group)groups.set(sapEnvelopeKey(r),group)
+ }
+ return {job,dataset,envelope,groups,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
 // Envelope extrema can be inspected individually, never as simultaneous design demands.
 function sapCanDesign(row){
@@ -3043,8 +3056,15 @@ find('sap-major-frame').onclick=()=>{
  resetSapReview()
 }
 // Review evidence only. Never infer force concurrence from a combination name or type.
+function sapEnvelopeKey(r){
+ const branch=String(r.step_type??'').trim().toLowerCase()
+ return JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_num,['max','min'].includes(branch)?null:branch])
+}
+function sapEnvelopeGroup(review,row){
+ return review.envelope?.get(row.record_id)?.group??review.groups?.get(sapEnvelopeKey(row))
+}
 function sapEnvelopeTable(review,row){
- const group=review.envelope?.get(row.record_id)?.group
+ const group=sapEnvelopeGroup(review,row)
  if(!group)return ''
  const cell=item=>{
   if(!item)return '<td>—</td>'
@@ -3060,6 +3080,30 @@ find('sap-governing').onclick=e=>{
  const station=e.target.closest('button[data-station]')
  if(station)selectSapRow(Number(station.dataset.station))
 }
+// Trace active additive components from SAP metadata only. The label is
+// explanatory and cannot grant design eligibility or modify source records.
+function sapEnvelopePaths(catalog,name,field){
+ const stack=[{name,path:[]}],visited=new Set(),paths=[]
+ while(stack.length){
+  const node=stack.pop()
+  if(visited.has(node.name))continue
+  visited.add(node.name)
+  const combo=catalog['combination:'+node.name]
+  const type=field(combo?.kind,'ComboType')
+  if(type===1){
+   paths.push([...node.path,node.name+' (Envelope)'].join(' → '))
+   continue
+  }
+  if(type!==0)continue
+  const [names,kinds,factors]=['CName','CNameType','SF'].map(k=>field(combo.components,k))
+  if(![names,kinds,factors].every(Array.isArray)||names.length!==kinds.length||names.length!==factors.length)continue
+  names.forEach((child,i)=>{
+   if(kinds[i]===1&&Number.isFinite(factors[i])&&factors[i]!==0)
+    stack.push({name:child,path:[...node.path,node.name+' (Linear Additive)']})
+  })
+ }
+ return paths
+}
 function sapForceReview(review,row){
  const loads=review.loadReview?.loads
  const catalog=loads?.cases_and_combinations||{}
@@ -3069,6 +3113,7 @@ function sapForceReview(review,row){
  const code=combo?field(item?.kind,'ComboType'):null
  const type=Number.isInteger(code)?['Linear Additive','Envelope','Absolute Additive','SRSS','Range Additive'][code]:null
  const names=combo?field(item?.components,'CName'):null
+ const paths=combo?sapEnvelopePaths(catalog,row.output_case,field):[]
  const rows=review.dataset.rows.filter(x=>x.frame===row.frame&&x.case_kind===row.case_kind&&x.output_case===row.output_case)
  const counts=new Map()
  for(const r of rows){
@@ -3077,6 +3122,7 @@ function sapForceReview(review,row){
  }
  const parts=['Frame '+row.frame,row.output_case,...Array.from(counts,([step,n])=>step+' × '+n)]
  if(combo)parts.push(type||panelText('Chưa đọc được loại tổ hợp','Combo type unavailable'))
+ if(paths.length)parts.push(panelText('Nguồn bao nội lực','Envelope source')+' · '+paths.join(' / '))
  if(Array.isArray(names)&&names.length)parts.push(panelText('Thành phần','Components')+' → '+names.join(', '))
  const member=review.job.members.find(m=>m.frame===row.frame)
  const records=rows.map(({record_id,element,station,element_station,step_type,step_num,concurrency,P,V2,V3,T,M2,M3})=>
@@ -3088,9 +3134,33 @@ function sapForceReview(review,row){
   '<table><caption>'+panelText('Cực trị riêng từng thành phần','Individual component extrema')+' · x = '+stationMetres(row.station_m)+' m</caption>'+
   '<thead><tr><th>Step</th><th>P (kN)</th><th>V2 (kN)</th><th>V3 (kN)</th><th>T (kN·m)</th><th>M2 (kN·m)</th><th>M3 (kN·m)</th></tr></thead><tbody>'+
   extrema.map(x=>'<tr><th>'+(/^max$/i.test(x.step_type)?'Max':'Min')+'</th>'+['P','V2','V3','T','M2','M3'].map(k=>'<td>'+sapNum(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':''
- return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
+ return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',envelope_paths:paths,frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
   units:review.dataset.units,axes:review.dataset.axes,extracted_at:review.dataset.extracted_at,unbraced_lengths:member?.unbraced_lengths,
-  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:review.envelope?.get(row.record_id)?.group,records,load_review:review.loadReview??null}}
+  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:sapEnvelopeGroup(review,row),records,load_review:review.loadReview??null}}
+}
+// CSV exports original SAP values, including both sides of a shared station.
+function sapReviewCsv(review,row,one){
+ const records=sapForceReview(review,row).data.records.filter(r=>!one||r.record_id===row.record_id)
+ if(!records.length||one&&records.length!==1)throw Error('Missing or ambiguous original SAP record.')
+ const quote=v=>{
+  if(typeof v==='number')return Number.isFinite(v)?String(v):''
+  const s=String(v??'')
+  return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'
+ }
+ return ['Frame,Kind,Case,Step,StepNumber,Station_m,Element,ElementStation_m,Record,Concurrency,P_kN,V2_kN,V3_kN,T_kNm,M2_kNm,M3_kNm',
+  ...records.map(r=>[row.frame,row.case_kind,row.output_case,r.step_type,r.step_num,r.station,r.element,r.element_station,
+   r.record_id,r.concurrency,r.P,r.V2,r.V3,r.T,r.M2,r.M3].map(quote).join(','))].join('\r\n')
+}
+for(const [id,one] of [['sap-one-csv',true],['sap-all-csv',false]]){
+ find(id).onclick=()=>{
+  const row=sapReview?.job.cases[find('sap-row').selectedIndex]
+  if(!row||sapCanDesign(row))return
+  const csv=sapReviewCsv(sapReview,row,one)
+  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=url;a.download=('SAP-'+row.frame+(one?'-record-'+row.record_id:'-all-stations')).replace(/[^a-z0-9_-]/gi,'_')+'.csv'
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }
 }
 find('sap-force-json').onclick=()=>{
  const row=sapReview?.job.cases[find('sap-row').selectedIndex]
@@ -3117,7 +3187,7 @@ function showSapData(review){
   const ref=r.concurrency==='missing'?panelText('Không có dữ liệu','No data'):r.provenance?.method==='linear'?
    '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id].filter(Boolean).join(' ')
   const governing=review.envelope?.get(r.record_id)?.labels.join(', ')
-  const option=new Option([r.frame,r.output_case,tag,step,(governing?governing+' · ':'')+ref+(r.concurrency!=='missing'&&!sapCanDesign(r)?panelText(' · Chỉ xem',' · View only'):'')].join(' — '),String(i))
+  const option=new Option([r.frame,r.output_case,tag,step,(governing?governing+' · ':'')+ref+(r.concurrency!=='missing'&&!sapCanDesign(r)?panelText(' · Xuất nội lực',' · Export forces'):'')].join(' — '),String(i))
   option.disabled=r.concurrency==='missing'
   rows.add(option)
  }
@@ -3164,12 +3234,13 @@ function populateSapSeries(review,frame){
  series.innerHTML=''
  for(const [id,indices] of groups){
   const r=review.job.cases[indices[0]]
-  series.add(new Option([r.output_case,r.case_kind,r.step_type,r.step_num,sapCanDesign(r)?'':panelText('Chỉ xem','View only')].filter(v=>v!=null&&v!=='').join(' · '),id))
+  series.add(new Option([r.output_case,r.case_kind,r.step_type,r.step_num,sapCanDesign(r)?'':panelText('Xuất nội lực','Export forces')].filter(v=>v!=null&&v!=='').join(' · '),id))
  }
  series.onchange=()=>{
   const x=review.job.cases[find('sap-row').selectedIndex].station_m
+  const element=review.job.cases[find('sap-row').selectedIndex].element
   const distance=i=>Math.abs(review.job.cases[i].station_m-x)
-  selectSapRow(groups.get(series.value).reduce((a,b)=>distance(b)<distance(a)?b:a))
+  selectSapRow(groups.get(series.value).reduce((a,b)=>distance(b)<distance(a)||(distance(b)===distance(a)&&review.job.cases[b].element===element&&review.job.cases[a].element!==element)?b:a))
  }
 }
 // A spacing alone does not specify a brace grid. Show the assumed origin and require review.
@@ -3334,17 +3405,27 @@ function resetSapReview(){
  const viewOnly=!!r&&!sapCanDesign(r)
  find('sap-review-warning').hidden=!viewOnly
  find('sap-design-fields').hidden=viewOnly
+ find('sap-apply').hidden=viewOnly
  find('sap-reviewed').disabled=viewOnly
  if(viewOnly){
   const evidence=sapForceReview(sapReview,r)
   find('sap-force-source').textContent=evidence.label
   find('sap-extrema').innerHTML=evidence.table
   find('sap-governing').innerHTML=sapEnvelopeTable(sapReview,r)
+  find('sap-envelope-details').hidden=!sapEnvelopeGroup(sapReview,r)
+  find('sap-envelope-title').textContent=panelText('Tra nhanh Max/Min toàn Frame','Frame Max/Min summary')
+  find('sap-selected-force').textContent=[r.step_type,'x = '+stationMetres(r.station_m)+' m',r.element,'#'+r.record_id,
+   ...['P','V2','V3','T','M2','M3'].map(k=>k+' = '+sapNum(r.forces[k])+' '+r.force_units[k])].join(' · ')
+  find('sap-one-csv').textContent=panelText('Xuất station đang chọn · CSV','Export selected station · CSV')
+  find('sap-all-csv').textContent=panelText('Xuất mọi station của Frame và Case/Combo này · CSV','Export all stations for this frame and case/combo · CSV')
   find('sap-force-json').textContent=panelText('Tải JSON kiểm tra nội lực','Download force review JSON')
   const available=job.cases.some(c=>c.frame===r.frame&&sapCanDesign(c))
-  find('sap-review-note').textContent=panelText('Chỉ xem · Chưa xác nhận sáu thành phần nội lực cùng trạng thái tải. Unbraced Length Ratio chỉ xác định chiều dài giằng. Không dùng chung để tính H1 hoặc Cb. ','View only · Components may peak in different states. H1 and Cb require concurrent results. ')+(available?
-   panelText('Chọn tổ hợp cùng Frame không ghi “Chỉ xem”.','Select a designable combination for this frame.'):
-   panelText('Đọc lại Case/Combo thành phần có nội lực đồng thời.','Read a constituent case or combination with concurrent forces.'))
+  find('sap-review-note').textContent=panelText('Có thể chọn và xuất từng station. H1 và Cb cần nội lực cùng trạng thái tải. ','Select and export any station. H1 and Cb require a common load state. ')+(available?
+   panelText('Để tính, chọn bộ nội lực đồng thời của Frame này.','For design, select concurrent forces for this frame.'):
+   panelText('Để tính, đọc Case/Combo hoặc bước tải có nội lực đồng thời.','For design, read a concurrent case, combination or step.'))
+  if(evidence.data.envelope_paths.length)find('sap-review-note').textContent=panelText(
+   'Có thể xuất mọi station. Để tính H1 và Cb, dùng từng tổ hợp đầy đủ ứng với một nhánh của Envelope, giữ các tải khác và hệ số tương ứng.',
+   'All stations can be exported. For H1 and Cb use full combinations for individual envelope branches, preserving the other loads and applicable factors.')
   find('sap-reselect').textContent=panelText('Chọn lại Case/Combo trong SAP2000 API','Reselect case or combination in SAP2000 API')
   find('sap-apply').disabled=true
   if(find('sap-ltb').readOnly)writeForceDisplay(find('sap-ltb'),find('sap-ltb').previousLb)
@@ -3352,7 +3433,7 @@ function resetSapReview(){
   find('sap-cb-preview').textContent=''
   find('sap-span').textContent=''
   drawSapM33(sapReview,r,L,null,null,null)
-  find('sap-plot-help').textContent=panelText('M33 và P hiển thị riêng theo Step đang chọn.','Separate M33 and P plots for the selected step.')
+  find('sap-plot-help').textContent=panelText('Chọn chấm trên M33 hoặc P để đọc và xuất station của Step đang chọn.','Select a point on M33 or P to inspect and export its station.')
   return
  }
  const pattern=find('sap-pattern').value,custom=pattern==='CUSTOM'

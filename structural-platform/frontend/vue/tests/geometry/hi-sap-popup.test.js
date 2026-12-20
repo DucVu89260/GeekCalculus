@@ -520,7 +520,7 @@ test('Frame 20 Max/Min without simultaneous results stays inspectable but cannot
  context.renderReview(review)
  assert.equal(find('sap-row').selectedIndex,0)
  assert.equal(options[0].disabled,false)
- assert.match(options[0].label,/Chỉ xem/)
+ assert.match(options[0].label,/Xuất nội lực/)
  assert.match(find('sap-vector').textContent,/M3 = 90/)
  assert.equal(find('sap-major').valueAsNumber,21)
  assert.ok(find('sap-apply').disabled)
@@ -586,13 +586,27 @@ test('166 · signed frame extrema use original values, no cross-station design v
  assert.equal(limits.T.max.ties,4)
  assert.equal(limits.P.max.record_id,'3')
  const snapshot={model:'a',pid:1,units:{system:'kN_m_C'},members:[{frame:'166',data:{geometry:{length_m:10.5}}}],sections:{},materials:{}}
- const job=prepareDesignJob({...result,snapshot})
- job.cases=context.sapStationChoices(job,result.dataset)
- const review={job,dataset:{...dataset,rows:result.envelope.sourceRows},envelope}
+ const source=context.sapReviewDataset({...result,snapshot,model:'a',pid:1})
+ const job=prepareDesignJob({...result,dataset:source,snapshot})
+ job.cases=context.sapStationChoices(job,source)
+ const review={job,dataset:source,envelope,groups:new Map([[context.sapEnvelopeKey(rows[0]),envelope.get('4').group]])}
  const options=[]
  Object.assign(find('sap-row'),{replaceChildren(){},add(o){options.push(o)}})
  context.renderReview(review)
- assert.equal(options.length,6)
+ assert.equal(options.length,7)
+ const mid=job.cases.findIndex(r=>r.record_id==='2')
+ assert.ok(mid>=0&&!options[mid].disabled)
+ assert.ok(find('sap-plot').innerHTML.includes('data-row="'+mid+'"'))
+ find('sap-plot').onclick({target:{closest:()=>({dataset:{row:String(mid)}})},preventDefault(){}})
+ assert.equal(find('sap-row').selectedIndex,mid)
+ assert.match(find('sap-selected-force').textContent,/M3 = -8[.]000/)
+ const one=context.sapReviewCsv(review,job.cases[mid],true)
+ assert.equal(one.split('\r\n').length,2)
+ assert.match(one,/"Max",0,2,"166-1",2,"2","nonconcurrent",-10,0,2,-3,1,-8$/)
+ const all=context.sapReviewCsv(review,job.cases[mid],false)
+ assert.equal(all.split('\r\n').length,8)
+ assert.match(all,/-7[.]123454/)
+ assert.match(all,/"Min"/)
  assert.ok(options.some(o=>o.label.includes('M3 Max')))
  assert.match(find('sap-governing').innerHTML,/-7[.]123 .*5[.]000 m/)
  assert.equal(context.sapSeriesRows(review.dataset,job.cases[0]).length,4)
@@ -616,4 +630,50 @@ test('one-sided Max stays one-sided, other steps, frames, cases and simultaneous
  assert.equal(result.positions.data.length,1)
  assert.equal(result.positions.data[0].rows[0].record_id,'position-1')
  assert.equal(reduceIH({rows:[e]},{}).envelope,undefined)
+})
+
+test('Linear Additive parent with active CR Envelope explains the restriction from SAP metadata only',()=>{
+ const {context}=popup()
+ const name='1.2D+1.2MEDL+1.2COLL+0.5LR+1CR+1WX2+'
+ const row={...envelopeRow('1','Max',0,14),output_case:name,station_m:0}
+ const components={CName:['D','MEDL','COLL','LR','CR','WX2+'],CNameType:[0,0,0,0,1,0],SF:[1.2,1.2,1.2,.5,1,1]}
+ const catalog={['combination:'+name]:{kind:{data:{ComboType:0}},components:{data:components}},
+  'combination:CR':{kind:{data:{ComboType:1}}}}
+ const review={job:{members:[]},dataset:{rows:[row]},loadReview:{loads:{cases_and_combinations:catalog}}}
+ const audit=()=>context.sapForceReview(review,row)
+ assert.match(audit().label,/Linear Additive.*→ CR [(]Envelope[)]/)
+ assert.equal(context.sapCanDesign(row),false)
+ components.SF[4]=0
+ assert.equal(audit().data.envelope_paths.length,0)
+ components.SF[4]=1
+ catalog['combination:CR'].kind.data.ComboType=0
+ assert.equal(audit().data.envelope_paths.length,0)
+ delete catalog['combination:CR']
+ assert.equal(audit().data.envelope_paths.length,0)
+})
+
+test('166 · 39 original stations per branch remain selectable and exportable after reduction',()=>{
+ const {context,find}=popup()
+ const rows=['Max','Min'].flatMap((branch,j)=>Array.from({length:39},(_,i)=>
+  envelopeRow(39*j+i+1,branch,i*10.5/38,(j?-1:1)*(10+i))))
+ const snapshot={model:'a',pid:1,units:{system:'kN_m_C'},members:[{frame:'166',data:{geometry:{length_m:10.5}}}],sections:{},materials:{}}
+ const result=reduceIH({model:'a',units:'kN_m_C',axes:'SAP2000_local_123',rows},{model:'a'})
+ assert.ok(result.dataset.rows.length<39)
+ const dataset=context.sapReviewDataset({...result,snapshot,model:'a',pid:1})
+ const job=prepareDesignJob({dataset,snapshot,positions:result.positions})
+ job.cases=context.sapStationChoices(job,dataset)
+ const review={job,dataset,envelope:new Map(result.envelope.index)}
+ const options=[]
+ Object.assign(find('sap-row'),{replaceChildren(){},add(o){options.push(o)}})
+ context.renderReview(review)
+ assert.equal(options.filter(o=>!o.disabled).length,78)
+ for(const plot of ['sap-plot','sap-p-plot'])assert.equal(find(plot).innerHTML.match(/data-row=/g).length,39)
+ const mid=job.cases.findIndex(r=>r.station_m===5.25&&r.step_type==='Max')
+ context.selectSapRow(mid)
+ assert.match(find('sap-selected-force').textContent,/M3 = 29[.]000/)
+ find('sap-series').value=context.sapSeriesKey(job.cases.find(r=>r.step_type==='Min'))
+ find('sap-series').onchange()
+ assert.match(find('sap-selected-force').textContent,/5[.]250 m.*M3 = -29[.]000/)
+ assert.equal(context.sapReviewCsv(review,job.cases[mid],false).split('\r\n').length,79)
+ assert.throws(()=>context.stationPacket(review,mid,{}),/concurrent/)
 })

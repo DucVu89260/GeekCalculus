@@ -1,5 +1,9 @@
 # Repository handoff
 
+## All SAP envelope stations · PR #60
+
+fix/ih-all-envelope-stations tested 654b0e2. I/H HTML, matching SAP mirror and hi-sap-popup tests. Use validated original records for station selection and CSV. Signed extrema remain an independent summary. Show active nested Envelope paths when SAP metadata is available. No changes to connector classification or design eligibility. 76 Node checks in five suites, script syntax and synthetic connector classification checks passed. No live model/browser or deployment verification.
+
 ## Signed SAP extrema · PR #59
 
 fix/ih-envelope-signed-reduction tested 5abaf17. Embedded V2 panels reduce original signed component extrema before I/H design preparation. Full original rows remain available for plots and JSON. I/H and SAP mirror link component peaks to the source record. Review only, no design guard changes. 74 checks passed across five local geometry suites plus HTML script syntax. Synthetic Frame 166 exercised. Still need live Windows model verification. No kit or Pages rebuild here.

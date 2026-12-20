@@ -168,3 +168,40 @@ test('mounted input panel drives Pcr from the parent and invalidates on frame re
   assert.equal(get('elastic-download').disabled,true)
  }finally{delete globalThis.document;delete globalThis.MutationObserver}
 })
+
+test('three decimals for section forces preserve exact values until explicitly edited',()=>{
+ const h=harness(),events={},node={addEventListener:(name,fn)=>events[name]=fn}
+ for(const [value,text] of [[204.1872390451571,'204.187'],[907.4904249224019,'907.490'],
+  [.0018556955646055445,'0.002'],[.0013199651365606358,'0.001'],[-37.678623000246645,'-37.679'],
+  [-.00001,'0.000'],[.0003599617892396627,'0.000']]){
+  h.call('writeForceDisplay',node,value)
+  assert.equal(node.value,text)
+  events.blur()
+  assert.equal(h.call('readForceDisplay',node),value)
+ }
+ events.input()
+ assert.equal(h.call('readForceDisplay',node),0)
+ node.value='12.123456';events.input();events.blur()
+ assert.equal(node.value,'12.123')
+ assert.equal(h.call('readForceDisplay',node),12.123456)
+ node.value='';events.input();events.blur()
+ assert.equal(h.call('readForceDisplay',node),null)
+ assert.match(html,/block.dataset.section==='forces'.*writeForceDisplay\(node,value\)/)
+ assert.match(html,/block.dataset.section==='forces'\?readForceDisplay\(node\)/)
+})
+test('Cb station label and all five moments use three decimals without changing Cb inputs',()=>{
+ const h=harness()
+ const d={...valid,mmax:937.4258456471996,ma:688.1305158675792,mb:801.6804123797307,mc:920.7501066342138}
+ h.call('setCbInputs',d)
+ for(const key of ['mmax','ma','mb','mc']){
+  assert.equal(h.find('cb-'+key).value,d[key].toFixed(3))
+  assert.equal(h.call('readCbDiagram')[key],d[key])
+ }
+ const source={frame:'47',case:'0.9D',step:'',step_num:0,start_m:2.614373690553431,end_m:5.228747381106862,samples:[{},{},{},{},{value:931.1944763665756}]}
+ assert.equal(h.call('cbSourceText',{source}),'47 · 0.9D · 0 · 2.614–5.229 m')
+ d.source={...source,start_m:0,end_m:4}
+ h.context.sapComponentPacket={source:{frame:'47',case:'0.9D',step_type:'',step_num:0,station_m:1},input:{moment_diagram:d}}
+ h.call('setCbInputs',d,true)
+ assert.equal(h.find('cb-md').value,'931.194')
+ assert.equal(h.call('readCbDiagram').source.samples[4].value,931.1944763665756)
+})

@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H force display · PR #55
+
+fix/ih-display-three-decimals tested cedd662. Symmetric I/H HTML and SAP mirror display section forces, Cb moments and segment coordinates at three decimals. Full values survive input reads until a real edit. Updated hi-cb-calculation.test.js. Ran node --test frontend/vue/tests/geometry/*.test.js in sparse structural-platform workspace, 67 passed. Next visually confirm decimal separators in the target browser locale. No live browser check here.
+
 ## I/H force import audit · PR #53
 
 fix/ih-force-station-validation tested cda947a. I/H HTML and SAP mirror now enforce increasing ElmSta for interpolation, charts and reference profiles. Updated hi-sap-popup.test.js for signed force transfer and reversed or missing local coordinates. Ran node --test frontend/vue/tests/geometry/*.test.js (65 passed) in sparse structural-platform workspace, plus mocked Python FrameForce extraction through position_samples, JS prepareDesignJob and prepareSymmetricComponent with distinct signed values. No live Windows model available. Next compare the same SAP Element Forces – Frames export and sap2000-forces.json for Frame 330, matching step, object station and element on both sides of the split.

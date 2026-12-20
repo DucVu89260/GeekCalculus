@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H nonlinear static steps · PR #65
+
+fix/ih-static-step-diagnostics tested 48d99bf. Both I/H HTML pages and hi-sap-popup. Node --test for available geometry and DG25 tests passed 93 checks. Separate private JSON replay verified the station side and rejection of missing/mismatched leaf forces. Actual leaf results unavailable. Recheck on Windows with fresh output and case_records. No connector or design formula changes.
+
 ## I/H envelope branches · PR #64
 
 fix/ih-concurrent-envelope-branches tested c263a2c. V2 panel and hosted popup read static components, both I/H pages reconstruct a selected extreme and keep its branch fixed. Full-length LTB with offsets defaults to Cb=1. Spaced groups and decimal point are presentation only. Node --test on available geometry tests and symmetric-ih-dg25-ui.test.cjs passed 91 checks including synthetic Frame 244. Verify against Windows SAP static constituent rows and D/C separately. No envelope interaction sweep.

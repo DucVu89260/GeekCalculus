@@ -4,6 +4,7 @@ import { copy } from '../i18n'
 import { moduleGroups, groupTools, moduleHref, resolveModuleRoute, sap2000ApiHref } from '../modules'
 import { demoMode } from '../api'
 import SteelDesignView from './SteelDesignView.vue'
+const DeckSlabView = defineAsyncComponent(() => import('./DeckSlabView.vue'))
 import CfsDesignView from './CfsDesignView.vue'
 import SectionPropertiesPanel from './SectionPropertiesPanel.vue'
 import LibraryBrowser from './LibraryBrowser.vue'
@@ -76,7 +77,8 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
       </div>
     </dialog>
     <header class="module-heading"><span class="workspace-group-label">{{ t(currentGroup.title) }}</span><h1>{{ t(currentTool.title) }}</h1><p>{{ t(currentTool.description) }}</p></header>
-    <SteelDesignView v-if="currentGroup.code === 'steel' && currentTool.code === 'design'" :locale="locale" />
+    <DeckSlabView v-if="currentGroup.code === 'steel' && currentTool.code === 'deckslab'" :locale="locale" />
+    <SteelDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'design'" :locale="locale" />
     <CfsDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'cfs'" :locale="locale" :user="user" :show-add-in="moduleCode === 'steel/cfs/lapping-node'" @update-locale="locale = $event" />
     <section v-else-if="currentTool.code === 'sap2000-api'" class="module-panel"><a :href="sap2000ApiHref(locale)" @click="showSapLaunchGuide" rel="noopener noreferrer">SAP2000-API ↗</a><p>Compatible with SAP2000v26.2.0</p></section>
     <SectionPropertiesPanel v-else-if="currentTool.code === 'section-properties'" :key="currentGroup.code" :locale="locale" />

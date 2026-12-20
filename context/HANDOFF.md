@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SAP nonprismatic material checks · PR #70
+
+fix/ih-nonprismatic-steel-evidence tested 28d5b8c. Both I/H pages and hi-sap-popup. Node --test available geometry and symmetric-ih-dg25-ui passed 102 tests. Covered null PropName, fallback confirmation, overwrite conflicts and LTB 2.212–5.225 m. No changes to connector or strength equations. Confirm actual snapshot through the local material diagnostic when required.
+
 ## I/H SAP profile phases 1–2 · PR #69
 
 feature/ih-segment-profile-stations tested 4389c6a. Both I/H pages, optional marks in memberSap and hi-sap-popup. Node --test available geometry suite and symmetric-ih-dg25-ui passed 98 checks. SC2-1, offsets, mixed lengths, side-specific plates, SVG and data preservation. Chromium executable missing. Verify with Windows SAP. No connector or design formula changes. Full tapered strength remains outside scope.

@@ -1117,6 +1117,55 @@ window.noteSapWorkflowExtraction=(output,forceData)=>{
 };
 function workflowGoToCases(){if($('sap-component-picker').open)$('sap-component-picker').close();activateWorkspace('model');$('search').focus()}
 for(const id of ['workflow-force-cases','workflow-design-cases','sap-picker-choose-cases'])$(id).onclick=workflowGoToCases;
+// Reduce before the I/H handoff. Keep original vectors intact, never assemble
+// a design vector from extremes belonging to different stations or steps.
+function reduceIHEnvelopes(forces,positions){
+ const fields=['P','V2','V3','T','M2','M3']
+ const branch=r=>String(r.step_type??'').trim().toLowerCase()
+ const labelled=r=>['max','min'].includes(branch(r))
+ const review=r=>labelled(r)||['nonconcurrent','envelope'].includes(r.concurrency)
+ const groups=new Map(),retained=new Set()
+ for(const r of forces.rows){
+  if(!review(r)){retained.add(r);continue}
+  const key=JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_num,labelled(r)?null:branch(r)])
+  if(!groups.has(key))groups.set(key,{count:0,limits:{}})
+  const group=groups.get(key)
+  group.count++
+  if(!Number.isFinite(r.station)||r.record_id==null||!fields.every(k=>Number.isFinite(r[k])))retained.add(r)
+  for(const k of fields){
+   if(!Number.isFinite(r[k])||!Number.isFinite(r.station)||r.record_id==null)continue
+   const entry=group.limits[k]??={}
+   // No opposite branch inferred from a one-sided SAP export.
+   for(const side of labelled(r)?[branch(r)]:['max','min']){
+    const old=entry[side]
+    if(!old||(side==='max'?r[k]>old.value:r[k]<old.value))
+     entry[side]={value:r[k],station:r.station,element:r.element,record_id:r.record_id,ties:1,row:r}
+    else if(r[k]===old.value)old.ties++
+   }
+  }
+ }
+ if(!groups.size)return {dataset:forces,positions}
+ const index=new Map()
+ for(const group of groups.values()){
+  for(const [k,limits] of Object.entries(group.limits))for(const [side,entry] of Object.entries(limits)){
+   const row=entry.row
+   retained.add(row)
+   delete entry.row
+   if(!index.has(row.record_id))index.set(row.record_id,{group,labels:[]})
+   index.get(row.record_id).labels.push(k+' '+(side==='max'?'Max':'Min'))
+  }
+ }
+ const rows=forces.rows.filter(r=>retained.has(r))
+ // Never reintroduce an envelope sample via a derived position or stale classification.
+ const series=r=>JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_type,r.step_num])
+ const simultaneous=new Set(rows.filter(r=>!review(r)&&r.concurrency==='concurrent').map(series))
+ const blocked=new Set(forces.rows.filter(review).map(r=>r.record_id))
+ const samples=(positions.data||[]).filter(s=>!(s.source_record_ids||[]).some(id=>blocked.has(id)))
+  .map(s=>({...s,rows:(s.rows||[]).filter(r=>r.concurrency==='concurrent'&&simultaneous.has(series(r)))}))
+  .filter(s=>s.rows.length)
+ return {dataset:{...forces,rows},positions:{...positions,data:samples},
+  envelope:{index:[...index],sourceRows:forces.rows}}
+}
 async function prepareWorkflowData(target='forces'){
  const state=workflowState();
  if(!state.connected||!state.cases){workflowGoToCases();message(ui('Chọn model và ít nhất một Case/Combo trước khi xuất nội lực.','Choose a model and at least one Case/Combo before extracting forces.'),true);return;}
@@ -1175,7 +1224,7 @@ async function prepareWorkflowData(target='forces'){
       ||workflowSignature()!==signature||forces.pid!=null&&forces.pid!==expected.pid)
     throw Error(ui('Phiên, Frame hoặc Case/Combo đã đổi. Vui lòng lấy lại dữ liệu.','Session, frame or case changed. Read again.'))
    if(target==='design'){
-    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,dataset:forces,positions,loadReview,pid:expected.pid,model:expected.model},location.origin)
+    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,...reduceIHEnvelopes(forces,positions),loadReview,pid:expected.pid,model:expected.model},location.origin)
     return
    }
   }

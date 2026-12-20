@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Signed SAP extrema · PR #59
+
+fix/ih-envelope-signed-reduction tested 5abaf17. Embedded V2 panels reduce original signed component extrema before I/H design preparation. Full original rows remain available for plots and JSON. I/H and SAP mirror link component peaks to the source record. Review only, no design guard changes. 74 checks passed across five local geometry suites plus HTML script syntax. Synthetic Frame 166 exercised. Still need live Windows model verification. No kit or Pages rebuild here.
+
 ## SAP force-source review · PR #58
 
 fix/ih-sap-force-source-review tested bf476c9. I/H and its mirror, hosted and source panel, hi-sap-popup tests. Optional read-only load definitions for Max/Min and nonconcurrent rows. Inspect element-side extrema and export raw force review data in I/H. No envelope conversion, design or length rules changed. 72 local Node tests passed including synthetic Frame 166. Windows SAP2000 and live browser not exercised. Need sap-ih-frame-166.json from model to identify the actual combination source. No kit or Pages rebuild here.

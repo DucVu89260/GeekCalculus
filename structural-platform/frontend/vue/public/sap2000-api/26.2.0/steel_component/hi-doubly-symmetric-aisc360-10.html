@@ -396,6 +396,7 @@ body{line-height:1.55}
 <label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
 <div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
 <p id="sap-force-source"></p>
+<div id="sap-governing" style="overflow-x:auto"></div>
 <div id="sap-extrema" style="overflow-x:auto"></div>
 <button type="button" class="btn" id="sap-reselect"></button>
 <button type="button" class="btn" id="sap-force-json"></button></div>
@@ -3002,7 +3003,10 @@ async function readSapData(data){
  for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
  job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
- return {job,dataset,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
+ // Charts and JSON retain every original SAP station, including tied extrema.
+ const envelope=new Map(data.envelope?.index)
+ const source=data.envelope?{...dataset,rows:data.envelope.sourceRows}:dataset
+ return {job,dataset:source,envelope,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
 // Envelope extrema can be inspected individually, never as simultaneous design demands.
 function sapCanDesign(row){
@@ -3039,6 +3043,23 @@ find('sap-major-frame').onclick=()=>{
  resetSapReview()
 }
 // Review evidence only. Never infer force concurrence from a combination name or type.
+function sapEnvelopeTable(review,row){
+ const group=review.envelope?.get(row.record_id)?.group
+ if(!group)return ''
+ const cell=item=>{
+  if(!item)return '<td>—</td>'
+  const i=review.job.cases.findIndex(r=>r.record_id===item.record_id&&r.frame===row.frame&&r.output_case===row.output_case&&r.case_kind===row.case_kind&&r.step_num===row.step_num)
+  const text=sapNum(item.value)+' · x = '+stationMetres(item.station)+' m'+(item.ties>1?' × '+item.ties:'')
+  return '<td>'+(i<0?text:'<button type="button" class="btn" data-station="'+i+'">'+text+'</button>')+'</td>'
+ }
+ return '<table><caption>'+panelText('Cực trị trên toàn Frame','Frame extrema')+' · '+group.count+' '+panelText('bản ghi gốc · × số lần trùng','source records · × tie count')+
+  '</caption><thead><tr><th>SAP</th><th>Max</th><th>Min</th></tr></thead><tbody>'+
+  ['P','V2','V3','T','M2','M3'].map(k=>'<tr><th>'+k+(['P','V2','V3'].includes(k)?' (kN)':' (kN·m)')+'</th>'+cell(group.limits[k]?.max)+cell(group.limits[k]?.min)+'</tr>').join('')+'</tbody></table>'
+}
+find('sap-governing').onclick=e=>{
+ const station=e.target.closest('button[data-station]')
+ if(station)selectSapRow(Number(station.dataset.station))
+}
 function sapForceReview(review,row){
  const loads=review.loadReview?.loads
  const catalog=loads?.cases_and_combinations||{}
@@ -3069,7 +3090,7 @@ function sapForceReview(review,row){
   extrema.map(x=>'<tr><th>'+(/^max$/i.test(x.step_type)?'Max':'Min')+'</th>'+['P','V2','V3','T','M2','M3'].map(k=>'<td>'+sapNum(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':''
  return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
   units:review.dataset.units,axes:review.dataset.axes,extracted_at:review.dataset.extracted_at,unbraced_lengths:member?.unbraced_lengths,
-  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},records,load_review:review.loadReview??null}}
+  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:review.envelope?.get(row.record_id)?.group,records,load_review:review.loadReview??null}}
 }
 find('sap-force-json').onclick=()=>{
  const row=sapReview?.job.cases[find('sap-row').selectedIndex]
@@ -3095,7 +3116,8 @@ function showSapData(review){
   const step=[r.step_type,r.step_num].filter(v=>v!=null&&v!=='').join(' ')||'—'
   const ref=r.concurrency==='missing'?panelText('Không có dữ liệu','No data'):r.provenance?.method==='linear'?
    '≈ '+(r.provenance.source_record_ids||[]).join(' → '):[r.element,/^position-\d+$/.test(r.record_id)?'≈':'#'+r.record_id].filter(Boolean).join(' ')
-  const option=new Option([r.frame,r.output_case,tag,step,ref+(r.concurrency!=='missing'&&!sapCanDesign(r)?panelText(' · Chỉ xem',' · View only'):'')].join(' — '),String(i))
+  const governing=review.envelope?.get(r.record_id)?.labels.join(', ')
+  const option=new Option([r.frame,r.output_case,tag,step,(governing?governing+' · ':'')+ref+(r.concurrency!=='missing'&&!sapCanDesign(r)?panelText(' · Chỉ xem',' · View only'):'')].join(' — '),String(i))
   option.disabled=r.concurrency==='missing'
   rows.add(option)
  }
@@ -3317,6 +3339,7 @@ function resetSapReview(){
   const evidence=sapForceReview(sapReview,r)
   find('sap-force-source').textContent=evidence.label
   find('sap-extrema').innerHTML=evidence.table
+  find('sap-governing').innerHTML=sapEnvelopeTable(sapReview,r)
   find('sap-force-json').textContent=panelText('Tải JSON kiểm tra nội lực','Download force review JSON')
   const available=job.cases.some(c=>c.frame===r.frame&&sapCanDesign(c))
   find('sap-review-note').textContent=panelText('Chỉ xem · Chưa xác nhận sáu thành phần nội lực cùng trạng thái tải. Unbraced Length Ratio chỉ xác định chiều dài giằng. Không dùng chung để tính H1 hoặc Cb. ','View only · Components may peak in different states. H1 and Cb require concurrent results. ')+(available?

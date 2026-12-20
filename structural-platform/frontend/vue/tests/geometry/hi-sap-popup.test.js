@@ -901,3 +901,75 @@ test('partial nonprismatic property maps object coordinates to the parent and cl
  assert.equal(data.sVarRelStartLoc,.25)
  data.sVarRelStartLoc=.7;assert.throws(resolve,/partial/)
 })
+function sc21(){
+ const data=frame237([300,800,800]),{member,review,row,context}=data
+ member.section='SC2-1';member.length.value=12
+ member.nonprismatic_segments.forEach((s,i)=>Object.assign(s,{length_type:2,length:i?1.2:10.8,EI33_variation:2,EI22_variation:1}))
+ for(const item of member.component_sections)Object.assign(item.geometry.value,{bf_top:300,bf_bottom:300})
+ for(const len of Object.values(member.unbraced_lengths))len.value=12
+ review.cbF11=cbF11
+ review.job.cases=[0,6,11.35,12].map((station_m,i)=>({...row,record_id:String(i+1),station_m,forces:{...row.forces,M3:120-10*station_m,P:-2*station_m}}))
+ review.dataset.rows=review.job.cases.map(r=>({...r,...r.forces,station:r.station_m,element_station:r.station_m}))
+ data.find('sap-row').replaceChildren=()=>{}
+ data.profile=x=>context.resolveSapProfile(member,{...row,station_m:x},review.stationReferenceMember).profile
+ return data
+}
+test('SC2-1 · absolute lengths scale only in the derived layout, clipped offsets, mixed weights and N segments',()=>{
+ const {member,profile,context}=sc21(),original=structuredClone(member)
+ assert.equal(profile(11.35).segment,2)
+ assert.equal(profile(11.35).h,800)
+ assert.equal(profile(10.8).h,800)
+ assert.ok(Math.abs(profile(6).h-577.777777778)<1e-8)
+ assert.deepEqual(member,original)
+ member.ends=context.sapEndData({end_offsets:{status:'ok',data:{Length1:.2,Length2:.4}}},12)
+ const scaled=profile(11.35)
+ assert.ok(Math.abs(scaled.scale-.95)<1e-12)
+ assert.ok(Math.abs(scaled.parts[0].to-10.46)<1e-12)
+ assert.equal(scaled.h,800)
+ assert.deepEqual(member.nonprismatic_segments,original.nonprismatic_segments)
+ member.ends=null
+ const [a,b]=member.nonprismatic_segments
+ member.nonprismatic_segments=[{...a,length:2},...Array.from({length:4},(_,i)=>({...b,length_type:1,length:i+1}))]
+ assert.equal(profile(3.5).parts.length,5)
+ assert.equal(profile(3.5).segment,3)
+ assert.equal(profile(9).parts.at(-1).to,12)
+})
+test('SC2-1 · x interpolation, geometry/M33/P selection, unchanged raw records, full precision transfer',()=>{
+ const {review,find,context,values}=sc21()
+ const before=JSON.stringify([review.job,review.dataset])
+ context.renderReview(review)
+ assert.match(find('sap-elevation').innerHTML,/Parabolic/)
+ find('sap-x').value='8.1'
+ find('sap-x-go').onclick()
+ assert.equal(find('sap-x-message').textContent,'')
+ const current=vm.runInContext('sapReview',context)
+ const p=validateComponentPacket(context.stationPacket(current,find('sap-row').selectedIndex,{...values,ltb:12,start:0,major:12,minor:12}))
+ assert.ok(Math.abs(p.input.section.h_mm-675)<1e-9)
+ assert.equal(p.input.forces.moment_x_kNm,39)
+ assert.equal(p.input.forces.axial_kN,-16.2)
+ assert.equal(p.source.provenance.method,'linear')
+ assert.equal(JSON.stringify([review.job,review.dataset]),before)
+ for(const [i,id] of ['sap-elevation','sap-plot','sap-p-plot'].entries()){
+  find(id).onclick({target:{closest:()=>({dataset:{row:String(i)}})},preventDefault(){}})
+  assert.equal(find('sap-row').selectedIndex,i)
+  for(const name of ['sap-elevation','sap-plot','sap-p-plot'])assert.ok(find(name).innerHTML.includes('x = '+review.job.cases[i].station_m.toFixed(3)))
+ }
+ assert.match(find('sap-map-info').textContent,/800.000/)
+ find('sap-x').value='13';find('sap-x-go').onclick()
+ assert.ok(find('sap-x-message').textContent)
+})
+test('stepped plates · same station retains I/J forces and plate dimensions, unknown side is blocked',()=>{
+ const {review,member,context,values}=sc21()
+ const s=structuredClone(member.component_sections[1]);s.name='thick';s.geometry.value.tw=10
+ member.nonprismatic_segments[1].start_section=s.name
+ member.component_sections[2].geometry.value.tw=10;member.component_sections.push(s)
+ const a=review.job.cases[0]
+ review.job.cases=[0,10.8,10.8,12].map((station_m,i)=>({...a,station_m,record_id:String(i),element:i<2?'L':'R',forces:{...a.forces,V2:20+i}}))
+ review.dataset.rows=review.job.cases.map(r=>({...r,...r.forces,station:r.station_m}))
+ const packet=i=>validateComponentPacket(context.stationPacket(review,i,{...values,basis:'CONSERVATIVE'}))
+ assert.equal(packet(1).input.section.tw_mm,8);assert.equal(packet(2).input.section.tw_mm,10)
+ assert.equal(packet(1).input.forces.shear_y_kN,21);assert.equal(packet(2).input.forces.shear_y_kN,22)
+ assert.equal(packet(2).source.profile.stepped,true)
+ review.job.cases[1].element=null
+ assert.throws(()=>packet(1),/phần tử|element/)
+})

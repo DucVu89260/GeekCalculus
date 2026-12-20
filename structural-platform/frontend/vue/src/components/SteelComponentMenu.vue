@@ -81,6 +81,7 @@ const selected = computed(() => components.find(component => component.id === se
   <section class="steel-component-menu steel-design-panel" role="tabpanel" :aria-label="t('title')">
     <header v-if="!craneStandalone" class="steel-component-heading"><h3>{{ t('title') }}</h3><p>{{ t('description') }}</p></header>
     <div v-if="!craneStandalone" class="steel-component-grid">
+      <a :href="moduleHref('steel/deckslab')" class="steel-component-card" data-component="deckslab" style="text-decoration:none"><span class="steel-component-image" aria-hidden="true" style="font-weight:800;display:grid;place-items:center;min-height:84px">▤</span><span class="steel-component-copy"><strong>DeckSlab</strong><span>{{ locale==='vi'?'Sàn deck · Thi công & sử dụng · ANSI/SDI':'Steel floor deck · Construction & service · ANSI/SDI' }}</span></span><svg class="steel-component-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></a>
       <button v-for="component in components" :key="component.id" type="button" class="steel-component-card"
         :class="{ selected: selectedId === component.id }" :data-component="component.id"
         :aria-label="component.title" :aria-pressed="selectedId === component.id" @click="selectSection(component.id, $event)">

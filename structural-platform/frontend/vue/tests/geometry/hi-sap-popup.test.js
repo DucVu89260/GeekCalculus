@@ -973,3 +973,65 @@ test('stepped plates · same station retains I/J forces and plate dimensions, un
  review.job.cases[1].element=null
  assert.throws(()=>packet(1),/phần tử|element/)
 })
+test('SAP I/H · null PropName with confirmed common steel retains raw metadata and exact strengths',()=>{
+ const {context,member,packet}=frame237()
+ member.material_overwrite.data.PropName=null
+ member.component_sections[1].material_name=null
+ const raw={data:{materials:{effective_material_basis:'section material(s); no overwrite',library_materials:['S']}}}
+ const snapshot={sections:{S1:{geometry:{data:{MatPropName:' S '}}}},materials:{S:{normalized:{Fy_MPa:345,Fu_MPa:450}}}}
+ member.steelEvidence=context.sapSteelEvidence(member,raw,snapshot)
+ const before=JSON.stringify(member)
+ const p=packet()
+ assert.equal(p.source.steel.source,'SAP_sections')
+ assert.equal(p.input.material.fy_mpa,345)
+ assert.equal(p.source.steel.raw_overwrite.data.PropName,null)
+ assert.equal(JSON.stringify(member),before)
+})
+test('SAP I/H · unknown overwrite requires review, differing grades and absent strengths stay blocked',()=>{
+ const {context,member,values,packet}=frame237()
+ member.material_overwrite={status:'unavailable',data:null}
+ assert.throws(packet,/SAP material/)
+ values.steelConfirmed=true
+ assert.equal(packet().source.steel.source,'user_confirmed')
+ member.component_sections[1].material_name='S2'
+ assert.throws(packet,/S1 = S2/)
+ member.material_overwrite={status:'ok',data:{PropName:'S'}}
+ assert.equal(packet().source.steel.source,'SAP_overwrite')
+ member.material_overwrite.data.PropName='S2'
+ assert.throws(packet,/Overwrite S2/)
+ member.material_overwrite.data.PropName='S'
+ member.material.value.Fu_MPa=null
+ assert.throws(packet,/Fy, Fu/)
+})
+test('unresolved parent with one known SAP library grade needs confirmation before transfer',()=>{
+ const {context,member,values,packet}=frame237()
+ member.material_name=null;member.material.value=null
+ member.steelEvidence=context.sapSteelEvidence(member,{data:{materials:{library_materials:['S']}}},{sections:{},materials:{S:{normalized:{Fy_MPa:355,Fu_MPa:510}}}})
+ assert.throws(packet,/SAP material/)
+ values.steelConfirmed=true
+ const p=packet()
+ assert.equal(p.input.material.fy_mpa,355)
+ assert.equal(p.input.material.fu_mpa,510)
+ assert.equal(p.source.material,'S')
+ assert.equal(member.material.value,null)
+})
+test('5.225 m · offer J interval independently from missing SAP material confirmation',()=>{
+ const {context,member,review,find,row}=frame237()
+ member.length.value=5.225;row.station_m=5.225;review.cbF11=cbF11
+ member.material_overwrite.data.PropName=null
+ for(const [k,v] of Object.entries(member.unbraced_lengths))v.value=k==='ltb'?3.013:5.225
+ review.dataset.rows=[0,2.212,4,5.225].map((station,i)=>({...review.dataset.rows[0],station,element_station:station,record_id:String(i+1),M3:100+station}))
+ find('sap-row').replaceChildren=()=>{}
+ context.renderReview(review)
+ find('sap-pattern').value='I';context.resetSapReview()
+ assert.equal(find('sap-apply').disabled,true)
+ assert.match(find('sap-end-anchor').textContent,/2.212.*5.225/)
+ find('sap-end-anchor').onclick()
+ assert.equal(find('sap-pattern').value,'J')
+ assert.equal(find('sap-apply').disabled,true)
+ assert.equal(find('sap-steel-confirm').hidden,false)
+ find('sap-steel-ok').checked=true;context.resetSapReview()
+ assert.equal(find('sap-feedback').textContent,'')
+ assert.equal(find('sap-apply').disabled,false)
+ assert.equal(find('sap-ltb').value,'3.013')
+})

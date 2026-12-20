@@ -745,3 +745,7 @@ main based on 919e65c. SteelComponentMenu and HssDesign.vue use standards/aisc36
 
 ## Five additional Steel Design profiles
 main based on 7e1ba67. SteelComponentMenu opens the shared report in HssDesign.vue with memberProfiles.js and standards/aisc360-10-open.ts. Scope, source, limits and hand checks in standards/AISC36010_OPEN_REVIEW.md. Local Vue typecheck, 214 npm tests, demo build, open-member-smoke and hss-smoke passed on Chromium. Check Pages after push. Next independent validation should prioritize H2 point stresses, E4-6 and actual connector layouts. No whole-member approval.
+
+## SAP V2 for tube, pipe, circular and angle members
+
+feature/member-sap-rhs-chs-d-v from 6bd5808. SteelComponentMenu, HssDesign, MemberSap and memberSap use the existing V2 panel and signed single-station input review. The shared HssDesign layout also covers channel, tee and double angle. No change to strength rules. In frontend/vue, npm run typecheck, npm test (270 passed) and VITE_DEMO_MODE=true npm run build passed. Chromium demo passed hss-smoke.cjs and open-member-smoke.cjs. Synthetic V2 postMessage smoke exercised 4 profiles × LRFD/ASD including method change and PDF. Next compare a Windows SAP2000 26.2.0 export for each family with the reviewed dimensions, axes, lengths and station forces. CHS Lv needs manual entry. Unsupported checks remain under review.

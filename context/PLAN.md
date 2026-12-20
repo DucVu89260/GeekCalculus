@@ -313,3 +313,6 @@ Vue Component CHS and RHS/SHS, design thickness, canonical section core, standar
 ## Five solid and open profiles
 Add Channel, Angle, Tee, Double Angle and solid Circle to Steel Component using canonical geometry, separate 2010 strength rules, shared report and explicit unverified branches. Verify hand examples, scope exclusions, UI and PDF outputs without changing existing geometries.
 
+
+## RHS / CHS / D / V — SAP V2
+Use the shared member workspace, reviewed local vectors, station provenance, plots and five report sections. Verify against I/H station fixtures and browser imports. Preserve strength scope.

@@ -448,6 +448,8 @@ body{line-height:1.55}
 <label id="sap-start-wrap" hidden>LTB start · x₀ <span class="ih-unit">(m)</span><input id="sap-start" type="number" min="0" step="any"></label></div>
 <p id="sap-span"></p>
 <label id="sap-full-map-wrap" hidden><input type="checkbox" id="sap-full-map"> <span id="sap-full-map-label"></span></label>
+<p id="sap-steel-info"></p><button class="btn" type="button" id="sap-steel-export" hidden></button>
+<label id="sap-steel-confirm" hidden><input type="checkbox" id="sap-steel-ok"> <span id="sap-steel-label"></span></label>
 <p id="sap-map-info"></p><p><label><input type="checkbox" id="sap-reviewed"> <span id="sap-terms"></span></label></p>
 <p id="sap-feedback" role="alert"></p>
 <button type="button" class="btn" id="sap-end-anchor" hidden></button>
@@ -2970,6 +2972,86 @@ function renderSapFaces(rows,member){
 }
 
 
+// Keep the V2 snapshot intact. Reconcile the SAP names only for the I/H handoff.
+function sapSteelName(value){
+ return typeof value==='string'&&!/^(none|null)$/i.test(value.trim())?value.trim():''
+}
+function sapSteelField(block,names){
+ for(const k of names){
+  const entry=Object.entries(block?.data??{}).find(([key])=>key.toLowerCase()===k)
+  if(entry&&sapSteelName(entry[1]))return sapSteelName(entry[1])
+ }
+ return ''
+}
+function sapSteelEvidence(m,raw,snapshot){
+ const meta=raw?.data?.materials
+ const fields=['matprop','matpropname','materialname']
+ const endpoints=m.component_sections.map(c=>{
+  const child=snapshot.sections?.[c.name]
+  const names=[c.material_name,sapSteelField(child?.geometry,fields),sapSteelField(child?.material_file,fields)].map(sapSteelName).filter(Boolean)
+  return {name:c.name,names:[...new Set(names)]}
+ })
+ const library=(meta?.library_materials??[]).map(sapSteelName).filter(Boolean)
+ const relevant=new Set([...library,...endpoints.flatMap(c=>c.names),sapSteelName(m.material_name),sapSteelField(m.material_overwrite,['propname','matprop','matpropname','materialname'])].filter(Boolean))
+ const catalog=Object.entries(snapshot.materials??{}).filter(([name])=>relevant.has(sapSteelName(name))).map(([name,data])=>({name:sapSteelName(name),values:data?.normalized}))
+ return {basis:meta?.effective_material_basis,library,endpoints,catalog}
+}
+function sapSteelPlan(m){
+ const ow=m.material_overwrite,meta=m.steelEvidence
+ const ok=['ok','empty'].includes(ow?.status)
+ const assigned=ok?sapSteelField(ow,['propname','matprop','matpropname','materialname']):''
+ const effective=sapSteelName(m.material_name)
+ const endpoints=meta?.endpoints??m.component_sections.map(c=>({name:c.name,names:[sapSteelName(c.material_name)].filter(Boolean)}))
+ const names=[...new Set(endpoints.flatMap(c=>c.names))]
+ const library=[...new Set(meta?.library??[])]
+ const explicit=assigned||(ok&&meta?.basis==='explicit member overwrite'?effective:'')
+ const conflict=explicit?!!effective&&effective!==explicit:new Set([...names,...library,effective].filter(Boolean)).size>1
+ const name=explicit||effective||names[0]||(library.length===1?library[0]:'')
+ const values=(effective===name&&m.material?.unit==='MPa'?m.material.value:null)??meta?.catalog?.find(c=>c.name===name)?.values
+ const missing=endpoints.filter(c=>!c.names.length).map(c=>c.name)
+ const noOverride=ok&&(Object.entries(ow.data??{}).some(([k,v])=>k.toLowerCase()==='propname'&&typeof v==='string'&&['','none'].includes(v.trim().toLowerCase()))||
+  meta?.basis==='section material(s); no overwrite'&&!!effective)
+ const verify=!conflict&&(!explicit&&(!noOverride||missing.length>0||!effective)||!name)
+ const strength=Number.isFinite(values?.Fy_MPa)&&values.Fy_MPa>0&&Number.isFinite(values?.Fu_MPa)&&values.Fu_MPa>=values.Fy_MPa
+ const detail=[m.section,'SAP '+(effective||'—'),'Overwrite '+(explicit||(noOverride?'None':'?')),...endpoints.map(c=>c.name+' = '+(c.names.join(' / ')||'?'))].join(' · ')
+ return {name,values,explicit,conflict,verify,strength,missing,detail}
+}
+function sapSteelMember(m,confirmed=false){
+ if(m.section_type?.key!=='nonprismatic')return m
+ const plan=sapSteelPlan(m)
+ const {name,values,detail,explicit}=plan
+ if(plan.conflict)throw Error(panelText('Vật liệu SAP không thống nhất. Kiểm tra tiết diện đầu–cuối và Material Overwrite.','Conflicting SAP materials. Check endpoints and material overwrite.')+' '+detail)
+ if(!name||!plan.strength)throw Error(panelText('Thiếu tên thép hoặc Fy, Fu từ SAP. Kiểm tra vật liệu thép trong SAP và lấy lại dữ liệu.','Missing SAP steel name or Fy/Fu. Check SAP steel data and import again.')+' '+detail)
+ if(plan.verify&&!confirmed)throw Error('SAP material · '+panelText('Cần xác nhận vật liệu chung của các đoạn trong SAP.','Confirm the common SAP material.')+' '+detail)
+ const trace={name,source:plan.verify?'user_confirmed':explicit?'SAP_overwrite':'SAP_sections',raw_overwrite:m.material_overwrite??null,raw_effective:m.material_name??null,detail}
+ return {...m,material_name:name,steelTrace:trace,
+  material:{...m.material,value:values,unit:'MPa',status:'provided',source:trace.source},
+  material_overwrite:{status:'ok',data:{PropName:explicit||'None'}},
+  component_sections:m.component_sections.map(c=>({...c,material_name:sapSteelName(c.material_name)||name}))}
+}
+function showSapSteel(m){
+ const variable=m?.section_type?.key==='nonprismatic'
+ const box=find('sap-steel-confirm'),info=find('sap-steel-info')
+ const download=find('sap-steel-export')
+ download.hidden=true
+ box.hidden=true;info.textContent=''
+ if(!variable)return
+ const p=sapSteelPlan(m)
+ download.hidden=!(p.conflict||p.verify||!p.strength)
+ download.textContent=panelText('Tải JSON kiểm tra vật liệu','Download material review JSON')
+ download.onclick=()=>{
+  const diagnostic={frame:m.frame,section:m.section,segments:m.nonprismatic_segments,overwrite:m.material_overwrite,
+   effective:m.material_name,material:m.material,evidence:m.steelEvidence,plan:p}
+  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnostic,null,2)],{type:'application/json'}))
+  const a=document.createElement('a')
+  a.href=url;a.download='sap-ih-material-'+String(m.frame).replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }
+ info.textContent=p.detail+(p.name&&p.strength?' · '+p.name+' · Fy = '+sapNum(p.values.Fy_MPa)+' MPa · Fu = '+sapNum(p.values.Fu_MPa)+' MPa':'')
+ box.hidden=!(p.verify&&p.name&&p.strength)
+ find('sap-steel-label').textContent=panelText('Đã kiểm tra trong SAP, mọi đoạn của thanh dùng chung vật liệu ','Verified the same steel on all segments in SAP: ')+p.name+panelText(' và không có ghi đè khác.',' with no conflicting overwrite.')
+}
+
 function sapAssignment(m){
  const block=m?.nonprismatic_assignment
  const field=k=>Object.entries(block?.data||{}).find(([name])=>name.toLowerCase()===k.toLowerCase())?.[1]
@@ -3128,7 +3210,11 @@ async function readSapData(data){
  const {snapshot,positions}=data
  const job=prepareDesignJob({snapshot:sapLengthSnapshot(snapshot,dataset),dataset,positions,referenceLengthConfirmed:true})
  const members=new Map(snapshot.members.map(m=>[m.frame,m]))
- for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
+ for(const m of job.members){
+  const raw=members.get(m.frame)
+  m.ends=sapEndData(raw?.data?.assignments,m.length.value)
+  if(m.section_type?.key==='nonprismatic')m.steelEvidence=sapSteelEvidence(m,raw,snapshot)
+ }
  job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
  const envelope=new Map(data.envelope?.index)
@@ -3503,7 +3589,7 @@ function showSapData(review,preferred){
    populateSapSeries(review,m?.frame)
   }
   if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')writeForceDisplay(find('sap-start'),null)
-  if(previousFrame!==m?.frame)find('sap-full-map').checked=false
+  if(previousFrame!==m?.frame){find('sap-full-map').checked=false;find('sap-steel-ok').checked=false}
   if(r&&m)renderSapFaces(sapSeriesRows(review.dataset,r),m)
   previousFrame=m?.frame
   find('sap-apply').disabled=!r;resetSapReview()
@@ -3685,7 +3771,7 @@ function renderSapGeometry(review,row,member,span,lb){
  find('sap-x-go').onclick=()=>go(sapNumeric(input))
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go(sapNumeric(input))}}
  try{
-  const {profile}=resolveSapProfile(member,row,review.stationReferenceMember,find('sap-full-map').checked,sapSegmentSide(review,row))
+  const {profile}=resolveSapProfile(sapSteelMember(member,find('sap-steel-ok').checked),row,review.stationReferenceMember,find('sap-full-map').checked,sapSegmentSide(review,row))
   host.innerHTML=sapProfileMarkup(profile,review,row,span,lb)
   bindSapStationPlot(host,member.length.value)
   return profile
@@ -3876,6 +3962,7 @@ function resetSapReview(){
  if(r)drawSapM33(sapReview,r,L,span,lb,diagram)
  const major=sapNumeric(find('sap-major'))
  const issues=[]
+ showSapSteel(member)
  const mapping=sapAssignment(member)
  const variable=member?.section_type?.key==='nonprismatic'
  find('sap-full-map-wrap').hidden=!(variable&&mapping.manual)
@@ -3885,7 +3972,17 @@ function resetSapReview(){
  if(detailed&&!diagram){
   const left=f?.i??0,right=f?.end??L,x=r?.station_m,begin=sapNumeric(start)
   const low=Math.max(left,x-lb),high=Math.min(x,right-lb)
-  if(custom&&!span&&lb>0&&low<=high&&x>=left&&x<=right){
+  if(!span&&['I','J'].includes(pattern)&&lb>0&&low<=high&&x>=left&&x<=right){
+   const other=pattern==='I'?'J':'I'
+   const next=sapInterval(right-left,lb,x-left,other,find('sap-side').value,NaN)
+   issues.push(preview)
+   if(next){
+    const btn=find('sap-end-anchor')
+    btn.hidden=false
+    btn.textContent=panelText('Nếu đúng vị trí giằng, chuyển sang ','If braced here, switch to ')+other+' · ['+sapNum(left+next.start)+' – '+sapNum(left+next.start+lb)+'] m'
+    btn.onclick=()=>{find('sap-pattern').value=other;resetSapReview()}
+   }
+  }else if(custom&&!span&&lb>0&&low<=high&&x>=left&&x<=right){
    issues.push((Number.isFinite(begin)?'x₀ + Lb = '+sapNum(begin+lb)+' m · ':'')+
     panelText('Giới hạn đoạn có nội lực','Force range')+' ['+sapNum(left)+', '+sapNum(right)+'] m. '+
     panelText('Để chứa station đã chọn, nhập','To include this station, enter')+' '+sapNum(low)+' ≤ x₀ ≤ '+sapNum(high)+' m.')
@@ -3923,7 +4020,7 @@ function stationPacket(review,index,values){
   const length=member.unbraced_lengths[key]
   if(length.value!==values[key])Object.assign(length,{value:values[key],source:'manual',manual_fallback:true,status:'provided'})
  }
- const {member:local,profile}=resolveSapProfile(member,row,review.stationReferenceMember,values.fullConfirmed===true,sapSegmentSide(review,row))
+ const {member:local,profile}=resolveSapProfile(sapSteelMember(member,values.steelConfirmed===true),row,review.stationReferenceMember,values.fullConfirmed===true,sapSegmentSide(review,row))
  if(profile.ambiguous)throw Error(sapSideWarning())
  if(!(values.minor>0))throw Error('E4 · L22 / Ly required.')
  const options={lz_m:values.minor,lz_source:'declared_Lz_equals_Ly',mappingConfirmed:true,builtUpConfirmed:true,damConfirmed:true,unstiffenedConfirmed:true,cbOneConfirmed:values.basis==='CONSERVATIVE'}
@@ -3935,6 +4032,7 @@ function stationPacket(review,index,values){
  if(!options.cbOneConfirmed)options.momentDiagram=sapSegmentDiagram(review,row,member,values.ltb,values.start,values.pattern)
  const packet=prepareSymmetricComponent({...job,method:values.method,members:[local]},index,options)
  if(row.provenance?.branch)packet.source.branch=row.provenance.branch
+ if(local.steelTrace)packet.source.steel=local.steelTrace
  packet.source.profile=profile
  packet.source.ends=member.ends
  packet.source.trace=sapTrace(sapSeriesRows(review.dataset,row),member)
@@ -3957,7 +4055,7 @@ find('sap-apply').onclick=async()=>{
  const review=sapReview,index=find('sap-row').selectedIndex
  if(!review||!find('sap-reviewed').checked){find('sap-feedback').textContent=panelText('Cần xác nhận dữ liệu trước khi áp dụng.','Confirm inputs before applying.');return}
  try{
-  const values={fullConfirmed:find('sap-full-map').checked,pattern:find('sap-pattern').value,method:find('sap-method').value,basis:find('sap-basis').value}
+  const values={steelConfirmed:find('sap-steel-ok').checked,fullConfirmed:find('sap-full-map').checked,pattern:find('sap-pattern').value,method:find('sap-method').value,basis:find('sap-basis').value}
   for(const k of ['major','minor','ltb','start'])values[k]=sapNumeric(find('sap-'+k))
   const {packet,input}=await prepareSapPacket({packet:stationPacket(review,index,values)})
   if(review!==sapReview||index!==find('sap-row').selectedIndex||!find('sap-reviewed').checked)return

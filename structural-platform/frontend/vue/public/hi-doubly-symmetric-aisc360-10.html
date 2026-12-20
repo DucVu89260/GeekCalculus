@@ -392,6 +392,7 @@ body{line-height:1.55}
 <p id="sap-profile" role="status" hidden></p>
 <details id="sap-data" hidden>
 <summary id="sap-data-title"></summary>
+<p id="sap-source-counts" role="status"></p>
 <p id="sap-instructions"></p>
 <label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
 <div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
@@ -3176,6 +3177,11 @@ function showSapData(review){
  let previousFrame=null
  sapReview=review
  find('sap-data-title').textContent=['SAP2000',job.model,'PID '+job.pid,job.members.length+' Frame',job.cases.length+' records'].join(' · ')
+ const sourceRows=review.dataset.rows
+ const concurrent=sourceRows.filter(sapCanDesign).length
+ find('sap-source-counts').textContent=panelText(
+  'SAP2000 → I/H · '+sourceRows.length+' bản ghi gốc · '+concurrent+' đồng thời · '+(sourceRows.length-concurrent)+' chỉ tra cứu và xuất',
+  'SAP2000 → I/H · '+sourceRows.length+' original records · '+concurrent+' concurrent · '+(sourceRows.length-concurrent)+' for inspection and export only')
  find('sap-instructions').textContent=panelText('Chọn một bộ nội lực đồng thời. Kiểm tra chiều dài từ SAP và bổ sung ô trống. Dữ liệu hiện tại giữ nguyên đến khi áp dụng.','Select a concurrent vector. Review SAP lengths and fill gaps. Current inputs remain unchanged until applied.')
  find('sap-apply').textContent=panelText('Áp dụng vào I/H','Apply to I/H')
  find('sap-discard').textContent=panelText('Bỏ danh sách','Discard list')

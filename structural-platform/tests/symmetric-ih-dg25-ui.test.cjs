@@ -17,7 +17,16 @@ test('Symmetric I/H Component mounts shared stability workspace and material def
   assert.match(html,/id="steel-material-grade"/);
   assert.match(html,/Fy 345 MPa · E 200,000 · G 77,200 MPa/);
   assert.match(html,/Fy 450 MPa · E 200,000 · G 77,200 MPa/);
-  assert.match(html,/Number\(document\.querySelector\('\[data-section="material"\] \[data-key="e_mpa"\]'\)/);
+  // The numeric adapter keeps the unrounded E and G behind three-decimal inputs.
+  const adapter=html.match(/const read=key=>[^\n]+/)[0];
+  const getter=html.match(/getMaterial:(.*),/)[1];
+  const raw=new Map([['[data-key="e_mpa"]',200000.00049],['[data-key="g_mpa"]',77200.00047]]);
+  const material=vm.runInNewContext(adapter+'\n('+getter+')()',{
+   document:{querySelector:selector=>raw.has(selector)?{value:raw.get(selector).toFixed(3),selector}:null},
+   readForceDisplay:node=>raw.get(node.selector)
+  });
+  assert.equal(material.e_mpa,200000.00049);
+  assert.equal(material.g_mpa,77200.00047);
   assert.match(html,/import\('\.\/nonprismatic-member-panel\.mjs'\)/);
   assert.match(html,/Material preset not applied/);
   assert.match(html,/href="#elastic-member-host"/);

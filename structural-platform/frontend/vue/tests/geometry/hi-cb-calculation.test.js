@@ -29,9 +29,9 @@ test('F1-1 UI and arithmetic show the actual Lb positions, signed inputs and abs
  const h=harness();h.call('setCbInputs',valid);
  const d=h.call('readCbDiagram'),r=h.evaluate(d);
  near(r.cb.value,25/11);
- assert.match(r.rows.find(x=>x[0]==='MA')[1],/1000[.]000 +mm/);
- assert.match(r.rows.find(x=>x[0]==='MB')[1],/2000[.]000 +mm/);
- assert.match(r.rows.find(x=>x[0]==='MC')[1],/3000[.]000 +mm.*-50/);
+ assert.match(r.rows.find(x=>x[0]==='MA')[1],/1 000[.]000 +mm/);
+ assert.match(r.rows.find(x=>x[0]==='MB')[1],/2 000[.]000 +mm/);
+ assert.match(r.rows.find(x=>x[0]==='MC')[1],/3 000[.]000 +mm.*-50/);
  assert.equal(r.rows.find(x=>x[0]==='MC')[2],'50.000 kN·m');
  assert.match(r.rows.find(x=>x[0]==='Substitution')[1],/12.5 × 100.*3 × 50.*4 × 0.*3 × 50/);
  assert.equal(r.rows.at(-1)[2],r.cb.value.toFixed(3));
@@ -100,7 +100,7 @@ test('F1-1 stays with LTB in 04, never in 03 or page headers, and edits clear th
   h.call('renderCbCalculation',h.evaluate(diagram).result,{member:{lb_mm:4000}});
   const trace=h.find('cb-calculation-body').innerHTML;
   assert.ok(trace.includes(expected));
-  assert.match(trace,/4000[.]000 .*mm/);
+  assert.match(trace,/4 000[.]000 .*mm/);
   if(expected==='REVIEW_REQUIRED')assert.ok(!trace.includes('2.273'))
  }
  assert.match(html,/function renderPrimaryPending[^]*?find\('cb-calculation-body'\).textContent=/);
@@ -122,9 +122,9 @@ test('resolved lengths use major, minor, LTB then independent torsion for ratios
  h.context.lengthField=k=>({value:String(m[k]??'')})
  h.call('renderLengths')
  const value=()=>h.find('resolved-lengths').innerHTML.replace(/<[^>]+>/g,' ')
- assert.match(value(),/Lx.*2000[.]000 × 3.*6000[.]000 +mm.*Ly.*1000[.]000 +mm.*Lb.*1500[.]000 +mm.*Lz.*5000[.]000 +mm/)
- m.length_input_mode='ABSOLUTE';m.lb_mm=2600;h.call('renderLengths');assert.match(value(),/2600[.]000 +mm/);assert.doesNotMatch(value(),/×|1500[.]000 +mm/)
- m.lb_mm=null;h.call('renderLengths');assert.doesNotMatch(value(),/2600[.]000 +mm|NaN/)
+ assert.match(value(),/Lx.*2 000[.]000 × 3.*6 000[.]000 +mm.*Ly.*1 000[.]000 +mm.*Lb.*1 500[.]000 +mm.*Lz.*5 000[.]000 +mm/)
+ m.length_input_mode='ABSOLUTE';m.lb_mm=2600;h.call('renderLengths');assert.match(value(),/2 600[.]000 +mm/);assert.doesNotMatch(value(),/×|1 500[.]000 +mm/)
+ m.lb_mm=null;h.call('renderLengths');assert.doesNotMatch(value(),/2 600[.]000 +mm|NaN/)
 });
 test('elastic inputs link to the actual frame geometry, with independent end and real length overrides',async()=>{
  const {linkedMemberDimensions}=await import('../../public/nonprismatic-member-panel.mjs')
@@ -186,7 +186,7 @@ test('three decimals for section forces preserve exact values until explicitly e
  assert.equal(h.call('readForceDisplay',node),12.123456)
  node.value='';events.input();events.blur()
  assert.equal(h.call('readForceDisplay',node),null)
- assert.match(html,/node.type==='number'\)writeForceDisplay\(node,value\)/)
+ assert.match(html,/node.type==='number'\|\|forceDisplay.has\(node\)\)writeForceDisplay\(node,value\)/)
  assert.match(html,/value=readForceDisplay\(node\)/)
 })
 test('Cb station label and all five moments use three decimals without changing Cb inputs',()=>{

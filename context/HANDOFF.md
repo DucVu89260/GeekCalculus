@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SAP force-source review · PR #58
+
+fix/ih-sap-force-source-review tested bf476c9. I/H and its mirror, hosted and source panel, hi-sap-popup tests. Optional read-only load definitions for Max/Min and nonconcurrent rows. Inspect element-side extrema and export raw force review data in I/H. No envelope conversion, design or length rules changed. 72 local Node tests passed including synthetic Frame 166. Windows SAP2000 and live browser not exercised. Need sap-ih-frame-166.json from model to identify the actual combination source. No kit or Pages rebuild here.
+
 ## I/H presentation · PR #57
 
 ui/ih-precision-properties tested 62e35c7. Symmetric I/H and its SAP mirror show three decimals while retaining raw numerical inputs for calculations. Section Properties opens on demand and units are bold and 2px larger. The shared elastic panel accepts optional display callbacks. Node passed 71 checks across the five available geometry test files and both inline scripts passed syntax checks. Live browser, PDF and SAP verification remain outstanding. Check toggling section 02 and switching length modes on a real import.

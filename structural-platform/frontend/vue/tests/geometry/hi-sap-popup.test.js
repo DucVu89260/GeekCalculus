@@ -77,6 +77,14 @@ test('embedded extraction sends synchronized source data only and skips design',
  ctx.api=async(path,body)=>body?.groups?.includes('loads')?{...model,model_data:{loads}}:responses[path]
  await ctx.prepareWorkflowData('design')
  assert.equal(sent.at(-1).data.loadReview.loads,loads)
+ loads.cases_and_combinations['case:D']={}
+ ctx.workflowSelectedCases=()=>[{name:'C1',kind:'combination'}]
+ responses['/frame-forces'].rows[0].case_kind='combination'
+ const leaves=[{frame:'F1',output_case:'D'}],primary=ctx.api
+ ctx.api=async(path,body)=>path==='/frame-forces'&&body.output_cases.some(c=>c.kind==='case'&&c.name==='D')?{...model,rows:leaves}:primary(path,body)
+ await ctx.prepareWorkflowData('design')
+ assert.equal(sent.at(-1).data.loadReview.branchData.rows,leaves)
+ assert.equal(JSON.stringify(sent.at(-1).data.dataset),JSON.stringify(responses['/frame-forces']))
  ctx.api=async(path,body)=>body?.groups?.includes('loads')?{...model,pid:23}:responses[path]
  await assert.rejects(ctx.prepareWorkflowData('design'),/PID mismatch/)
  ctx.api=async(path,body)=>{if(body?.groups?.includes('loads'))throw Error('unsupported');return responses[path]}
@@ -677,4 +685,103 @@ test('166 · 39 original stations per branch remain selectable and exportable af
  assert.match(find('sap-selected-force').textContent,/5[.]250 m.*M3 = -29[.]000/)
  assert.equal(context.sapReviewCsv(review,job.cases[mid],false).split('\r\n').length,79)
  assert.throws(()=>context.stationPacket(review,mid,{}),/concurrent/)
+})
+
+function frame244Branch(){
+ const data=frame237(),{context,find,member,review,row}=data
+ const frame='244',name='1.2D+1.2MEDL+1.2COLL+1.6LR+1CR'
+ member.frame=frame;member.length.value=6;review.cbF11=cbF11
+ for(const x of Object.values(member.unbraced_lengths))Object.assign(x,{value:6,sap_ratio:1,sap_status:'provided'})
+ member.ends=context.sapEndData({end_offsets:{status:'ok',data:{Length1:0,Length2:.6,AutoOffset:false}}},6)
+ const combo=(type,CName,CNameType,SF)=>({kind:{data:{ComboType:type}},components:{data:{CName,CNameType,SF}}})
+ const catalog={['combination:'+name]:combo(0,['D','LR_EN','CR_ENVE'],[0,1,1],[1.2,1.6,1]),
+  'combination:LR_EN':combo(1,['R1','R2'],[0,0],[1,1]),'combination:CR_ENVE':combo(1,['C1','C2'],[0,0],[1,1])}
+ const cases=['D','R1','R2','C1','C2']
+ for(const n of cases)catalog['case:'+n]={type:{data:{CaseType:1}}}
+ const stations=[0,2.7,5.4,5.4,5.4]
+ const raw=[],leaves=[]
+ const keys=['P','V2','V3','T','M2','M3']
+ for(const [i,x] of stations.entries()){
+  const base={frame,station:x,element:i<3?'244-1':'244-2',element_station:i<3?x:0,step_num:0}
+  const vectors=cases.map((n,j)=>({...base,P:[-30,-20,-60,-1,-7][j],V2:10*j,V3:0,T:0,M2:0,
+    M3:[-100,-150,-10,i===4?-1352.005:-10,-200][j],record_id:n+i,step_type:'',concurrency:'concurrent',output_case:n,case_kind:'case'}))
+  leaves.push(...vectors)
+  for(const step of ['Min','Max']){
+   const f=step==='Min'?Math.min:Math.max
+   const forces=Object.fromEntries(keys.map(k=>[k,1.2*vectors[0][k]+1.6*f(vectors[1][k],vectors[2][k])+f(vectors[3][k],vectors[4][k])]))
+   raw.push({...base,...forces,record_id:String((step==='Min'?6:1)+i),step_type:step,concurrency:'nonconcurrent',output_case:name,case_kind:'combination'})
+  }
+ }
+ review.dataset.rows=raw
+ review.job.cases=raw.map(r=>({...row,...r,station_m:r.station,forces:Object.fromEntries(keys.map(k=>[k,r[k]]))}))
+ review.loadReview={loads:{cases_and_combinations:catalog},branchData:{rows:[...structuredClone(raw),...leaves]}}
+ const options=[]
+ Object.assign(find('sap-row'),{replaceChildren(){options.length=0},add(o){options.push(o)}})
+ find('sap-component-choice').value='M3'
+ context.showSapData=context.renderReview;context.renderReview(review);context.selectSapRow(8)
+ return {...data,options,leaves,catalog}
+}
+test('244 · M3 Min resolves two envelopes at offset end, applies a complete branch and keeps it along the frame',()=>{
+ const {context,review,find,options}=frame244Branch()
+ assert.ok(find('sap-apply').disabled)
+ const resolved=context.resolveIHBranch(review,review.job.cases[8],'M3')
+ assert.equal(resolved.series[4].M3,-1712.005)
+ assert.equal(resolved.series[4].P,-69)
+ assert.notEqual(resolved.series[4].P,review.job.cases[8].forces.P)
+ assert.equal(resolved.series[0].M3,-370)
+ assert.notEqual(resolved.series[0].M3,review.dataset.rows[0].M3)
+ find('sap-resolve').onclick()
+ assert.equal(find('sap-branch-error').textContent,'')
+ assert.match(options[find('sap-row').selectedIndex].label,/LR_EN → R1.*CR_ENVE → C1/)
+ assert.equal(find('sap-basis').value,'CONSERVATIVE')
+ assert.equal(find('sap-apply').disabled,false)
+ const current=vm.runInContext('sapReview',context)
+ const p=validateComponentPacket(context.stationPacket(current,find('sap-row').selectedIndex,{method:'LRFD',major:6,minor:6,ltb:6,basis:'CONSERVATIVE'}))
+ assert.equal(p.input.forces.moment_x_kNm,-1712.005)
+ assert.equal(p.input.forces.axial_kN,-69)
+ assert.equal(p.input.member.lb_mm,6000)
+ assert.equal(p.source.branch.selected,'10')
+ assert.equal(p.source.station_m,5.4)
+})
+test('branch verification rejects changed results, wrong side and non-simultaneous leaf, handles negative factors',()=>{
+ const {context,review,leaves,catalog}=frame244Branch()
+ const resolve=()=>context.resolveIHBranch(review,review.job.cases[8],'M3')
+ leaves[0].concurrency='nonconcurrent';assert.throws(resolve);leaves[0].concurrency='concurrent'
+ leaves[0].element='244-2';assert.throws(resolve);leaves[0].element='244-1'
+ catalog['combination:LR_EN'].components.data.SF[0]=-1;assert.throws(resolve)
+ catalog['combination:LR_EN'].components.data.SF[0]=1
+ review.loadReview.branchData.rows[0].M3-=2;assert.throws(resolve)
+})
+test('1/1/1 full column: I/J/Auto/custom anchors, and switching FACES restores SAP Lb',()=>{
+ const {context,member,review,L,find,xJ}=example330()
+ for(const x of Object.values(member.unbraced_lengths))Object.assign(x,{value:L,sap_ratio:1,sap_status:'provided'})
+ find('sap-row').replaceChildren=()=>{}
+ context.renderReview(review)
+ assert.equal(find('sap-basis').value,'CONSERVATIVE')
+ find('sap-basis').value='F11';find('sap-pattern').value='FACES';context.resetSapReview()
+ assert.equal(context.sapNumeric(find('sap-ltb')),xJ)
+ assert.equal(find('sap-apply').disabled,false)
+ find('sap-pattern').value='AUTO';context.resetSapReview()
+ assert.equal(context.sapNumeric(find('sap-ltb')),L)
+ assert.equal(find('sap-apply').disabled,true)
+ member.length.value=xJ;member.ends=context.sapEndData(null,xJ)
+ for(const x of Object.values(member.unbraced_lengths))x.value=xJ
+ context.renderReview(review)
+ for(const pattern of ['AUTO','I','J','CUSTOM']){
+  find('sap-pattern').value=pattern
+  find('sap-data').oninput({target:{id:'sap-pattern'}})
+  assert.equal(context.sapNumeric(find('sap-start')),0)
+  assert.equal(find('sap-apply').disabled,false,pattern)
+ }
+})
+test('numeric fields render a decimal point and spaced thousands without losing source precision',()=>{
+ const {context}=popup(),events={},node={type:'number',tagName:'INPUT',addEventListener:(k,fn)=>events[k]=fn}
+ context.writeForceDisplay(node,-1712.005432)
+ assert.equal(node.value,'-1 712.005')
+ assert.equal(context.readForceDisplay(node),-1712.005432)
+ assert.equal(context.sapNum(2345678.9),'2 345 678.900')
+ node.value='12 345,6789';events.input();events.blur()
+ assert.equal(node.value,'12 345.679')
+ assert.equal(context.readForceDisplay(node),12345.6789)
+ assert.ok(Number.isNaN(context.displayInputNumber('1 2.34')))
 })

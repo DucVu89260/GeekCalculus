@@ -294,7 +294,7 @@ body{line-height:1.55}
 #sap-data{border:1px solid #a3c6d5;border-radius:10px;padding:14px;background:#f2f8fb;margin-bottom:14px;overflow-wrap:anywhere}
 #sap-data summary{cursor:pointer;color:#15516a;font-weight:700}
 #sap-data .sap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:10px 0}
-#sap-data select,#sap-data input[type=number]{display:block;width:100%;min-width:0;padding:8px;background:white;border:1px solid #b9cbd4;border-radius:6px}
+#sap-data select,#sap-data input[type=number],#sap-data input[inputmode=decimal]{display:block;width:100%;min-width:0;padding:8px;background:white;border:1px solid #b9cbd4;border-radius:6px}
 #sap-data input[type=checkbox]{width:auto}
 #sap-m33{background:white;border:1px solid #bfd5df;border-radius:10px;padding:12px;margin:10px 0}
 #sap-m33 .plot-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
@@ -398,13 +398,18 @@ body{line-height:1.55}
 <div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
 <p id="sap-force-source"></p>
 <p id="sap-selected-force"></p>
+<div id="sap-branch-controls">
+<label for="sap-component-choice" id="sap-component-label">SAP</label>
+<select id="sap-component-choice"><option>M3</option><option>P</option><option>V2</option><option>V3</option><option>T</option><option>M2</option></select>
+<button type="button" class="btn primary" id="sap-resolve"></button>
+<p id="sap-branch-error" role="alert"></p></div>
 <button type="button" class="btn primary" id="sap-one-csv"></button>
 <button type="button" class="btn" id="sap-all-csv"></button>
 <details id="sap-envelope-details"><summary id="sap-envelope-title"></summary><div id="sap-governing" style="overflow-x:auto"></div></details>
 <div id="sap-extrema" style="overflow-x:auto"></div>
 <button type="button" class="btn" id="sap-reselect"></button>
 <button type="button" class="btn" id="sap-force-json"></button></div>
-<div id="sap-m33" hidden>
+<p id="sap-branch-result" role="status" hidden></p><div id="sap-m33" hidden>
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
 <div id="sap-faces"></div>
@@ -445,7 +450,7 @@ body{line-height:1.55}
 <label class="confirmation"><input type="checkbox" data-section="section" data-key="web_clear_height_verified"><span>I verified this rolled clear web height from the applicable profile source.</span></label></div>
 <p class="checkmsg">This calculator currently develops the Built-up section family. Hot-rolled sections are pending.</p></div>
 <div class="tab-panel hidden" id="member" role="tabpanel"><div class="sectiontitle"><h3>Material and member parameters</h3><span>External Direct Analysis · AISC 360-10</span></div>
-<div class="dg25-preset"><label for="steel-material-grade"><strong>Material preset · Fy / E / G</strong></label><div class="dg25-flex"><select id="steel-material-grade"><option value="custom">Custom / GIỮ GIÁ TRỊ HIỆN TẠI</option><option value="FY345">Fy 345 MPa · E 200,000 · G 77,200 MPa</option><option value="FY450">Fy 450 MPa · E 200,000 · G 77,200 MPa</option></select><span class="dg25-notice">Fu chưa được tự suy ra từ Fy. Chỉ nhập Fu theo chứng chỉ hoặc tiêu chuẩn vật liệu.</span></div></div><div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200,000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
+<div class="dg25-preset"><label for="steel-material-grade"><strong>Material preset · Fy / E / G</strong></label><div class="dg25-flex"><select id="steel-material-grade"><option value="custom">Custom / GIỮ GIÁ TRỊ HIỆN TẠI</option><option value="FY345">Fy 345 MPa · E 200 000 · G 77 200 MPa</option><option value="FY450">Fy 450 MPa · E 200 000 · G 77 200 MPa</option></select><span class="dg25-notice">Fu chưa được tự suy ra từ Fy. Chỉ nhập Fu theo chứng chỉ hoặc tiêu chuẩn vật liệu.</span></div></div><div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200 000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
 <div class="fieldset-caption">Unbraced length ratios · SAP2000</div>
 <p class="checkmsg">Use the SAP2000 Frame Object I–J length, not the analysis mesh length or the distance between braces. Enter resolved positive ratios; 0 / Program Determined requires the actual SAP design value. Ratios greater than 1 are allowed.</p>
 <div class="formgrid aisc-bracing-form" data-section="member" id="aisc-length-inputs">
@@ -466,7 +471,7 @@ body{line-height:1.55}
  <label class="field"><span>K2 Major <em>Kx · E2</em></span><input id="aisc-kx" data-key="kx" type="number" readonly></label>
  <label class="field"><span>K2 Minor <em>Ky · E2</em></span><input id="aisc-ky" data-key="ky" type="number" readonly></label>
  <label class="field"><span>Kz (torsion) <em>E4 · K LTB = 1 assumed</em></span><input id="aisc-kz" data-key="kz" type="number" readonly></label>
- <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77,200 MPa.</small></label>
+ <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77 200 MPa.</small></label>
 </div>
 
 
@@ -755,8 +760,8 @@ const HI_TRANSLATIONS = {
   "Enter the Frame Object length before switching to ratios.": "Nhập chiều dài Frame Object trước khi chuyển sang tỷ số.",
 
   "External Direct Analysis · AISC 360-10": "Phân tích trực tiếp bên ngoài · AISC 360-10",
-  "AISC 360-10 nominal elastic modulus: E = 200,000 MPa.": "Mô đun đàn hồi danh nghĩa AISC 360-10: E = 200,000 MPa.",
-  "AISC 360-10 nominal shear modulus: G = 77,200 MPa.": "Mô đun trượt danh nghĩa AISC 360-10: G = 77,200 MPa.",
+  "AISC 360-10 nominal elastic modulus: E = 200 000 MPa.": "Mô đun đàn hồi danh nghĩa AISC 360-10: E = 200 000 MPa.",
+  "AISC 360-10 nominal shear modulus: G = 77 200 MPa.": "Mô đun trượt danh nghĩa AISC 360-10: G = 77 200 MPa.",
   "External Direct Analysis uses Kx = Ky = Kz = 1 under C3. Lx, Ly, Lz and Lb are independent restraint lengths; see the calculation notes below.": "Phân tích trực tiếp bên ngoài dùng Kx = Ky = Kz = 1 theo C3. Lx, Ly, Lz và Lb là các chiều dài giằng độc lập; xem ghi chú cuối bảng tính.",
 
   "Gross member strength": "Sức kháng cấu kiện nguyên tiết diện",
@@ -1633,8 +1638,7 @@ const latest = { input: structuredClone(fixture), result: null, changed: false, 
 const sapComponentNonce=new URLSearchParams(location.search).get('sap_component');
 const sapComponentMode=Boolean(sapComponentNonce);let sapComponentPacket=null,sapComponentEdited=false;
 const find = id => document.getElementById(id)
-const displayFormat = new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3})
-const format = value => Number.isFinite(value) ? displayFormat.format(Object.is(Number(value.toFixed(3)),-0)?0:value) : '—'
+const format = value => Number.isFinite(value)?threeDecimals(value):'—'
 const displayJsonNumber = (_,v) => typeof v==='number'?Number(v.toFixed(3)):v
 function safe(text) { return String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
 const checknames = {
@@ -1721,14 +1725,26 @@ function cbManualImport(d){
 const forceDisplay=new WeakMap()
 function threeDecimals(value){
  const text=value.toFixed(3)
- return text==='-0.000'?'0.000':text
+ const [whole,fraction]=text.split('.')
+ return text==='-0.000'?'0.000':fraction===undefined?text:whole.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+'.'+fraction
+}
+function displayInputNumber(value){
+ const s=String(value).trim().replace(/[\u00a0\u202f]/g,' ')
+ if(!s)return null
+ if(!/^[+-]?(?:(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(s))return NaN
+ return Number(s.replaceAll(' ','').replace(',','.'))
 }
 function writeForceDisplay(node,value){
+ if(node.tagName==='INPUT'&&node.type==='number'){
+  node.type='text'
+  node.inputMode='decimal'
+  node.lang='en'
+ }
  if(!forceDisplay.has(node)){
   node.addEventListener?.('input',()=>forceDisplay.set(node,null))
   node.addEventListener?.('blur',()=>{
-   if(!forceDisplay.get(node)&&node.value.trim()!==''&&Number.isFinite(Number(node.value)))
-    writeForceDisplay(node,Number(node.value))
+   if(!forceDisplay.get(node)&&node.value.trim()!==''&&Number.isFinite(displayInputNumber(node.value)))
+    writeForceDisplay(node,displayInputNumber(node.value))
   })
  }
  node.value=cbFinite(value)?threeDecimals(value):''
@@ -1736,7 +1752,7 @@ function writeForceDisplay(node,value){
 }
 function readForceDisplay(node){
  const saved=forceDisplay.get(node)
- return saved&&saved.text===node.value?saved.value:String(node.value).trim()===''?null:Number(node.value)
+ return saved&&saved.text===node.value?saved.value:String(node.value).trim()===''?null:displayInputNumber(node.value)
 }
 function cbSourceText(d){
  const p=d?.source
@@ -1881,13 +1897,13 @@ function updateInputs(){
   fields.forEach(block => controlsIn(block).forEach(node => {
     const key = node.dataset.key, value = latest.input[block.dataset.section][key]
     if(node.type==='checkbox')node.checked=Boolean(value)
-    else if(node.type==='number')writeForceDisplay(node,value)
+    else if(node.type==='number'||forceDisplay.has(node))writeForceDisplay(node,value)
     else node.value = value===null||value===undefined?'':value
   }))
   document.querySelectorAll('[data-tfa-panel]').forEach((group,index)=>group.querySelectorAll('[data-panel-key]').forEach(node=>{
     const value=latest.input.tension_field_action.adjacent_panels[index]?.[node.dataset.panelKey]
     if(node.type==='checkbox')node.checked=Boolean(value)
-    else if(node.type==='number')writeForceDisplay(node,value)
+    else if(node.type==='number'||forceDisplay.has(node))writeForceDisplay(node,value)
     else node.value=value===null||value===undefined?'':String(value)
   }))
   document.querySelectorAll('[data-panel-key]').forEach(node=>{
@@ -1921,7 +1937,7 @@ function readInputs(){
     if(node.dataset.key==='web_attachment'&&node.value==='')return // retain an imported unsupported attachment so the kernel can block it explicitly
     let value
     if(node.type==='checkbox')value=node.checked
-    else if(node.type==='number'){
+    else if(node.type==='number'||forceDisplay.has(node)){
       if(node.value.trim()===''){
         if(!node.hasAttribute('data-optional')&&!['lx_mm','ly_mm','lb_mm','lz_mm'].includes(node.dataset.key))throw new Error(`Vui lòng nhập giá trị số cho: ${node.dataset.key}.`)
         value=null
@@ -1950,7 +1966,7 @@ function readInputs(){
     const row={}
     group.querySelectorAll('[data-panel-key]').forEach(node=>{
       if(node.type==='checkbox')row[node.dataset.panelKey]=node.checked
-      else if(node.type==='number')row[node.dataset.panelKey]=readForceDisplay(node)
+      else if(node.type==='number'||forceDisplay.has(node))row[node.dataset.panelKey]=readForceDisplay(node)
       else row[node.dataset.panelKey]=boolSelect(node)
     })
     const check=group.parentElement.querySelector('[data-panel-key="other_boundary_stiffeners_verified"]')
@@ -2920,13 +2936,13 @@ function sapTrace(rows,member){
 function renderSapFaces(rows,member){
  const f=member.ends?.faces,L=member.length.value
  const present=x=>rows.some(r=>Math.abs(r.station-x)<=1e-6)
- const label=(k,x)=>k+' '+stationMetres(x)+' m '+(present(x)?'✓ SAP':m33At(rows,x)?'≈ M33':f&&(x<f.i||x>f.end)?panelText('· trong offset','· inside offset'):panelText('· thiếu station','· missing station'))
+ const label=(k,x)=>k+' '+sapNum(x)+' m '+(present(x)?'✓ SAP':m33At(rows,x)?'≈ M33':f&&(x<f.i||x>f.end)?panelText('· trong offset','· inside offset'):panelText('· thiếu station','· missing station'))
  find('sap-faces').textContent=[label('End-I',0),...(f?[label('Offset-start',f.i),label('Offset-end',f.end),'Lclear = '+stationMetres(f.clear)+' m']:['Offset · '+panelText('chưa xác minh','unverified')]),label('End-J',L)].join('  |  ')
  const sample=(a,b)=>[.25,.5,.75,1].map(t=>{
   const x=a+t*(b-a),v=m33At(rows,x)
   const sides=rows.filter(r=>Math.abs(r.station-x)<=1e-6&&Number.isFinite(r.M3))
-  if(!v&&sides.length>1)return '<td>'+stationMetres(x)+' m<br><strong>'+sides.map(r=>sapNum(r.M3,5)).join(' / ')+'</strong></td>'
-  return '<td>'+stationMetres(x)+' m<br><strong>'+(v?v.method+' '+sapNum(v.value):'—')+'</strong></td>'
+  if(!v&&sides.length>1)return '<td>'+sapNum(x)+' m<br><strong>'+sides.map(r=>sapNum(r.M3,5)).join(' / ')+'</strong></td>'
+  return '<td>'+sapNum(x)+' m<br><strong>'+(v?v.method+' '+sapNum(v.value):'—')+'</strong></td>'
  }).join('')
  find('sap-quarters').innerHTML='<table><thead><tr><th>M33 (kN·m)</th><th>¼</th><th>½</th><th>¾</th><th>4/4</th></tr></thead><tbody><tr><th>I → J</th>'+sample(0,L)+'</tr>'+
   (f&&(f.i||f.j)?'<tr><th>Offset-start → Offset-end</th>'+sample(f.i,f.end)+'</tr>':'')+'</tbody></table>'
@@ -3057,6 +3073,112 @@ find('sap-major-frame').onclick=()=>{
  resetSapReview()
 }
 // Review evidence only. Never infer force concurrence from a combination name or type.
+// Optimize only the requested signed ordinate. Freeze that path for all actions
+// and stations. Never combine independent SAP maxima into an action vector.
+function resolveIHBranch(review,row,component){
+ const keys=['P','V2','V3','T','M2','M3'],direction=String(row.step_type).trim().toLowerCase()
+ const info=review.loadReview,source=info?.branchData,catalog=info?.loads?.cases_and_combinations
+ if(!source||!catalog||!keys.includes(component)||!['min','max'].includes(direction)||row.case_kind!=='combination')
+  throw Error(info?.branchError||panelText('Thiếu tải thành phần. Lấy lại dữ liệu SAP2000.','Read SAP constituent cases again.'))
+ const native=sapSeriesRows(review.dataset,row),at=native.findIndex(r=>r.record_id===row.record_id)
+ if(at<0)throw Error('SAP station missing')
+ const inputs=new Map(),parent=[]
+ for(const r of source.rows){
+  if(r.frame!==row.frame)continue
+  if(r.case_kind==='case'){
+   if(!inputs.has(r.output_case))inputs.set(r.output_case,[])
+   inputs.get(r.output_case).push(r)
+  }else if(sapSeriesKey(r)===sapSeriesKey(row))parent.push(r)
+ }
+ const near=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=1e-6+1e-8*Math.max(Math.abs(x),Math.abs(y))
+ const align=(rows,name)=>{
+  rows.sort((a,b)=>a.station-b.station)
+  if(rows.length!==native.length||rows.some((r,i)=>r.element!==native[i].element||
+     !near(r.station,native[i].station)||!near(r.element_station,native[i].element_station)||!keys.every(k=>Number.isFinite(r[k]))))
+   throw Error(name+' · '+panelText('Station hoặc phần tử không khớp.','Station or element mismatch.'))
+ }
+ align(parent,row.output_case)
+ if(parent.some((r,i)=>keys.some(k=>!near(r[k],native[i][k]))))
+  throw Error(panelText('Kết quả SAP đã thay đổi. Hãy đọc lại.','SAP results changed. Read again.'))
+ const field=(block,key)=>Object.entries(block?.data||{}).find(([k])=>k.toLowerCase()===key.toLowerCase())?.[1]
+ const active=new Set(),memo=new Map()
+ function solve(name,kind,sign){
+  const id=JSON.stringify([name,kind,sign])
+  if(memo.has(id))return memo.get(id)
+  if(active.has(id)||active.size>64)throw Error('SAP · Combo cycle / depth')
+  active.add(id)
+  const block=catalog[(kind===1?'combination:':'case:')+name]
+  let result
+  if(kind===0){
+   const rows=inputs.get(name)||[]
+   if(![1,2].includes(field(block?.type,'CaseType'))||!rows.length||
+      rows.some(r=>!sapCanDesign(r)||!['','step','last'].includes(String(r.step_type??'').trim().toLowerCase())||
+       r.step_type!==rows[0].step_type||r.step_num!==rows[0].step_num))
+    throw Error(name+' · '+panelText('Cần một trạng thái tải tĩnh đồng thời.','One concurrent static result required.'))
+   align(rows,name)
+   result={value:rows[at][component],terms:new Map([[name,1]]),path:[],ties:false}
+  }else{
+   const type=field(block?.kind,'ComboType')
+   const [names,kinds,scales]=['CName','CNameType','SF'].map(k=>field(block?.components,k))
+   if(![0,1].includes(type)||![names,kinds,scales].every(Array.isArray)||names.length!==kinds.length||names.length!==scales.length)
+    throw Error(name+' · '+panelText('Cần Linear Additive hoặc Envelope và hệ số SAP.','Expected Linear Additive or Envelope and SAP factors.'))
+   const children=[]
+   names.forEach((child,i)=>{
+    const scale=scales[i]
+    if(!Number.isFinite(scale)||![0,1].includes(kinds[i]))throw Error(name+' · SAP SF / CNameType')
+    if(scale===0)return
+    const sub=solve(child,kinds[i],sign*Math.sign(scale))
+    children.push({value:scale*sub.value,terms:new Map([...sub.terms].map(([key,v])=>[key,scale*v])),
+     path:type===1?[name+' → '+child,...sub.path]:sub.path,ties:sub.ties})
+   })
+   if(!children.length)throw Error(name+' · No active loads')
+   if(type===1){
+    const winner=children.reduce((a,b)=>sign*b.value>sign*a.value?b:a)
+    result={...winner,ties:winner.ties||children.some(c=>c!==winner&&c.value===winner.value)}
+   }else{
+    result={value:0,terms:new Map(),path:[],ties:false}
+    for(const c of children){
+     result.value+=c.value
+     result.path.push(...c.path)
+     result.ties||=c.ties
+     for(const [key,v] of c.terms)result.terms.set(key,(result.terms.get(key)||0)+v)
+    }
+   }
+  }
+  active.delete(id);memo.set(id,result);return result
+ }
+ const sign=direction==='max'?1:-1,chosen=solve(row.output_case,1,sign)
+ if(!chosen.path.length||!near(chosen.value,native[at][component]))
+  throw Error(panelText('Không tái lập được cực trị SAP tại station đã chọn.','Cannot reproduce the selected SAP extreme.'))
+ const terms=[...chosen.terms].map(([name,factor])=>({name,factor,record_id:inputs.get(name)[at].record_id}))
+ const label=component+' '+row.step_type+' · '+chosen.path.join(' / ')
+ const name=row.output_case+' · '+label
+ const series=native.map((original,i)=>{
+  const r={...original,step_type:'Branch',output_case:name,record_id:'ih-branch-'+original.record_id,concurrency:'concurrent'}
+  for(const k of keys){
+   r[k]=terms.reduce((sum,t)=>sum+t.factor*inputs.get(t.name)[i][k],0)
+   if(!Number.isFinite(r[k])||sign*(r[k]-original[k])>0&&!near(r[k],original[k]))
+    throw Error(k+' · '+panelText('Nội lực nhánh vượt đường bao SAP.','Branch exceeds SAP envelope.'))
+  }
+  return r
+ })
+ if(!near(series[at][component],native[at][component]))throw Error('SAP · Branch sum mismatch')
+ return {series,at,trace:{parent:row.output_case,selected:row.record_id,component,step:row.step_type,
+  station:row.station_m,element:row.element,label,terms,ties:chosen.ties,extracted_at:source.extracted_at}}
+}
+find('sap-resolve').onclick=()=>{
+ const current=sapReview,base=current.originalReview||current
+ const row=current.job.cases[find('sap-row').selectedIndex]
+ try{
+  const {series,at,trace}=resolveIHBranch(base,row,find('sap-component-choice').value)
+  const dataset={...base.dataset,rows:[...base.dataset.rows,...series]}
+  const branchRows=series.map(r=>({...row,station_m:r.station,element:r.element,record_id:r.record_id,output_case:r.output_case,
+   step_type:r.step_type,concurrency:r.concurrency,status:'input_review',forces:Object.fromEntries(['P','V2','V3','T','M2','M3'].map(k=>[k,r[k]])),
+   provenance:{method:'SAP_branch',branch:trace}}))
+  const job={...base.job,cases:[...branchRows,...base.job.cases]}
+  showSapData({...base,originalReview:base,branch:trace,job,dataset},at)
+ }catch(error){find('sap-branch-error').textContent=error.message}
+}
 function sapEnvelopeKey(r){
  const branch=String(r.step_type??'').trim().toLowerCase()
  return JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_num,['max','min'].includes(branch)?null:branch])
@@ -3137,7 +3259,7 @@ function sapForceReview(review,row){
   extrema.map(x=>'<tr><th>'+(/^max$/i.test(x.step_type)?'Max':'Min')+'</th>'+['P','V2','V3','T','M2','M3'].map(k=>'<td>'+sapNum(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':''
  return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',envelope_paths:paths,frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
   units:review.dataset.units,axes:review.dataset.axes,extracted_at:review.dataset.extracted_at,unbraced_lengths:member?.unbraced_lengths,
-  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:sapEnvelopeGroup(review,row),records,load_review:review.loadReview??null}}
+  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},envelope:sapEnvelopeGroup(review,row),records,load_review:review.loadReview?{...review.loadReview,branchData:undefined}:null}}
 }
 // CSV exports original SAP values, including both sides of a shared station.
 function sapReviewCsv(review,row,one){
@@ -3172,12 +3294,12 @@ find('sap-force-json').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 find('sap-reselect').onclick=()=>find('sap-source').click()
-function showSapData(review){
+function showSapData(review,preferred){
  const {job}=review,box=find('sap-data'),rows=find('sap-row')
  let previousFrame=null
  sapReview=review
  find('sap-data-title').textContent=['SAP2000',job.model,'PID '+job.pid,job.members.length+' Frame',job.cases.length+' records'].join(' · ')
- const sourceRows=review.dataset.rows
+ const sourceRows=(review.originalReview||review).dataset.rows
  const concurrent=sourceRows.filter(sapCanDesign).length
  find('sap-source-counts').textContent=panelText(
   'SAP2000 → I/H · '+sourceRows.length+' bản ghi gốc · '+concurrent+' đồng thời · '+(sourceRows.length-concurrent)+' chỉ tra cứu và xuất',
@@ -3198,14 +3320,17 @@ function showSapData(review){
   rows.add(option)
  }
  const first=job.cases.findIndex(sapCanDesign)
- rows.selectedIndex=first>=0?first:job.cases.findIndex(r=>r.concurrency!=='missing')
+ rows.selectedIndex=preferred??(first>=0?first:job.cases.findIndex(r=>r.concurrency!=='missing'))
  rows.onchange=()=>{
   const r=job.cases[rows.selectedIndex],m=job.members.find(x=>x.frame===r?.frame)
   find('sap-vector').textContent=r?[r.provenance?.method==='linear'?panelText('≈ Nội suy','≈ Interpolated')+' · '+m.section:m.section,'L = '+stationMetres(m.length.value)+' m',...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
   if(!m||previousFrame!==m.frame){
    sapMajorHelp(m)
    for(const key of ['major','minor','ltb'])writeForceDisplay(find('sap-'+key),m?.unbraced_lengths[key].value)
-   find('sap-ltb').readOnly=false;find('sap-pattern').value='AUTO';find('sap-side').value='LEFT';find('sap-basis').value='F11'
+   find('sap-ltb').readOnly=false;find('sap-pattern').value='AUTO';find('sap-side').value='LEFT'
+   const length=m?.length?.value
+   const offsetFull=m?.ends?.faces?.clear<length-1e-6&&Math.abs(m.unbraced_lengths.ltb.value-length)<=1e-6
+   find('sap-basis').value=offsetFull?'CONSERVATIVE':'F11'
    populateSapSeries(review,m?.frame)
   }
   if(previousFrame!==m?.frame||find('sap-pattern').value!=='CUSTOM')writeForceDisplay(find('sap-start'),null)
@@ -3257,6 +3382,7 @@ function sapInterval(L,lb,x,pattern,side,custom){
   if(!Number.isFinite(custom)||custom<0||custom+lb>L+eps||x<custom-eps||x>custom+lb+eps)return null
   return {start:custom,origin:'x₀',boundary:false}
  }
+ if(Math.abs(lb-L)<=eps)return {start:0,origin:'I–J',boundary:false}
  const last=L-lb
  const inRemainder=Math.floor((x+eps)/lb)*lb>last+eps&&Math.abs(x-Math.round(x/lb)*lb)>eps
  const fromJ=pattern==='J'||(pattern==='AUTO'&&(x>=L-eps||inRemainder))
@@ -3408,6 +3534,12 @@ function resetSapReview(){
   const item=member.unbraced_lengths[k]
   return ['Major','Minor','LTB'][i]+' '+(item.sap_status==='provided'?sapNum(item.sap_ratio,6):item.ProgDet?'Program Determined':'—')
  }).join(' · '):''
+ const branch=r?.provenance?.branch
+ find('sap-branch-result').hidden=!branch
+ if(branch)find('sap-branch-result').textContent=branch.label+' · x = '+stationMetres(branch.station)+' m · '+
+  branch.terms.map(t=>t.factor+' × '+t.name).join(' + ')+
+  (branch.ties?panelText(' · Có nhánh bằng nhau, lấy nhánh đầu.',' · Tied, first branch selected.'):'')+
+  panelText(' · Kiểm tra riêng nhánh này. Chưa bao D/C.',' · Single branch, no D/C envelope.')
  const viewOnly=!!r&&!sapCanDesign(r)
  find('sap-review-warning').hidden=!viewOnly
  find('sap-design-fields').hidden=viewOnly
@@ -3415,6 +3547,10 @@ function resetSapReview(){
  find('sap-reviewed').disabled=viewOnly
  if(viewOnly){
   const evidence=sapForceReview(sapReview,r)
+  find('sap-branch-controls').hidden=!evidence.data.envelope_paths.length||! /^(max|min)$/i.test(String(r.step_type).trim())
+  find('sap-component-label').textContent=panelText('Tìm nhánh theo ','Resolve by ')+r.step_type
+  find('sap-resolve').textContent=panelText('Lấy nhánh đồng thời để tính I/H','Resolve branch for I/H')
+  find('sap-branch-error').textContent=''
   find('sap-force-source').textContent=evidence.label
   find('sap-extrema').innerHTML=evidence.table
   find('sap-governing').innerHTML=sapEnvelopeTable(sapReview,r)
@@ -3448,19 +3584,23 @@ function resetSapReview(){
  const f=member?.ends?.faces,faceMode=detailed&&pattern==='FACES'
  const lbField=find('sap-ltb')
  if(faceMode&&!lbField.readOnly)lbField.previousLb=readForceDisplay(lbField)
- if(faceMode)writeForceDisplay(lbField,f?.clear)
+ if(faceMode)writeForceDisplay(lbField,f?.clear??(Math.abs(lbField.previousLb-L)<=1e-6?L:null))
  else if(lbField.readOnly)writeForceDisplay(lbField,lbField.previousLb)
  lbField.readOnly=faceMode
  const lb=sapNumeric(lbField)
+ if(custom&&!start.value&&Math.abs(lb-(f?.clear??L))<=1e-6)writeForceDisplay(start,f?.i??0)
  const local=detailed?sapInterval(f?.clear??L,lb,r?.station_m-(f?.i??0),faceMode?'I':pattern,find('sap-side').value,sapNumeric(start)-(f?.i??0)):null
  const span=local?{...local,start:local.start+(f?.i??0),origin:faceMode?'Offset-start → Offset-end':local.origin}:null
  find('sap-side-wrap').hidden=!span?.boundary
  if(!custom)writeForceDisplay(start,span?.start)
+
  find('sap-span').textContent=span?panelText('Đoạn giằng giả định từ ','Assumed brace interval from ')+span.origin+' · ['+stationMetres(span.start)+' – '+stationMetres(span.start+lb)+'] m · Lb = '+sapNum(lb,5)+' m':''
- let diagram=null,preview='Cb = 1'
+ const fullOffset=f&&f.clear<L-1e-6&&Math.abs(lb-L)<=1e-6
+ let diagram=null,preview=fullOffset?panelText('Cb = 1 · Giữ Lb = L theo SAP. Chỉ dùng Lclear khi đã xác nhận giằng ở hai mặt.','Cb = 1 · SAP Lb = L retained. Use clear length only with confirmed face bracing.'):'Cb = 1'
  if(detailed&&r){
   try{
    if(faceMode&&!f)throw Error(panelText('Chưa có End Length Offset xác thực từ SAP2000.','No verified end offsets from SAP2000.'))
+   if(fullOffset)throw Error(panelText('Lb = L vượt đoạn có nội lực. Chọn Cb = 1 hoặc Offset-start → Offset-end nếu giằng tại hai mặt.','Lb exceeds the force span. Use Cb = 1, or FACES if both faces are braced.'))
    if(!span)throw Error(panelText('Cần đoạn giằng chứa station và nằm trọn trong I–J. Kiểm tra x₀, Lb hoặc chọn Cb = 1.','Check x₀ and Lb. The interval must contain this station and fit within I–J, or choose Cb = 1.'))
    diagram=sapSegmentDiagram(sapReview,r,member,lb,span.start,pattern)
    const cb=sapReview.cbF11(diagram)
@@ -3500,6 +3640,7 @@ function stationPacket(review,index,values){
  }
  if(!options.cbOneConfirmed)options.momentDiagram=sapSegmentDiagram(review,row,member,values.ltb,values.start,values.pattern)
  const packet=prepareSymmetricComponent({...job,method:values.method,members:[local]},index,options)
+ if(row.provenance?.branch)packet.source.branch=row.provenance.branch
  packet.source.profile=profile
  packet.source.ends=member.ends
  packet.source.trace=sapTrace(sapSeriesRows(review.dataset,row),member)

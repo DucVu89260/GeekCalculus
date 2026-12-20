@@ -1219,6 +1219,23 @@ async function prepareWorkflowData(target='forces'){
      loadReview={status:diagnostics.model_data?.loads?'read':'unavailable',extracted_at:diagnostics.extracted_at,loads:diagnostics.model_data?.loads}
     }
    }
+    const catalog=loadReview?.loads?.cases_and_combinations
+    if(catalog&&forces.rows.some(r=>r.case_kind==='combination'&&/^(max|min)$/i.test(r.step_type?.trim()))){
+     const leaves=Object.keys(catalog).filter(k=>k.startsWith('case:')).map(k=>({kind:'case',name:k.slice(5)}))
+     const parents=outputCases.filter(c=>c.kind==='combination')
+     if(leaves.length&&parents.length){
+      say('Đang đọc tổ hợp và tải thành phần để tìm nhánh đồng thời…','Reading SAP combination and constituent cases…')
+      let detail
+      try{detail=await api('/frame-forces',{output_cases:[...parents,...leaves],expected_model:expected.model})}
+      catch(error){loadReview.branchError=error.message}
+      if(detail){
+       if(detail.model!==expected.model||detail.pid!=null&&detail.pid!==expected.pid||
+          detail.units!==forces.units||detail.axes!==forces.axes||detail.rows.some(r=>!chosenFrames.includes(r.frame)))
+        throw Error('SAP2000 · Branch model / PID / units / axes / frame mismatch.')
+       loadReview.branchData={rows:detail.rows,extracted_at:detail.extracted_at}
+      }
+     }
+    }
    const finalPick=await api('/selection')
    soleComponentSession((await api('/instances')).data,expected)
    if(finalPick.pid!==expected.pid||finalPick.model!==expected.model||JSON.stringify([...new Set(finalPick.frames||[])].sort())!==JSON.stringify(chosenFrames)

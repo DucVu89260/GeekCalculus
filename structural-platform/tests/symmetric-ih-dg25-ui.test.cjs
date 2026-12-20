@@ -15,8 +15,8 @@ test('Symmetric I/H Component mounts shared stability workspace and material def
  assert.doesNotMatch(shared,/id="dg25-hj"[^>]*value="622\.3"/);
  for(const html of bodies){
   assert.match(html,/id="steel-material-grade"/);
-  assert.match(html,/Fy 345 MPa · E 200,000 · G 77,200 MPa/);
-  assert.match(html,/Fy 450 MPa · E 200,000 · G 77,200 MPa/);
+  assert.match(html,/Fy 345 MPa · E 200 000 · G 77 200 MPa/);
+  assert.match(html,/Fy 450 MPa · E 200 000 · G 77 200 MPa/);
   // The numeric adapter keeps the unrounded E and G behind three-decimal inputs.
   const adapter=html.match(/const read=key=>[^\n]+/)[0];
   const getter=html.match(/getMaterial:(.*),/)[1];

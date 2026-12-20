@@ -395,7 +395,10 @@ body{line-height:1.55}
 <p id="sap-instructions"></p>
 <label>Frame — Case/Combo — Station — Step — Record<select id="sap-row"></select></label>
 <div id="sap-review-warning" hidden><p role="status" id="sap-review-note"></p>
-<button type="button" class="btn" id="sap-reselect"></button></div>
+<p id="sap-force-source"></p>
+<div id="sap-extrema" style="overflow-x:auto"></div>
+<button type="button" class="btn" id="sap-reselect"></button>
+<button type="button" class="btn" id="sap-force-json"></button></div>
 <div id="sap-m33" hidden>
 <div class="plot-head"><strong>M33 · kN·m</strong><select id="sap-series" aria-label="Load combination and step"></select></div>
 <small id="sap-plot-help"></small>
@@ -2999,7 +3002,7 @@ async function readSapData(data){
  for(const m of job.members)m.ends=sapEndData(members.get(m.frame)?.data?.assignments,m.length.value)
  job.cases=sapStationChoices(job,dataset)
  if(!job.cases.length)throw Error('SAP2000 · No station records.')
- return {job,dataset,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
+ return {job,dataset,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
 // Envelope extrema can be inspected individually, never as simultaneous design demands.
 function sapCanDesign(row){
@@ -3034,6 +3037,47 @@ find('sap-major-frame').onclick=()=>{
  writeForceDisplay(find('sap-major-ratio'),1)
  syncSapMajor(true)
  resetSapReview()
+}
+// Review evidence only. Never infer force concurrence from a combination name or type.
+function sapForceReview(review,row){
+ const loads=review.loadReview?.loads
+ const catalog=loads?.cases_and_combinations||{}
+ const item=catalog['combination:'+row.output_case]
+ const field=(block,key)=>Object.entries(block?.data||{}).find(([k])=>k.toLowerCase()===key.toLowerCase())?.[1]
+ const combo=/^(combo|combination)$/i.test(row.case_kind)
+ const code=combo?field(item?.kind,'ComboType'):null
+ const type=Number.isInteger(code)?['Linear Additive','Envelope','Absolute Additive','SRSS','Range Additive'][code]:null
+ const names=combo?field(item?.components,'CName'):null
+ const rows=review.dataset.rows.filter(x=>x.frame===row.frame&&x.case_kind===row.case_kind&&x.output_case===row.output_case)
+ const counts=new Map()
+ for(const r of rows){
+  const step=[r.step_type,r.step_num].filter(x=>x!=null&&x!=='').join(' ')||'—'
+  counts.set(step,(counts.get(step)||0)+1)
+ }
+ const parts=['Frame '+row.frame,row.output_case,...Array.from(counts,([step,n])=>step+' × '+n)]
+ if(combo)parts.push(type||panelText('Chưa đọc được loại tổ hợp','Combo type unavailable'))
+ if(Array.isArray(names)&&names.length)parts.push(panelText('Thành phần','Components')+' → '+names.join(', '))
+ const member=review.job.members.find(m=>m.frame===row.frame)
+ const records=rows.map(({record_id,element,station,element_station,step_type,step_num,concurrency,P,V2,V3,T,M2,M3})=>
+  ({record_id,element,station,element_station,step_type,step_num,concurrency,P,V2,V3,T,M2,M3}))
+ // Only show original pairs at the very same station and element side.
+ const extrema=records.filter(x=>x.station===row.station_m&&x.element===row.element&&x.step_num===row.step_num&&/^(max|min)$/i.test(x.step_type))
+ const table=extrema.length===2&&new Set(extrema.map(x=>x.step_type.toLowerCase())).size===2&&
+  extrema.some(x=>x.record_id===row.record_id)&&row.element!=null?
+  '<table><caption>'+panelText('Cực trị riêng từng thành phần','Individual component extrema')+' · x = '+stationMetres(row.station_m)+' m</caption>'+
+  '<thead><tr><th>Step</th><th>P (kN)</th><th>V2 (kN)</th><th>V3 (kN)</th><th>T (kN·m)</th><th>M2 (kN·m)</th><th>M3 (kN·m)</th></tr></thead><tbody>'+
+  extrema.map(x=>'<tr><th>'+(/^max$/i.test(x.step_type)?'Max':'Min')+'</th>'+['P','V2','V3','T','M2','M3'].map(k=>'<td>'+sapNum(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':''
+ return {label:parts.join(' · '),table,data:{schema:'ih-force-review-1',frame:row.frame,output_case:row.output_case,case_kind:row.case_kind,
+  units:review.dataset.units,axes:review.dataset.axes,extracted_at:review.dataset.extracted_at,unbraced_lengths:member?.unbraced_lengths,
+  selected:{record_id:row.record_id,station_m:row.station_m,provenance:row.provenance},records,load_review:review.loadReview??null}}
+}
+find('sap-force-json').onclick=()=>{
+ const row=sapReview?.job.cases[find('sap-row').selectedIndex]
+ if(!row||sapCanDesign(row))return
+ const url=URL.createObjectURL(new Blob([JSON.stringify(sapForceReview(sapReview,row).data,null,2)],{type:'application/json'}))
+ const a=document.createElement('a')
+ a.href=url;a.download='sap-ih-frame-'+String(row.frame).replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 find('sap-reselect').onclick=()=>find('sap-source').click()
 function showSapData(review){
@@ -3270,8 +3314,12 @@ function resetSapReview(){
  find('sap-design-fields').hidden=viewOnly
  find('sap-reviewed').disabled=viewOnly
  if(viewOnly){
+  const evidence=sapForceReview(sapReview,r)
+  find('sap-force-source').textContent=evidence.label
+  find('sap-extrema').innerHTML=evidence.table
+  find('sap-force-json').textContent=panelText('Tải JSON kiểm tra nội lực','Download force review JSON')
   const available=job.cases.some(c=>c.frame===r.frame&&sapCanDesign(c))
-  find('sap-review-note').textContent=panelText('Chỉ xem · Các thành phần nội lực có thể đạt cực trị ở các trạng thái khác nhau. Không dùng chung để tính H1 hoặc Cb. ','View only · Components may peak in different states. H1 and Cb require concurrent results. ')+(available?
+  find('sap-review-note').textContent=panelText('Chỉ xem · Chưa xác nhận sáu thành phần nội lực cùng trạng thái tải. Unbraced Length Ratio chỉ xác định chiều dài giằng. Không dùng chung để tính H1 hoặc Cb. ','View only · Components may peak in different states. H1 and Cb require concurrent results. ')+(available?
    panelText('Chọn tổ hợp cùng Frame không ghi “Chỉ xem”.','Select a designable combination for this frame.'):
    panelText('Đọc lại Case/Combo thành phần có nội lực đồng thời.','Read a constituent case or combination with concurrent forces.'))
   find('sap-reselect').textContent=panelText('Chọn lại Case/Combo trong SAP2000 API','Reselect case or combination in SAP2000 API')

@@ -345,10 +345,10 @@ body{line-height:1.55}
 #flow-ltb,#resolved-lengths{margin:14px 0}
 #cb-calculation h4{margin:18px 0 8px}
 .tabstrip{flex-wrap:wrap}
-#member-design-summary-section .tablewrap{border:1px solid #d9e3ea;border-radius:9px}
-#member-design-summary-section table{min-width:900px;font-variant-numeric:tabular-nums}
-#member-design-summary-section :is(th,td){padding:10px 12px;text-align:center;vertical-align:middle;white-space:normal;border:1px solid #e2e9ee}
-#member-design-summary-section th{background:#eaf1f6;font-weight:700;border-color:#d8e3eb}
+:is(#member-design-summary-section,#all-checks) .tablewrap{border:1px solid #d9e3ea;border-radius:9px}
+:is(#member-design-summary-section,#all-checks) table{min-width:900px;font-variant-numeric:tabular-nums}
+:is(#member-design-summary-section,#all-checks) :is(th,td){padding:10px 12px;text-align:center;vertical-align:middle;white-space:normal;border:1px solid #e2e9ee}
+:is(#member-design-summary-section,#all-checks) th{background:#eaf1f6;font-weight:700;border-color:#d8e3eb}
 #member-design-summary td:first-child{text-align:left;width:19%}
 #member-design-summary td:last-child{width:28%;overflow-wrap:anywhere}
 #member-design-summary td:nth-child(2){background:#f4fafb;color:#105e70;font-weight:600;text-align:right}
@@ -358,12 +358,22 @@ body{line-height:1.55}
 #member-design-summary tr:hover td{background:#edf7fa}
 .dc-reading{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}
 .dc-reading>strong{min-width:5ch;text-align:right}
-#summary-method{white-space:nowrap}
+#all-checks td:is(:first-child,:nth-child(2),:last-child){overflow-wrap:anywhere}
+#all-checks td:first-child{width:21%}
+#all-checks td:nth-child(2){width:16%;text-align:left}
+#all-checks td:nth-child(3){background:#f4fafb;color:#105e70;font-weight:600}
+#all-checks td:nth-child(n+3):nth-child(-n+5){white-space:nowrap;text-align:right}
+#all-checks td:last-child{width:20%}
+#all-checks td small{line-height:1.4}
+#all-checks td:last-child small{color:#526878;text-align:left}
+#all-checks .pill{white-space:normal;max-width:100%}
+#all-checks tbody tr:hover td{background:#edf7fa}
+#checks-method,#summary-method{white-space:nowrap}
 .dc-gauge{display:inline-block;vertical-align:middle;position:relative;border-radius:50%;cursor:help}
 .dc-gauge svg{display:block}
 .dc-gauge:focus-visible{outline:2px solid #176583;outline-offset:2px}
 .dc-gauge:is(:hover,:focus)::after{content:attr(aria-label);position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);background:#18384b;color:white;white-space:nowrap;border-radius:5px;padding:4px 8px;font-size:13px;z-index:1}
-@media print{#member-design-summary-section table{min-width:0;font-size:9pt}#member-design-summary-section :is(th,td){padding:3px}.dc-gauge:is(:hover,:focus)::after{display:none}}
+@media print{:is(#member-design-summary-section,#all-checks) table{min-width:0;font-size:9pt}:is(#member-design-summary-section,#all-checks) :is(th,td){padding:3px}.dc-gauge:is(:hover,:focus)::after{display:none}}
 </style></head><body>
 <div class="shell">
 
@@ -621,7 +631,7 @@ body{line-height:1.55}
 <div class="tablewrap"><table class="aisc-results"><thead><tr><th scope="col">Check</th><th scope="col">Design forces</th><th scope="col">Nominal</th><th scope="col"><span>Available</span> <span id="summary-method"></span></th><th scope="col">D/C</th><th scope="col">Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
 <div id="refline" class="refline"></div><details class="resultsection"><summary>Demand / Capacity · φ / Ω</summary><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div></details>
-<details class="resultsection" id="all-checks"><summary>Limit State Checks</summary><div class="tablewrap"><table><thead><tr><th>Clause / source</th><th>Limit state</th><th>Demand</th><th>Available / nominal</th><th>D/C</th><th>Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></details>
+<details class="resultsection" id="all-checks"><summary>Limit State Checks</summary><div class="tablewrap"><table class="aisc-results"><thead><tr><th scope="col">Clause / source</th><th scope="col">Limit state</th><th scope="col">Demand</th><th scope="col">Nominal</th><th scope="col"><span>Available</span> <span id="checks-method"></span></th><th scope="col">D/C</th><th scope="col">Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></details>
 
 
 <section class="card" id="member-compliance" aria-labelledby="member-compliance-heading">
@@ -2065,7 +2075,8 @@ function renderLegacyPreview(){
   const items=[['H1 · N–M',r.interaction.lrfd_percent],['Uốn Mx',r.interaction.moment_x_ratio*100],['Nén/kéo N',r.interaction.axial_ratio*100],['Cắt bụng',r.shear.web_percent],['Cắt cánh',r.shear.flange_percent]]
   find('bars').innerHTML=items.map(([label,pct])=>`<div class="barrow"><div class="barlabel"><span>${label}</span><strong>${format(pct,2)}%</strong></div><div class="bar ${pct>100?'fail':pct>85?'warn':''}"><div style="width:${Math.max(0,Math.min(pct,100))}%"></div></div></div>`).join('')
   renderFactorTable(r)
-  find('checkrows').innerHTML=r.limit_states.map(row=>`<tr><td>${safe(row.clause)}</td><td>${safe(checknames[row.id]||row.id)}</td><td>${format(row.demand,3)}</td><td>${format(row.capacity,3)}</td><td>${format(row.utilization*100,2)}%</td><td><span class="pill ${row.status==='FAIL'?'fail':''}">${row.status}</span></td></tr>`).join('')
+  find('checks-method').textContent=methodSuffix(r.design_method)
+  find('checkrows').innerHTML=r.limit_states.map((row,index)=>`<tr><td>${safe(row.clause)}</td><td>${safe(checknames[row.id]||row.id)}</td><td>${format(row.demand,3)}</td><td>—</td><td>${format(row.capacity,3)}</td><td>${summaryGauge("legacy-"+index,row.utilization)}</td><td><span class="pill ${row.status==='FAIL'?'fail':''}">${row.status}</span></td></tr>`).join('')
   const traces={
     'Flange classification':r.classification.flange,'Web classification':r.classification.web,
     'Flexure chapter':r.classification.flexure_chapter,
@@ -2092,7 +2103,7 @@ function renderPrimaryPending(message){
  find('cb-calculation-body').textContent='Click Calculate to determine the current Cb.';
  find('h1').textContent='—';find('status').textContent='REVIEW REQUIRED';
  find('ring').style.background='#e9eff3';find('overview').textContent=message;
- for(const id of ['metrics','bars','checkrows','trace','warnings','factor-table','refline','summary-method','member-design-summary'])find(id).textContent='';
+ for(const id of ['metrics','bars','checkrows','trace','warnings','factor-table','refline','checks-method','summary-method','member-design-summary'])find(id).textContent='';
  find('member-compliance-status').textContent='REVIEW_REQUIRED · no current result';
  find('member-compliance-blockers').textContent='';find('member-compliance-checks').textContent='';find('member-compliance-trace').textContent='No current result.';
  document.getElementById('aisc-review-status').textContent=message;
@@ -2239,6 +2250,9 @@ function summaryForces(key,f){
   default:return '—'
  }
 }
+function methodSuffix(mode){
+ return ['LRFD','ASD'].includes(mode)?'('+mode+')':''
+}
 function summaryGauge(key,ratio){
  if(!Number.isFinite(ratio)||ratio<0)return '—'
  const [light,dark]=ratio>1?['#ff7464','#c42132']:ratio>=.9?['#ffb33c','#e46609']:
@@ -2253,7 +2267,7 @@ function summaryGauge(key,ratio){
   </svg></span></span>`
 }
 function renderGrossDesignSummary(result,input){
- find('summary-method').textContent=['LRFD','ASD'].includes(result.mode)?'('+result.mode+')':''
+ find('summary-method').textContent=methodSuffix(result.mode)
  const names={major_flexure:'Major-axis flexure Mnx',minor_flexure:'Minor-axis flexure Mny',compression:'Compression Pc',tension:'Gross tensile yielding Pt',shear_web:'Web shear',shear_flange:'Flange shear',interaction:'Interaction N–Mx–My (H1)'};
  find('member-design-summary').innerHTML=Object.entries(names).map(([key,label])=>{
   const row=result.limit_states[key];if(!row)return '';
@@ -2277,12 +2291,13 @@ function renderAiscPrimary(result,input,canonical){
  const cards=[['Mx',limits.major_flexure?.available,'kN·m'],['My',limits.minor_flexure?.available,'kN·m'],['Pc',limits.compression?.available,'kN'],['An',limits.net_section?.nominal,'mm²']];
  find('metrics').innerHTML=cards.map(([label,number,unit])=>`<div class="metric"><span>${safe(label)}</span><strong>${format(number,3)}</strong><small>${safe(unit)}</small></div>`).join('');
  const demand={compression:Math.max(0,-input.forces.axial_kN),tension:Math.max(0,input.forces.axial_kN),major_flexure:Math.abs(input.forces.moment_x_kNm),minor_flexure:Math.abs(input.forces.moment_y_kNm),interaction:ratio,shear_web:Math.abs(input.forces.shear_y_kN),shear_flange:Math.abs(input.forces.shear_x_kN),flange_hole_interaction:limits.flange_hole_interaction?.demand};
- find('checkrows').innerHTML=Object.entries(limits).map(([name,row])=>{
+ find('checks-method').textContent=methodSuffix(result.mode)
+ find('checkrows').innerHTML=Object.entries(limits).map(([name,row],index)=>{
   const checkDemand=Number.isFinite(row.demand)?row.demand:Number.isFinite(demand[name])?demand[name]:demandForLimitState(name,input,result);
   const capacity=Number.isFinite(row.available)?row.available:Number.isFinite(row.nominal)?row.nominal:null;
   const utilization=row.unit==='ratio'&&row.status==='CALCULATED'?(Number.isFinite(row.utilization)?row.utilization:row.nominal):row.status==='CALCULATED'&&capacity>0&&Number.isFinite(checkDemand)?checkDemand/capacity:null;
   const reason=row.reason||'';
-  return `<tr><td>${sourceMarkup(row)}</td><td><strong>${safe(row.id||name)}</strong></td><td>${unitText(checkDemand,row.unit)}</td><td>${unitText(capacity,row.unit)}</td><td>${utilization===null||!Number.isFinite(utilization)?'—':format(100*utilization,2)+'%'}</td><td><span class="pill ${row.status==='FAIL'||utilization>1?'fail':row.status==='CALCULATED'?'':'review'}">${safe(row.status)}</span>${reason?'<small>'+safe(reason)+'</small>':''}</td></tr>`;
+  return `<tr><td>${sourceMarkup(row)}</td><td><strong>${safe(row.id||name)}</strong></td><td>${unitText(checkDemand,row.unit)}</td><td>${unitText(row.nominal,row.unit)}</td><td>${unitText(row.available,row.unit)}</td><td>${summaryGauge('check-'+index,utilization)}</td><td><span class="pill ${row.status==='FAIL'||utilization>1?'fail':row.status==='CALCULATED'?'':'review'}">${safe(row.status)}</span>${reason?'<small>'+safe(reason)+'</small>':''}</td></tr>`;
  }).join('');
  find('bars').innerHTML=calculated.filter(([key,row])=>key!=='interaction'&&row.available>0&&Number.isFinite(demand[key])).map(([key,row])=>{
   const pct=100*demand[key]/row.available;return `<div class="barrow"><div class="barlabel"><span>${safe(key)}</span><strong>${format(pct,2)}%</strong></div><div class="bar ${pct>100?'fail':''}"><div style="width:${Math.max(0,Math.min(pct,100))}%"></div></div></div>`;

@@ -8,7 +8,7 @@ const read=file=>readFileSync(new URL(file,import.meta.url),'utf8')
 const html=read('../../public/hi-doubly-symmetric-aisc360-10.html'),report=read('../../public/hi-report.mjs')
 const steps=vm.runInNewContext(html.slice(html.indexOf('function memberSteps('),html.indexOf('function renderMemberSteps('))+';memberSteps',{cbNumber:x=>String(x)})
 test('five sections follow navigation order and contain a single stability workspace',()=>{
- const ids=['input-card','shared-section','calculation-results','design-calculation','symbols-section']
+ const ids=['input-card','calculation-results','shared-section','design-calculation','symbols-section']
  assert.deepEqual([...html.matchAll(/class="outline-link" href="#([^"]+)"/g)].map(x=>x[1]),ids)
  let index=-1
  for(const id of ids){const i=html.indexOf('id="'+id+'"');assert.ok(i>index);index=i}
@@ -16,7 +16,7 @@ test('five sections follow navigation order and contain a single stability works
  assert.ok(html.indexOf('id="elastic-member-host"')>html.indexOf('id="design-calculation"'))
  assert.doesNotMatch(html,/id="aisc-review-formulas"/)
  assert.match(html,/<th>Expression<\/th><th>Result<\/th><th>Clause<\/th>/)
- const marks=["inputs(t('01","grid(t('02","details(t('03","add('h2',t('04","details(t('05"]
+ const marks=["inputs(t('01","details(t('02 · Design Summary","grid(t('03 · Section properties","add('h2',t('04","details(t('05"]
  assert.ok(marks.every((v,i)=>report.indexOf(v)>(i?report.indexOf(marks[i-1]):-1)))
  assert.match(report,/elastic-stations/);assert.match(report,/step\('flow-strength'/)
 })

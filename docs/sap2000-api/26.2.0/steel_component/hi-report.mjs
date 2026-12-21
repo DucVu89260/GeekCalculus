@@ -1,7 +1,7 @@
 import {typeset, glossary} from './hi-report-math.mjs'
 const metadata = {}
 
-export function showReport(aisc, method) {
+export function showReport(aisc, method, changes = []) {
   const vi = document.documentElement.lang === 'vi'
   const t = (en, vn) => vi ? vn : en
   const dialog = document.createElement('dialog')
@@ -36,7 +36,9 @@ export function showReport(aisc, method) {
     td,th{border:1px dotted #85919f;text-align:left;padding:5px;overflow-wrap:anywhere}
     th{font-style:italic;font-weight:normal;background:#fafbfd}
     td,strong{color:#a72926}td{font:12px/1.35 Arial}
-    .detail td{color:#202a38}.detail td:nth-last-child(2){color:#a72926}
+    .detail td{color:#202a38}.detail:not(.geometry) td:nth-last-child(2),.geometry td:last-child{color:#a72926}
+    .detail.geometry th:nth-child(2){width:60%!important}
+    .detail.geometry th:nth-child(3){width:23%!important}
     .detail small,.detail a{display:block;color:#455567}
     .detail:not(.formula) th:last-child{width:21%}
     .formula th{width:auto!important;font-size:13px}
@@ -118,6 +120,8 @@ export function showReport(aisc, method) {
   function inputs(title,keys) {
     grid(title,keys.map(pair=>{
       const [key,label] = pair
+      const change=aisc && changes.find(a=>a.key===key)
+      if(change)return [label,change.design.toFixed(3)]
       return [label,document.querySelector(`[data-key="${key}"]`).value]
     }))
   }
@@ -140,6 +144,7 @@ export function showReport(aisc, method) {
       add('h2',title)
       const table = add('table','')
       table.className = source.matches('.flow-table,#cb-calculation-table')?'detail formula':formula?'detail formula':source.className==='glossary'?'detail glossary':'detail'
+      if(source.matches('.shared-table'))table.classList.add('geometry')
       table.append(source.tHead.cloneNode(true))
       body = table.createTBody()
     }

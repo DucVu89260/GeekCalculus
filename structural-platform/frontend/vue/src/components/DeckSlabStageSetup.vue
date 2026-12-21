@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { solveDeckBeam, quickDeckMoments } from '../deckslab/beamAnalysis.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 const props = defineProps({
@@ -85,6 +85,7 @@ const rows = [
  { key: 'constructionLive', unit: 'kN/m²' }, { key: 'prePourLive', unit: 'kN/m²' }, { key: 'equipment', unit: 'kN/m²' },
  { key: 'otherDead', unit: 'kN/m²' }, { key: 'point', unit: 'kN' }, { key: 'line', unit: 'kN/m' },
 ]
+watch(stage, () => { if (analysisCase.value === 'prepour' || analysisCase.value === 'point') analysisCase.value = 'stage' })
 const current = computed(() => stages[stage.value])
 const visibleSpans = computed(() => spans.slice(0, Number(count.value)))
 const validSpans = computed(() => visibleSpans.value.every(v => Number.isFinite(v) && v > 0) && Number.isFinite(supportWidth.value) && supportWidth.value >= 0)
@@ -193,7 +194,7 @@ async function copyInput() {
       </div>
       <h4>{{t('loading')}}</h4>
       <div class="load-grid">
-        <label v-for="row in rows" :key="row.key">
+        <label v-for="row in rows.filter(row => row.key !== 'prePourLive' || stage === 'construction')" :key="row.key">
           <span>{{t(row.key)}}</span><span class="unit">{{row.unit}}</span>
           <input :value="current[row.key]" type="number" min="0" step="any" :aria-label="t(row.key)"
             @input="setLoad(row.key,$event.target.value)" />
@@ -215,7 +216,7 @@ async function copyInput() {
       </div>
       <p class="notice">{{t('warningAnalysis')}}</p>
       <p class="notice">{{t('forceNote')}}</p>
-      <p v-if="stage==='construction'" class="notice">{{t('noPoint')}}</p>
+      <p v-if="stage==='construction'" class="notice">{{t('noPoint')}} (P = {{f(current.point)}} kN / 1 m)</p>
       <template v-if="analysisEnabled">
         <p v-if="internal.reason" class="danger" role="alert">{{internal.reason}}</p>
         <template v-if="internal.status==='PRELIMINARY_ANALYSIS'">

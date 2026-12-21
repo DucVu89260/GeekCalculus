@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H summary · PR #73
+
+ui/ih-summary-demand-rings tested 66470d8. Both I/H pages and hi-cb-calculation.test.js updated for force column, light grid and accessible SVG utilization rings. Engineering and SAP contracts unchanged. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed all 106 available tests. Local Chromium missing. Verify published pages and check layout in browser.
+
 ## SAP LTB boundary station selection · PR #71
 
 fix/ih-ltb-inward-face-records tested ed33180. Both I/H pages and hi-sap-popup. Node --test available geometry and symmetric-ih-dg25-ui passed 105 tests. RF4 synthetic endpoints and offset faces, reversed rows, complete inward vector. Confirm in Windows SAP with real RF4. No formula or connector changes.

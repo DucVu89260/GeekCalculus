@@ -36,7 +36,7 @@ const labels = {
    otherDead: 'D_EXTRA — Tĩnh tải bổ sung', point: 'CONCEN — Tải tập trung điểm',
    line: 'CONCEN — Tải đường', loading: 'Tải trọng phân bố đều',
    deferred: 'Point/line loads: chỉ nhập và lưu thông số, chưa phân phối tải hoặc tính nội lực.',
-   noSolver: 'Sơ đồ 1–6 nhịp đã sẵn sàng nhập liệu. Solver và D/C của sơ đồ liên tục chưa kích hoạt.',
+   noSolver: 'Solver nội lực đàn hồi 1–6 nhịp chỉ xét tải đều; D/C và sức kháng theo SDI chưa kích hoạt.',
    invalid: 'Kiểm tra chiều dài các nhịp (> 0) và bề rộng gối.',
    notes: 'Lưu ý: tải trọng hai giai đoạn độc lập. Không tự cộng hoạt tải thi công vào hoạt tải sử dụng.',
    copy: 'Sao chép JSON đầu vào', copied: 'Đã sao chép JSON', copyFail: 'Không thể sao chép — kiểm tra trình duyệt.',
@@ -59,7 +59,7 @@ const labels = {
    otherDead: 'D_EXTRA — Additional dead load', point: 'CONCEN — Point load',
    line: 'CONCEN — Line load', loading: 'Uniform loading',
    deferred: 'Point/line loads are recorded only; no distribution or analysis yet.',
-   noSolver: 'The 1–6 span layout is for input/review; the continuous solver and D/C are not activated.',
+   noSolver: 'A 1–6 span uniform-load elastic solver is available; design D/C and code verification are not activated.',
    invalid: 'Provide positive span lengths and nonnegative support width.',
    notes: 'Construction and service loads remain separate; do not carry construction live loads into service automatically.',
    copy: 'Copy input JSON', copied: 'Input JSON copied', copyFail: 'Clipboard unavailable.',
@@ -118,7 +118,6 @@ const internal = computed(() => {
       :solveDeckBeam({spansM:visibleSpans.value,loadsKnM:loads})
   } catch(err) {return {status:'INVALID_INPUT',reason:err.message}}
 })
-const codeState = computed(() => internal.value.status)
 const copyStatus = ref('')
 async function copyInput() {
   const snapshot = {
@@ -143,7 +142,7 @@ async function copyInput() {
 <template>
   <section class="deck-stage-setup">
     <section class="stage-panel">
-      <div class="header-line"><h3>{{ t('title') }}</h3><span class="muted">1–6 SPANS · UI ONLY</span></div>
+      <div class="header-line"><h3>{{ t('title') }}</h3><span class="muted">1–6 SPANS · ELASTIC PREVIEW</span></div>
       <div class="span-fields">
         <label>{{ t('count') }}
           <select v-model.number="count"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select>

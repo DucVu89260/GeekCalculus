@@ -1,5 +1,5 @@
 <script setup>
-import { defineAsyncComponent, computed, nextTick, ref } from 'vue'
+import { defineAsyncComponent, computed, nextTick, onMounted, ref } from 'vue'
 import SectionGeometrySketch from './SectionGeometrySketch.vue'
 import CraneBeamView from './CraneBeamView.vue'
 import { SECTION_PROFILES } from '../sectional-properties/catalog.js'
@@ -67,12 +67,19 @@ function openDesignStandard(code) {
   }
 }
 
+onMounted(() => {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('component') !== 'symmetric-i' || params.get('standard') !== 'aisc360-10') return
+  selectedId.value = 'symmetric_i'
+  openDesignStandard('aisc360-10')
+})
+
 const text = {
   vi: { title: 'Chọn loại tiết diện', description: 'Chọn nhóm cấu kiện để mở chức năng tương ứng.', pending: 'Chức năng này đang được phát triển.',
-    chooseStandard: 'Chọn tiêu chuẩn thiết kế', standardDescription: 'Chọn tiêu chuẩn để mở bảng tính cấu kiện.', preview: 'Đang kiểm chứng · Phase 1', comingSoon: 'Đang phát triển', dismiss: 'Đóng', previewNote: 'AISC 360-10 hiện chỉ mở bản đối chiếu Excel AISC 360-05, chưa phải công cụ thiết kế được xác minh theo tiêu chuẩn.',
+    chooseStandard: 'Chọn tiêu chuẩn thiết kế', standardDescription: 'Chọn tiêu chuẩn để mở bảng tính cấu kiện.', preview: 'Đang kiểm chứng · Phase 1', comingSoon: 'Đang phát triển', dismiss: 'Đóng', previewNote: 'I/H đối xứng · AISC 360-10 · LRFD / ASD · Mở ngay trong trang. Cần thẩm tra kết quả.',
     crane_beam: 'Dầm cầu trục · I/H đối xứng / bất đối xứng', symmetric_i: 'Hai cánh giống nhau', asymmetric_i: 'Cánh trên và dưới độc lập', channel: 'Tiết diện U/C', angle: 'V · Thép góc đơn', tee: 'Tiết diện chữ T', double_angle: 'Hai góc đối lưng', circle: 'D · Tròn đặc', chs: 'Ống tròn', shs_rhs: 'Hộp chữ nhật / vuông' },
   en: { title: 'Choose a section type', description: 'Choose a member family to open its workspace.', pending: 'This feature is in development.',
-    chooseStandard: 'Choose design standard', standardDescription: 'Select a standard for the component calculation workspace.', preview: 'Under verification · Phase 1', comingSoon: 'Coming soon', dismiss: 'Close', previewNote: 'AISC 360-10 currently opens an AISC 360-05 Excel parity preview; it is not a code-verified design tool.',
+    chooseStandard: 'Choose design standard', standardDescription: 'Select a standard for the component calculation workspace.', preview: 'Under verification · Phase 1', comingSoon: 'Coming soon', dismiss: 'Close', previewNote: 'Symmetric I/H · AISC 360-10 · LRFD / ASD · Opens on this page. Review required.',
     crane_beam: 'Crane runway girder · Symmetric / asymmetric I/H', symmetric_i: 'Equal flanges', asymmetric_i: 'Independent upper and lower flanges', channel: 'U/C section', angle: 'V · L section', tee: 'T section', double_angle: 'Back-to-back angles', circle: 'D · Solid circle', chs: 'Circular member section', shs_rhs: 'Rectangular / square member section' },
 }
 const t = key => text[props.locale]?.[key] ?? text.en[key]

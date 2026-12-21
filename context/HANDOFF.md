@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SC2-1 lengths · PR #78
+
+fix/ih-frame-lengths-sc21 tested 641605a. Both I/H pages, hi-sap-popup.test.js. Sync SAP ratios from I–J and allow explicitly verified full-clear manual lengths for short Absolute definitions at zero origin. Original geometry in review JSON. No solver or connector changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 109 tests. Frame 116 force CSV lacks assignment metadata. Next verify actual SAP frame JSON against SC2-1.
+
 ## Limit State Checks · PR #75
 
 ui/ih-limit-state-gauges tested 43854c5. Both I/H pages show decimal D/C rings, separate nominal and available strength and wrapped notes. hi-cb-calculation.test.js covers the detail table. No SAP or solver changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 107 available tests. Next verify Pages and browser layout.

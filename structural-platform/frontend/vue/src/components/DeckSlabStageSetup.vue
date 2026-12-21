@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { solveDeckBeam, quickDeckMoments } from '../deckslab/beamAnalysis.js'
+import { SDI_CONSTRUCTION_DEFAULTS, SDI_CONSTRUCTION_SOURCE } from '../deckslab/sdiConstructionDefaults.js'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
   dead: { type: Object, required: true },
@@ -16,11 +17,14 @@ const supportWidth = ref(150)
 const constructionShored = ref(false)
 const stages = reactive({
   construction: {
-    col: 0, mell: 0, constructionLive: 1, equipment: 0,
+    col: 0, mell: 0, constructionLive: SDI_CONSTRUCTION_DEFAULTS.wetConcreteUniformKnM2, equipment: 0,
+    bareDeckLive: SDI_CONSTRUCTION_DEFAULTS.bareDeckUniformKnM2,
+    workerPoint: SDI_CONSTRUCTION_DEFAULTS.workerPointKnPerMeterStrip,
     otherDead: 0, point: 0, line: 0,
   },
   service: {
     col: 1, mell: 3, constructionLive: 0, equipment: 0,
+    bareDeckLive: 0, workerPoint: 0,
     otherDead: 0, point: 0, line: 0,
   },
 })
@@ -32,7 +36,9 @@ const labels = {
    dead: 'D — Tĩnh tải tự tính (chỉ đọc)', steel: 'Tôn deck',
    concrete: 'Bê tông', reinforcement: 'Lưới thép / phụ tải theo %',
    col: 'COL — Tải treo sàn', mell: 'MELL — Hoạt tải sàn',
-   constructionLive: 'L_CONST — Hoạt tải thi công', equipment: 'E_CONST — Tải thiết bị thi công',
+   constructionLive: 'L_CONST — Có bê tông ướt (20 psf)', equipment: 'E_CONST — Tải thiết bị thi công',
+   bareDeckLive: 'L_BARE — Chưa đổ bê tông (50 psf)', workerPoint: 'P_CONST — Công nhân (150 lb/ft)',
+   sdiSourceNote: 'SDI FDDM2 §2.1.3: các trường hợp tải 20 psf + bê tông ướt, 50 psf + tôn trần và 150 lb/ft + bê tông ướt xét riêng; không cộng đồng thời. Thi công nặng có thể cần 50–75 psf hoặc cao hơn. P_CONST và L_BARE chưa đưa vào solver.',
    otherDead: 'D_EXTRA — Tĩnh tải bổ sung', point: 'CONCEN — Tải tập trung điểm',
    line: 'CONCEN — Tải đường', loading: 'Tải trọng phân bố đều',
    deferred: 'Point/line loads: chỉ nhập và lưu thông số, chưa phân phối tải hoặc tính nội lực.',
@@ -55,7 +61,9 @@ const labels = {
    dead: 'D — Calculated dead load (read only)', steel: 'Steel deck',
    concrete: 'Concrete', reinforcement: 'Mesh / percentage allowance',
    col: 'COL — Suspended dead load', mell: 'MELL — Floor live load',
-   constructionLive: 'L_CONST — Construction live load', equipment: 'E_CONST — Construction equipment load',
+   constructionLive: 'L_CONST — With wet concrete (20 psf)', equipment: 'E_CONST — Construction equipment load',
+   bareDeckLive: 'L_BARE — Before concrete (50 psf)', workerPoint: 'P_CONST — Worker (150 lb/ft)',
+   sdiSourceNote: 'SDI FDDM2 §2.1.3: wet-concrete + 20 psf uniform, bare deck + 50 psf uniform, and wet-concrete + 150 lb/ft worker load are separate alternatives, NOT additive. Heavy work may require 50–75 psf or more. P_CONST and L_BARE are not yet handled by the solver.',
    otherDead: 'D_EXTRA — Additional dead load', point: 'CONCEN — Point load',
    line: 'CONCEN — Line load', loading: 'Uniform loading',
    deferred: 'Point/line loads are recorded only; no distribution or analysis yet.',
@@ -76,6 +84,8 @@ const t = key => labels[props.locale]?.[key] || labels.en[key] || key
 const rows = [
  { key: 'col', unit: 'kN/m²' }, { key: 'mell', unit: 'kN/m²' },
  { key: 'constructionLive', unit: 'kN/m²' }, { key: 'equipment', unit: 'kN/m²' },
+ { key: 'bareDeckLive', unit: 'kN/m²', constructionOnly: true },
+ { key: 'workerPoint', unit: 'kN / 1m strip', constructionOnly: true },
  { key: 'otherDead', unit: 'kN/m²' }, { key: 'point', unit: 'kN' }, { key: 'line', unit: 'kN/m' },
 ]
 const current = computed(() => stages[stage.value])
@@ -97,7 +107,8 @@ const f = v => Number.isFinite(v) ? v.toFixed(3) : '—'
 const analysisLoad = computed(() => {
   if (analysisCase.value === 'dead') return dTotal.value
   if (analysisCase.value === 'live') return current.value.mell
-  // Only additive preview, not a published limit-state combination.
+  // Only additive preview of standard UDL types, NOT the distinct L_BARE/P_CONST alternatives.
+  // This preview does not establish a complete code-governed construction envelope.
   return dTotal.value + current.value.col + current.value.mell +
     current.value.constructionLive + current.value.equipment + current.value.otherDead
 })
@@ -130,6 +141,8 @@ async function copyInput() {
     shoredDuringConstruction: constructionShored.value,
     deadAutoKnM2: props.validDead ? { ...props.dead, total: dTotal.value } : null,
     loads: JSON.parse(JSON.stringify(stages)),
+    sdiConstructionReference: SDI_CONSTRUCTION_SOURCE,
+    sdiConstructionDefaults: { ...SDI_CONSTRUCTION_DEFAULTS },
     solverMode: analysisMode.value,
     analysisCase: analysisCase.value,
     analysisStatus: internal.value.status,
@@ -184,7 +197,7 @@ async function copyInput() {
       </div>
       <h4>{{t('loading')}}</h4>
       <div class="load-grid">
-        <label v-for="row in rows" :key="row.key">
+        <label v-for="row in rows.filter(r=>stage==='construction'||!r.constructionOnly)" :key="row.key">
           <span>{{t(row.key)}}</span><span class="unit">{{row.unit}}</span>
           <input :value="current[row.key]" type="number" min="0" step="any" :aria-label="t(row.key)"
             @input="setLoad(row.key,$event.target.value)" />
@@ -192,6 +205,7 @@ async function copyInput() {
       </div>
       <p v-if="!validDead" class="danger" role="alert">Invalid deck profile — calculated dead load unavailable.</p>
       <p v-if="!loadsValid" class="danger" role="alert">Load inputs must be nonnegative finite numbers.</p>
+      <p v-if="stage==='construction'" class="notice">{{t('sdiSourceNote')}} <small>{{SDI_CONSTRUCTION_SOURCE}}</small></p>
       <p class="notice">{{t('deferred')}}</p>
       <p class="notice">{{t('notes')}}</p>
       <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>

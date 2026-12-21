@@ -274,7 +274,7 @@ test('I/H nonzero action floor is sign preserving and independent of Cb ordinate
 test('H1150 worksheet reproduces E7, F4, F6, G2 and H1 in both methods',async()=>{
  const {calculateIH36010,FORMULAS}=await import('../../public/aisc360-10-verified-hi.mjs')
  const {calculateHISectionProperties}=await import('../../public/hi-section-properties-core.mjs')
- const {factors}=JSON.parse(readFileSync(new URL('../../public/aisc360-10-strength-factors.json',import.meta.url)))
+ const {factors}=JSON.parse(readFileSync(new URL('../../../../standards/aisc360-10-strength-factors.json',import.meta.url)))
  const lib={availableStrength(n,mode,key){return mode==='LRFD'?n*factors[key].phi:n/factors[key].omega}}
  const section={h_mm:1150,bf_mm:300,tf_mm:16,tw_mm:12,fabrication:'BUILT_UP',web_attachment:'WELDED'}
  const {canonical}=await calculateHISectionProperties(section,{})

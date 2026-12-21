@@ -243,3 +243,24 @@ test('I/H design summary pairs signed demands with accessible, bounded D/C rings
  assert.match(html,/scope="col">Design forces/)
  assert.equal(ctx.summaryGauge('interaction',null),'—')
 })
+
+test('Limit State Checks separate capacities, label the method and share decimal gauges without ID collisions',()=>{
+ const body={},method={},ctx=vm.createContext({find:id=>id==='checks-method'?method:body,safe:String,sourceMarkup:()=>'',format:v=>ctx.threeDecimals(v)})
+ for(const [from,to] of [['function threeDecimals','function displayInputNumber'],['function unitText','function renderMemberCompliance'],['function methodSuffix','function renderGrossDesignSummary'],[' const demand={compression:Math.max(0,-input.forces'," find('bars').innerHTML=calculated"]]){
+  const start=html.indexOf(from)
+  vm.runInContext(html.slice(start,html.indexOf(to,start)),ctx)
+  if(from==='function methodSuffix'){
+   ctx.input={forces:{moment_x_kNm:-806.354}}
+   ctx.ratio=1.324
+   ctx.limits={major_flexure:{status:'CALCULATED',nominal:870.939,available:783.845,unit:'kN·m'},stiffeners:{status:'NOT_REQUIRED',reason:'omission permitted'},interaction:{status:'CALCULATED',unit:'ratio',nominal:1.324,available:1}}
+   ctx.result={mode:'ASD',limit_states:ctx.limits}
+  }
+ }
+ assert.equal(method.textContent,'(ASD)')
+ const rows=body.innerHTML.split('</tr>')
+ assert.match(rows[0],/806\.354.*870\.939.*783\.845.*<strong>1\.029<\/strong>.*dc-gauge/)
+ assert.match(rows[0],/id="ih-dc-check-0"/)
+ assert.match(rows[1],/NOT_REQUIRED.*omission permitted/)
+ assert.doesNotMatch(rows[1],/dc-gauge/)
+ assert.match(rows[2],/<strong>1\.324<\/strong>.*dc-gauge/)
+})

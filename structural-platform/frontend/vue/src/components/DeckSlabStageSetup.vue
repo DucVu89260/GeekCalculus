@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
   dead: { type: Object, required: true },
+  validDead: { type: Boolean, default: true },
 })
 const stage = ref('construction')
 const count = ref(1)
@@ -81,10 +82,11 @@ async function copyInput() {
     spansM: visibleSpans.value,
     supportWidthMm: supportWidth.value,
     shoredDuringConstruction: constructionShored.value,
-    deadAutoKnM2: { ...props.dead, total: dTotal.value },
+    deadAutoKnM2: props.validDead ? { ...props.dead, total: dTotal.value } : null,
     loads: JSON.parse(JSON.stringify(stages)),
     solverStatus: 'NOT_IMPLEMENTED',
   }
+  if (!validSpans.value || !loadsValid.value || !props.validDead) { copyStatus.value = t('invalid'); return }
   try {
     await navigator.clipboard.writeText(JSON.stringify(snapshot,null,2))
     copyStatus.value = t('copied')
@@ -126,10 +128,10 @@ async function copyInput() {
         :class="{active:stage===s}" :aria-pressed="stage===s" @click="stage=s">{{t(s)}}</button></div>
       <h4>{{t('dead')}}</h4>
       <div class="dead-grid">
-        <div><small>{{t('steel')}}</small><strong>{{Number(dead.steel || 0).toFixed(3)}}</strong></div>
-        <div><small>{{t('concrete')}}</small><strong>{{Number(dead.concrete || 0).toFixed(3)}}</strong></div>
-        <div><small>{{t('reinforcement')}}</small><strong>{{Number(dead.reinforcement || 0).toFixed(3)}}</strong></div>
-        <div><small>Σ D (kN/m²)</small><strong>{{dTotal.toFixed(3)}}</strong></div>
+        <div><small>{{t('steel')}}</small><strong>{{validDead ? Number(dead.steel || 0).toFixed(3) : '—'}}</strong></div>
+        <div><small>{{t('concrete')}}</small><strong>{{validDead ? Number(dead.concrete || 0).toFixed(3) : '—'}}</strong></div>
+        <div><small>{{t('reinforcement')}}</small><strong>{{validDead ? Number(dead.reinforcement || 0).toFixed(3) : '—'}}</strong></div>
+        <div><small>Σ D (kN/m²)</small><strong>{{validDead ? dTotal.toFixed(3) : '—'}}</strong></div>
       </div>
       <h4>{{t('loading')}}</h4>
       <div class="load-grid">
@@ -139,10 +141,11 @@ async function copyInput() {
             @input="setLoad(row.key,$event.target.value)" />
         </label>
       </div>
+      <p v-if="!validDead" class="danger" role="alert">Invalid deck profile — calculated dead load unavailable.</p>
       <p v-if="!loadsValid" class="danger" role="alert">Load inputs must be nonnegative finite numbers.</p>
       <p class="notice">{{t('deferred')}}</p>
       <p class="notice">{{t('notes')}}</p>
-      <div class="footer-actions"><button type="button" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
+      <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
     </section>
   </section>
 </template>

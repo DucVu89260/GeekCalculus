@@ -111,6 +111,9 @@ const internal = computed(() => {
   if (stage.value==='construction' && constructionShored.value) return {
     status:'NOT_APPLICABLE', reason:'Temporary shoring changes the construction support model; analysis is blocked.'
   }
+  if (analysisMode.value==='quick' && stage.value!=='construction') return {
+    status:'NOT_APPLICABLE', reason:'Legacy SDI appendix construction coefficients are not valid for composite slab service design.'
+  }
   const loads=visibleSpans.value.map(()=>analysisLoad.value)
   try {
     return analysisMode.value==='quick'

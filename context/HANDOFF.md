@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Limit State Checks · PR #75
+
+ui/ih-limit-state-gauges tested 43854c5. Both I/H pages show decimal D/C rings, separate nominal and available strength and wrapped notes. hi-cb-calculation.test.js covers the detail table. No SAP or solver changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 107 available tests. Next verify Pages and browser layout.
+
 ## I/H summary · PR #74
 
 ui/ih-decimal-dc-method tested 52d50df. Both I/H pages and hi-cb-calculation.test.js now show decimal D/C and result.mode on Available. No engineering contract changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 106 available tests. Next verify Pages and browser layout.

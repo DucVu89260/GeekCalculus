@@ -55,7 +55,7 @@ test('shared glossary renders Cb and elastic notation in AISC mode',()=>{
 
 test('Steel Design opens I/H in place and retains the same workspace on re-entry',()=>{
  const menu=read('../../src/components/SteelComponentMenu.vue')
- const handler=menu.slice(menu.indexOf('function openDesignStandard'),menu.indexOf('const text =')).replaceAll('import.meta.env.BASE_URL','"/GeekCalculus/"')
+ const handler=menu.slice(menu.indexOf('function openDesignStandard'),menu.indexOf('onMounted(() =>')).replaceAll('import.meta.env.BASE_URL','"/GeekCalculus/"')
  const calls=[]
  const ctx={member:{value:false},selectedId:{value:'symmetric_i'},standardsDialogOpen:{value:true},
   ihSource:{value:''},memberOpen:{value:false},props:{locale:'vi'},nextTick:f=>f(),
@@ -84,4 +84,18 @@ test('I/H inline outline opens section properties and scrolls only the component
  assert.equal(scroll,375)
  assert.match(html,/\.ih-inline \.sidenav\{position:sticky;top:0/)
  assert.match(html,/\.ih-inline \.outline-tree\{display:flex;overflow-x:auto/)
+})
+
+test('Crane Beam links directly to the embedded I/H workspace on the Steel Design page',()=>{
+ const menu=read('../../src/components/SteelComponentMenu.vue')
+ const crane=read('../../src/components/CraneBeamWorkspace.vue')
+ const href=crane.match(/const hiHref = `(.+)`/)[1].replace('${home}','https://example.org/GeekCalculus/')
+ const url=new URL(href)
+ assert.equal(url.hash,'#/modules/steel')
+ const init=menu.slice(menu.indexOf('onMounted(() =>'),menu.indexOf('const text ='))
+ const choices=[],selectedId={value:''}
+ for(const search of ['', '?component=crane-beam&standard=aisc360-10',url.search]){
+  vm.runInNewContext(init,{window:{location:{search}},URLSearchParams,selectedId,onMounted:f=>f(),openDesignStandard:code=>choices.push([selectedId.value,code])})
+ }
+ assert.deepEqual(choices,[['symmetric_i','aisc360-10']])
 })

@@ -1159,3 +1159,47 @@ test('SC2-1 · expose raw Absolute deficit, require confirmed complete lengths a
  m.nonprismatic_assignment.data={sVarTotalLength:15,sVarRelStartLoc:.1}
  assert.throws(()=>c.stationPacket(review,2,{...v,absoluteLengths:'10.8;1.2'}),/Absolute/)
 })
+
+test('SC2-1 · 17.460 m assignment and 12 m clear span require confirmation, no retyping',()=>{
+ const {context:c,find,review,member:m,values}=sc21()
+ m.nonprismatic_assignment.data.sVarTotalLength=17.46
+ const raw=structuredClone(m)
+ c.renderReview(review)
+ assert.equal(find('sap-abs-entry').hidden,true)
+ assert.match(find('sap-abs-info').textContent,/10\.800 \+ 1\.200 = 12\.000 m.*17\.460/)
+ assert.equal(find('sap-apply').disabled,true)
+ const v={...values,major:13,minor:6.89,ltb:6.89,basis:'CONSERVATIVE'}
+ assert.throws(()=>c.stationPacket(review,2,v),/xác nhận/)
+ find('sap-abs-ok').checked=true
+ c.resetSapReview()
+ assert.equal(find('sap-apply').disabled,false,find('sap-feedback').textContent)
+ const packet=validateComponentPacket(c.stationPacket(review,2,{...v,absoluteLengths:c.sapAbsInput()}))
+ assert.equal(packet.source.profile.reference.assignment_source,'confirmed_sap_segments_full_clear')
+ assert.equal(packet.source.profile.manual_absolute.original_assignment.data.sVarTotalLength,17.46)
+ assert.equal(packet.source.profile.parts[0].to,10.8)
+ assert.equal(packet.input.section.h_mm,800)
+ assert.equal(packet.input.member.lx_mm,13000)
+ assert.deepEqual(structuredClone(m),raw)
+ m.nonprismatic_assignment.data.sVarRelStartLoc=.1
+ assert.throws(()=>c.stationPacket(review,2,{...v,absoluteLengths:true}),/Absolute/)
+})
+test('SC2-1 · single input mode, original precision on toggle and SAP reset',()=>{
+ const {context:c,find,review,member:m}=sc21()
+ m.unbraced_lengths.major.value=13
+ m.unbraced_lengths.minor.value=m.unbraced_lengths.ltb.value=6.89
+ c.renderReview(review)
+ const edit=(id,value)=>{find(id).value=value;find('sap-data').oninput({target:{id}})}
+ assert.equal(find('sap-major-ratio').hidden,true)
+ edit('sap-length-mode','RATIO')
+ assert.equal(find('sap-major').hidden,true)
+ assert.equal(find('sap-major-ratio').hidden,false)
+ assert.equal(find('sap-major-derived').textContent,'13.000 m')
+ edit('sap-length-mode','M')
+ assert.equal(c.sapNumeric(find('sap-major')),13)
+ edit('sap-major','15')
+ assert.equal(find('sap-major-derived').textContent,'Ratio 1.250')
+ find('sap-restore-lengths').onclick()
+ assert.equal(c.sapNumeric(find('sap-major')),13)
+ assert.equal(c.sapNumeric(find('sap-major-ratio')),13/12)
+ assert.equal(find('sap-lz').value,'6.890')
+})

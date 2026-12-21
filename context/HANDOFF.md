@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H restraint UI · PR #81
+
+ui/ih-compact-lengths tested 21459f1. Both I/H pages and hi-sap-popup.test.js. One unit mode, restore SAP lengths, explicit full-clear confirmation for matching absolute segments at zero origin. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 114 tests. Next verify Pages and check actual SAP property assignment on Frame 116. No connector changes.
+
 ## Direct I/H entry · PR #80
 
 fix/steel-ih-direct-entry tested 4ff3a15. SteelComponentMenu, CraneBeamWorkspace and hi-layout.test.js. Open existing embedded I/H via ?component=symmetric-i&standard=aisc360-10#/modules/steel. No calculation changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 112 tests. Check Pages and browser cache after release.

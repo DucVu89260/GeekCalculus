@@ -105,3 +105,37 @@ For segment `i`:
 - Per-stage explicit load cases and defensible code combinations; concentrated/line coordinates and influence area distribution; proper construction-load choice.
 - Effective section, shear bond, negative-moment reinforcement and long-term deflection.
 - Automated source-grounded engineering examples, browser CI tests, cloud deployment.
+
+
+## 11. Elastic M/N/V solver and restricted SDI quick-reference mode (Dec 2026)
+
+**Engineering interpretation:** FDDM2 §2.3 states that simple-span composite deck-slab design is normal unless slab continuity is specifically designed; a continuous beam analysis alone does not establish service-stage negative moment resistance. FDDM2 §4.7 refers to ANSI/SDI C-2017 / NC-2017 Appendix 1 for construction working-platform loading. The SDI FDDM2 document provides construction span tables, not a universal shortcut for 4–6 spans.
+
+**Mode A — Elastic Solver (initial implementation):**
+- 1–6 spans, independent lengths `L_i`, one uniformly distributed vertical load `w_i` per span (the UI currently supplies the same stage-selected load to all spans).
+- Euler–Bernoulli displacement method; vertical displacement restrained at supports, free rotations, constant relative EI. Units: L=m, w=kN/m on 1 m slab strip, M=kN·m, V=kN, N=kN.
+- Solves nodal rotations from `Kθθ=Fθ`, reconstructs end moments/shears and `M(x)=M0+V0 x - w x²/2`, `V(x)=V0-wx`.
+- Calculates positive and negative extremal bending moments, shear extrema, support reactions, section samples and force equilibrium residual.
+- N=0 because this 1D solver contains no axial load or horizontal DOF. No axial-capacity verdict.
+- Existing 1 m deck-width numerical equivalence: q(kN/m²)×1 m=w(kN/m).
+- **Not a design-load combination**, not a cross-span live-load envelope, and not a strength verification.
+- The UI blocks results whenever any point/line load is nonzero or temporary construction shoring is selected: unsupported loads/supports may never be silently dropped.
+
+**Mode B — SDI Quick Reference (deliberately restricted):**
+- Construction reference coefficients for 1–3 spans of equal length and identical uniformly distributed load, drawn from **ANSI/SDI NC-2010 Appendix 1, Figures 1–2**, rather than misattributing them to FDDM2:
+  - 1 span: positive `0.125 wL²`.
+  - 2 spans: positive `0.096 wL²`; interior negative `−0.125 wL²`.
+  - 3 spans: positive `0.094 wL²`; interior negative `−0.117 wL²`.
+  - End/support reaction reference factors are retained from the same diagrams but full shear envelopes are not produced.
+- **Source mapping is not yet verified against C-2017 Appendix 1 or FDDM2.** The UI labels this `REFERENCE_ONLY`; it is not approved for service-stage composite concrete design, 4–6 spans, unequal spans, or unequal span loads.
+- Coefficients from a load *envelope* can be greater than results of a single analysis with all spans fully loaded. Do not enforce numerical equality for these unlike-for-like comparisons.
+- On unsupported cases, quick mode returns `NOT_APPLICABLE`, not zero or an extrapolated answer.
+
+**Comparison / acceptance tests:**
+- For one span uniform w,L: `Mmax=wL²/8; Vmax=wL/2`.
+- For two equal spans, full uniform w,L: `M_support=−wL²/8`, maximum sagging `9wL²/128`; reactions `[3/8,5/4,3/8]wL`.
+- For three equal spans, full uniform w,L: `M_support=−wL²/10`, maximum sagging `0.08wL²`; reactions `[0.4,1.1,1.1,0.4]wL`.
+- For 1–6 spans with unequal lengths and uniform loads: `ΣR=Σ(w_iL_i)`, support bending moment continuity, finite input values, section diagram coherence.
+- Staged loads and live-load patterns, effective moment of inertia for deck vs slab, negative moment steel, construction loading under SDI and load factors must be verified before enabling D/C.
+
+**Code:** `frontend/vue/src/deckslab/beamAnalysis.js`; tests `frontend/vue/src/deckslab/tests/beamAnalysis.test.js`.

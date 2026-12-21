@@ -139,3 +139,21 @@ For segment `i`:
 - Staged loads and live-load patterns, effective moment of inertia for deck vs slab, negative moment steel, construction loading under SDI and load factors must be verified before enabling D/C.
 
 **Code:** `frontend/vue/src/deckslab/beamAnalysis.js`; tests `frontend/vue/src/deckslab/tests/beamAnalysis.test.js`.
+
+
+## 12. SDI standardized construction load input defaults (December 2026)
+
+Source: SDI *Floor Deck Design Manual*, 2nd ed., Section 2.1.3 (Construction Loading), https://sdi.org/wp-content/uploads/2024/03/FDDM2-072623.pdf, referencing ANSI/SDI C-2017 §2.4.
+
+| Construction check (mutually exclusive) | US customary | UI default SI | Notes |
+|---|---:|---:|---|
+| Uniform live load accompanying wet concrete, L_CONST | 20 psf | **0.958 kN/m²** | Minimum typical hose placement/manual finishing |
+| Uniform construction load prior to concrete, L_BARE | 50 psf | **2.394 kN/m²** | Must be analyzed with bare deck weight, without wet concrete |
+| Concentrated worker action with wet concrete, P_CONST | 150 lb per 1 ft deck width | **2.189 kN / 1 m design strip** | Concentrated alternative; position/distribution needed |
+| Heavier construction reference | 75 psf | 3.591 kN/m² | Reference only, not automatic user input and not a universal minimum |
+
+**Important:** the minimum cases are checked **separately** for worst effect; do not sum L_CONST + L_BARE + P_CONST. The 50 psf on *bare* deck is not the same as a 50 psf construction load on wet concrete, which may be needed for heavy equipment. Bulk concrete dumping, hand carts or power screeds can require loads 50 psf or higher with wet concrete, subject to contractor means/methods. Project-specific construction loads may govern.
+
+The front-end construction stage now defaults to the minimum values in `src/deckslab/sdiConstructionDefaults.js`; manual overrides are permitted. Service-stage input remains independent. The existing preliminary M/V solver continues considering only its explicitly selected uniform load combination and **does not** yet analyze L_BARE or P_CONST; the screen informs the user, rather than silently treating these as certified checks.
+
+Source equivalences use 1 psf = 0.04788025898 kN/m² and 150 lb/ft = 2.1888 kN per 1m-width strip. The resulting inputs are rounded to three decimals.

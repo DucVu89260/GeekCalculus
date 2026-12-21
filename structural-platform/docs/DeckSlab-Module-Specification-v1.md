@@ -76,3 +76,32 @@ For segment `i`:
 - Golden geometric bench: flat sheet limit, trapezoid area, centroid/inertia, concrete volume; representative manufacturer profile comparison.
 - Beam solver: exact stiffness method with independent reaction checks, 1/2/3 spans, unequal spans, shear/moment diagrams and SDI examples.
 - Only after source-specific benchmarking: capacity calculations with AISI S100 effective sections and qualifying deck–slab tests; tie outputs to clause, source year, inputs, equation and D/C in print report.
+
+
+## 10. UI revision — 1–6 spans and separate loads (December 2026)
+
+**Deployment direction:** GitHub + Cloud Codex; local-only use is reserved for SAP2000 API connector where the desktop program is necessary. The React/Vue browser UI remains a regular web app; no local backend is required for its standalone geometry preview.
+
+**Active module path:** Steel Design → Component → DeckSlab (`#/modules/steel/deckslab`).
+
+**Span geometry**
+- Span count 1, 2, 3, 4, 5, or 6; store a fixed six-length array with the active count.
+- Independent `L1..L6` in metres, support bearing width in mm, construction shoring toggle.
+- SVG support/beam diagram uses relative length proportions and re-renders on editing a span.
+- Span lengths are presentation inputs for *all* configurations, including the single span. Analysis solver intentionally disabled in this UI phase.
+- The existing standalone `calculateDeckSlab.js` remains as a legacy preliminary module with tests but **is not called from the UI**. No M, V, delta or D/C is displayed for any span configuration until the solver and SDI load combinations are audited.
+
+**Stage-specific loading**
+- Two independent editable state objects: `construction` and `service`.
+- `D` is read-only, derived from geometry and density (deck + concrete + mesh/misc percentage). Display separate values and sum in kN/m².
+- For **each stage**, user may manually enter `COL` suspended load (kN/m²), `MELL` floor live (kN/m²), `L_CONST` construction uniform live load (kN/m²), `E_CONST` construction equipment (kN/m²), `D_EXTRA` extra dead load (kN/m²), `CONCEN point` (kN), and `CONCEN line` (kN/m).
+- Point/line load coordinates, effective distribution width, and action combinations are **deferred**; inputs are schema placeholders, not analyzed.
+- Construction `D` represents the wet-concrete placement phase. Service `D` currently uses the same gravity magnitude for cured concrete; do not infer load history or shoring-dependent stress transfer.
+- A clipboard JSON export includes current spans, bearing width, shoring, computed D components and both load states. It is not a persistent database save.
+- All manual loads must be finite and nonnegative; display an error when invalid.
+
+**Future development**
+- Full continuous beam solver with spans 1–6, end restraints, and staged shoring + removal.
+- Per-stage explicit load cases and defensible code combinations; concentrated/line coordinates and influence area distribution; proper construction-load choice.
+- Effective section, shear bond, negative-moment reinforcement and long-term deflection.
+- Automated source-grounded engineering examples, browser CI tests, cloud deployment.

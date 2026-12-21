@@ -6,7 +6,7 @@ import { moduleHref } from '../modules'
 const locale = defineModel('locale', { type: String, required: true })
 const emit = defineEmits(['sign-out'])
 const home = import.meta.env.BASE_URL
-const hiHref = `${home}hi-doubly-symmetric-aisc360-10.html`
+const hiHref = `${home}?component=symmetric-i&standard=aisc360-10#/modules/steel`
 const activeSection = ref('crane-geometry')
 const words = {
   en: { workspace: 'Workspace', dashboard: 'Dashboard', steel: 'Steel Design', component: 'Component', section: 'Section Properties', tools: 'Engineering Tools', material: 'Material Library', standards: 'Design Standards (Library)', contents: 'Contents', geometry: 'Section geometry', bearing: 'Wheel bearing', input: 'Input Parameters', properties: 'Section Properties', checks: 'Wheel resistance · ASD/LRFD', stability: 'Member stability · elastic', benchmarks: 'Source benchmarks', verification: 'Remaining checks', details: 'Calculation details', title: 'Crane Beam', subtitle: 'Symmetric / Asymmetric I/H · Shared Section Properties · AISC 360-10 ASD/LRFD', review: 'PRELIMINARY · NOT VERIFIED', notice: 'J10.2/J10.3 and bounded equal-flange elastic stability are available. Nominal member strength and fatigue remain REVIEW_REQUIRED.', signOut: 'Sign out', nav: 'Member workspace navigation', language: 'Language' },

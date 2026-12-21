@@ -418,8 +418,8 @@ body{line-height:1.55}
   <div class="outline-header"><strong data-l10n="contents">Contents</strong><span aria-hidden="true">⌖</span></div>
   <nav class="outline-tree" aria-label="Engineering calculation table of contents">
     <a class="outline-link" href="#input-card" data-outline="input">01 &nbsp; Input Parameters</a>
-    <a class="outline-link" href="#shared-section" data-outline="shared">02 &nbsp; Section Properties</a>
-    <a class="outline-link" href="#calculation-results" data-outline="checks">03 &nbsp; Results Summary</a>
+    <a class="outline-link" href="#calculation-results" data-outline="checks">02 &nbsp; Design Summary</a>
+    <a class="outline-link" href="#shared-section" data-outline="shared">03 &nbsp; Section Properties</a>
     <a class="outline-link" href="#design-calculation" data-outline="details">04 &nbsp; Calculations and Member Stability</a>
     <a class="outline-link" href="#symbols-section" data-outline="symbols">05 &nbsp; Symbols and Units</a>
   </nav>
@@ -657,24 +657,8 @@ body{line-height:1.55}
  </fieldset>
 </div>
 <div class="input-actions"><small id="dirtytext">Sample inputs loaded.</small><button class="btn" type="button" id="report-view">Report</button><button class="btn primary" id="run" type="button">▹ &nbsp; Calculation</button></div><div class="errorbox" role="alert" id="error"></div></section>
-<details class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
-<summary class="cardhead"><h2 id="shared-section-heading">02 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></summary>
-<div class="shared-body">
-<p class="shared-notice">Section Properties is the single numerical source for gross section geometry and advanced mechanics. The active AISC 360-10 calculation consumes these canonical properties. Legacy Excel values are retained only for explicit comparison.</p>
-<div id="shared-status" role="status" aria-live="polite">Calculating canonical section properties…</div>
-<div class="shared-summary" id="shared-summary"></div>
-<div id="shared-comparisons" class="shared-comparisons"></div>
-<details class="shared-reference"><summary>Section geometry and mechanics</summary>
-<div class="shared-search"><label for="shared-filter">Search formulas / Tìm công thức</label><input id="shared-filter" type="search" placeholder="A, Ix, Iy, J, Cw, shear area, warping…" autocomplete="off"></div>
-<div id="shared-formula-table"></div></details>
-<p class="shared-caveat">Geometry references describe the Section Properties mathematical model, not AISC 360-10 member-strength compliance. Advanced thin-wall properties are model-dependent. See the formula assumptions and comparison notes.</p>
-</div>
-</details>
-
-
-
-<section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>03 &nbsp; Results Summary</h2><small id="calc-info">Browser · not saved to DB</small></header>
-<div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3>
+<section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>02 &nbsp; Design Summary</h2><small id="calc-info">Browser · not saved to DB</small></header>
+<div class="resultsection" id="member-design-summary-section">
 <div class="tablewrap"><table class="aisc-results"><thead><tr><th scope="col">Check</th><th scope="col">Design forces</th><th scope="col">Nominal</th><th scope="col"><span>Available</span> <span id="summary-method"></span></th><th scope="col">D/C</th><th scope="col">Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
 <div id="refline" class="refline"></div><details class="resultsection"><summary>Demand / Capacity · φ / Ω</summary><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div></details>
@@ -695,7 +679,21 @@ body{line-height:1.55}
 <div class="warningbar hidden" id="legacy-warning"><div class="alert-icon">!</div><div><strong>Excel parity only — not approved for design</strong>The source workbook states AISC 360-05. This preview preserves legacy behavior for parity. <b>Do not use this output for construction design or claim AISC 360-10 compliance.</b></div></div>
 </section>
 
-<div class="minor-note">All calculations are performed locally; no input is sent to a server.</div></section></div>
+<div class="minor-note">All calculations are performed locally; no input is sent to a server.</div></section>
+<details class="card shared-section" id="shared-section" aria-labelledby="shared-section-heading">
+<summary class="cardhead"><h2 id="shared-section-heading">03 &nbsp; Section Properties</h2><small id="shared-version">Shared numerical core · geometry only</small></summary>
+<div class="shared-body">
+<p class="shared-notice">Section Properties is the single numerical source for gross section geometry and advanced mechanics. The active AISC 360-10 calculation consumes these canonical properties. Legacy Excel values are retained only for explicit comparison.</p>
+<div id="shared-status" role="status" aria-live="polite">Calculating canonical section properties…</div>
+<div class="shared-summary" id="shared-summary"></div>
+<div id="shared-comparisons" class="shared-comparisons"></div>
+<details class="shared-reference"><summary>Section geometry and mechanics</summary>
+<div class="shared-search"><label for="shared-filter">Search formulas / Tìm công thức</label><input id="shared-filter" type="search" placeholder="A, Ix, Iy, J, Cw, shear area, warping…" autocomplete="off"></div>
+<div id="shared-formula-table"></div></details>
+<p class="shared-caveat">Geometry references describe the Section Properties mathematical model, not AISC 360-10 member-strength compliance. Advanced thin-wall properties are model-dependent. See the formula assumptions and comparison notes.</p>
+</div>
+</details>
+</div>
 
 
 
@@ -776,7 +774,7 @@ const HI_TRANSLATIONS = {
  'Independent actual length':'Khai báo riêng chiều dài thực',
  'Linked to section h, bf, tf, tw and frame length L. Override only when the elastic model differs.':'Dùng chung h, bf, tf, tw và chiều dài thanh L. Chỉ khai báo riêng khi mô hình đàn hồi khác.',
 
- 'Results Summary':'Tổng hợp kết quả tính toán',
+ 'Design Summary':'Tổng hợp kết quả thiết kế',
  'Calculations and Member Stability':'Thuyết minh tính toán và ổn định cấu kiện',
  'Symbols and Units':'Tổng hợp chú thích ký hiệu',
  'Section classification · B4':'Phân loại tiết diện · B4',

@@ -132,11 +132,6 @@ export function showReport(aisc, method, changes = []) {
   sheet.append(document.querySelector('.diagram svg').cloneNode(true))
   inputs(t('Design loads','Tải trọng thiết kế'),[['axial_kN','N (kN)'],['moment_x_kNm','Mx (kN·m)'],['moment_y_kNm','My (kN·m)'],['shear_x_kN','Vx (kN)'],['shear_y_kN','Vy (kN)'],['torsion_kNm','T (kN·m)']])
   if(!aisc)inputs(t('Member lengths','Chiều dài cấu kiện'),['lx_mm','ly_mm','lz_mm','lb_mm'].map(key=>[key,key.split('_')[0]+' (mm)']))
-  page()
-  grid(t('02 · Section properties','02 · Đặc trưng tiết diện'),Array.from(document.querySelectorAll('.shared-stat'),el=>{
-    const [symbol,value,unit] = el.children
-    return [symbol.textContent+' ('+unit.textContent+')',value.textContent]
-  }))
   const full = ()=>sheet.getBoundingClientRect().height > 276*96/25.4
   function details(title,source,formula=false) {
     let body
@@ -177,14 +172,19 @@ export function showReport(aisc, method, changes = []) {
       details(group.querySelector('summary strong')?.textContent || group.querySelector('summary').textContent,table,true)
     }
   }
-  if(aisc)formulaGroups('.shared-table')
   page()
   add('p',document.querySelector('#overview').textContent)
-  details(t('03 · Results summary','03 · Tổng hợp kết quả tính toán'),document.querySelector('#checkrows').closest('table'))
+  details(t('02 · Design Summary','02 · Tổng hợp kết quả thiết kế'),document.querySelector('#checkrows').closest('table'))
   for(const warning of document.querySelectorAll(aisc?'#member-compliance-blockers > *,#warnings > *':'#warnings > *')){
     const line = add('p',Array.from(warning.childNodes,n=>n.textContent).join(' · '))
     if(full()){line.remove();page();sheet.append(line)}
   }
+  page()
+  grid(t('03 · Section properties','03 · Đặc trưng tiết diện'),Array.from(document.querySelectorAll('.shared-stat'),el=>{
+    const [symbol,value,unit] = el.children
+    return [symbol.textContent+' ('+unit.textContent+')',value.textContent]
+  }))
+  if(aisc)formulaGroups('.shared-table')
   page()
   add('h2',t('04 · Calculations and member stability','04 · Thuyết minh tính toán và ổn định cấu kiện'))
   if(aisc){

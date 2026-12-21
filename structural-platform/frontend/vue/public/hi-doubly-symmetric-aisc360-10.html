@@ -345,6 +345,22 @@ body{line-height:1.55}
 #flow-ltb,#resolved-lengths{margin:14px 0}
 #cb-calculation h4{margin:18px 0 8px}
 .tabstrip{flex-wrap:wrap}
+#member-design-summary-section .tablewrap{border:1px solid #d9e3ea;border-radius:9px}
+#member-design-summary-section table{min-width:900px;font-variant-numeric:tabular-nums}
+#member-design-summary-section :is(th,td){padding:10px 12px;text-align:center;vertical-align:middle;white-space:normal;border:1px solid #e2e9ee}
+#member-design-summary-section th{background:#eaf1f6;font-weight:700;border-color:#d8e3eb}
+#member-design-summary td:first-child{text-align:left;width:19%}
+#member-design-summary td:last-child{width:28%;overflow-wrap:anywhere}
+#member-design-summary td:nth-child(2){background:#f4fafb;color:#105e70;font-weight:600;text-align:right}
+#member-design-summary td:nth-child(3),#member-design-summary td:nth-child(4),#member-design-summary .design-force{white-space:nowrap}
+#member-design-summary .design-force{display:flex;justify-content:space-between;gap:10px}
+#member-design-summary .design-force b{font-weight:500;color:#46667a}
+#member-design-summary tr:hover td{background:#edf7fa}
+.dc-gauge{display:inline-block;vertical-align:middle;position:relative;border-radius:50%;cursor:help}
+.dc-gauge svg{display:block}
+.dc-gauge:focus-visible{outline:2px solid #176583;outline-offset:2px}
+.dc-gauge:is(:hover,:focus)::after{content:attr(aria-label);position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);background:#18384b;color:white;white-space:nowrap;border-radius:5px;padding:4px 8px;font-size:13px;z-index:1}
+@media print{#member-design-summary-section table{min-width:0;font-size:9pt}#member-design-summary-section :is(th,td){padding:3px}.dc-gauge:is(:hover,:focus)::after{display:none}}
 </style></head><body>
 <div class="shell">
 
@@ -599,7 +615,7 @@ body{line-height:1.55}
 
 <section class="card" id="calculation-results" aria-live="polite"><header class="cardhead"><h2>03 &nbsp; Results Summary</h2><small id="calc-info">Browser · not saved to DB</small></header>
 <div class="resultsection" id="member-design-summary-section"><h3>Design summary</h3>
-<div class="tablewrap"><table class="aisc-results"><thead><tr><th>Check</th><th>Nominal</th><th>Available</th><th>D/C</th><th>Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
+<div class="tablewrap"><table class="aisc-results"><thead><tr><th scope="col">Check</th><th scope="col">Design forces</th><th scope="col">Nominal</th><th scope="col">Available</th><th scope="col">D/C</th><th scope="col">Clause</th></tr></thead><tbody id="member-design-summary"></tbody></table></div></div>
 <div class="result-top"><div class="ring" id="ring"><div class="ring-center"><strong id="h1">—</strong><span>H1 · D/C</span></div></div><div><div class="result-title">Axial force–moment interaction</div><span class="status-line" id="status">REVIEW REQUIRED</span><p class="result-desc" id="overview">Loading Excel sample…</p></div></div>
 <div id="refline" class="refline"></div><details class="resultsection"><summary>Demand / Capacity · φ / Ω</summary><div class="metrics" id="metrics"></div><div class="breakdown"><div id="factor-table" aria-live="polite"></div><div class="subheading">Demand / Capacity <span style="font-size:13px;color:#95a4b0"><span id="active-calculation-source">AISC 360-10 reference calculation</span></span></div><div id="bars"></div><small>Computed branch ratios do not establish complete member approval; missing checks remain explicit.</small></div></details>
 <details class="resultsection" id="all-checks"><summary>Limit State Checks</summary><div class="tablewrap"><table><thead><tr><th>Clause / source</th><th>Limit state</th><th>Demand</th><th>Available / nominal</th><th>D/C</th><th>Status / blocker</th></tr></thead><tbody id="checkrows"></tbody></table></div></details>
@@ -788,6 +804,7 @@ const HI_TRANSLATIONS = {
   "External Direct Analysis uses Kx = Ky = Kz = 1 under C3. Lx, Ly, Lz and Lb are independent restraint lengths; see the calculation notes below.": "Phân tích trực tiếp bên ngoài dùng Kx = Ky = Kz = 1 theo C3. Lx, Ly, Lz và Lb là các chiều dài giằng độc lập; xem ghi chú cuối bảng tính.",
 
   "Gross member strength": "Sức kháng cấu kiện nguyên tiết diện",
+  "Design forces": "Nội lực thiết kế",
   "Design summary": "Tổng hợp kết quả thiết kế",
   "Gross-section built-up I/H member strength using the selected ASD/LRFD method.": "Sức kháng cấu kiện I/H tổ hợp trên tiết diện nguyên theo phương pháp ASD/LRFD đang chọn.",
   "This calculator currently develops the Built-up section family. Hot-rolled sections are pending.": "Bảng tính hiện phát triển cho tiết diện Built-up. Tiết diện Hot-rolled sẽ được phát triển sau.",
@@ -2203,12 +2220,41 @@ function renderMemberSteps(result,registry){
  }
 }
 
+function summaryForces(key,f){
+ const line=(symbol,value,unit='kN')=>Number.isFinite(value)
+  ? `<span class="design-force"><b>${symbol}</b><span>${unitText(value,unit)}</span></span>`:'—'
+ const axial=line('N',f.axial_kN)
+ const mx=line('Mx',f.moment_x_kNm,'kN·m'),my=line('My',f.moment_y_kNm,'kN·m')
+ switch(key){
+  case 'major_flexure':return mx
+  case 'minor_flexure':return my
+  case 'compression':return f.axial_kN>0?line('N',0):axial
+  case 'tension':return f.axial_kN<0?line('N',0):axial
+  case 'shear_web':return line('Vy',f.shear_y_kN)
+  case 'shear_flange':return line('Vx',f.shear_x_kN)
+  case 'interaction':return axial+mx+my
+  default:return '—'
+ }
+}
+function summaryGauge(key,ratio){
+ if(!Number.isFinite(ratio)||ratio<0)return '—'
+ const [light,dark]=ratio>1?['#ff7464','#c42132']:ratio>=.9?['#ffb33c','#e46609']:
+  ratio>=.7?['#ffe36b','#d7a000']:ratio>=.5?['#59d7a6','#09864c']:['#46ccea','#2062c4']
+ const id='ih-dc-'+key
+ return `<span class="dc-gauge" tabindex="0" role="img" aria-label="D/C ${format(ratio*100)}%">
+  <svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true">
+   <defs><linearGradient id="${id}" x2="100%" y2="100%"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>
+   <circle cx="22" cy="22" r="18" fill="none" stroke="#e1e8ee" stroke-width="4"/>
+   ${ratio>0?`<circle cx="22" cy="22" r="18" fill="none" stroke="url(#${id})" stroke-width="4" pathLength="100" stroke-dasharray="${Math.min(100,ratio*100)} 100" stroke-linecap="round" transform="rotate(-90 22 22)"/>`:''}
+   ${ratio>1?'<path d="M22 14v9m0 6v.2" stroke="#c42132" stroke-width="3.5" stroke-linecap="round"/>':''}
+  </svg></span>`
+}
 function renderGrossDesignSummary(result,input){
  const names={major_flexure:'Major-axis flexure Mnx',minor_flexure:'Minor-axis flexure Mny',compression:'Compression Pc',tension:'Gross tensile yielding Pt',shear_web:'Web shear',shear_flange:'Flange shear',interaction:'Interaction N–Mx–My (H1)'};
  find('member-design-summary').innerHTML=Object.entries(names).map(([key,label])=>{
   const row=result.limit_states[key];if(!row)return '';
   const demand=demandForLimitState(key,input,result),ratio=key==='interaction'?row.nominal:row.status==='CALCULATED'&&row.available>0&&Number.isFinite(demand)?demand/row.available:null;
-  return `<tr data-summary="${key}"><td><strong>${safe(label)}</strong></td><td>${unitText(row.nominal,row.unit)}</td><td>${unitText(row.available,row.unit)}</td><td>${row.status==='CALCULATED'&&Number.isFinite(ratio)?format(ratio*100,2)+'%':'—'}</td><td>${sourceMarkup(row)}</td></tr>`;
+  return `<tr data-summary="${key}"><td><strong>${safe(label)}</strong></td><td>${summaryForces(key,input.forces||{})}</td><td>${unitText(row.nominal,row.unit)}</td><td>${unitText(row.available,row.unit)}</td><td>${row.status==='CALCULATED'?summaryGauge(key,ratio):'—'}</td><td>${sourceMarkup(row)}</td></tr>`;
  }).join('');
 }
 function renderAiscPrimary(result,input,canonical){

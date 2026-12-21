@@ -52,3 +52,36 @@ test('shared glossary renders Cb and elastic notation in AISC mode',()=>{
  assert.match(content,/Hệ số điều chỉnh ổn định uốn xoắn/);assert.match(content,/Mô men tới hạn đàn hồi/)
  }finally{delete globalThis.document}
 })
+
+test('Steel Design opens I/H in place and retains the same workspace on re-entry',()=>{
+ const menu=read('../../src/components/SteelComponentMenu.vue')
+ const handler=menu.slice(menu.indexOf('function openDesignStandard'),menu.indexOf('const text =')).replaceAll('import.meta.env.BASE_URL','"/GeekCalculus/"')
+ const calls=[]
+ const ctx={member:{value:false},selectedId:{value:'symmetric_i'},standardsDialogOpen:{value:true},
+  ihSource:{value:''},memberOpen:{value:false},props:{locale:'vi'},nextTick:f=>f(),
+  ihFrame:{value:{scrollIntoView:()=>calls.push('scroll'),focus:()=>calls.push('focus')}}}
+ vm.runInNewContext(handler,ctx)
+ ctx.openDesignStandard('aisc360-10')
+ assert.equal(ctx.ihSource.value,'/GeekCalculus/hi-doubly-symmetric-aisc360-10.html?view=component&lang=vi')
+ assert.equal(ctx.memberOpen.value,true)
+ assert.equal(ctx.standardsDialogOpen.value,false)
+ assert.deepEqual(calls,['scroll','focus'])
+ ctx.props.locale='en'
+ ctx.openDesignStandard('aisc360-10')
+ assert.match(ctx.ihSource.value,/lang=vi$/)
+ assert.match(menu,/<iframe v-if="ihSource" v-show="selectedId === 'symmetric_i' && memberOpen"/)
+})
+test('I/H inline outline opens section properties and scrolls only the component',()=>{
+ let click,scroll
+ const target={tagName:'DETAILS',open:false,getBoundingClientRect:()=>({top:345})}
+ const link={addEventListener:(_,fn)=>{click=fn},getAttribute:()=>'#shared-section'}
+ const start=html.indexOf("document.querySelectorAll('.outline-tree a').forEach(a=>a.addEventListener('click',e=>")
+ const ctx={inlineIH:true,window:{scrollY:100,scrollTo:args=>{scroll=args.top}},getComputedStyle:()=>({scrollMarginTop:'70px'}),
+  document:{querySelectorAll:()=>[link],getElementById:id=>id==='shared-section'?target:null}}
+ vm.runInNewContext(html.slice(start,html.indexOf('let ticking',start)),ctx)
+ click({preventDefault(){}})
+ assert.equal(target.open,true)
+ assert.equal(scroll,375)
+ assert.match(html,/\.ih-inline \.sidenav\{position:sticky;top:0/)
+ assert.match(html,/\.ih-inline \.outline-tree\{display:flex;overflow-x:auto/)
+})

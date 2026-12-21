@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Direct I/H entry · PR #80
+
+fix/steel-ih-direct-entry tested 4ff3a15. SteelComponentMenu, CraneBeamWorkspace and hi-layout.test.js. Open existing embedded I/H via ?component=symmetric-i&standard=aisc360-10#/modules/steel. No calculation changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 112 tests. Check Pages and browser cache after release.
+
 ## Inline I/H · PR #79
 
 ui/ih-inline-contents tested 64eeb69. SteelComponentMenu.vue embeds the existing calculator with a sticky outline. Both I/H pages mirrored, main markup unchanged. hi-layout.test.js covers selection, reuse and scrolling. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 111 tests. No live SAP test. Next check Vue build, Pages and desktop/mobile navigation.

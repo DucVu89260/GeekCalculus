@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H summary · PR #74
+
+ui/ih-decimal-dc-method tested 52d50df. Both I/H pages and hi-cb-calculation.test.js now show decimal D/C and result.mode on Available. No engineering contract changes. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 106 available tests. Next verify Pages and browser layout.
+
 ## I/H summary · PR #73
 
 ui/ih-summary-demand-rings tested 66470d8. Both I/H pages and hi-cb-calculation.test.js updated for force column, light grid and accessible SVG utilization rings. Engineering and SAP contracts unchanged. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed all 106 available tests. Local Chromium missing. Verify published pages and check layout in browser.

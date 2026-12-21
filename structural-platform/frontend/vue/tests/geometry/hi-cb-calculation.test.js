@@ -213,19 +213,26 @@ test('Section Properties starts collapsed and stays under user control during re
 })
 
 test('I/H design summary pairs signed demands with accessible, bounded D/C rings',()=>{
- const body={},ctx=vm.createContext({find:()=>body,safe:String,sourceMarkup:()=>'',format:v=>ctx.threeDecimals(v)})
+ const body={},method={},ctx=vm.createContext({find:id=>id==="summary-method"?method:body,safe:String,sourceMarkup:()=>'',format:v=>ctx.threeDecimals(v)})
  for(const [from,to] of [['threeDecimals','displayInputNumber'],['unitText','renderMemberCompliance'],['summaryForces','renderAiscPrimary']])
   vm.runInContext(html.slice(html.indexOf('function '+from+'('),html.indexOf('function '+to+'(')),ctx)
  const forces=Object.freeze({axial_kN:-1200,moment_x_kNm:-67,moment_y_kNm:0.386,shear_y_kN:74,shear_x_kN:-8})
  const row={status:'CALCULATED',available:100,nominal:120,unit:'kN'}
  const limit_states={major_flexure:row,minor_flexure:row,compression:row,tension:row,shear_web:row,shear_flange:{status:'REVIEW_REQUIRED'},interaction:{...row,nominal:.91277}}
- ctx.renderGrossDesignSummary({limit_states},{forces})
+ assert.match(html,/Available<\/span> <span id="summary-method"/)
+ for(const mode of ['LRFD','ASD']){
+  ctx.renderGrossDesignSummary({mode,limit_states},{forces})
+  assert.equal(method.textContent,'('+mode+')')
+ }
  const rows=body.innerHTML.split('</tr>')
  assert.match(rows[0],/Mx.*-67\.000.*kN·m.*D\/C 67\.000%/)
  assert.match(rows[1],/My.*0\.386.*D\/C 0\.386%/)
  assert.match(rows[2],/-1 200\.000.*1 200\.000%/)
  assert.match(rows[2],/stroke-dasharray="100 100"/)
  assert.match(rows[2],/<path /)
+ assert.match(rows[2],/class="dc-reading"><strong>12\.000<\/strong><span class="dc-gauge"/)
+ assert.match(rows[6],/<strong>0\.913<\/strong><span class="dc-gauge"/)
+ assert.match(rows[3],/<strong>0\.000<\/strong><span class="dc-gauge"/)
  assert.match(rows[3],/D\/C 0\.000%/)
  assert.doesNotMatch(rows[3],/stroke-dasharray/)
  assert.match(rows[4],/Vy.*74\.000/)

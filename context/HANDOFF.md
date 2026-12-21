@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SAP LTB boundary station selection · PR #71
+
+fix/ih-ltb-inward-face-records tested ed33180. Both I/H pages and hi-sap-popup. Node --test available geometry and symmetric-ih-dg25-ui passed 105 tests. RF4 synthetic endpoints and offset faces, reversed rows, complete inward vector. Confirm in Windows SAP with real RF4. No formula or connector changes.
+
 ## SAP nonprismatic material checks · PR #70
 
 fix/ih-nonprismatic-steel-evidence tested 28d5b8c. Both I/H pages and hi-sap-popup. Node --test available geometry and symmetric-ih-dg25-ui passed 102 tests. Covered null PropName, fallback confirmation, overwrite conflicts and LTB 2.212–5.225 m. No changes to connector or strength equations. Confirm actual snapshot through the local material diagnostic when required.

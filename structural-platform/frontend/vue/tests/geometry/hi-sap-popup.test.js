@@ -1035,3 +1035,68 @@ test('5.225 m · offer J interval independently from missing SAP material confir
  assert.equal(find('sap-apply').disabled,false)
  assert.equal(find('sap-ltb').value,'3.013')
 })
+function rf4Face(offset=.6){
+ const data=frame237([1000,1200]),{context,review,row,member,find,values}=data
+ member.section='RF4'
+ member.length.value=5.4+offset
+ member.ends=context.sapEndData({end_offsets:{status:'ok',data:{Length1:0,Length2:offset,AutoOffset:false}}},member.length.value)
+ for(const v of Object.values(member.unbraced_lengths))v.value=3
+ const points=[[0,'beam',0,0],[2.7,'beam',2.7,27],[5.4,'stub',0,999],[5.4,'beam',5.4,54],[5.4,'stub',0,-555]]
+ review.dataset.rows=points.map(([station,element,element_station,M3],i)=>({...row,...row.forces,station,element,element_station,M3,P:-i,record_id:String(i+1)}))
+ review.job.cases=review.dataset.rows.map(r=>({...r,station_m:r.station,forces:{...row.forces,M3:r.M3,P:r.P}}))
+ review.cbF11=cbF11
+ Object.assign(values,{ltb:3,start:2.4,pattern:'J'})
+ find('sap-row').replaceChildren=()=>{}
+ return data
+}
+test('RF4 · J and Offset-end are inclusive and M33 is taken from the interior element only',()=>{
+ for(const offset of [0,.6]){
+  const {review,context,values,find}=rf4Face(offset)
+  for(const reverse of [false,true]){
+   if(reverse)review.dataset.rows.reverse()
+   const before=JSON.stringify(review.dataset)
+   const p=validateComponentPacket(context.stationPacket(review,3,values)),d=p.input.moment_diagram
+   assert.equal(p.input.section.h_mm,1200)
+   assert.equal(p.input.forces.axial_kN,-3)
+   assert.equal(d.md,54);assert.equal(d.mmax,54)
+   assert.equal(d.source.boundaries[0].record_id,'4')
+   assert.ok(Math.abs(d.ma-31.5)<1e-9)
+   assert.ok(Math.abs(d.mb-39)<1e-9)
+   assert.ok(Math.abs(d.mc-46.5)<1e-9)
+   assert.equal(JSON.stringify(review.dataset),before)
+  }
+  context.renderReview(review,3)
+  assert.equal(find('sap-apply').disabled,false)
+  assert.match(find('sap-span').textContent,/2.400.*5.400/)
+  assert.match(find('sap-cb-preview').textContent,/beam #4/)
+  find('sap-x').selectPlotStation(5.399757)
+  assert.equal(find('sap-row').selectedIndex,3)
+  assert.equal(find('sap-x-message').textContent,'')
+  assert.match(find('sap-map-info').textContent,/1 200.000 mm$/)
+ }
+})
+test('RF4 · mirrored I face, unresolved endpoint and internal jumps remain distinct',()=>{
+ const {review,context,member}=rf4Face(0)
+ const rows=review.dataset.rows
+ for(const r of rows){r.station=5.4-r.station;r.element_station=r.station}
+ const first={...review.job.cases[3],station_m:0}
+ const check=()=>context.sapSegmentDiagram(review,first,member,3,0,'I')
+ assert.equal(check().source.samples[0].value,54)
+ rows[1].element='unknown'
+ assert.throws(check,/ElmSta/)
+})
+test('RF4 · use the entire inward row and show its ID before confirmation, preserve the original export',()=>{
+ const {review,context,values,find}=rf4Face()
+ assert.throws(()=>context.stationPacket(review,2,values),/LTB/)
+ context.renderReview(review,2)
+ assert.equal(find('sap-row').selectedIndex,3)
+ assert.equal(find('sap-reviewed').checked,false)
+ assert.match(find('sap-span').textContent,/#3 → beam #4/)
+ const p=context.stationPacket(review,find('sap-row').selectedIndex,values)
+ assert.equal(p.source.record_id,'4')
+ assert.equal(p.input.forces.moment_x_kNm,54)
+ assert.equal(p.input.forces.axial_kN,-3)
+ assert.equal(p.input.moment_diagram.md,54)
+ assert.equal(p.input.moment_diagram.source.boundaries[0].record_id,'4')
+ assert.equal(review.job.cases[2].forces.M3,999)
+})

@@ -3650,6 +3650,21 @@ function sapSeriesRows(dataset,row){
  return dataset.rows.filter(r=>sapSeriesKey(r)===key&&r.concurrency===row.concurrency)
   .sort((a,b)=>a.station-b.station)
 }
+// Resolve the one-sided value from the element continuing into the LTB interval.
+// The nearest interior station can itself have records on both sides of a joint.
+function sapInwardRows(source,x,direction,tol=1e-6){
+ const at=source.filter(r=>Math.abs(r.station-x)<=tol)
+ const beyond=source.filter(r=>direction*(r.station-x)>tol)
+ const next=direction>0?beyond[0]:beyond.at(-1)
+ if(!next)return []
+ const neighbors=beyond.filter(r=>Math.abs(r.station-next.station)<=tol)
+ return at.filter(r=>neighbors.some(n=>direction>0?sapOrderedPair(r,n):sapOrderedPair(n,r)))
+}
+function sapFaceTarget(m,x){
+ const faces=m.ends?.faces
+ const candidates=[faces?.i??0,faces?.end??m.length.value]
+ return candidates.find(v=>Math.abs(v-x)<=1e-6)??candidates.find(v=>stationMetres(v)===stationMetres(x))
+}
 function sapSegmentDiagram(review,row,member,lb,start,pattern){
  if(!sapCanDesign(row))throw Error('Cb requires a concurrent SAP diagram.')
  const source=sapSeriesRows(review.dataset,row)
@@ -3661,19 +3676,34 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
  // A physical jump between samples has two valid moments for Mmax.
  // At an interval endpoint use only the element inside the interval.
  const tol=Math.max(1e-6,lb*1e-8),jumps=[],excluded=new Set()
+ const boundaries=[]
+ for(const [x,direction] of [[start,1],[end,-1]]){
+  const at=source.filter(r=>Math.abs(r.station-x)<=tol)
+  if(at.length<2)continue
+  const inward=sapInwardRows(source,x,direction,tol)
+  const same=rows=>rows.every(r=>Math.abs(r.M3-rows[0].M3)<=1e-6)
+  let chosen=inward[0]
+  const outer=direction>0?(f?.i??0):(f?.end??member.length.value)
+  const selected=at.find(r=>r.record_id===row.record_id&&Math.abs(row.station_m-x)<=tol)
+  if(selected&&inward.includes(selected))chosen=selected
+  if(!chosen||!same(inward)){
+   // Never silently take the largest absolute M3 across a connection.
+   if(Math.abs(x-outer)<=tol&&selected&&inward.includes(selected))chosen=selected
+   else if(!chosen&&same(at))chosen=selected??at[0]
+   else throw Error('M33 · '+stationMetres(x)+' m · '+panelText('Không xác định được bản ghi nối vào đoạn LTB. Kiểm tra phần tử và ElmSta.','Cannot identify the element entering this LTB interval. Check ElmSta.'))
+  }
+  for(const r of at)if(r!==chosen)excluded.add(r)
+  boundaries.push({station:x,side:direction>0?'J':'I',element:chosen.element,record_id:chosen.record_id,value:chosen.M3,ids:at.map(r=>r.record_id)})
+ }
  for(let i=1;i<source.length;i++){
   const a=source[i-1],b=source[i],x=a.station
-  if(Math.abs(x-b.station)>1e-8||x<start-tol||x>end+tol||Math.abs(a.M3-b.M3)<=1e-6)continue
+  if(Math.abs(x-b.station)>1e-8||x<=start+tol||x>=end-tol||Math.abs(a.M3-b.M3)<=1e-6)continue
   const near=source.filter(r=>Math.abs(r.station-x)<1e-8)
   const left=source.filter(r=>r.station<x-tol).at(-1),right=source.find(r=>r.station>x+tol)
-  const inward=Math.abs(x-start)<=tol?right:Math.abs(x-end)<=tol?left:null
   const hit=[1,2,3].find(k=>Math.abs(x-start-k*lb/4)<=tol)
-  const inside=near.filter(r=>inward&&r.element===inward.element)
   if(near.length!==2||!a.element||!b.element||a.element===b.element||hit||
-    (Math.abs(x-start)<=tol||Math.abs(x-end)<=tol?inside.length!==1:
-     !left||!right||left.element===right.element||![left,right].every(p=>near.some(r=>r.element===p.element))))
-   throw Error('M33 · '+(hit?'M'+hit+'/4 · ':'')+stationMetres(x)+' m · '+panelText('Hai phía chưa xác định duy nhất. Kiểm tra hoặc dùng Cb = 1.','Ambiguous sides. Review or use Cb = 1.'))
-  if(inward)excluded.add(near.find(r=>r!==inside[0]))
+     !left||!right||left.element===right.element||![left,right].every(p=>near.some(r=>r.element===p.element)))
+   throw Error('M33 · '+(hit?'M'+hit+'/4 · ':'')+stationMetres(x)+' m · '+panelText('Có nhiều giá trị M33 bên trong đoạn. Kiểm tra hai phía hoặc dùng Cb = 1.','Ambiguous interior M33. Review sides or use Cb = 1.'))
   jumps.push({station:x,values:near.map(r=>r.M3),ids:near.map(r=>r.record_id)})
  }
  const local={...member,unbraced_lengths:{...member.unbraced_lengths,ltb:{value:lb}}}
@@ -3683,22 +3713,37 @@ function sapSegmentDiagram(review,row,member,lb,start,pattern){
   if(sample.method==='linear'&&!sapOrderedPair(...sample.ids.map(id=>records.get(id))))
    throw Error('M33 · '+stationMetres(sample.station)+' m · '+panelText('Kiểm tra ElmSta của hai station nguồn.','Check ElmSta at the two source stations.'))
  }
+ d.source.boundaries=boundaries
  d.source.jumps=jumps
  d.md=d.source.samples[4].value
  d.source.brace_pattern=pattern
  d.source.end_moment=d.md
  return d
 }
+function sapBoundaryChoice(review,row,diagram){
+ const edge=diagram.source.boundaries.find(b=>b.ids.includes(row.record_id)&&b.record_id!==row.record_id&&Math.abs(b.station-row.station_m)<=1e-6)
+ if(!edge)return null
+ const index=review.job.cases.findIndex(r=>r.record_id===edge.record_id&&sapSeriesKey(r)===sapSeriesKey(row)&&sapCanDesign(r))
+ return {edge,index}
+}
 function sapNumeric(node){return readForceDisplay(node)??NaN}
 function sapNum(v){return Number.isFinite(v)?threeDecimals(v):'—'}
 function sapSideWarning(){
  return panelText('Tiết diện thay đổi đột ngột. Chọn bản ghi SAP đúng phần tử phía I hoặc J tại nút.','Plate step: select a SAP record on the I or J element at this joint.')
 }
-function sapPickX(review,row,x){
+function sapPickX(review,row,x,fromPlot=false){
  const m=review.job.members.find(m=>m.frame===row.frame),list=find('sap-row')
  if(!Number.isFinite(x)||x<0||x>m.length.value)throw Error(panelText('Nhập x trong khoảng I–J.','Enter x within I–J.'))
  const group=review.job.cases.filter(r=>sapSeriesKey(r)===sapSeriesKey(row)&&r.concurrency===row.concurrency)
+ const face=fromPlot||Number(stationMetres(x))===x?sapFaceTarget(m,x):[m.ends?.faces?.i??0,m.ends?.faces?.end??m.length.value].find(v=>Math.abs(v-x)<=1e-6)
+ if(face!=null&&group.some(r=>Math.abs(r.station_m-face)<=1e-6))x=face
  const exact=group.filter(r=>Math.abs(r.station_m-x)<=1e-6)
+ if(exact.length>1&&face!=null){
+  const inward=sapInwardRows(sapSeriesRows(review.dataset,row),face,Math.abs(face-(m.ends?.faces?.i??0))<=1e-6?1:-1)
+  const candidates=exact.filter(r=>inward.some(v=>v.record_id===r.record_id))
+  if(candidates.length&&candidates.every(r=>['P','V2','V3','T','M2','M3'].every(k=>r.forces[k]===candidates[0].forces[k])))
+   return selectSapRow(review.job.cases.indexOf(candidates[0]))
+ }
  if(exact.length>1)throw Error(panelText('Nhiều bản ghi tại x này. Chọn chấm phía I/J hoặc dòng SAP.','Multiple records here. Select the I/J marker or SAP row.'))
  if(exact.length)return selectSapRow(review.job.cases.indexOf(exact[0]))
  if(!sapCanDesign(row))throw Error(panelText('Chọn nhánh đồng thời trước khi nội suy.','Select a concurrent branch before interpolating.'))
@@ -3762,13 +3807,14 @@ function renderSapGeometry(review,row,member,span,lb){
  const host=find('sap-elevation'),out=find('sap-x-message'),input=find('sap-x')
  out.textContent=''
  writeForceDisplay(input,row.station_m)
- const go=x=>{try{sapPickX(review,row,x)}catch(error){
+ const go=(x,fromPlot=false)=>{try{sapPickX(review,row,x,fromPlot)}catch(error){
   out.textContent=error.message
   find('sap-reviewed').checked=false
   find('sap-apply').disabled=true
  }}
  find('sap-x-go').textContent=panelText('Chọn station','Select station')
  find('sap-x-go').onclick=()=>go(sapNumeric(input))
+ input.selectPlotStation=x=>go(x,true)
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go(sapNumeric(input))}}
  try{
   const {profile}=resolveSapProfile(sapSteelMember(member,find('sap-steel-ok').checked),row,review.stationReferenceMember,find('sap-full-map').checked,sapSegmentSide(review,row))
@@ -3857,13 +3903,21 @@ function drawSapSeries(review,row,L,span,lb,diagram,field){
 function bindSapStationPlot(plot,L){
  const choose=e=>{
   const index=e.target.closest?.('[data-row]')?.dataset.row
-  if(index!=null){e.preventDefault();selectSapRow(Number(index));return}
+  if(index!=null){
+   e.preventDefault()
+   const picked=sapReview.job.cases[Number(index)]
+   const member=sapReview.job.members.find(m=>m.frame===picked?.frame)
+   const face=member&&sapFaceTarget(member,picked.station_m)
+   if(face!=null&&picked.provenance?.method==='linear'&&Math.abs(face-picked.station_m)>1e-6){
+    writeForceDisplay(find('sap-x'),face);find('sap-x-go').onclick();return
+   }
+   selectSapRow(Number(index));return
+  }
   const svg=e.target.closest?.('svg')
   if(!svg||e.type!=='click')return
   const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x
   if(x>=88&&x<=758){
-   writeForceDisplay(find('sap-x'),(x-88)*L/670)
-   find('sap-x-go').onclick()
+   find('sap-x').selectPlotStation((x-88)*L/670)
   }
  }
  plot.onclick=choose
@@ -3952,9 +4006,19 @@ function resetSapReview(){
    if(fullOffset)throw Error(panelText('Lb = L vượt đoạn có nội lực. Chọn Cb = 1 hoặc Offset-start → Offset-end nếu giằng tại hai mặt.','Lb exceeds the force span. Use Cb = 1, or FACES if both faces are braced.'))
    if(!span)throw Error(panelText('Cần đoạn giằng chứa station và nằm trọn trong I–J. Kiểm tra x₀, Lb hoặc chọn Cb = 1.','Check x₀ and Lb. The interval must contain this station and fit within I–J, or choose Cb = 1.'))
    diagram=sapSegmentDiagram(sapReview,r,member,lb,span.start,pattern)
+   const move=sapBoundaryChoice(sapReview,r,diagram)
+   if(move){
+    if(move.index<0)throw Error(panelText('Thiếu bản ghi phía trong đoạn LTB.','Missing inward LTB record.'))
+    const previous=r.record_id
+    selectSapRow(move.index)
+    find('sap-span').textContent+=panelText(' · Đã chọn bộ nội lực phía trong đoạn LTB ',' · Selected the inward force vector ')+
+     '#'+previous+' → '+move.edge.element+' #'+move.edge.record_id
+    return
+   }
    const cb=sapReview.cbF11(diagram)
    if(!Number.isFinite(cb.value))throw Error(cb.reason)
    preview='F1-1 · |M|max = '+sapNum(diagram.mmax)+' kN·m · Cb ≈ '+sapNum(cb.value,4)
+   for(const edge of diagram.source.boundaries)preview+=' · M33('+stationMetres(edge.station)+' m) = '+sapNum(edge.value)+' kN·m · '+edge.element+' #'+edge.record_id+panelText(' (phía trong đoạn)',' (inside interval)')
    for(const j of diagram.source.jumps)preview+=' · M33('+stationMetres(j.station)+' m) = '+j.values.map(v=>sapNum(v,5)).join(' / ')+' kN·m'
   }catch(error){preview=error.message;diagram=null}
  }
@@ -4030,6 +4094,8 @@ function stationPacket(review,index,values){
   member.unbraced_lengths.ltb.source='confirmed braced support faces'
  }
  if(!options.cbOneConfirmed)options.momentDiagram=sapSegmentDiagram(review,row,member,values.ltb,values.start,values.pattern)
+ if(options.momentDiagram&&sapBoundaryChoice(review,row,options.momentDiagram))
+  throw Error(panelText('Chọn bộ nội lực phía trong đoạn LTB.','Select the inward LTB record.'))
  const packet=prepareSymmetricComponent({...job,method:values.method,members:[local]},index,options)
  if(row.provenance?.branch)packet.source.branch=row.provenance.branch
  if(local.steelTrace)packet.source.steel=local.steelTrace

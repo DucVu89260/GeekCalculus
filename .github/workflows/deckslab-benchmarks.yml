@@ -1,0 +1,30 @@
+name: DeckSlab SDI-ASCE Benchmarks
+
+on:
+  pull_request:
+    paths:
+      - 'structural-platform/frontend/vue/src/deckslab/**'
+      - '.github/workflows/deckslab-benchmarks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'structural-platform/frontend/vue/src/deckslab/**'
+      - '.github/workflows/deckslab-benchmarks.yml'
+  workflow_dispatch:
+
+jobs:
+  deckslab-regression:
+    name: DeckSlab M-V-N / SDI & ASCE 7 references
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: structural-platform/frontend/vue
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run DeckSlab tests (no installed dependencies needed)
+        run: node --test src/deckslab/tests/*.test.js

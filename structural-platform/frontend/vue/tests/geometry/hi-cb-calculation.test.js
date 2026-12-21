@@ -212,7 +212,7 @@ test('Section Properties starts collapsed and stays under user control during re
  assert.match(html,/\.field span em,[^{]+\{font-size:15px;font-weight:700/)
 })
 
-test('I/H design summary pairs signed demands with accessible, bounded D/C rings',()=>{
+test('I/H design summary pairs signed demands with decimal D/C and highlight overloads',()=>{
  const body={},method={},ctx=vm.createContext({find:id=>id==="summary-method"?method:body,safe:String,sourceMarkup:()=>'',format:v=>ctx.threeDecimals(v)})
  for(const [from,to] of [['threeDecimals','displayInputNumber'],['unitText','renderMemberCompliance'],['summaryForces','renderAiscPrimary']])
   vm.runInContext(html.slice(html.indexOf('function '+from+'('),html.indexOf('function '+to+'(')),ctx)
@@ -225,26 +225,22 @@ test('I/H design summary pairs signed demands with accessible, bounded D/C rings
   assert.equal(method.textContent,'('+mode+')')
  }
  const rows=body.innerHTML.split('</tr>')
- assert.match(rows[0],/Mx.*-67\.000.*kN·m.*D\/C 67\.000%/)
- assert.match(rows[1],/My.*0\.386.*D\/C 0\.386%/)
- assert.match(rows[2],/-1 200\.000.*1 200\.000%/)
- assert.match(rows[2],/stroke-dasharray="100 100"/)
- assert.match(rows[2],/<path /)
- assert.match(rows[2],/class="dc-reading"><strong>12\.000<\/strong><span class="dc-gauge"/)
- assert.match(rows[6],/<strong>0\.913<\/strong><span class="dc-gauge"/)
- assert.match(rows[3],/<strong>0\.000<\/strong><span class="dc-gauge"/)
- assert.match(rows[3],/D\/C 0\.000%/)
- assert.doesNotMatch(rows[3],/stroke-dasharray/)
+ assert.match(rows[0],/Mx.*-67\.000.*kN·m.*dc-value">0\.670/)
+ assert.match(rows[1],/My.*0\.386.*dc-value">0\.004/)
+ assert.match(rows[2],/-1 200\.000.*dc-over">12\.000/)
+ assert.match(rows[6],/dc-value">0\.913/)
+ assert.match(rows[3],/dc-value">0\.000/)
+ assert.doesNotMatch(body.innerHTML,/dc-gauge|<svg|stroke-dasharray/)
  assert.match(rows[4],/Vy.*74\.000/)
  assert.match(rows[5],/Vx.*-8\.000/)
  assert.doesNotMatch(rows[5],/dc-gauge/)
- assert.match(rows[6],/-1 200\.000.*-67\.000.*0\.386.*D\/C 91\.277%/)
+ assert.match(rows[6],/-1 200\.000.*-67\.000.*0\.386.*dc-value">0\.913/)
  assert.doesNotMatch(body.innerHTML,/>[^<]*%/)
  assert.match(html,/scope="col">Design forces/)
- assert.equal(ctx.summaryGauge('interaction',null),'—')
+ assert.equal(ctx.designRatio(null),'—')
 })
 
-test('Limit State Checks separate capacities, label the method and share decimal gauges without ID collisions',()=>{
+test('Limit State Checks separate capacities, label the method and show decimal D/C without gauges',()=>{
  const body={},method={},ctx=vm.createContext({find:id=>id==='checks-method'?method:body,safe:String,sourceMarkup:()=>'',format:v=>ctx.threeDecimals(v)})
  for(const [from,to] of [['function threeDecimals','function displayInputNumber'],['function unitText','function renderMemberCompliance'],['function methodSuffix','function renderGrossDesignSummary'],[' const demand={compression:Math.max(0,-input.forces'," find('bars').innerHTML=calculated"]]){
   const start=html.indexOf(from)
@@ -258,9 +254,44 @@ test('Limit State Checks separate capacities, label the method and share decimal
  }
  assert.equal(method.textContent,'(ASD)')
  const rows=body.innerHTML.split('</tr>')
- assert.match(rows[0],/806\.354.*870\.939.*783\.845.*<strong>1\.029<\/strong>.*dc-gauge/)
- assert.match(rows[0],/id="ih-dc-check-0"/)
+ assert.match(rows[0],/806\.354.*870\.939.*783\.845.*dc-over">1\.029/)
+ assert.doesNotMatch(body.innerHTML,/dc-gauge|<svg/)
  assert.match(rows[1],/NOT_REQUIRED.*omission permitted/)
  assert.doesNotMatch(rows[1],/dc-gauge/)
- assert.match(rows[2],/<strong>1\.324<\/strong>.*dc-gauge/)
+ assert.match(rows[2],/dc-over">1\.324/)
+})
+
+import {designActions,expandSteps} from '../../public/hi-design-steps.mjs'
+test('I/H nonzero action floor is sign preserving and independent of Cb ordinates',()=>{
+ const raw=Object.freeze({axial_kN:-.0002,moment_x_kNm:.0001,moment_y_kNm:0,shear_x_kN:-.001,shear_y_kN:.0012,torsion_kNm:-1e-9,moment_25_kNm:.0004})
+ const {forces,changes}=designActions(raw)
+ assert.deepEqual(forces,{...raw,axial_kN:-.001,moment_x_kNm:.001,torsion_kNm:-.001})
+ assert.equal(changes.length,3)
+ assert.deepEqual(designActions(forces).changes,[])
+ assert.deepEqual(designActions({torsion_kNm:null}).forces,{torsion_kNm:null})
+})
+
+test('H1150 worksheet reproduces E7, F4, F6, G2 and H1 in both methods',async()=>{
+ const {calculateIH36010,FORMULAS}=await import('../../public/aisc360-10-verified-hi.mjs')
+ const {calculateHISectionProperties}=await import('../../public/hi-section-properties-core.mjs')
+ const {factors}=JSON.parse(readFileSync(new URL('../../public/aisc360-10-strength-factors.json',import.meta.url)))
+ const lib={availableStrength(n,mode,key){return mode==='LRFD'?n*factors[key].phi:n/factors[key].omega}}
+ const section={h_mm:1150,bf_mm:300,tf_mm:16,tw_mm:12,fabrication:'BUILT_UP',web_attachment:'WELDED'}
+ const {canonical}=await calculateHISectionProperties(section,{})
+ const tables={}
+ const ctx=vm.createContext({safe:String,withUnits:String,sourceMarkup:r=>r.clause,cbNumber:n=>n.toFixed(3),find:id=>tables[id]??={}})
+ vm.runInContext(html.slice(html.indexOf('function memberSteps('),html.indexOf('function summaryForces(')),ctx)
+ for(const method of ['LRFD','ASD']){
+  const input={section,method,material:{fy_mpa:345,e_mpa:200000,fu_mpa:450},
+   member:{kx:1,ky:1,kz:1,lx_mm:22000,ly_mm:2332,lz_mm:2332,lb_mm:2332,g_mpa:77200},
+   assessment:{scope:'GROSS_MEMBER',force_source:'MANUAL'},
+   forces:{axial_kN:-.005,moment_x_kNm:-2628.388,moment_y_kNm:.002,shear_x_kN:-.005,shear_y_kN:562.697,torsion_kNm:0},
+   moment_diagram:{mode:'QUARTER_POINTS',same_case:true,ends_braced:true,segment_maximum_confirmed:true,mmax:2628.388,ma:1647.442,mb:1973.759,mc:2300.736}}
+  const result=calculateIH36010(input,canonical,lib)
+  ctx.renderMemberSteps(result,FORMULAS,input,canonical,expandSteps)
+  const text=Object.values(tables).map(t=>t.innerHTML).join(' ')
+  assert.doesNotMatch(text,/NaN|undefined|Infinity/)
+  for(const v of ['549.051','213.542','4914.877','72.356','3790.343','3144.413','3110.730','260.077','1440.410',method])assert.ok(text.includes(v),v)
+  if(method==='LRFD')assert.equal(result.limit_states.interaction.nominal.toFixed(3),'0.939')
+ }
 })

@@ -34,7 +34,7 @@ const dead = computed(() => {
     ? 'Giai đoạn hiện tại tập trung vào giao diện, profile, cấu hình 1–6 nhịp và tải trọng riêng cho thi công/sử dụng. Không hiển thị kết quả nội lực hoặc D/C chưa được tính và thẩm tra.'
     : 'This phase implements geometry, 1–6 spans and separate construction/service load entry. Unverified moment, shear and D/C results are intentionally hidden.' }}</p>
   <DeckProfilePanel :profile="profile" :locale="locale" @update:profile="profile=$event" />
-  <DeckSlabStageSetup :locale="locale" :dead="dead" />
+  <DeckSlabStageSetup :locale="locale" :dead="dead" :valid-dead="Boolean(geometry)" />
   <section class="notebook" aria-label="Design notes">
     <h3>05 · {{locale==='vi'?'Ghi chú tính toán & tiêu chuẩn':'Engineering notes & references'}}</h3>
     <p>{{locale==='vi'

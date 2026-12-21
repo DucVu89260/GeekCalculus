@@ -1,6 +1,7 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { solveDeckBeam, quickDeckMoments } from '../deckslab/beamAnalysis.js'
+import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
   dead: { type: Object, required: true },
@@ -16,11 +17,11 @@ const supportWidth = ref(150)
 const constructionShored = ref(false)
 const stages = reactive({
   construction: {
-    col: 0, mell: 0, constructionLive: 1, equipment: 0,
-    otherDead: 0, point: 0, line: 0,
+    col: 0, mell: 0, constructionLive: 0.96, prePourLive: 2.40, equipment: 0,
+    otherDead: 0, point: 2.19, line: 0,
   },
   service: {
-    col: 1, mell: 3, constructionLive: 0, equipment: 0,
+    col: 1, mell: 3, constructionLive: 0, prePourLive: 0, equipment: 0,
     otherDead: 0, point: 0, line: 0,
   },
 })
@@ -32,7 +33,7 @@ const labels = {
    dead: 'D — Tĩnh tải tự tính (chỉ đọc)', steel: 'Tôn deck',
    concrete: 'Bê tông', reinforcement: 'Lưới thép / phụ tải theo %',
    col: 'COL — Tải treo sàn', mell: 'MELL — Hoạt tải sàn',
-   constructionLive: 'L_CONST — Hoạt tải thi công', equipment: 'E_CONST — Tải thiết bị thi công',
+   constructionLive: 'L_CONST — Khi đổ BT (20 psf tối thiểu)', prePourLive: 'L_PREPOUR — Chưa đổ BT (50 psf tối thiểu)', equipment: 'E_CONST — Tải thiết bị thi công',
    otherDead: 'D_EXTRA — Tĩnh tải bổ sung', point: 'CONCEN — Tải tập trung điểm',
    line: 'CONCEN — Tải đường', loading: 'Tải trọng phân bố đều',
    deferred: 'Point/line loads: chỉ nhập và lưu thông số, chưa phân phối tải hoặc tính nội lực.',
@@ -46,7 +47,10 @@ const labels = {
    noAxial: 'N = 0 kN vì mô hình dầm 1D chỉ có tải trọng đứng; nếu có tải dọc thì phải dùng mô hình khác.',
    selectedCase: 'Trường hợp tải', stageAll: 'Toàn bộ tải phân bố của giai đoạn', onlyDead: 'D tự tính', onlyLive: 'MELL / Hoạt tải',
    forceNote: 'Quy ước: M dương võng xuống (sagging), V theo chiều trái của nhịp, R hướng lên. Đơn vị nội lực tính cho dải sàn rộng 1 m.',
-   notComputed: 'Chưa có kết quả nội lực; cần bật phân tích và cung cấp dữ liệu hợp lệ.' ,
+   notComputed: 'Chưa có kết quả nội lực; cần bật phân tích và cung cấp dữ liệu hợp lệ.',
+   standardDefaults: 'Mặc định SDI: bê tông ướt + 20 psf (0.960 kN/m²), tôn trần + 50 psf (2.400 kN/m²), hoặc 150 lb/ft (2.190 kN trên dải 1 m). Ba trường hợp là phương án thay thế, không cộng đồng thời.',
+   prePour: 'Tôn chưa đổ bê tông + 50 psf (dùng riêng)', pointCase: 'Tải tập trung 150 lb/ft (chưa solver)',
+   noPoint: 'Tải tập trung 2.190 kN được khai báo làm trường hợp thay thế, chưa đưa vào phân tích tải đều.',
  },
  en: {
    title: '03 · Structural span model', loadTitle: '04 · Stage-specific loads',
@@ -55,7 +59,7 @@ const labels = {
    dead: 'D — Calculated dead load (read only)', steel: 'Steel deck',
    concrete: 'Concrete', reinforcement: 'Mesh / percentage allowance',
    col: 'COL — Suspended dead load', mell: 'MELL — Floor live load',
-   constructionLive: 'L_CONST — Construction live load', equipment: 'E_CONST — Construction equipment load',
+   constructionLive: 'L_CONST — With wet concrete (20 psf minimum)', prePourLive: 'L_PREPOUR — Bare deck (50 psf minimum)', equipment: 'E_CONST — Construction equipment load',
    otherDead: 'D_EXTRA — Additional dead load', point: 'CONCEN — Point load',
    line: 'CONCEN — Line load', loading: 'Uniform loading',
    deferred: 'Point/line loads are recorded only; no distribution or analysis yet.',
@@ -70,14 +74,18 @@ const labels = {
    selectedCase: 'Load case', stageAll: 'All uniform stage loads', onlyDead: 'Calculated D', onlyLive: 'MELL / Live',
    forceNote: 'Positive M is sagging; V uses left-end span sign; reactions are upward. Values are for a 1 m slab strip.',
    notComputed: 'No internal actions until analysis is enabled with valid inputs.',
+   standardDefaults: 'SDI defaults: wet concrete + 20 psf (0.960 kN/m²), bare deck + 50 psf (2.400 kN/m²), OR 150 lb/ft (2.190 kN on a 1 m strip). Alternative cases; never sum all three.',
+   prePour: 'Bare deck + 50 psf (separate case)', pointCase: '150 lb/ft point alternative (solver pending)',
+   noPoint: 'The 2.190 kN concentrated load is an independent alternative, excluded from the UDL solver.',
  },
 }
 const t = key => labels[props.locale]?.[key] || labels.en[key] || key
 const rows = [
  { key: 'col', unit: 'kN/m²' }, { key: 'mell', unit: 'kN/m²' },
- { key: 'constructionLive', unit: 'kN/m²' }, { key: 'equipment', unit: 'kN/m²' },
+ { key: 'constructionLive', unit: 'kN/m²' }, { key: 'prePourLive', unit: 'kN/m²' }, { key: 'equipment', unit: 'kN/m²' },
  { key: 'otherDead', unit: 'kN/m²' }, { key: 'point', unit: 'kN' }, { key: 'line', unit: 'kN/m' },
 ]
+watch(stage, () => { if (analysisCase.value === 'prepour' || analysisCase.value === 'point') analysisCase.value = 'stage' })
 const current = computed(() => stages[stage.value])
 const visibleSpans = computed(() => spans.slice(0, Number(count.value)))
 const validSpans = computed(() => visibleSpans.value.every(v => Number.isFinite(v) && v > 0) && Number.isFinite(supportWidth.value) && supportWidth.value >= 0)
@@ -95,6 +103,7 @@ function setLoad(key, raw) { stages[stage.value][key] = raw === '' ? 0 : Number(
 const loadsValid = computed(() => Object.values(stages).every(data => Object.values(data).every(v => Number.isFinite(v) && v >= 0)))
 const f = v => Number.isFinite(v) ? v.toFixed(3) : '—'
 const analysisLoad = computed(() => {
+  if (analysisCase.value === 'prepour') return Number(props.dead.steel || 0) + current.value.prePourLive
   if (analysisCase.value === 'dead') return dTotal.value
   if (analysisCase.value === 'live') return current.value.mell
   // Only additive preview, not a published limit-state combination.
@@ -104,9 +113,10 @@ const analysisLoad = computed(() => {
 const internal = computed(() => {
   if (!analysisEnabled.value) return {status:'NOT_ENABLED'}
   if (!props.validDead || !validSpans.value || !loadsValid.value) return {status:'INVALID_INPUT'}
-  // A nonzero concentrated/line action may never be silently left out of the result.
-  if (current.value.point>0 || current.value.line>0) return {
-    status:'NOT_APPLICABLE', reason:'Nonzero point/line input requires distribution and position; analysis is blocked.'
+  // Point is an independent alternative and is never added to the distributed stage case.
+  // A line load is blocked until direction, placement and distribution are specified.
+  if (analysisCase.value==='point' || current.value.line>0) return {
+    status:'NOT_APPLICABLE', reason:'Point/line load distribution and position are not implemented; select a supported uniform case.'
   }
   if (stage.value==='construction' && constructionShored.value) return {
     status:'NOT_APPLICABLE', reason:'Temporary shoring changes the construction support model; analysis is blocked.'
@@ -184,7 +194,7 @@ async function copyInput() {
       </div>
       <h4>{{t('loading')}}</h4>
       <div class="load-grid">
-        <label v-for="row in rows" :key="row.key">
+        <label v-for="row in rows.filter(row => row.key !== 'prePourLive' || stage === 'construction')" :key="row.key">
           <span>{{t(row.key)}}</span><span class="unit">{{row.unit}}</span>
           <input :value="current[row.key]" type="number" min="0" step="any" :aria-label="t(row.key)"
             @input="setLoad(row.key,$event.target.value)" />
@@ -194,17 +204,19 @@ async function copyInput() {
       <p v-if="!loadsValid" class="danger" role="alert">Load inputs must be nonnegative finite numbers.</p>
       <p class="notice">{{t('deferred')}}</p>
       <p class="notice">{{t('notes')}}</p>
+      <p v-if="stage==='construction'" class="notice">{{t('standardDefaults')}}</p>
       <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
     </section>
     <section class="stage-panel" aria-label="Deck internal forces">
       <div class="header-line"><h3>{{t('analysis')}}</h3><span class="muted">1 m STRIP · PRELIMINARY</span></div>
       <div class="analysis-controls">
         <label>Mode<select v-model="analysisMode"><option value="solver">{{t('solver')}}</option><option value="quick">{{t('quick')}}</option></select></label>
-        <label>{{t('selectedCase')}}<select v-model="analysisCase"><option value="stage">{{t('stageAll')}}</option><option value="dead">{{t('onlyDead')}}</option><option value="live">{{t('onlyLive')}}</option></select></label>
+        <label>{{t('selectedCase')}}<select v-model="analysisCase"><option value="stage">{{t('stageAll')}}</option><option value="dead">{{t('onlyDead')}}</option><option value="live">{{t('onlyLive')}}</option><option v-if="stage==='construction'" value="prepour">{{t('prePour')}}</option><option v-if="stage==='construction'" value="point">{{t('pointCase')}}</option></select></label>
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
       <p class="notice">{{t('warningAnalysis')}}</p>
       <p class="notice">{{t('forceNote')}}</p>
+      <p v-if="stage==='construction'" class="notice">{{t('noPoint')}} (P = {{f(current.point)}} kN / 1 m)</p>
       <template v-if="analysisEnabled">
         <p v-if="internal.reason" class="danger" role="alert">{{internal.reason}}</p>
         <template v-if="internal.status==='PRELIMINARY_ANALYSIS'">
@@ -216,6 +228,7 @@ async function copyInput() {
           </div>
           <div class="table-scroll"><table><thead><tr><th>Span</th><th>L (m)</th><th>q (kN/m)</th><th>M+ (kN·m)</th><th>M− (kN·m)</th><th>|V|max (kN)</th><th>N (kN)</th></tr></thead>
             <tbody><tr v-for="r in internal.spans" :key="r.index"><td>{{r.index}}</td><td>{{f(r.lengthM)}}</td><td>{{f(r.uniformLoadKnM)}}</td><td>{{f(r.MmaxKnM)}}</td><td>{{f(r.MminKnM)}}</td><td>{{f(r.VmaxAbsKn)}}</td><td>0.000</td></tr></tbody></table></div>
+          <DeckBeamDiagrams :analysis="internal" :locale="locale" />
           <p class="notice">ΣR = {{f(internal.equilibrium.reactionKn)}} kN · ΣqL = {{f(internal.equilibrium.appliedKn)}} kN · residual = {{f(internal.equilibrium.residualKn)}} kN</p>
           <p class="notice">{{t('noAxial')}}</p>
         </template>

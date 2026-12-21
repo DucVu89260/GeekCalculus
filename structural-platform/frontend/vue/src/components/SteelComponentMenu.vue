@@ -9,6 +9,8 @@ import { openNames } from './memberProfiles'
 const HssDesign = defineAsyncComponent(() => import('./HssDesign.vue'))
 const member = computed(() => ['chs','shs_rhs',...Object.keys(openNames)].includes(selectedId.value))
 const memberOpen = ref(false)
+const ihFrame = ref(null)
+const ihSource = ref('')
 const props = defineProps({ locale: { type: String, required: true } })
 
 const craneStandalone = new URLSearchParams(window.location.search).get('component') === 'crane-beam' && new URLSearchParams(window.location.search).get('standard') === 'aisc360-10'
@@ -54,9 +56,15 @@ function openDesignStandard(code) {
     else window.location.assign(url.href)
     return
   }
-  // This file is also present in Vite public/, so GitHub Pages and local demo builds agree.
-  const path = `${import.meta.env.BASE_URL}hi-doubly-symmetric-aisc360-10.html`
-  window.location.assign(new URL(path, window.location.origin).href)
+  if (selectedId.value === 'symmetric_i') {
+    // Mount once so reopening the same component preserves inputs and SAP selection.
+    if (!ihSource.value) ihSource.value = `${import.meta.env.BASE_URL}hi-doubly-symmetric-aisc360-10.html?view=component&lang=${props.locale}`
+    memberOpen.value = true
+    nextTick(() => {
+      ihFrame.value?.scrollIntoView({ block: 'start' })
+      ihFrame.value?.focus({ preventScroll: true })
+    })
+  }
 }
 
 const text = {
@@ -107,6 +115,9 @@ const selected = computed(() => components.find(component => component.id === se
       </section>
     </div>
     <CraneBeamView v-if="selectedId === 'crane_beam' && craneStandardOpen && !standardsDialogOpen" :locale="locale" />
+    <iframe v-if="ihSource" v-show="selectedId === 'symmetric_i' && memberOpen"
+      ref="ihFrame" class="ih-component-frame" :src="ihSource" allow="local-network-access"
+      :title="locale === 'vi' ? 'I/H đối xứng · AISC 360-10' : 'Symmetric I/H · AISC 360-10'" />
     <HssDesign v-if="member && memberOpen" :key="selectedId" :profile="selectedId" :locale="locale" />
     <section v-if="!member && selected && selected.id !== 'symmetric_i' && selected.id !== 'crane_beam'" class="steel-component-workspace" :data-component="selected.id" :aria-label="selected.title" aria-live="polite">
       <span class="steel-component-workspace-image" aria-hidden="true"><SectionGeometrySketch :profile-id="selected.id" :dimensions="selected.profile.default_dimensions" :locale="locale" thumbnail /></span>
@@ -116,6 +127,16 @@ const selected = computed(() => components.find(component => component.id === se
 </template>
 
 <style scoped>
+.ih-component-frame {
+  display: block;
+  width: 100%;
+  height: 90vh;
+  height: 90dvh;
+  scroll-margin-top: 6vh;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 10px;
+}
 .steel-standards-backdrop{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:20px;background:#11283d99}
 .steel-standards-dialog{width:min(100%,660px);max-height:90vh;overflow-y:auto;padding:25px;border:1px solid var(--surface-border);border-radius:14px;background:var(--workspace-bg);color:#233b55;box-shadow:0 20px 60px #081f3655}
 .steel-standards-header{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}

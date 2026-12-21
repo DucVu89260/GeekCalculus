@@ -139,3 +139,30 @@ For segment `i`:
 - Staged loads and live-load patterns, effective moment of inertia for deck vs slab, negative moment steel, construction loading under SDI and load factors must be verified before enabling D/C.
 
 **Code:** `frontend/vue/src/deckslab/beamAnalysis.js`; tests `frontend/vue/src/deckslab/tests/beamAnalysis.test.js`.
+
+
+## 12. SDI construction defaults and interactive elastic M/V diagrams (Dec 2026)
+
+**Source:** SDI FDDM2 §2.1, page 2-3 (digital PDF ~page 29), and ANSI/SDI C-2017 / NC-2017 §2.4.A. SDI official FAQ corroborates the 20 psf / 150 lb concentrated / 50 psf bare-deck alternatives.
+
+**Default construction inputs:**
+- `construction.constructionLive = 0.960 kN/m²` (**20 psf**, light-duty wet concrete placement); UI default rounded to 3 decimals.
+- `construction.prePourLive = 2.400 kN/m²` (**50 psf**, platform before wet concrete).
+- `construction.point = 2.190 kN` on a **1 m strip**, representing the specified **150 lb per foot of deck width** (independent concentrated loading alternative).
+- These are **three separate SDI alternatives**, *not simultaneous sum*. For medium-duty/higher loads, designer increases the uniform load, commonly 50 psf or 75 psf; defaults are not a maximum.
+- In wet-concrete elastic exploratory case, stage uniform load consists of computed D plus `constructionLive` and explicitly entered distributed actions; entered `point` is not silently added. Bare-deck case is **deck self-weight + prePourLive**, without wet concrete. Concentrated alternative is shown as input only and solver returns `NOT_APPLICABLE` when selected; a line load remains unsupported.
+- Numeric `D` remains geometry-derived; **these elastic cases do not implement SDI construction LRFD/ASD factors or sequential concrete placement envelope**. Do not claim engineering D/C compliance.
+
+**Interactive charts:** `DeckBeamDiagrams.vue` displays 1–6 span framing with independent moment and shear paths. For any cursor global station `X`, determine span `i`, local station `x=X-ΣL(previous)`, and calculate
+`M_i(x)=M_i(0)+V_i(0)x-w_i x²/2`, `V_i(x)=V_i(0)-w_i x`, `N_i(x)=0`. Shear is discontinuous across concentrated support reactions; separate paths are rendered without connecting the jump. Hover, touch and keyboard navigation return full-precision analytic result rounded to 3 decimals for display.
+
+**Diagram release gates:**
+- Chart only displayed in `PRELIMINARY_ANALYSIS` from the Euler–Bernoulli solver. The quick SDI coefficient mode intentionally has no artificial moment/shear diagrams.
+- Tooltip reads station X, local x, span, M, V, N; support boundary supports left-/right-side readout.
+- On invalid geometry, unsupported line/point analysis, or temporary construction shoring, diagram is hidden along with unavailable forces.
+- Benchmark tests cover exact single-span analytic values, moment continuity / shear jump across support, unequal spans and support boundary lookup.
+
+References:
+- https://sdi.org/wp-content/uploads/2024/03/FDDM2-072623.pdf#page=29
+- https://sdi.org/resources/faqs/
+- https://sdi.org/codes-standards/sdi-standards/

@@ -32,7 +32,7 @@ const sketch=computed(()=>{
  const concrete=`M ${xp(0)} ${yp(H)} L ${xp(3*p)} ${yp(H)} L ${deckPoints.at(-1)[0]} ${deckPoints.at(-1)[1]} ${deckPoints.slice().reverse().map(pt=>`L ${pt[0]} ${pt[1]}`).join(' ')} Z`
  return {path,concrete,width:700,height:240,xp,yp}
 })
-const fmt=(v,n=3)=>Number.isFinite(v)?v.toFixed(Math.max(0,Math.min(3,n))):'—'
+const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—'
 const inputValue=(value,type)=>type==='text'||value===null||value===undefined?value:Number(value).toFixed(3)
 function set(key,value,type){
  const next={...props.profile,[key]:type==='text'?value:(value===''?null:Math.round(Number(value)*1000)/1000)}
@@ -114,7 +114,7 @@ function set(key,value,type){
 .profile-preview{min-width:0}.preview-caption{font-size:12px;color:#5e7990;margin:0 0 7px}.profile-preview svg{width:100%;border:1px solid #dde6ee;border-radius:8px;box-sizing:border-box}
 .profile-note{color:#7b8794;font-size:11px;line-height:1.5}.properties{padding-top:12px}.properties h4{font-size:15px;margin:4px 0 9px}.properties table{width:100%;border-collapse:collapse;font-size:13px}.properties th,.properties td{border-bottom:1px solid #edf0f3;padding:7px 5px;text-align:left}.properties td{text-align:right;font-variant-numeric:tabular-nums}.properties th{font-weight:500}.warning{color:#9a702a;font-size:11px;line-height:1.6}.invalid{color:#af3434}
 @media(max-width:1050px){.profile-grid{grid-template-columns:1fr}}@media(max-width:540px){.field-grid{grid-template-columns:1fr}.profile-title{align-items:flex-start;flex-direction:column}}
-.design-thickness{margin:10px 0;padding:12px;background:#e8f2f8;border-radius:7px;color:#1f4c70;display:flex;flex-direction:column;gap:5px}.design-thickness span{font-size:12px}.extended{margin-top:22px;border-top:1px solid #dce6ec;padding-top:18px}.pending{color:#9c6f20;font-weight:700;font-size:11px}.properties td{overflow-wrap:anywhere}
+.design-thickness{margin:10px 0;padding:12px;background:#e8f2f8;border-radius:7px;color:#1f4c70;display:flex;flex-direction:column;gap:5px}.design-thickness span{font-size:12px}.pending{color:#9c6f20;font-weight:700;font-size:11px}.properties td{overflow-wrap:anywhere}
 
 /* Section 02.2 is a separate full-width card, matching the 03 span-model hierarchy. */
 .design-properties-panel{

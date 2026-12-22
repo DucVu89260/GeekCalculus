@@ -5,17 +5,24 @@
  * Geometry axis: x horizontal (mm) and y from bottom flute (mm).
  */
 export const deckProfileDefaults = Object.freeze({
-  name:'TR-200/50', pitchMm:200, topFlatMm:75, bottomFlatMm:75,
-  deckDepthMm:50, designThicknessMm:1.0, slabTotalDepthMm:130,
+  name:'H50W1000', pitchMm:1000/3, topFlatMm:135, bottomFlatMm:135,
+  deckDepthMm:50, nominalThicknessMm:0.95, coatingDeductionMm:0.04,
+  designThicknessMm:0.91, slabTotalDepthMm:130,
   steelDensityKgM3:7850, concreteUnitWeightKnM3:24,
   meshMiscPercent:2, steelModulusMpa:203000,
 });
 const finite = v => typeof v === 'number' && Number.isFinite(v);
+export function designBaseThicknessMm(profile) {
+ const nominal=Number(profile.nominalThicknessMm),deduction=Number(profile.coatingDeductionMm)
+ if(!Number.isFinite(nominal)||!Number.isFinite(deduction)||nominal<=0||deduction<0||nominal<=deduction) throw Error('Nominal thickness must exceed nonnegative coating deduction.')
+ return nominal-deduction
+}
 export function deckProfileGeometry(profile) {
   const p=Number(profile.pitchMm), wt=Number(profile.topFlatMm),
     wb=Number(profile.bottomFlatMm), h=Number(profile.deckDepthMm),
-    t=Number(profile.designThicknessMm), H=Number(profile.slabTotalDepthMm),
+    t=Number(profile.nominalThicknessMm)-Number(profile.coatingDeductionMm), H=Number(profile.slabTotalDepthMm),
     rho=Number(profile.steelDensityKgM3), gamma=Number(profile.concreteUnitWeightKnM3);
+  designBaseThicknessMm(profile);
   if (![p,wt,wb,h,t,H,rho,gamma].every(finite) ||
     Math.min(p,wt,wb,h,t,rho,gamma)<=0 || H<=h ||
     wt+wb>=p || t>=h/3)
@@ -44,7 +51,7 @@ export function deckProfileGeometry(profile) {
   const deckMassKgM2=steelAreaMm2M/1000* rho/1000;
   const deckWeightKnM2=deckMassKgM2*9.80665/1000;
   return {
-    points,segments,webOffsetMm:offset,developedLengthMm,
+    points,segments,webOffsetMm:offset,developedLengthMm,designThicknessMm:t,
     gross:{areaMm2M:steelAreaMm2M,centroidYmm:centroidY,inertiaMm4M:steelInertiaMm4M,
       inertiaCm4M:steelInertiaMm4M/1e4,
       sectionModulusTopMm3M:steelInertiaMm4M/(h-centroidY),
@@ -53,6 +60,8 @@ export function deckProfileGeometry(profile) {
       wetWeightKnM2:concreteVolumeM3M2*gamma},
     steel:{massKgM2:deckMassKgM2,weightKnM2:deckWeightKnM2},
     notes:[
+      'H50W1000 name / 50mm height / 1000mm coverage are grounded; the 135mm flat widths are provisional approximations, not verified from the supplied DWG.',
+      'Coated nominal minus coating deduction yields uncoated base steel thickness; do not confuse with AISI 95% minimum delivered-thickness tolerance.',
       'Gross thin-walled centerline only: effective section and buckling resistance NOT calculated.',
       'Steel density mass per m² includes developed flute length; no extra coating/rib stiffener.',
       'Concrete volume uses idealized sharp-corner interface; subtract neither actual steel displacement nor profiled embossment.',

@@ -166,3 +166,14 @@ References:
 - https://sdi.org/wp-content/uploads/2024/03/FDDM2-072623.pdf#page=29
 - https://sdi.org/resources/faqs/
 - https://sdi.org/codes-standards/sdi-standards/
+
+
+## 13. Solver-only stage-separated diagrams and exact extrema (Dec 2026)
+- The section **05 · Elastic internal actions M, N, V** exposes only Euler–Bernoulli **Stiffness Solver**; SDI quick-reference coefficients remain available as a research utility in `beamAnalysis.js` but are removed from section 05 UI.
+- Construction and Service elastic analysis results are shown in **separate report sections and separate M/V diagrams**, evaluated from their own manually entered loading state. Switching the input stage does not overwrite the other diagram.
+- Engineering signs unchanged: `M>0` is sagging, `M<0` hogging; **Vietnamese display convention** plots positive sagging *below* baseline and negative hogging *above*. This is a chart transform only, NOT a sign change in calculations or JSON.
+- **Contour fill**: translucent filled area between the M/V curve and the zero line independently for each span. Curves are not joined across a shear jump at a support.
+- Exact extrema per span: `M(x)=M0+V0*x-w*x²/2`; candidates are endpoints and stationary `x*=V0/w` if inside span and `w>0`. Shear `V(x)=V0-w*x` has endpoint extrema, including both **left and right sides of interior support**.
+- Summary reports signed global `Mmax`, `Mmin`, `Vmax`, `Vmin` and `|V|max`, their span index and global coordinate X. Signed M maximum may be negative for a purely hogging load case; do not silently clip to zero.
+- All numerical analysis remains preliminary: unpatterned full-span UDL, no point/line action, no real temporary support model, no SDI resistance D/C.
+- Benchmarks `beamForceExtrema.test.js` cover exact peak/valley positions and support discontinuities for 1–6 spans.

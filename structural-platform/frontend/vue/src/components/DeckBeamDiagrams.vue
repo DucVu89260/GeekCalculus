@@ -7,10 +7,12 @@ const diagram=computed(()=>sampleBeamDiagrams(props.analysis,72))
 watch(()=>props.analysis,()=>{cursorX.value=null;side.value='left'})
 const pad=52, plotWidth=802
 const xSvg=x=>pad+x/diagram.value.totalLengthM*plotWidth
-const momentY=value=>200-61*value/diagram.value.maxMomentAbs
+// Vietnamese structural drawing convention: sagging-positive moments drawn below zero line.
+const momentY=value=>200+61*value/diagram.value.maxMomentAbs
 const shearY=value=>395-61*value/diagram.value.maxShearAbs
 const momentPath=points=>points.map((p,i)=>`${i?'L':'M'}${xSvg(p.xM).toFixed(2)},${momentY(p.MKnM).toFixed(2)}`).join(' ')
 const shearPath=points=>points.map((p,i)=>`${i?'L':'M'}${xSvg(p.xM).toFixed(2)},${shearY(p.VKn).toFixed(2)}`).join(' ')
+const contourPath=(points,ordinate,baseline)=>`${ordinate===momentY?momentPath(points):shearPath(points)} L${xSvg(points.at(-1).xM).toFixed(2)},${baseline} L${xSvg(points[0].xM).toFixed(2)},${baseline} Z`
 const positions=computed(()=>{
  const r=[0];for(const s of props.analysis.spans)r.push(r.at(-1)+s.lengthM);return r
 })
@@ -60,11 +62,13 @@ const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
       <text x="52" y="126" font-size="14" fill="#2b628b" font-weight="700">M (kN·m/m)</text>
       <line x1="52" x2="854" y1="200" y2="200" stroke="#8ca5b9" stroke-width="1.2"/>
       <text x="48" y="195" font-size="10" text-anchor="end" fill="#738b9e">0</text>
+      <path v-for="span in diagram.spans" :key="'mf'+span.index" :d="contourPath(span.points,momentY,200)" fill="#17659b" fill-opacity=".18" stroke="none"/>
       <path v-for="span in diagram.spans" :key="'m'+span.index" :d="momentPath(span.points)"
         stroke="#17659b" stroke-width="2.8" stroke-linejoin="round" fill="none"/>
       <text x="52" y="325" font-size="14" fill="#b36b27" font-weight="700">V (kN/m)</text>
       <line x1="52" x2="854" y1="395" y2="395" stroke="#8ca5b9" stroke-width="1.2"/>
       <text x="48" y="391" font-size="10" text-anchor="end" fill="#738b9e">0</text>
+      <path v-for="span in diagram.spans" :key="'vf'+span.index" :d="contourPath(span.points,shearY,395)" fill="#c17a31" fill-opacity=".19" stroke="none"/>
       <path v-for="span in diagram.spans" :key="'v'+span.index" :d="shearPath(span.points)"
         stroke="#c17a31" stroke-width="2.8" stroke-linejoin="round" fill="none"/>
       <template v-if="active">
@@ -91,7 +95,7 @@ const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
         <button type="button" :class="{active:side==='right'}" @click="chooseSide('right')">Right</button></div>
       <span>V {{active.otherSide}} = {{fmt(active.shearOther)}} kN/m</span>
     </div>
-    <p class="plot-note">{{locale==='vi'?'Biểu đồ M và V tính trực tiếp từ phương trình nội lực trên từng nhịp, không nội suy 25 trạm. M liên tục tại gối; V có thể nhảy tại gối. Chỉ có khi chọn Solver, không áp cho hệ số nhanh SDI.':'Moment and shear use exact per-span beam equations, not sparse station interpolation. Moment is continuous at supports, shear may jump. Solver mode only.'}}</p>
+    <p class="plot-note">{{locale==='vi'?'Moment dương vẽ xuống dưới trục theo quy ước trình bày phổ biến ở Việt Nam (không đổi dấu giá trị). Diện tích M–V được tô; nội lực tính theo phương trình giải tích. M liên tục tại gối; V nhảy tại gối.':'Sagging moment is plotted below the baseline (display only; algebraic signs unchanged). M/V contours are filled; exact per-span equations are used and shear jumps at supports.'}}</p>
   </section>
 </template>
 <style scoped>

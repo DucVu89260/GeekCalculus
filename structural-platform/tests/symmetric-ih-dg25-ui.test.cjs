@@ -15,8 +15,7 @@ test('Symmetric I/H Component mounts shared stability workspace and material def
  assert.doesNotMatch(shared,/id="dg25-hj"[^>]*value="622\.3"/);
  for(const html of bodies){
   assert.match(html,/id="steel-material-grade"/);
-  assert.match(html,/Fy 345 MPa · E 200 000 · G 77 200 MPa/);
-  assert.match(html,/Fy 450 MPa · E 200 000 · G 77 200 MPa/);
+  for(const grade of ["Q345","Q355","Q235"]) assert.ok(html.includes('<option value="'+grade+'">'));
   // The numeric adapter keeps the unrounded E and G behind three-decimal inputs.
   const adapter=html.match(/const read=key=>[^\n]+/)[0];
   const getter=html.match(/getMaterial:(.*),/)[1];
@@ -55,4 +54,42 @@ test('Crane workspace uses same panel via the existing Steel Component route and
  assert.match(shell,/\['crane-stability', 'stability'\]/);
  assert.match(menu,/moduleHref\('steel\/crane-beam'\)/);
  assert.match(menu,/hi-doubly-symmetric-aisc360-10\.html/);
+});
+
+test('Manual I/H plate presets, Lz ratio, SAP restraint links and summary rings',()=>{
+ const html=fs.readFileSync(path.join(root,web,files[0]),'utf8');
+ const nodes={},get=id=>nodes[id]??={value:'',dispatchEvent(){}};
+ const ctx=vm.createContext({
+  find:get,byId:get,lengthField:get,lengthValue:n=>n.value,
+  document:{addEventListener(){},querySelector:s=>get(s.split('"')[1])},
+  readForceDisplay:n=>n.value,writeForceDisplay:(n,v)=>n.value=v,
+  location:{search:''},URLSearchParams,Event,sapComponentPacket:null,format:n=>n.toFixed(3)
+ });
+ const use=(a,b)=>vm.runInContext(html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a))),ctx);
+ use('const gradePicker=', '})();');
+ get('tw_mm').value=6;get('tf_mm').value=12;
+ const preset=get('steel-material-grade');
+ for(const [name,fy,fu] of [['Q345',345,470],['Q355',355,470],['Q235',235,370]]){
+  preset.value=name;preset.onchange();
+  assert.deepEqual(['fy_mpa','fu_mpa','e_mpa','g_mpa'].map(k=>get(k).value),[fy,fu,200000,77200]);
+ }
+ get('tf_mm').value=18;preset.value='Q355';preset.onchange();
+ assert.equal(get('fy_mpa').value,235);assert.equal(preset.value,'custom');
+ use('const validLengthNumber=', 'const lengthField=');
+ use('function ratioProduct(', 'function syncLengthUi(');
+ use('function syncTorsionEditor(', 'function updateInputs(');
+ get('length_input_mode').value='RATIO';get('frame_length_mm').value=12000;
+ get('lz_mm').value=6890;ctx.syncTorsionEditor(true);
+ const ratio=get('aisc-ratio-lz');
+ assert.equal(ratio.value,6890/12000);
+ ratio.value=13/12;ctx.syncTorsionEditor();assert.equal(get('lz_mm').value,13000);
+ get('length_input_mode').value='ABSOLUTE';get('lz_mm').value=6000;
+ ctx.syncTorsionEditor();assert.equal(ratio.value,.5);assert.equal(ratio.readOnly,true);
+ get('length_input_mode').value='RATIO';ctx.sapComponentPacket={source:{Lz:{source:'declared_Lz_equals_Ly'}}};
+ ratio.value=2;ctx.syncTorsionEditor();assert.equal(ratio.value,.5);assert.equal(get('lz_mm').readOnly,true);
+ get('tf_mm').value=12;preset.value='Q355';preset.onchange();assert.equal(get('fy_mpa').value,235);
+ use('function designRatio(', 'function renderGrossDesignSummary(');
+ assert.match(ctx.summaryRatio(.5),/0\.500.*180deg/);
+ assert.match(ctx.summaryRatio(1.324),/dc-over.*1\.324.*360deg/);
+ assert.equal(ctx.summaryRatio(null),'—');
 });

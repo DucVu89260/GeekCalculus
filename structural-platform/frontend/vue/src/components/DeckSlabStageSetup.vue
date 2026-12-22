@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { solveDeckBeam, quickDeckMoments } from '../deckslab/beamAnalysis.js'
+import { solveDeckBeam } from '../deckslab/beamAnalysis.js'
+import {beamForceExtrema} from '../deckslab/beamForceExtrema.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
@@ -8,7 +9,6 @@ const props = defineProps({
   validDead: { type: Boolean, default: true },
 })
 const stage = ref('construction')
-const analysisMode = ref('solver')
 const analysisCase = ref('stage')
 const analysisEnabled = ref(false)
 const count = ref(1)
@@ -41,7 +41,7 @@ const labels = {
    invalid: 'Kiểm tra chiều dài các nhịp (> 0) và bề rộng gối.',
    notes: 'Lưu ý: tải trọng hai giai đoạn độc lập. Không tự cộng hoạt tải thi công vào hoạt tải sử dụng.',
    copy: 'Sao chép JSON đầu vào', copied: 'Đã sao chép JSON', copyFail: 'Không thể sao chép — kiểm tra trình duyệt.',
-   analysis: '05 · Kiểm tra nội lực đàn hồi M, N, V', solver: 'Solver · Stiffness method', quick: 'Quick reference · SDI',
+   analysis: '05 · Kiểm tra nội lực đàn hồi M, N, V', solver: 'Solver · Stiffness method',
    run: 'Hiển thị nội lực sơ bộ', active: 'Phân tích đang bật', unsupported: 'Không phù hợp chế độ công thức nhanh',
    warningAnalysis: 'Kết quả sơ bộ, chưa phải tổ hợp thiết kế SDI/ASCE 7. Chỉ xét tải phân bố đều lên tất cả các nhịp, không xét tải tập trung/đường và lịch sử chống tạm.',
    noAxial: 'N = 0 kN vì mô hình dầm 1D chỉ có tải trọng đứng; nếu có tải dọc thì phải dùng mô hình khác.',
@@ -67,7 +67,7 @@ const labels = {
    invalid: 'Provide positive span lengths and nonnegative support width.',
    notes: 'Construction and service loads remain separate; do not carry construction live loads into service automatically.',
    copy: 'Copy input JSON', copied: 'Input JSON copied', copyFail: 'Clipboard unavailable.',
-   analysis: '05 · Elastic internal actions M, N, V', solver: 'Solver · Stiffness method', quick: 'Quick reference · SDI',
+   analysis: '05 · Elastic internal actions M, N, V', solver: 'Solver · Stiffness method',
    run: 'Show preliminary analysis', active: 'Analysis enabled', unsupported: 'Quick reference not applicable',
    warningAnalysis: 'Preliminary results, not SDI/ASCE 7 design combinations. Full-span uniform vertical loads only; no point/line loads or shoring history.',
    noAxial: 'N = 0 kN because the 1D model has vertical loads only.',
@@ -102,35 +102,32 @@ function setSpan(index, raw) { spans[index] = raw === '' ? NaN : Number(raw) }
 function setLoad(key, raw) { stages[stage.value][key] = raw === '' ? 0 : Number(raw) }
 const loadsValid = computed(() => Object.values(stages).every(data => Object.values(data).every(v => Number.isFinite(v) && v >= 0)))
 const f = v => Number.isFinite(v) ? v.toFixed(3) : '—'
-const analysisLoad = computed(() => {
-  if (analysisCase.value === 'prepour') return Number(props.dead.steel || 0) + current.value.prePourLive
-  if (analysisCase.value === 'dead') return dTotal.value
-  if (analysisCase.value === 'live') return current.value.mell
-  // Only additive preview, not a published limit-state combination.
-  return dTotal.value + current.value.col + current.value.mell +
-    current.value.constructionLive + current.value.equipment + current.value.otherDead
-})
-const internal = computed(() => {
+// All stage results are computed independently. Input stage tab does not control the displayed results.
+const analysisFor = (stageKey) => {
   if (!analysisEnabled.value) return {status:'NOT_ENABLED'}
-  if (!props.validDead || !validSpans.value || !loadsValid.value) return {status:'INVALID_INPUT'}
-  // Point is an independent alternative and is never added to the distributed stage case.
-  // A line load is blocked until direction, placement and distribution are specified.
-  if (analysisCase.value==='point' || current.value.line>0) return {
-    status:'NOT_APPLICABLE', reason:'Point/line load distribution and position are not implemented; select a supported uniform case.'
-  }
-  if (stage.value==='construction' && constructionShored.value) return {
-    status:'NOT_APPLICABLE', reason:'Temporary shoring changes the construction support model; analysis is blocked.'
-  }
-  if (analysisMode.value==='quick' && stage.value!=='construction') return {
-    status:'NOT_APPLICABLE', reason:'Legacy SDI appendix construction coefficients are not valid for composite slab service design.'
-  }
-  const loads=visibleSpans.value.map(()=>analysisLoad.value)
+  if (!props.validDead || !validSpans.value || !loadsValid.value) return {status:'INVALID_INPUT',reason:'Check profile, span and load inputs.'}
+  const loadsForStage=stages[stageKey]
+  if (loadsForStage.line>0) return {status:'NOT_APPLICABLE',reason:'Line loads need a specified position/distribution.'}
+  if (stageKey==='construction' && constructionShored.value) return {status:'NOT_APPLICABLE',reason:'Temporary shoring support model is not implemented.'}
+  if (analysisCase.value==='point') return {status:'NOT_APPLICABLE',reason:'Point-load positions and effective distribution have not been implemented.'}
+  if (analysisCase.value==='prepour' && stageKey==='service') return {status:'NOT_APPLICABLE',reason:'Bare-deck loading applies to construction only.'}
+  let uniformLoad=0
+  if (analysisCase.value==='prepour') uniformLoad=Number(props.dead.steel||0)+loadsForStage.prePourLive
+  else if (analysisCase.value==='dead') uniformLoad=dTotal.value
+  else if (analysisCase.value==='live') uniformLoad=loadsForStage.mell
+  else uniformLoad=dTotal.value+loadsForStage.col+loadsForStage.mell+
+    loadsForStage.constructionLive+loadsForStage.equipment+loadsForStage.otherDead
   try {
-    return analysisMode.value==='quick'
-      ?quickDeckMoments({spansM:visibleSpans.value,loadsKnM:loads})
-      :solveDeckBeam({spansM:visibleSpans.value,loadsKnM:loads})
+    const solution=solveDeckBeam({spansM:visibleSpans.value,loadsKnM:visibleSpans.value.map(()=>uniformLoad)})
+    return {...solution,extrema:beamForceExtrema(solution)}
   } catch(err) {return {status:'INVALID_INPUT',reason:err.message}}
-})
+}
+const stageResults=computed(()=>({
+  construction:analysisFor('construction'),
+  service:analysisFor('service'),
+}))
+const internal=computed(()=>stageResults.value[stage.value])
+const fExt=(item)=>item? f(item.value)+' · L'+item.span+' @ X='+f(item.globalXM)+' m':'—'
 const copyStatus = ref('')
 async function copyInput() {
   const snapshot = {
@@ -140,10 +137,11 @@ async function copyInput() {
     shoredDuringConstruction: constructionShored.value,
     deadAutoKnM2: props.validDead ? { ...props.dead, total: dTotal.value } : null,
     loads: JSON.parse(JSON.stringify(stages)),
-    solverMode: analysisMode.value,
+    solverMode: 'solver',
     analysisCase: analysisCase.value,
-    analysisStatus: internal.value.status,
-    analysisResult: internal.value.status==='PRELIMINARY_ANALYSIS' || internal.value.status==='REFERENCE_ONLY' ? internal.value : null,
+    analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
+    analysisResult: Object.fromEntries(['construction','service'].map(k=>[k,
+      stageResults.value[k].status==='PRELIMINARY_ANALYSIS'?stageResults.value[k]:null])),
   }
   if (!validSpans.value || !loadsValid.value || !props.validDead) { copyStatus.value = t('invalid'); return }
   try {
@@ -210,7 +208,7 @@ async function copyInput() {
     <section class="stage-panel" aria-label="Deck internal forces">
       <div class="header-line"><h3>{{t('analysis')}}</h3><span class="muted">1 m STRIP · PRELIMINARY</span></div>
       <div class="analysis-controls">
-        <label>Mode<select v-model="analysisMode"><option value="solver">{{t('solver')}}</option><option value="quick">{{t('quick')}}</option></select></label>
+        <span class="solver-name">{{t('solver')}}</span>
         <label>{{t('selectedCase')}}<select v-model="analysisCase"><option value="stage">{{t('stageAll')}}</option><option value="dead">{{t('onlyDead')}}</option><option value="live">{{t('onlyLive')}}</option><option v-if="stage==='construction'" value="prepour">{{t('prePour')}}</option><option v-if="stage==='construction'" value="point">{{t('pointCase')}}</option></select></label>
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
@@ -218,31 +216,30 @@ async function copyInput() {
       <p class="notice">{{t('forceNote')}}</p>
       <p v-if="stage==='construction'" class="notice">{{t('noPoint')}} (P = {{f(current.point)}} kN / 1 m)</p>
       <template v-if="analysisEnabled">
-        <p v-if="internal.reason" class="danger" role="alert">{{internal.reason}}</p>
-        <template v-if="internal.status==='PRELIMINARY_ANALYSIS'">
-          <div class="result-summary">
-            <div><small>M+ max (kN·m/m)</small><strong>{{f(internal.MmaxKnM)}}</strong></div>
-            <div><small>M− min (kN·m/m)</small><strong>{{f(internal.MminKnM)}}</strong></div>
-            <div><small>|V|max (kN/m)</small><strong>{{f(internal.VmaxAbsKn)}}</strong></div>
-            <div><small>N (kN/m)</small><strong>0.000</strong></div>
-          </div>
-          <div class="table-scroll"><table><thead><tr><th>Span</th><th>L (m)</th><th>q (kN/m)</th><th>M+ (kN·m)</th><th>M− (kN·m)</th><th>|V|max (kN)</th><th>N (kN)</th></tr></thead>
-            <tbody><tr v-for="r in internal.spans" :key="r.index"><td>{{r.index}}</td><td>{{f(r.lengthM)}}</td><td>{{f(r.uniformLoadKnM)}}</td><td>{{f(r.MmaxKnM)}}</td><td>{{f(r.MminKnM)}}</td><td>{{f(r.VmaxAbsKn)}}</td><td>0.000</td></tr></tbody></table></div>
-          <DeckBeamDiagrams :analysis="internal" :locale="locale" />
-          <p class="notice">ΣR = {{f(internal.equilibrium.reactionKn)}} kN · ΣqL = {{f(internal.equilibrium.appliedKn)}} kN · residual = {{f(internal.equilibrium.residualKn)}} kN</p>
-          <p class="notice">{{t('noAxial')}}</p>
-        </template>
-        <template v-else-if="internal.status==='REFERENCE_ONLY'">
-          <div class="result-summary">
-            <div><small>M+ quick (kN·m/m)</small><strong>{{f(internal.MpositiveKnM)}}</strong></div>
-            <div><small>M− quick (kN·m/m)</small><strong>{{f(internal.MnegativeKnM)}}</strong></div>
-            <div><small>|V|max</small><strong>—</strong></div>
-            <div><small>N (kN/m)</small><strong>0.000</strong></div>
-          </div>
-          <p class="notice">{{internal.source}}</p>
-          <p class="notice" v-for="w in internal.warnings" :key="w">{{w}}</p>
-        </template>
-        <p v-else class="danger" role="status">{{internal.status}}</p>
+        <section v-for="key in ['construction','service']" :key="key" class="stage-analysis" :aria-label="t(key)">
+          <h4 class="stage-heading">{{key==='construction'?'A · ':'B · '}}{{t(key)}} · M, V, N</h4>
+          <template v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'">
+            <div class="result-summary">
+              <div><small>M max (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmax.value)}}</strong></div>
+              <div><small>M min (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmin.value)}}</strong></div>
+              <div><small>V max (kN/m)</small><strong>{{f(stageResults[key].extrema.Vmax.value)}}</strong></div>
+              <div><small>V min (kN/m)</small><strong>{{f(stageResults[key].extrema.Vmin.value)}}</strong></div>
+            </div>
+            <div class="extrema-detail">
+              <span>Mmax: {{fExt(stageResults[key].extrema.Mmax)}}</span>
+              <span>Mmin: {{fExt(stageResults[key].extrema.Mmin)}}</span>
+              <span>Vmax: {{fExt(stageResults[key].extrema.Vmax)}}</span>
+              <span>Vmin: {{fExt(stageResults[key].extrema.Vmin)}}</span>
+              <span>|V|max: {{fExt(stageResults[key].extrema.Vabs)}}</span>
+            </div>
+            <div class="table-scroll"><table><thead><tr><th>Span</th><th>L (m)</th><th>q (kN/m)</th><th>M max (kN·m)</th><th>M min (kN·m)</th><th>|V|max (kN)</th><th>N (kN)</th></tr></thead>
+              <tbody><tr v-for="r in stageResults[key].spans" :key="r.index"><td>{{r.index}}</td><td>{{f(r.lengthM)}}</td><td>{{f(r.uniformLoadKnM)}}</td><td>{{f(r.MmaxKnM)}}</td><td>{{f(r.MminKnM)}}</td><td>{{f(r.VmaxAbsKn)}}</td><td>0.000</td></tr></tbody></table></div>
+            <DeckBeamDiagrams :analysis="stageResults[key]" :locale="locale" />
+            <p class="notice">ΣR = {{f(stageResults[key].equilibrium.reactionKn)}} kN · ΣqL = {{f(stageResults[key].equilibrium.appliedKn)}} kN · residual = {{f(stageResults[key].equilibrium.residualKn)}} kN</p>
+          </template>
+          <p v-else class="danger" role="status">{{stageResults[key].reason || stageResults[key].status}}</p>
+        </section>
+        <p class="notice">{{t('noAxial')}}</p>
       </template>
       <p v-else class="notice">{{t('notComputed')}}</p>
     </section>
@@ -251,4 +248,5 @@ async function copyInput() {
 <style scoped>
 .deck-stage-setup{display:grid;gap:16px;color:#26425c}.stage-panel{padding:18px;border:1px solid #c8d4df;border-radius:11px;background:white}.header-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.header-line h3{font-size:18px;margin:0 0 12px}.muted{font-size:11px;letter-spacing:.06em;color:#7991a4}.span-fields{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.span-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#57738a;min-width:106px}.span-fields label.shores{flex-direction:row;align-items:center;min-height:38px}.span-fields input:not([type=checkbox]),.span-fields select{width:115px;max-width:100%;box-sizing:border-box;border:1px solid #b4c5d4;padding:9px;border-radius:6px;color:#23445e;background:#f9fbfd}.span-fields input[type=checkbox]{accent-color:#234e76}.diagram{margin-top:17px;background:#f6f9fc;border:1px solid #dee6ed;border-radius:8px;padding:9px}.diagram svg{display:block;width:100%;max-height:180px}.notice{margin:12px 0 0;font-size:12px;line-height:1.6;color:#7b6334}.danger{color:#a72d2d;font-size:13px}.tabs{display:inline-flex;gap:5px;padding:4px;border-radius:8px;background:#e8eef3;margin:6px 0 16px}.tabs button{cursor:pointer;padding:9px 15px;border:0;border-radius:6px;background:transparent;color:#466684}.tabs button.active{background:#23395d;color:white}.stage-panel h4{margin:10px 0;font-size:15px}.dead-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.dead-grid div{background:#eff4f8;padding:12px;border-radius:7px}.dead-grid small,.dead-grid strong{display:block}.dead-grid small{font-size:11px;color:#54718a;min-height:28px}.dead-grid strong{font-size:18px;margin-top:6px}.load-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.load-grid label{display:grid;grid-template-columns:1fr auto;gap:5px;align-items:center;font-size:13px;color:#4b6780}.load-grid label input{grid-column:1/3;width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #b7c9d8;color:#223f5a;background:#fbfdff}.unit{font-size:11px;color:#8295a7}.footer-actions{display:flex;align-items:center;gap:15px;margin-top:17px;flex-wrap:wrap;font-size:12px;color:#55748d}.footer-actions button{border:none;border-radius:7px;padding:10px 15px;background:#244769;color:white;cursor:pointer}@media(max-width:680px){.load-grid{grid-template-columns:1fr}.dead-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .analysis-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}.analysis-controls label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#4e6b82}.analysis-controls select{padding:9px;border:1px solid #b7c9d8;border-radius:6px;color:#244769;background:#fff}.analysis-controls .analysis-toggle{flex-direction:row;align-items:center;min-height:38px}.result-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:17px 0}.result-summary div{background:#edf4fa;border-radius:7px;padding:12px}.result-summary small{font-size:11px;display:block;color:#587790}.result-summary strong{display:block;font-size:18px;margin-top:7px}.table-scroll{overflow-x:auto}.table-scroll table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}.table-scroll th,.table-scroll td{text-align:right;padding:9px;border-bottom:1px solid #dce6ee}.table-scroll th:first-child,.table-scroll td:first-child{text-align:left}@media(max-width:670px){.result-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.solver-name{font-size:12px;font-weight:700;color:#345974;align-self:center;padding:10px 12px;background:#eaf2f7;border-radius:6px}.stage-analysis{border-top:1px solid #cfdae3;padding-top:16px;margin-top:21px}.stage-heading{font-size:16px;color:#244b70;margin:2px 0 16px}.extrema-detail{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 14px}.extrema-detail span{font-size:12px;border-radius:5px;background:#f2f6fa;color:#385c77;padding:7px 9px}
 </style>

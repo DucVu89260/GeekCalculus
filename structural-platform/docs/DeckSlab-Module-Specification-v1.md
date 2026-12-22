@@ -177,3 +177,30 @@ References:
 - Summary reports signed global `Mmax`, `Mmin`, `Vmax`, `Vmin` and `|V|max`, their span index and global coordinate X. Signed M maximum may be negative for a purely hogging load case; do not silently clip to zero.
 - All numerical analysis remains preliminary: unpatterned full-span UDL, no point/line action, no real temporary support model, no SDI resistance D/C.
 - Benchmarks `beamForceExtrema.test.js` cover exact peak/valley positions and support discontinuities for 1–6 spans.
+
+
+## 14. H50W1000 preliminary profile, thickness hierarchy and 02.2 design properties
+
+**English-first UI**: DeckSlab submodule renders English regardless of the parent shell locale.
+
+**H50W1000 baseline**
+- Named profile: H50W1000; nominal clear cover width 1000 mm, 3 flutes → pitch 1000/3 = 333.333 mm, deck rib depth 50 mm.
+- Top and bottom flat widths are **provisional UI placeholders** of 135 mm each. The attached DWG `H50W1000.dwg` is an AutoCAD 2007-2009 binary that could not be decoded by the available CAD converter. These dimensions are **not measured from the supplied drawing**; the designer must confirm manufacturer-specific pitch cross-section, web angle, corner radii, laps and embossments before using any computed property for design.
+- Manufacturer public references identify 3 ribs across 1000 mm and 50 mm height, but H50W1000 naming alone does not determine every flute flat dimension. Reference: https://pebphilippines.com/products-services/accessory-products/deck-floor-h50w1000 and https://doanminh.vn/en/product/deck-floor-h50-w1000/.
+- Geometry continues to assume symmetric sharp-corner trapezoids with no lips or embossments.
+
+**Coated vs base steel thickness**
+- New independent editable fields `nominalThicknessMm`, `coatingDeductionMm`; **derived read-only design thickness** `designThicknessMm = nominalThicknessMm - coatingDeductionMm`.
+- Default: `t_nominal=0.950 mm`, `deduction=0.040 mm`, `t_base=0.910 mm`.
+- User wording said a `0.4mm` coating but the numeric example says `0.95−0.04=0.91 mm`. This release follows **the example 0.04 mm** and explicitly flags the inconsistency. A value of 0.4 mm would give 0.55 mm.
+- AISI/SDI distinguishes coated total thickness, design base steel thickness and allowed **minimum delivered base thickness (95% of design)**. The 95% delivery tolerance is not an additional automatic thickness reduction in this geometric model.
+- Verify the **actual coated nominal definition, coating mass/specification, design base thickness and mill/manufacturer properties** before engineering release.
+
+**02.1 — gross properties:** A, x/y geometric centroid, gross Ixx, top/bottom Sx, developed steel length, deck dead weight, concrete volume and wet concrete weight.
+
+**02.2 — SDI/AISI design property inventory:** computed gross plastic neutral axis and gross plastic modulus Zx, local-pitch Iy/Ixy/principal moments/radii, geometric web slenderness, open-section thin-wall torsion J. Quantities based on pitch-local axes are *not* a substitute for transverse one-metre panel bending rigidity.
+
+The following are explicitly `REVIEW_REQUIRED` and **are not inferred from gross values**: positive/negative effective inertia and section modulus, local/distortional buckling capacity, web crippling, design shear resistance, composite slab shear-bond and service stiffness. Actual SDI composite resistance may require product-specific qualification/testing and effective cold-formed properties require an AISI S100 EWM/DSM implementation with verified section dimensions and plate classifications.
+
+**References:** ANSI/SDI AISI S100-2024 effective-width method and SDI SD-2022 with Supplement 1.
+- https://sdi.org/wp-content/uploads/2025/01/ANSI-SDI-AISI-S100-2024-SDI-AISI-S100-2024-C.pdf

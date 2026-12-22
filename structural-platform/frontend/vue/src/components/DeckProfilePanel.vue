@@ -1,18 +1,22 @@
 <script setup>
 import { computed } from 'vue'
-import { deckProfileGeometry } from '../deckslab/deckProfileGeometry.js'
+import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
+import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
 const fields=[
  ['name','Profile Name','text'],['pitchMm','sr — Rib spacing / Pitch (mm)'],
  ['topFlatMm','wt — Top flat width (mm)'],['bottomFlatMm','wb — Bottom flat width (mm)'],
- ['deckDepthMm','hr — Deck rib depth (mm)'],['designThicknessMm','t — Design steel thickness (mm)'],
+ ['deckDepthMm','hr — Deck rib depth (mm)'],['nominalThicknessMm','tn — Nominal coated thickness (mm)'],
+ ['coatingDeductionMm','tc — Coating thickness deduction, total (mm)'],
  ['slabTotalDepthMm','tc — Overall slab depth (mm)'],
  ['steelDensityKgM3','Steel density (kg/m³)'],['concreteUnitWeightKnM3','Concrete unit weight (kN/m³)'],
  ['meshMiscPercent','Mesh + misc allowance (% MEDL)'],['steelModulusMpa','E steel (MPa)'],
 ]
 const geo=computed(()=>{try{return {data:deckProfileGeometry(props.profile),error:null}}catch(e){return {data:null,error:e.message}}})
 const dims=computed(()=>geo.value.data?.points || [])
+const designThickness=computed(()=>{try{return designBaseThicknessMm(props.profile)}catch{return null}})
+const extra=computed(()=>geo.value.data?extendedDeckProperties(geo.value.data,props.profile):null)
 const sketch=computed(()=>{
  if(!geo.value.data)return {path:'',concrete:'',width:700,height:240}
  const {pitchMm:p,deckDepthMm:h,slabTotalDepthMm:H}=props.profile
@@ -30,19 +34,21 @@ const sketch=computed(()=>{
 })
 const fmt=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—'
 function set(key,value,type){
- emit('update:profile',{...props.profile,[key]:type==='text'?value:(value===''?null:Number(value))})
+ const next={...props.profile,[key]:type==='text'?value:(value===''?null:Number(value))}
+ if(key==='nominalThicknessMm'||key==='coatingDeductionMm') next.designThicknessMm=Number(next.nominalThicknessMm)-Number(next.coatingDeductionMm)
+ emit('update:profile',next)
 }
 </script>
 <template>
 <section class="profile-shell" aria-label="Deck profile geometry">
- <div class="profile-title"><h3>01 · {{locale==='vi'?'Hình học tôn Deck':'Deck geometry'}} / Sectional Properties</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
+ <div class="profile-title"><h3>01 · Deck Profile Geometry / Sectional Properties</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
  <div class="profile-grid">
   <div class="field-grid">
    <label v-for="[key,label,type] in fields" :key="key"><span>{{label}}</span>
     <input :type="type||'number'" :step="key==='meshMiscPercent'?'0.5':'any'" :value="profile[key]??''" @input="set(key,$event.target.value,type)" /></label>
   </div>
   <div class="profile-preview">
-   <p class="preview-caption">{{profile.name||'DECK PROFILE'}} · {{locale==='vi'?'Mặt cắt ngang theo 3 bước sóng':'Transverse section across three pitches'}}</p>
+   <p class="preview-caption">{{profile.name||'DECK PROFILE'}} · Transverse section across three pitches</p>
    <svg v-if="geo.data" viewBox="0 0 700 255" role="img" :aria-label="'Cross-section of '+profile.name">
     <rect x="0" y="0" width="700" height="255" rx="8" fill="#f7fafc"/>
     <path :d="sketch.concrete" fill="#d5dee6" opacity=".85"/>
@@ -54,12 +60,14 @@ function set(key,value,type){
     <line x1="670" :y1="sketch.yp(profile.slabTotalDepthMm)" x2="670" y2="205" stroke="#385b78"/>
     <text x="663" y="110" font-size="12" fill="#385b78" text-anchor="end">tc={{profile.slabTotalDepthMm}}</text>
     <text x="44" y="22" font-size="12" fill="#486d89">CONCRETE</text>
-    <text x="44" y="195" font-size="12" fill="#1d5d83">STEEL DECK · t={{profile.designThicknessMm}}</text>
+    <text x="44" y="195" font-size="12" fill="#1d5d83">STEEL DECK · t={{fmt(designThickness,3)}}</text>
    </svg>
    <p v-else class="invalid" role="alert">{{geo.error}}</p>
-   <p class="profile-note">{{locale==='vi'?'Mặt cắt tôn giả thiết hình thang, góc sắc; không mô phỏng embossment, bán kính góc và chiều dày thực trên bản vẽ SVG.':'Idealized trapezoidal centerline. Embossments and corner radii not modeled.'}}</p>
+   <p class="profile-note">Idealized trapezoidal centerline; corner radii, embossments and lap seams excluded. H50W1000 pitch and 50 mm depth are nominal; top/bottom flats are provisional and must be measured from CAD.</p>
+   <div class="design-thickness"><strong>Design base steel thickness: {{fmt(designThickness,3)}} mm</strong><span>t = nominal coated thickness − coating deduction = {{fmt(Number(profile.nominalThicknessMm))}} − {{fmt(Number(profile.coatingDeductionMm))}} mm</span></div>
+   <p class="warning">Thickness notation: the requested example 0.950 − 0.040 = 0.910 mm implies 0.040 mm, NOT 0.400 mm. Please confirm the actual coating specification before structural design.</p>
    <div v-if="geo.data" class="properties">
-    <h4>02 · Gross Sectional Properties / 1 m</h4>
+    <h4>02.1 · Gross Sectional Properties / 1 m</h4>
     <table><tbody>
      <tr><th>A<sub>s</sub></th><td>{{fmt(geo.data.gross.areaMm2M,1)}} mm²/m</td></tr>
      <tr><th>ȳ</th><td>{{fmt(geo.data.gross.centroidYmm)}} mm</td></tr>
@@ -72,7 +80,23 @@ function set(key,value,type){
      <tr><th>Concrete volume</th><td>{{fmt(geo.data.concrete.volumeM3M2,4)}} m³/m²</td></tr>
      <tr><th>Concrete wet weight</th><td>{{fmt(geo.data.concrete.wetWeightKnM2)}} kN/m²</td></tr>
     </tbody></table>
-    <p class="warning">GROSS ONLY · Effective cold-formed section, local buckling and composite design strengths remain REVIEW_REQUIRED.</p>
+    <p class="warning">GROSS ONLY · Do not use gross S and I as an effective AISI/SDI capacity.</p>
+    <section v-if="extra" class="extended">
+      <h4>02.2 · Deck Design Sectional Properties / SDI & AISI</h4>
+      <table><tbody>
+        <tr><th>Plastic neutral axis y<sub>PNA</sub></th><td>{{fmt(extra.steelFlexure.plasticNeutralAxisMm)}} mm</td></tr>
+        <tr><th>Z<sub>x,gross</sub> — gross plastic modulus</th><td>{{fmt(extra.steelFlexure.plasticModulusGrossMm3M,1)}} mm³/m</td></tr>
+        <tr><th>J<sub>gross</sub> — thin-wall torsion</th><td>{{fmt(extra.steelFlexure.torsionJThinwallMm4M,2)}} mm⁴/m</td></tr>
+        <tr><th>r<sub>x,gross</sub></th><td>{{fmt(extra.pitchLocal.rxMm)}} mm</td></tr>
+        <tr><th>I<sub>yy,gross</sub> — pitch-local axes</th><td>{{fmt(extra.pitchLocal.IyyMm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>I<sub>xy,gross</sub> — pitch-local axes</th><td>{{fmt(extra.pitchLocal.IxyMm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>I<sub>1,gross</sub> — pitch-local</th><td>{{fmt(extra.pitchLocal.I1Mm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>I<sub>2,gross</sub> — pitch-local</th><td>{{fmt(extra.pitchLocal.I2Mm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>Mean web flat width / t (geometric)</th><td>{{fmt(extra.steelFlexure.webFlatSlendernessApprox)}}</td></tr>
+        <tr v-for="[key,status] in Object.entries(extra.status)" :key="key"><th>{{key.replaceAll(/([A-Z])/g,' $1')}}</th><td class="pending">{{status}}</td></tr>
+      </tbody></table>
+      <p class="warning">02.2 is an engineering property inventory, not a verified effective section design. Positive/negative effective stiffness and modulus, local/distortional buckling, shear, web crippling and composite shear-bond require AISI S100/SDI methods and qualified profile data.</p>
+    </section>
    </div>
   </div>
  </div>
@@ -88,4 +112,5 @@ function set(key,value,type){
 .profile-preview{min-width:0}.preview-caption{font-size:12px;color:#5e7990;margin:0 0 7px}.profile-preview svg{width:100%;border:1px solid #dde6ee;border-radius:8px;box-sizing:border-box}
 .profile-note{color:#7b8794;font-size:11px;line-height:1.5}.properties{padding-top:12px}.properties h4{font-size:15px;margin:4px 0 9px}.properties table{width:100%;border-collapse:collapse;font-size:13px}.properties th,.properties td{border-bottom:1px solid #edf0f3;padding:7px 5px;text-align:left}.properties td{text-align:right;font-variant-numeric:tabular-nums}.properties th{font-weight:500}.warning{color:#9a702a;font-size:11px;line-height:1.6}.invalid{color:#af3434}
 @media(max-width:1050px){.profile-grid{grid-template-columns:1fr}}@media(max-width:540px){.field-grid{grid-template-columns:1fr}.profile-title{align-items:flex-start;flex-direction:column}}
+.design-thickness{margin:10px 0;padding:12px;background:#e8f2f8;border-radius:7px;color:#1f4c70;display:flex;flex-direction:column;gap:5px}.design-thickness span{font-size:12px}.extended{margin-top:22px;border-top:1px solid #dce6ec;padding-top:18px}.pending{color:#9c6f20;font-weight:700;font-size:11px}.properties td{overflow-wrap:anywhere}
 </style>

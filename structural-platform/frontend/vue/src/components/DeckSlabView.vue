@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import DeckProfilePanel from './DeckProfilePanel.vue'
 import DeckSlabStageSetup from './DeckSlabStageSetup.vue'
 import { deckProfileDefaults, deckProfileGeometry } from '../deckslab/deckProfileGeometry.js'
-const props = defineProps({ locale: { type: String, default: 'vi' } })
+const props = defineProps({ locale: { type: String, default: 'en' } })
 const profile = ref({ ...deckProfileDefaults })
 const geometry = computed(() => {
   try { return deckProfileGeometry(profile.value) }
@@ -23,25 +23,19 @@ const dead = computed(() => {
   <header class="deck-header">
     <div>
       <small>Steel Design / Component / DeckSlab</small>
-      <h2>DeckSlab — {{ locale==='vi' ? 'Sàn Deck' : 'Steel Floor Deck' }}</h2>
-      <p>{{ locale==='vi'
-        ? 'Sàn deck độc lập · Thi công / sử dụng · Không tích hợp SAP2000'
-        : 'Standalone deck-slab · Construction / service · No SAP2000 integration' }}</p>
+      <h2>DeckSlab — Steel Floor Deck</h2>
+      <p>Standalone deck-slab · Construction / service · No SAP2000 integration</p>
     </div>
-    <span class="stage-status">UI SPECIFICATION · SOLVER PENDING</span>
+    <span class="stage-status">GEOMETRY PRELIMINARY · M/V ELASTIC SOLVER</span>
   </header>
-  <p class="note">{{ locale==='vi'
-    ? 'Giai đoạn hiện tại tập trung vào giao diện, profile, cấu hình 1–6 nhịp và tải trọng riêng cho thi công/sử dụng. Không hiển thị kết quả nội lực hoặc D/C chưa được tính và thẩm tra.'
-    : 'This phase implements geometry, 1–6 spans and separate construction/service load entry. Unverified moment, shear and D/C results are intentionally hidden.' }}</p>
-  <DeckProfilePanel :profile="profile" :locale="locale" @update:profile="profile=$event" />
-  <DeckSlabStageSetup :locale="locale" :dead="dead" :valid-dead="Boolean(geometry)" />
+  <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Elastic M/V solver is available; SDI/AISI capacity and D/C remain under review.</p>
+  <DeckProfilePanel :profile="profile" locale="en" @update:profile="profile=$event" />
+  <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)" />
   <section class="notebook" aria-label="Design notes">
-    <h3>05 · {{locale==='vi'?'Ghi chú tính toán & tiêu chuẩn':'Engineering notes & references'}}</h3>
-    <p>{{locale==='vi'
-      ? 'Đặc trưng Sectional Properties của deck đang là gross properties từ hình học tấm. Khi thi công, deck làm cốp pha chịu bê tông ướt; khi sử dụng, composite deck–slab yêu cầu kiểm chứng sức kháng liên kết deck–bê tông.'
-      : 'Deck geometric properties are gross section properties. During construction steel deck acts as a form for fresh concrete; service composite deck-slab strength must be supported by a verified design method and qualifying deck-to-concrete shear bond data.' }}</p>
+    <h3>06 · Engineering notes & references</h3>
+    <p>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</p>
     <p>References: SDI Floor Deck Design Manual (FDDM2); ANSI/SDI C-2017 & NC-2017; ANSI/SDI SD-2022/S1; AISI S100; ASCE 7.</p>
-    <p class="pending">REVIEW_REQUIRED · Multi-span analysis, construction load combinations, effective-width resistance, shoring, ponding, and service composite action have not been implemented.</p>
+    <p class="pending">REVIEW_REQUIRED · Patterned live-load envelopes, construction combinations, effective-width resistance, temporary shoring, ponding, and composite slab design are not yet verified.</p>
   </section>
 </section>
 </template>

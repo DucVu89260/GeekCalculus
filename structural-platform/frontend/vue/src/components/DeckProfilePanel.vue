@@ -32,9 +32,10 @@ const sketch=computed(()=>{
  const concrete=`M ${xp(0)} ${yp(H)} L ${xp(3*p)} ${yp(H)} L ${deckPoints.at(-1)[0]} ${deckPoints.at(-1)[1]} ${deckPoints.slice().reverse().map(pt=>`L ${pt[0]} ${pt[1]}`).join(' ')} Z`
  return {path,concrete,width:700,height:240,xp,yp}
 })
-const fmt=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—'
+const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—'
+const inputValue=(value,type)=>type==='text'||value===null||value===undefined?value:Number(value).toFixed(3)
 function set(key,value,type){
- const next={...props.profile,[key]:type==='text'?value:(value===''?null:Number(value))}
+ const next={...props.profile,[key]:type==='text'?value:(value===''?null:Math.round(Number(value)*1000)/1000)}
  if(key==='nominalThicknessMm'||key==='coatingDeductionMm') next.designThicknessMm=Number(next.nominalThicknessMm)-Number(next.coatingDeductionMm)
  emit('update:profile',next)
 }
@@ -45,7 +46,7 @@ function set(key,value,type){
  <div class="profile-grid">
   <div class="field-grid">
    <label v-for="[key,label,type] in fields" :key="key"><span>{{label}}</span>
-    <input :type="type||'number'" :step="key==='meshMiscPercent'?'0.5':'any'" :value="profile[key]??''" @input="set(key,$event.target.value,type)" /></label>
+    <input :type="type||'number'" :step="key==='meshMiscPercent'?'0.5':'0.001'" :value="inputValue(profile[key],type)??''" @input="set(key,$event.target.value,type)" /></label>
   </div>
   <div class="profile-preview">
    <p class="preview-caption">{{profile.name||'DECK PROFILE'}} · Transverse section across three pitches</p>
@@ -56,9 +57,9 @@ function set(key,value,type){
     <path d="M 40 205 H 660" stroke="#aebfce" stroke-dasharray="4 4"/>
     <line x1="40" y1="232" x2="247" y2="232" stroke="#385b78" stroke-width="1.2"/>
     <path d="M40 225V240 M247 225V240" stroke="#385b78"/>
-    <text x="143" y="248" font-size="13" fill="#385b78" text-anchor="middle">sr = {{profile.pitchMm}} mm</text>
+    <text x="143" y="248" font-size="13" fill="#385b78" text-anchor="middle">sr = {{fmt(Number(profile.pitchMm))}} mm</text>
     <line x1="670" :y1="sketch.yp(profile.slabTotalDepthMm)" x2="670" y2="205" stroke="#385b78"/>
-    <text x="663" y="110" font-size="12" fill="#385b78" text-anchor="end">tc={{profile.slabTotalDepthMm}}</text>
+    <text x="663" y="110" font-size="12" fill="#385b78" text-anchor="end">tc={{fmt(Number(profile.slabTotalDepthMm))}}</text>
     <text x="44" y="22" font-size="12" fill="#486d89">CONCRETE</text>
     <text x="44" y="195" font-size="12" fill="#1d5d83">STEEL DECK · t={{fmt(designThickness,3)}}</text>
    </svg>
@@ -81,7 +82,12 @@ function set(key,value,type){
      <tr><th>Concrete wet weight</th><td>{{fmt(geo.data.concrete.wetWeightKnM2)}} kN/m²</td></tr>
     </tbody></table>
     <p class="warning">GROSS ONLY · Do not use gross S and I as an effective AISI/SDI capacity.</p>
-    <section v-if="extra" class="extended">
+
+   </div>
+  </div>
+ </div>
+</section>
+    <section v-if="extra" class="design-properties-panel">
       <h4>02.2 · Deck Design Sectional Properties / SDI & AISI</h4>
       <table><tbody>
         <tr><th>Plastic neutral axis y<sub>PNA</sub></th><td>{{fmt(extra.steelFlexure.plasticNeutralAxisMm)}} mm</td></tr>
@@ -97,10 +103,6 @@ function set(key,value,type){
       </tbody></table>
       <p class="warning">02.2 is an engineering property inventory, not a verified effective section design. Positive/negative effective stiffness and modulus, local/distortional buckling, shear, web crippling and composite shear-bond require AISI S100/SDI methods and qualified profile data.</p>
     </section>
-   </div>
-  </div>
- </div>
-</section>
 </template>
 <style scoped>
 .profile-shell{padding:18px;border:1px solid #bacad9;border-radius:11px;background:#fff}
@@ -112,5 +114,36 @@ function set(key,value,type){
 .profile-preview{min-width:0}.preview-caption{font-size:12px;color:#5e7990;margin:0 0 7px}.profile-preview svg{width:100%;border:1px solid #dde6ee;border-radius:8px;box-sizing:border-box}
 .profile-note{color:#7b8794;font-size:11px;line-height:1.5}.properties{padding-top:12px}.properties h4{font-size:15px;margin:4px 0 9px}.properties table{width:100%;border-collapse:collapse;font-size:13px}.properties th,.properties td{border-bottom:1px solid #edf0f3;padding:7px 5px;text-align:left}.properties td{text-align:right;font-variant-numeric:tabular-nums}.properties th{font-weight:500}.warning{color:#9a702a;font-size:11px;line-height:1.6}.invalid{color:#af3434}
 @media(max-width:1050px){.profile-grid{grid-template-columns:1fr}}@media(max-width:540px){.field-grid{grid-template-columns:1fr}.profile-title{align-items:flex-start;flex-direction:column}}
-.design-thickness{margin:10px 0;padding:12px;background:#e8f2f8;border-radius:7px;color:#1f4c70;display:flex;flex-direction:column;gap:5px}.design-thickness span{font-size:12px}.extended{margin-top:22px;border-top:1px solid #dce6ec;padding-top:18px}.pending{color:#9c6f20;font-weight:700;font-size:11px}.properties td{overflow-wrap:anywhere}
+.design-thickness{margin:10px 0;padding:12px;background:#e8f2f8;border-radius:7px;color:#1f4c70;display:flex;flex-direction:column;gap:5px}.design-thickness span{font-size:12px}.pending{color:#9c6f20;font-weight:700;font-size:11px}.properties td{overflow-wrap:anywhere}
+
+/* Section 02.2 is a separate full-width card, matching the 03 span-model hierarchy. */
+.design-properties-panel{
+  width:100%;box-sizing:border-box;padding:22px 24px;
+  border:1px solid #bacad9;border-radius:11px;background:#fff;
+  margin-top:16px;min-width:0;
+}
+.design-properties-panel h4{font-size:19px;line-height:1.4;margin:0 0 16px;color:#234766}
+.design-properties-panel table{width:100%;border-collapse:collapse;table-layout:fixed}
+.design-properties-panel th,.design-properties-panel td{
+  padding:12px 14px;border-bottom:1px solid #e1e8ef;
+  font-size:15px;line-height:1.5;vertical-align:middle;
+}
+.design-properties-panel th{text-align:left;font-weight:550;width:64%;overflow-wrap:anywhere}
+.design-properties-panel td{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.design-properties-panel .warning{font-size:13px;line-height:1.75;margin-top:16px}
+.profile-shell .profile-title h3{font-size:19px}
+.profile-shell .profile-title small{font-size:12px}
+.field-grid label{font-size:14px;line-height:1.5}
+.field-grid input{font-size:16px;min-height:44px}
+.preview-caption{font-size:14px}
+.profile-note,.design-thickness span{font-size:13px}
+.design-thickness strong{font-size:16px}
+.profile-shell .properties h4{font-size:18px}
+.profile-shell .properties th,.profile-shell .properties td{font-size:15px;padding:11px 8px}
+.profile-shell .warning,.profile-shell .invalid{font-size:13px;line-height:1.6}
+@media(max-width:600px){
+ .design-properties-panel{padding:16px 12px}
+ .design-properties-panel th,.design-properties-panel td{font-size:13px;padding:10px 6px}
+ .design-properties-panel th{width:60%}
+}
 </style>

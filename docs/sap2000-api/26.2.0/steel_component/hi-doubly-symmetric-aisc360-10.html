@@ -359,6 +359,31 @@ body{line-height:1.55}
 :is(#member-design-summary-section,#all-checks) table{min-width:900px;font-variant-numeric:tabular-nums}
 :is(#member-design-summary-section,#all-checks) :is(th,td){padding:10px 12px;text-align:center;vertical-align:middle;white-space:normal;border:1px solid #e2e9ee}
 :is(#member-design-summary-section,#all-checks) th{background:#eaf1f6;font-weight:700;border-color:#d8e3eb}
+#geometry,#member{container-type:inline-size}
+#geometry .diagram{max-width:460px;order:0;align-self:stretch;background:#f8fbfd;border:1px solid #dbe6ed}
+#geometry .diagram svg{max-height:380px}
+#geometry .field span em{font-size:17px;font-weight:800;color:#174663}
+#member .material-pair,#member #aisc-length-inputs{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;align-items:start}
+#aisc-length-inputs .field>span{flex-wrap:wrap;align-items:center}
+#aisc-length-inputs .field:nth-child(n+3){justify-content:flex-end;align-self:stretch}
+#member .material-pair{margin:12px 0}
+#member #steel-material-grade{width:100%;min-width:0}
+@container (min-width:620px){
+ #geometry .shapegrid{grid-template-columns:minmax(0,1fr) minmax(290px,1fr)}
+ #member .k-factors{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:550px){
+ #member .material-pair,#member #aisc-length-inputs{grid-template-columns:minmax(0,1fr)}
+ #member #aisc-length-inputs .field:nth-child(odd):not(:first-child){border-top:1px solid #cddde6;padding-top:12px}
+}
+.lz-help{position:relative;display:inline-block;margin-left:auto}
+.lz-help button{border:1px solid #17627c;border-radius:50%;width:21px;height:21px;background:white;color:#125677;font-weight:bold;padding:0;cursor:help}
+.lz-help [role=tooltip]{display:none;position:absolute;z-index:5;bottom:100%;right:-48px;width:min(335px,65cqi);padding:12px;background:#173951;color:white;font:500 14px/1.55 system-ui;border-radius:8px;box-shadow:0 6px 18px #13324a33}
+.lz-help:is(:hover,:focus-within) [role=tooltip]{display:block}
+.summary-dc{display:inline-grid;align-items:center;grid-template-columns:minmax(5ch,auto) 30px;gap:9px;text-align:right;white-space:nowrap}
+.summary-dc i{width:30px;height:30px;border-radius:50%;background:conic-gradient(var(--tone) var(--arc),#e3ebf0 0);mask:radial-gradient(circle,transparent 48%,black 51%);-webkit-mask:radial-gradient(circle,transparent 48%,black 51%)}
+.summary-dc .dc-over{color:#bb2536}
+@media print{.summary-dc i{display:none}.summary-dc{display:inline}}
 #member-design-summary td:first-child{text-align:left;width:19%}
 #member-design-summary td:last-child{width:28%;overflow-wrap:anywhere}
 #member-design-summary td:nth-child(2){background:#f4fafb;color:#105e70;font-weight:600;text-align:right}
@@ -543,13 +568,22 @@ body{line-height:1.55}
 <label class="field"><span>Flange thickness <em>tf</em></span><input type="number" step="any" data-key="tf_mm"></label>
 
 <label class="field" id="web-attachment-field"><span>Web-to-flange attachment</span><select data-key="web_attachment"><option value="WELDED">Continuous welded plates</option></select></label>
-</div><div class="diagram"><svg viewBox="0 0 240 240" role="img" aria-label="I/H section diagram"><g id="section-outline"></g><g stroke="#7894a6" stroke-width="1" fill="none"><path d="M25 26h-9v188h9M35 224v8h170v-8"/></g><g fill="#557589" font-size="12" font-weight="700"><text x="11" y="119" transform="rotate(-90 11 119)" text-anchor="middle" id="diag-h">h</text><text x="120" y="239" text-anchor="middle" id="diag-b">bf</text></g></svg></div></div>
+</div><div class="diagram"><svg viewBox="-45 -18 340 300" role="img" aria-label="I/H section diagram"><g id="section-outline"></g></svg></div></div>
 <p class="checkmsg">Equal flanges (bf, tf) with centered web. Fillet radii are excluded. The primary calculation scope is static, prismatic, doubly symmetric welded I/H.</p>
 <div id="web-clear-height-fields" class="hidden"><div class="formgrid" data-section="section"><label class="field"><span>Rolled clear web height <em>between fillets · mm</em></span><input type="number" step="any" data-key="web_clear_height_mm" data-optional><small>Measure the clear web height excluding fillets from the profile source. Catalog properties still require separate verification.</small></label></div>
 <label class="confirmation"><input type="checkbox" data-section="section" data-key="web_clear_height_verified"><span>I verified this rolled clear web height from the applicable profile source.</span></label></div>
 <p class="checkmsg">This calculator currently develops the Built-up section family. Hot-rolled sections are pending.</p></div>
 <div class="tab-panel hidden" id="member" role="tabpanel"><div class="sectiontitle"><h3>Material and member parameters</h3><span>External Direct Analysis · AISC 360-10</span></div>
-<div class="dg25-preset"><label for="steel-material-grade"><strong>Material preset · Fy / E / G</strong></label><div class="dg25-flex"><select id="steel-material-grade"><option value="custom">Custom / GIỮ GIÁ TRỊ HIỆN TẠI</option><option value="FY345">Fy 345 MPa · E 200 000 · G 77 200 MPa</option><option value="FY450">Fy 450 MPa · E 200 000 · G 77 200 MPa</option></select><span class="dg25-notice">Fu chưa được tự suy ra từ Fy. Chỉ nhập Fu theo chứng chỉ hoặc tiêu chuẩn vật liệu.</span></div></div><div class="formgrid" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200 000 MPa.</small></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
+<div class="dg25-preset"><label for="steel-material-grade"><strong>Material preset · Fy / Fu / E / G</strong></label>
+<select id="steel-material-grade">
+<option value="custom">Custom</option>
+<option value="Q345">Q345 · GB/T 1591-2008 · Fy 345 / Fu 470 MPa</option>
+<option value="Q355">Q355 · GB/T 1591-2018 · Fy 355 / Fu 470 MPa</option>
+<option value="Q235">Q235 · GB/T 700-2006 · Fy 235 / Fu 370 MPa</option>
+</select>
+<div class="dg25-notice" id="grade-note" role="status">Plate presets require tw and tf ≤ 16 mm. Verify grade and thickness against the material certificate.</div></div>
+<div class="formgrid material-pair" data-section="material"><label class="field"><span>Yield strength <em>Fy · MPa</em></span><input type="number" step="any" data-key="fy_mpa"></label><label class="field"><span>Tensile strength <em>Fu · MPa</em></span><input type="number" step="any" data-key="fu_mpa" data-optional><small>Use the specified material value for the adopted grade.</small></label></div>
+<div class="formgrid material-pair"><div data-section="material"><label class="field"><span>Elastic modulus <em>E · MPa</em></span><input id="aisc-e" type="number" step="any" data-key="e_mpa"><small>AISC 360-10 nominal elastic modulus: E = 200 000 MPa.</small></label></div><div data-section="member"> <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77 200 MPa.</small></label></div></div>
 <div class="fieldset-caption">Unbraced length ratios · SAP2000</div>
 <p class="checkmsg">Use the SAP2000 Frame Object I–J length, not the analysis mesh length or the distance between braces. Enter resolved positive ratios; 0 / Program Determined requires the actual SAP design value. Ratios greater than 1 are allowed.</p>
 <div class="formgrid aisc-bracing-form" data-section="member" id="aisc-length-inputs">
@@ -560,17 +594,18 @@ body{line-height:1.55}
  <label class="field"><span>Unbraced Length Ratio (Minor) <em>L22/L</em></span><input id="aisc-ratio-minor" data-key="ratio_minor" data-optional type="number" min="0" step="any"></label>
  <label class="field"><span>Minor-axis unbraced length <em>Ly = L22 · local 2 · mm</em></span><input id="aisc-ly" data-key="ly_mm" type="number" min="0" step="any"></label>
  <label class="field"><span>Unbraced Length Ratio (LTB) <em>Lb/L</em></span><input id="aisc-ratio-ltb" data-key="ratio_ltb" data-optional type="number" min="0" step="any"></label>
- <label class="field"><span>Lateral-torsional unbraced length <em>Lb · mm</em></span><input id="aisc-lb" data-key="lb_mm" type="number" min="0" step="any"></label>
- <label class="field"><span>Torsional unbraced length in compression <em>Lz · mm</em></span><input id="aisc-lz" data-key="lz_mm" type="number" min="0" step="any"><small>SAP · Lz = L22 (Ly). Verify torsional restraints. Manual input remains independent.</small></label>
+ <label class="field"><span>Lateral-torsional bending <em>Lb · mm</em></span><input id="aisc-lb" data-key="lb_mm" type="number" min="0" step="any"></label>
+ <label class="field"><span>Unbraced Length Ratio (Compression) <em>Lz/L</em></span><input id="aisc-ratio-lz" type="number" step="any" min="0"></label>
+ <div class="field"><span><label for="aisc-lz">Lateral-torsional compression</label><b class="lz-help"><button type="button" aria-describedby="lz-note" aria-label="Lz · AISC E4">?</button><span role="tooltip" id="lz-note">AISC 360-10 E4 · Measure Lz between effective restraints against rotation of the cross-section about the member axis. Verify brace strength and stiffness per Appendix 6. Use Ly or Lb only if the restraints coincide. This check uses Kz = 1 and Lz/L may exceed 1.</span></b><em>Lz · mm</em></span><input id="aisc-lz" data-key="lz_mm" type="number" min="0" step="any"></div>
 </div>
 <p class="checkmsg" id="aisc-length-status" role="status"></p>
 <div class="fieldset-caption">Direct Analysis · AISC 360-10 C3 / E2 / E4</div>
 <p class="checkmsg">Kx = Ky = Kz = 1 for the supported external Direct Analysis resistance check. SAP K2 Major / K2 Minor correspond to Kx / Ky; K LTB is assumed 1. K1 and B1/B2 are analysis-side quantities and are not applied again to supplied second-order forces.</p>
-<div class="formgrid aisc-bracing-form" data-section="member">
+<div class="formgrid aisc-bracing-form k-factors" data-section="member">
  <label class="field"><span>K2 Major <em>Kx · E2</em></span><input id="aisc-kx" data-key="kx" type="number" readonly></label>
  <label class="field"><span>K2 Minor <em>Ky · E2</em></span><input id="aisc-ky" data-key="ky" type="number" readonly></label>
  <label class="field"><span>Kz (torsion) <em>E4 · K LTB = 1 assumed</em></span><input id="aisc-kz" data-key="kz" type="number" readonly></label>
- <label class="field"><span>Shear modulus <em>G · MPa</em></span><input id="aisc-g" data-key="g_mpa" type="number" min="0" step="any"><small>AISC 360-10 nominal shear modulus: G = 77 200 MPa.</small></label>
+
 </div>
 
 
@@ -751,6 +786,15 @@ body{line-height:1.55}
  */
 // English is the canonical source. Translate presentation only, never calculation data.
 const HI_TRANSLATIONS = {
+ 'AISC 360-10 E4 · Measure Lz between effective restraints against rotation of the cross-section about the member axis. Verify brace strength and stiffness per Appendix 6. Use Ly or Lb only if the restraints coincide. This check uses Kz = 1 and Lz/L may exceed 1.':'AISC 360-10 E4 · Đo Lz giữa hai vị trí giữ tiết diện chống xoay quanh trục dọc cấu kiện. Kiểm tra độ cứng và sức kháng của giằng theo Phụ lục 6. Chỉ lấy Lz bằng Ly hoặc Lb khi các điểm giữ trùng nhau. Ở đây Kz = 1 và Lz/L có thể lớn hơn 1.',
+ 'Plate presets require tw and tf ≤ 16 mm. Verify grade and thickness against the material certificate.':'Áp dụng cho tw và tf ≤ 16 mm. Đối chiếu mác thép và chiều dày với chứng chỉ vật liệu.',
+ 'Outside preset range. Check Fy and Fu before calculation.':'Ngoài phạm vi chiều dày của danh sách. Kiểm tra lại Fy và Fu trước khi tính.',
+ 'Lateral-torsional compression':'Ổn định xoắn khi nén',
+ 'Lateral-torsional bending':'Ổn định uốn xoắn',
+ 'Unbraced Length Ratio (Compression)':'Tỷ số chiều dài không giằng (xoắn khi nén)',
+ 'Lz uses its own ratio.':'Lz có tỷ số riêng.',
+ 'Material preset not applied. Review the material in SAP2000.':'Kiểm tra vật liệu trong SAP2000.',
+
  'SAP · Lz = L22 (Ly). Verify torsional restraints. Manual input remains independent.':'SAP · Lz = L22 (Ly). Kiểm tra điều kiện giằng chống xoắn. Chế độ nhập tay cho phép khai báo độc lập.',
  '≈ Linear interpolation · — No unique sample · Cb uses the confirmed LTB interval.':'≈ Nội suy tuyến tính · — Thiếu dữ liệu hoặc có gián đoạn · Cb tính theo đoạn giằng đã xác nhận.',
  'Auto · I / J':'Tự động · I / J',
@@ -852,7 +896,7 @@ const HI_TRANSLATIONS = {
   "Independent E4 input. CSI's AISC 360-10 manual documents Lz = L22 by default; adopt that only if the actual torsional restraints justify it. Lz is not automatically Lb.": "Đầu vào E4 độc lập. Manual AISC 360-10 của CSI nêu mặc định Lz = L22; chỉ dùng nếu điều kiện giằng chống xoắn thực tế phù hợp. Không tự gán Lz = Lb.",
   "Direct Analysis · AISC 360-10 C3 / E2 / E4": "Direct Analysis · AISC 360-10 C3 / E2 / E4",
   "Kx = Ky = Kz = 1 for the supported external Direct Analysis resistance check. SAP K2 Major / K2 Minor correspond to Kx / Ky; K LTB is assumed 1. K1 and B1/B2 are analysis-side quantities and are not applied again to supplied second-order forces.": "Kx = Ky = Kz = 1 khi kiểm tra sức kháng với Direct Analysis bên ngoài. SAP K2 Major / K2 Minor tương ứng Kx / Ky; giả định K LTB = 1. K1 và B1/B2 dùng trong phân tích, không nhân lại vào nội lực bậc hai đã cung cấp.",
-  "Calculated lengths in mm = Frame Object length × Unbraced Length Ratio. Lz remains independent.": "Chiều dài tính được (mm) = chiều dài Frame Object × Unbraced Length Ratio. Lz vẫn độc lập.",
+  "Calculated lengths in mm = Frame Object length × Unbraced Length Ratio. Lz uses its own ratio.": "Chiều dài tính được (mm) = chiều dài Frame Object × Unbraced Length Ratio. Lz vẫn độc lập.",
   "Manual lengths govern; ratios are displayed only when the Frame Object length is provided.": "Chiều dài nhập tay chi phối; chỉ hiển thị tỷ số khi có chiều dài Frame Object.",
   "Enter the Frame Object length before switching to ratios.": "Nhập chiều dài Frame Object trước khi chuyển sang tỷ số.",
 
@@ -1777,7 +1821,7 @@ function syncLengthUi(){
  lengthField('frame_length_mm').readOnly=!!sapComponentPacket&&validLengthNumber(sapComponentPacket.source.length?.value)&&sapComponentPacket.source.length?.unit==='m'
  const basis=sapComponentPacket?.source?.Lz?.source
  const link=basis==='declared_Lz_equals_Lb'?'lb_mm':basis==='declared_Lz_equals_Ly'?'ly_mm':null
- lengthField('lz_mm').readOnly=!!link
+ lengthField('lz_mm').readOnly=!!link||ratioMode
  if(link)writeForceDisplay(lengthField('lz_mm'),lengthValue(lengthField(link)))
  find('aisc-length-status').textContent=link?'SAP2000 · E4 · Lz = '+(link==='lb_mm'?'Lb':'Ly'):ratioMode
   ? 'Calculated lengths in mm = Frame Object length × Unbraced Length Ratio. Lz remains independent.'
@@ -1998,6 +2042,16 @@ function syncStiffenerUi(){
  find('angle-inertia-field')?.classList.toggle('hidden',!angle)
  find('angle-axis-check')?.classList.toggle('hidden',!angle)
 }
+// Lz is stored in millimetres, including in older files. Keep the ratio local to the editor.
+function syncTorsionEditor(reset=false){
+ const ratio=find('aisc-ratio-lz'),lz=lengthField('lz_mm'),L=lengthValue(lengthField('frame_length_mm'))
+ const linked=['declared_Lz_equals_Lb','declared_Lz_equals_Ly'].includes(sapComponentPacket?.source?.Lz?.source)
+ const useRatio=lengthField('length_input_mode').value==='RATIO'&&!linked
+ if(reset||!useRatio)writeForceDisplay(ratio,ratioQuotient(L,lengthValue(lz)))
+ else writeForceDisplay(lz,ratioProduct(L,lengthValue(ratio)))
+ ratio.readOnly=!useRatio
+ lz.readOnly=useRatio||linked
+}
 function updateInputs(){
   fields.forEach(block => controlsIn(block).forEach(node => {
     const key = node.dataset.key, value = latest.input[block.dataset.section][key]
@@ -2025,6 +2079,7 @@ function updateInputs(){
   syncGeometryUi()
   syncAnalysisUi()
   syncLengthUi()
+  syncTorsionEditor(true)
   renderLengths()
   document.dispatchEvent(new Event("ih-model-loaded"))
   setCbInputs(latest.input.moment_diagram,!!sapComponentPacket&&!sapComponentEdited)
@@ -2090,9 +2145,20 @@ function draw(){
   const h = Math.max(1,Number(section.h_mm)||1), bf = Math.max(1,Number(section.bf_mm)||1)
   const tw = Math.max(1,Number(section.tw_mm)||1), tf = Math.max(1,Number(section.tf_mm)||1)
   const hh=188, ww=Math.max(42,Math.min(140,hh*bf/h)), fl=Math.max(8,Math.min(45,hh*tf/h)), web=Math.max(7,Math.min(ww,ww*tw/bf)), left=120-ww/2, top=27
-  const x=(120-web/2).toFixed(2), y=(top+fl).toFixed(2)
-  find('section-outline').innerHTML=`<rect x="${left}" y="${top}" width="${ww}" height="${fl}" rx="1.5" fill="#b5dce0" stroke="#2b7990" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${web}" height="${hh-2*fl}" fill="#b5dce0" stroke="#2b7990" stroke-width="1.5"/><rect x="${left}" y="${top+hh-fl}" width="${ww}" height="${fl}" rx="1.5" fill="#b5dce0" stroke="#2b7990" stroke-width="1.5"/><line x1="120" x2="120" y1="14" y2="222" stroke="#96b7c0" stroke-width=".8" stroke-dasharray="4 4"/>`
-  find('diag-h').textContent=`h = ${format(h,0)}`; find('diag-b').textContent=`bf = ${format(bf,0)}`
+  const x=120-web/2, bottom=top+hh, right=left+ww
+  find('section-outline').innerHTML=`
+    <path fill="#ffcf39" stroke="#95660e" stroke-width="1.4" d="M${left} ${top}h${ww}v${fl}H${x+web}V${bottom-fl}H${right}v${fl}h-${ww}v-${fl}H${x}V${top+fl}H${left}Z"/>
+    <g stroke="#54748a" fill="none" stroke-width="1.2">
+     <path d="M${left-4} 27H-10V215H${left-4} M${left} 220V237H${right}V220 M${right+4} 27H217v${fl}H${right+4} M${right+4} ${top+fl}H217V${bottom-fl}H${right+4}"/>
+     <path d="M-14 27h8M-14 215h8M${left} 233v8M${right} 233v8M213 27h8M213 ${top+fl}h8M213 ${bottom-fl}h8M${x-2} 121h-14M${x+web+2} 121h14l15 -22h32"/>
+    </g>
+    <g text-anchor="middle" fill="#173951" font-size="16" font-weight="800">
+     <text transform="translate(-20 121) rotate(-90)">h = ${format(h)}</text>
+     <text x="120" y="260">bf = ${format(bf)}</text>
+     <text x="229" y="15">tf = ${format(tf)}</text>
+     <text x="176" y="92">tw = ${format(tw)}</text>
+     <text transform="translate(240 125) rotate(-90)">w = ${format(h-2*tf)}</text>
+    </g>`
 }
 const refs = {phi_mnx_kNm:1020.0379893494273,phi_mny_kNm:112.55655515838045,phi_pn_compression_kN:2113.423353366748,lrfd_percent:82.40656143563768,area_mm2:11496}
 function matchingFixture() { return latest.method==='LRFD' && Object.entries(fixture).every(([group,fields]) => Object.entries(fields).every(([key,value]) => latest.input[group]?.[key] === value)) }
@@ -2309,13 +2375,18 @@ function designRatio(ratio){
  if(!Number.isFinite(ratio)||ratio<0)return '—'
  return '<strong class="'+(ratio>1?'dc-over':'dc-value')+'">'+format(ratio)+'</strong>'
 }
+function summaryRatio(ratio){
+ if(!Number.isFinite(ratio)||ratio<0)return '—'
+ const tone=ratio>1?'#d52d42':ratio>=.9?'#ed8118':ratio>=.7?'#d8ad0a':ratio>=.5?'#0a9c76':'#287bc0'
+ return `<span class="summary-dc">${designRatio(ratio)}<i aria-hidden="true" style="--tone:${tone};--arc:${Math.min(1,ratio)*360}deg"></i></span>`
+}
 function renderGrossDesignSummary(result,input){
  find('summary-method').textContent=methodSuffix(result.mode)
  const names={major_flexure:'Major-axis flexure Mnx',minor_flexure:'Minor-axis flexure Mny',compression:'Compression Pc',tension:'Gross tensile yielding Pt',shear_web:'Web shear',shear_flange:'Flange shear',interaction:'Interaction N–Mx–My (H1)'};
  find('member-design-summary').innerHTML=Object.entries(names).map(([key,label])=>{
   const row=result.limit_states[key];if(!row)return '';
   const demand=demandForLimitState(key,input,result),ratio=key==='interaction'?row.nominal:row.status==='CALCULATED'&&row.available>0&&Number.isFinite(demand)?demand/row.available:null;
-  return `<tr data-summary="${key}"><td><strong>${safe(label)}</strong></td><td>${summaryForces(key,input.forces||{})}</td><td>${unitText(row.nominal,row.unit)}</td><td>${unitText(row.available,row.unit)}</td><td>${row.status==='CALCULATED'?designRatio(ratio):'—'}</td><td>${sourceMarkup(row)}</td></tr>`;
+  return `<tr data-summary="${key}"><td><strong>${safe(label)}</strong></td><td>${summaryForces(key,input.forces||{})}</td><td>${unitText(row.nominal,row.unit)}</td><td>${unitText(row.available,row.unit)}</td><td>${row.status==='CALCULATED'?summaryRatio(ratio):'—'}</td><td>${sourceMarkup(row)}</td></tr>`;
  }).join('');
 }
 function renderAiscPrimary(result,input,canonical){
@@ -2581,6 +2652,10 @@ function markChanged(event){
   find('aisc-length-status').textContent='Enter the Frame Object length before switching to ratios.'
   return
  }
+ if(event?.target?.closest?.('#aisc-length-inputs')){
+  syncLengthUi()
+  syncTorsionEditor()
+ }
  if(sapComponentPacket){sapComponentEdited=true;find('source-state').textContent='SAP2000 · edited manually'}
  const target=event?.target
  if(target&&(!isAcknowledgementControl(target)||find('cb-mode').value==='SAP_IMPORTED'))invalidateCbReview(target)
@@ -2766,6 +2841,7 @@ document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click
   document.querySelectorAll('.tab').forEach(t=>{t.classList.toggle('active',t===button);t.setAttribute('aria-selected',String(t===button))})
   document.querySelectorAll('.tab-panel').forEach(t=>t.classList.toggle('hidden',t.id!==button.dataset.tab))
 }))
+find('aisc-ratio-lz').addEventListener('input',markChanged)
 document.querySelectorAll('[data-key]').forEach(el=>el.addEventListener(el.tagName==='SELECT'||el.type==='checkbox'?'change':'input',event=>{
  if(event.target.id==='aisc-fabrication')syncGeometryUi()
  if(event.target.id==='stiffener-layout')syncStiffenerUi()
@@ -2930,7 +3006,7 @@ find('manual-source').onclick=()=>{
   clearSapSource()
   if(diagram)setCbInputs(diagram)
   document.dispatchEvent(new Event('ih-model-loaded'))
-  syncLengthUi();markChanged({target:find('cb-mode')})
+  syncLengthUi();syncTorsionEditor(true);markChanged({target:find('cb-mode')})
  }
  document.querySelector('.tab[data-tab="geometry"]').click()
 }
@@ -4458,8 +4534,7 @@ new MutationObserver(()=>{
 }).observe(host,{childList:true,subtree:true});
 document.addEventListener('ih-model-loaded',()=>panel?.resetMember())
 const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node?readForceDisplay(node)??NaN:NaN;};
-const display=message=>{const out=byId('dg25-output');if(out)out.textContent=message;};
-const solverModule=()=>import('./nonprismatic-eigenbuckling.mjs');
+
 let panel;
 import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
  panel=mountElasticMemberPanel(host,{
@@ -4478,31 +4553,52 @@ import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
  });
 }).catch(error=>{byId('stability-fields').textContent=host.textContent='INPUT_REQUIRED · Member stability module unavailable: '+error.message;});
 document.addEventListener('input',event=>{
- if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.syncMember();
+ if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #aisc-ratio-lz, #cb-input-panel input, #cb-mode'))panel?.syncMember();
 });
 document.addEventListener('change',event=>{
- if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #cb-input-panel input, #cb-mode'))panel?.syncMember();
+ if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #aisc-ratio-lz, #cb-input-panel input, #cb-mode'))panel?.syncMember();
 });
-byId('steel-material-grade').onchange=async event=>{
- const grade=event.target.value;if(grade==='custom')return;
- if(new URLSearchParams(location.search).has('sap_component')){
-  byId('steel-material-grade').value='custom';
-  display('Material preset not applied to a source-linked SAP2000 calculation. Review the SAP material instead.');
-  return;
+const gradePicker=byId('steel-material-grade')
+const plateGrades={Q345:[345,470],Q355:[355,470],Q235:[235,370]}
+const gradeHint=byId('grade-note'),defaultHint=gradeHint.textContent
+function clearGrade(){
+ gradePicker.value='custom'
+ gradeHint.textContent=defaultHint
+}
+document.addEventListener('ih-model-loaded',clearGrade)
+document.addEventListener('input',event=>{
+ if(event.target.closest('#member')&&event.target.matches('[data-key="fy_mpa"],[data-key="fu_mpa"],[data-key="e_mpa"],[data-key="g_mpa"]'))clearGrade()
+ if(event.target.matches('[data-key="tw_mm"],[data-key="tf_mm"]')&&gradePicker.value!=='custom'&&!plateRange()){
+  clearGrade()
+  gradeHint.textContent='Outside preset range. Check Fy and Fu before calculation.'
  }
- const m=(await solverModule()).STEEL_MATERIAL_PRESETS[grade];
- if(!m)return;
- for(const [selector,value] of [
-  ['[data-section="material"] [data-key="fy_mpa"]',m.fy_mpa],
-  ['[data-section="material"] [data-key="e_mpa"]',m.e_mpa],
-  ['[data-section="member"] [data-key="g_mpa"]',m.g_mpa]
- ]){
-  const node=document.querySelector(selector);if(!node)throw Error('Missing main material input: '+selector);
-  node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));writeForceDisplay(node,value);
+})
+function plateRange(){
+ return ['tw_mm','tf_mm'].every(key=>{
+  const t=readForceDisplay(document.querySelector('[data-key="'+key+'"]'))
+  return t>0&&t<=16
+ })
+}
+gradePicker.onchange=()=>{
+ const grade=gradePicker.value
+ clearGrade()
+ if(!plateGrades[grade])return
+ if(sapComponentPacket||new URLSearchParams(location.search).has('sap_component')){
+  gradeHint.textContent='Material preset not applied. Review the material in SAP2000.'
+  return
  }
- display('Material preset '+m.label+' selected. E = '+format(m.e_mpa)+' MPa; G = '+format(m.g_mpa)+' MPa. Fu remains user-confirmed. No full-member AISC design conclusion is implied.');
-};
- 
+ if(!plateRange()){
+  gradeHint.textContent='Outside preset range. Check Fy and Fu before calculation.'
+  return
+ }
+ const [fy_mpa,fu_mpa]=plateGrades[grade]
+ for(const [key,value] of Object.entries({fy_mpa,fu_mpa,e_mpa:200000,g_mpa:77200})){
+  const node=document.querySelector('[data-key="'+key+'"]')
+  writeForceDisplay(node,value)
+  node.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ gradePicker.value=grade
+}
 })();
 
 </script>

@@ -4,7 +4,7 @@
  * These are GROSS properties only; they are not AISI S100 effective strengths.
  */
 export function extendedDeckProperties(geometry, profile) {
-  const t=Number(profile.designThicknessMm)
+  const t=Number(geometry.designThicknessMm)
   const pitch=Number(profile.pitchMm)
   const h=Number(profile.deckDepthMm)
   const segments=geometry.segments

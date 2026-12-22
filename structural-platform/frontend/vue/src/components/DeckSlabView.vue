@@ -47,4 +47,30 @@ const dead = computed(() => {
 .note{font-size:13px;line-height:1.8;color:#526d84;background:#eef4f9;border-left:3px solid #678fb0;padding:12px 16px;margin:0}
 .notebook{border:1px solid #cdd8e3;border-radius:11px;padding:18px;background:repeating-linear-gradient(#fff,#fff 31px,#eaf0f6 32px);line-height:2}
 .notebook h3{margin:0 0 13px;font-size:17px}.notebook p{font-size:13px;margin:8px 0}.pending{font-weight:650;color:#996f30}
+
+/* Readability pass for 03–05: increase labels, controls and reporting text. */
+.deck-slab :deep(.stage-panel h3){font-size:20px;line-height:1.4}
+.deck-slab :deep(.stage-panel h4){font-size:17px;line-height:1.45}
+.deck-slab :deep(.span-fields label),
+.deck-slab :deep(.analysis-controls label),
+.deck-slab :deep(.load-grid label){font-size:14px;line-height:1.5}
+.deck-slab :deep(.span-fields input:not([type=checkbox])),
+.deck-slab :deep(.span-fields select),
+.deck-slab :deep(.analysis-controls select),
+.deck-slab :deep(.load-grid input){font-size:16px;min-height:43px}
+.deck-slab :deep(.stage-panel .notice),
+.deck-slab :deep(.stage-panel .danger){font-size:14px;line-height:1.65}
+.deck-slab :deep(.stage-panel .muted){font-size:12px}
+.deck-slab :deep(.stage-panel .result-summary small),
+.deck-slab :deep(.stage-panel .dead-grid small){font-size:13px}
+.deck-slab :deep(.stage-panel .table-scroll table){font-size:14px}
+.deck-slab :deep(.stage-panel .table-scroll th),
+.deck-slab :deep(.stage-panel .table-scroll td){padding:12px 10px}
+.deck-slab :deep(.stage-panel .extrema-detail span){font-size:13px}
+.deck-slab :deep(.stage-panel .diagram svg text){font-size:14px}
+.deck-slab :deep(.stage-panel .beam-plot .readout){font-size:14px}
+.deck-slab :deep(.stage-panel .beam-plot .plot-note){font-size:13px}
+.deck-slab :deep(.stage-panel .beam-plot .plot-heading h4){font-size:18px}
+.deck-slab :deep(.stage-panel .beam-plot .plot-heading small){font-size:13px}
+
 </style>

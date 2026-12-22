@@ -38,7 +38,7 @@ test('1–6 spans and nonuniform loads: extrema bound exact force at all station
     }
     start+=s.lengthM
   })
- })
+ }
 })
 test('zero load extrema all zero',()=>{
  const a=beamForceExtrema(solveDeckBeam({spansM:[2,3],loadsKnM:[0,0]}))

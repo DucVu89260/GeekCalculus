@@ -12,14 +12,14 @@ test('profile geometry yields finite gross section, wet concrete volume and stee
  approx(g.gross.inertiaCm4M,g.gross.inertiaMm4M/1e4)
 })
 test('flat equivalent steel area scales linearly with thickness',()=>{
- const a=deckProfileGeometry({...deckProfileDefaults,designThicknessMm:.8})
- const b=deckProfileGeometry({...deckProfileDefaults,designThicknessMm:1.6})
+ const a=deckProfileGeometry({...deckProfileDefaults,nominalThicknessMm:.84})
+ const b=deckProfileGeometry({...deckProfileDefaults,nominalThicknessMm:1.64})
  approx(b.gross.areaMm2M,2*a.gross.areaMm2M)
 })
 test('profile must reject invalid flats, slab depth and thickness',()=>{
- assert.throws(()=>deckProfileGeometry({...deckProfileDefaults,topFlatMm:180}),/Invalid deck geometry/)
+ assert.throws(()=>deckProfileGeometry({...deckProfileDefaults,topFlatMm:250}),/Invalid deck geometry/)
  assert.throws(()=>deckProfileGeometry({...deckProfileDefaults,slabTotalDepthMm:30}),/Invalid deck geometry/)
- assert.throws(()=>deckProfileGeometry({...deckProfileDefaults,designThicknessMm:20}),/Invalid deck geometry/)
+ assert.throws(()=>deckProfileGeometry({...deckProfileDefaults,nominalThicknessMm:20}),/Invalid deck geometry/)
 })
 test('MEDL decomposition includes separate extra dead load without hiding deck steel weight',()=>{
  const g=deckProfileGeometry(deckProfileDefaults)

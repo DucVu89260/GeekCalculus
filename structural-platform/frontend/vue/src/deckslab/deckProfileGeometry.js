@@ -29,7 +29,7 @@ export function deckProfileGeometry(profile) {
     throw new Error('Invalid deck geometry: check pitch, flat widths, depth and thickness.');
   const offset=(p-wt-wb)/2;
   if (offset <= t) throw new Error('Rib slope projection must exceed sheet thickness.');
-  const points=[[0,h],[wt,h],[wt+offset,0],[wt+offset+wb,0],[p,h]];
+  const points=[[0,h],[wt/2,h],[wt/2+offset,0],[wt/2+offset+wb,0],[p-wt/2,h],[p,h]];
   const segments=points.slice(1).map(([x2,y2],i)=>{
     const [x1,y1]=points[i],dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy);
     return {x1,y1,x2,y2,dx,dy,length,midY:(y1+y2)/2, area:t*length};

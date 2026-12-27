@@ -243,7 +243,12 @@ async function copyInput() {
             </label>
           </div>
           <template v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'">
-            <p v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'" class="case-summary">Selected: {{caseOptions[key].find(x=>x.value===analysisCases[key])?.label}} · q = {{f(stageResults[key].uniformLoadKnM2)}} kN/m² (1 m strip)</p>
+            <p class="case-summary">Selected: {{caseOptions[key].find(x=>x.value===analysisCases[key])?.label}} · q = {{f(stageResults[key].uniformLoadKnM2)}} kN/m² (1 m strip)</p>
+            <div class="load-breakdown" aria-label="Stage load decomposition">
+              <div v-for="[term,value] in Object.entries(stageResults[key].loadTerms || {})" :key="term" class="load-term">
+                <span>{{term}}</span><strong>{{f(value)}} <small>kN/m²</small></strong>
+              </div>
+            </div>
             <div class="result-summary">
               <div><small>M max (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmax.value)}}</strong></div>
               <div><small>M min (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmin.value)}}</strong></div>
@@ -275,4 +280,5 @@ async function copyInput() {
 .analysis-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}.analysis-controls label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#4e6b82}.analysis-controls select{padding:9px;border:1px solid #b7c9d8;border-radius:6px;color:#244769;background:#fff}.analysis-controls .analysis-toggle{flex-direction:row;align-items:center;min-height:38px}.result-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:17px 0}.result-summary div{background:#edf4fa;border-radius:7px;padding:12px}.result-summary small{font-size:11px;display:block;color:#587790}.result-summary strong{display:block;font-size:18px;margin-top:7px}.table-scroll{overflow-x:auto}.table-scroll table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}.table-scroll th,.table-scroll td{text-align:right;padding:9px;border-bottom:1px solid #dce6ee}.table-scroll th:first-child,.table-scroll td:first-child{text-align:left}@media(max-width:670px){.result-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .solver-name{font-size:12px;font-weight:700;color:#345974;align-self:center;padding:10px 12px;background:#eaf2f7;border-radius:6px}.stage-analysis{border-top:1px solid #cfdae3;padding-top:16px;margin-top:21px}.stage-heading{font-size:16px;color:#244b70;margin:2px 0 16px}.extrema-detail{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 14px}.extrema-detail span{font-size:12px;border-radius:5px;background:#f2f6fa;color:#385c77;padding:7px 9px}
 .load-reference{grid-column:1/3;font-size:11px;line-height:1.55;color:#60788b}.load-reference a{color:#245c86;text-decoration:underline}.case-summary{color:#3c627e;font-size:13px;font-weight:600;margin:12px 0}
+.load-breakdown{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.load-term{display:flex;align-items:center;justify-content:space-between;gap:15px;flex:1 1 155px;min-width:0;padding:10px 12px;border:1px solid #dbe6ef;background:#f8fbfd;border-radius:7px;color:#395c78;font-size:12px}.load-term strong{font-variant-numeric:tabular-nums}.load-term small{font-size:10px;font-weight:400}
 </style>

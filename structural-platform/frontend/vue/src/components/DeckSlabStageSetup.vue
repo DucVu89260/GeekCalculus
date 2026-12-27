@@ -539,7 +539,8 @@ async function copyInput() {
               <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
             </details>
             <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
-              :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)" />
+              :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
+              :spans-m="visibleSpans" :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
             <DeckStageStrengthChecks :stage="key" :envelope="stageResults[key].envelope"
               v-model="stageStrengthInputs[key]"/>
 

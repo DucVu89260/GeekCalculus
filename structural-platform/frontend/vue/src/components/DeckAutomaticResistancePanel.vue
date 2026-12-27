@@ -27,6 +27,8 @@ const form=reactive({
  punchingVuKn:null,punchingPerimeterMm:null,punchingBeta:1,punchingAlphaS:40,
  punchingPerimeterVerified:false,punchingLocationVerified:false,
  flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
+ nominalLocalMoment:null,independentUnreinforcedWebsVerified:false,
+ interiorCompressionFlangeBraced:false,adjacentWebSpacingMm:null,
  globalFlexureVerified:false,localFlexureVerified:false,distortionalVerified:false,shearVerified:false,
 })
 const construction=computed(()=>props.stage==='construction')
@@ -83,7 +85,15 @@ const interaction=computed(()=>construction.value?aisiConstructionInteraction({
  distortionalVerified:form.distortionalVerified,shearVerified:form.shearVerified
 }):null)
 const webMomentInteraction=computed(()=>construction.value?aisiMomentWebCripplingInteraction({
- reactionEnvelope:reactions.value
+ envelope:props.envelope,
+ webResistanceBySupport:crippling.value.supports?.map(x=>({
+  PnPerWebN:x.result?.PnPerWebN,phi:x.result?.coefficientSet?.phi
+ })),
+ nominalLocalMomentKnMPerM:form.nominalLocalMoment,
+ websPerM:2*1000/Number(props.profile.pitchMm),
+ independentUnreinforcedWebsVerified:form.independentUnreinforcedWebsVerified,
+ interiorCompressionFlangeBraced:form.interiorCompressionFlangeBraced,
+ adjacentWebSpacingMm:form.adjacentWebSpacingMm
 }):null)
 const depth=computed(()=>form.effectiveDepthMm||Number(props.profile.slabTotalDepthMm)-form.topCoverMm-(mainBar.value.diameterMm||10)/2)
 const serviceShear=computed(()=>construction.value?null:aciOneWayShear({
@@ -170,8 +180,19 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <table><tbody><tr><td>Governing H2 interaction</td><td>{{fmt(interaction?.governing?.ratio)}}</td></tr>
     <tr><td>Governing combo / span / x</td><td>{{interaction?.governing?.comboId||'—'}} · {{interaction?.governing?.span||'—'}} / {{fmt(interaction?.governing?.xM)}} m</td></tr>
     <tr><td>AISI H2 status</td><td>{{interaction?.status}}</td></tr>
-    <tr><td>AISI H3 moment + web crippling</td><td>{{webMomentInteraction?.status}} · {{webMomentInteraction?.reason}}</td></tr></tbody></table>
-    <p class="caution">AISI H3 applicability to multiweb deck/adjacent webs remains blocked until support, compression flange restraint and bearing conditions are verified. No construction concentrated-load solver is implemented.</p>
+    <tr><td>AISI H3 moment + web crippling</td><td>{{webMomentInteraction?.status}} · {{webMomentInteraction?.reason||fmt(webMomentInteraction?.governing?.ratio)}}</td></tr></tbody></table>
+    <h5>AISI H3 · Support bending–web crippling interaction</h5>
+    <div class="inputs">
+      <label>Verified nominal M<sub>nlo</sub> (kN·m/m)<input type="number" min="0" :value="form.nominalLocalMoment??''" @input="num('nominalLocalMoment',$event.target.value)"/></label>
+      <label>Adjacent web spacing (mm)<input type="number" min="0" :value="form.adjacentWebSpacingMm??''" @input="num('adjacentWebSpacingMm',$event.target.value)"/></label>
+      <label class="check"><input type="checkbox" v-model="form.independentUnreinforcedWebsVerified"/> Individual unreinforced webs and connections verified</label>
+      <label class="check"><input type="checkbox" v-model="form.interiorCompressionFlangeBraced"/> Interior negative-moment compression flange restraint verified (H3 exception)</label>
+    </div>
+    <table><thead><tr><th>Support</th><th>Governing combo</th><th>H3 ratio</th><th>Exception</th></tr></thead>
+      <tbody><tr v-for="r in webMomentInteraction?.results||[]" :key="r.support">
+      <td>S{{r.support}}</td><td>{{r.comboId}}</td><td>{{fmt(r.ratio)}}</td><td>{{r.exemptFromH3?'Verified interior exception':'Interaction required'}}</td>
+      </tr></tbody></table>
+    <p class="caution">AISI H3-1 applies to the verified independent-web idealization. The deck interior-support exception is NOT automatic. Construction concentrated loading remains deferred.</p>
   </template>
   <template v-else>
     <h5>Positive moment — SDI C-2017 Appendix 2 · K M<sub>y</sub></h5>

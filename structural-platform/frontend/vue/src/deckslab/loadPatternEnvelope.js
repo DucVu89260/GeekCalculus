@@ -80,7 +80,7 @@ export function envelopeDeckStage({spansM,stage,selected,design}){
   },null)
   for(const s of perSpan){
     const hi=Math.abs(s.Vmax.value),lo=Math.abs(s.Vmin.value)
-    s.Vabs=hi>=lo?s.Vmax:s.Vmin
+    s.Vabs={...(hi>=lo?s.Vmax:s.Vmin),value:Math.max(hi,lo),signedValue:hi>=lo?s.Vmax.value:s.Vmin.value}
   }
   return {status:'ENVELOPE_ANALYSIS',stage,selected,spansM:[...spansM],
     permanentKnM:constant,patternVariableKnM:variable,
@@ -106,7 +106,7 @@ export function inspectEnvelopeAtX(envelope,xM,side='left'){
     const s=c.solution.spans[idx]
     const M=s.MstartKnM+s.VstartKn*x-s.uniformLoadKnM*x*x/2
     const V=s.VstartKn-s.uniformLoadKnM*x
-    return {caseId:c.caseId,activeSpans:c.activeSpans,M,V}
+    return {caseId:c.caseId,comboId:c.comboId||null,comboName:c.comboName||null,patternName:c.patternName||null,activeSpans:c.activeSpans,M,V}
   })
   const extremum=(key,isMax)=>values.reduce((a,b)=>!a||(isMax?b[key]>a[key]:b[key]<a[key])?b:a,null)
   return {globalXM:xM,localXM:x,span:idx+1,side,

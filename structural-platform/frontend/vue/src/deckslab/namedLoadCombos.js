@@ -118,7 +118,10 @@ export function designDeckComboEnvelope({stage,dead,loads,spansM,factors}){
       }
     }
   }
-  for(const p of perSpan)p.Vabs=Math.abs(p.Vmax.value)>=Math.abs(p.Vmin.value)?p.Vmax:p.Vmin
+  for(const p of perSpan){
+    const source=Math.abs(p.Vmax.value)>=Math.abs(p.Vmin.value)?p.Vmax:p.Vmin
+    p.Vabs={...source,value:Math.abs(source.value),signedValue:source.value}
+  }
   return {status:'ENVELOPE_ANALYSIS',stage,spansM:[...spansM],
     cases,caseCount:cases.length,combinations,governing,perSpan,
     warnings:[

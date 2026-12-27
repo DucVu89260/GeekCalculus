@@ -232,7 +232,7 @@ async function copyInput() {
       <p class="notice">{{t('warningAnalysis')}}</p>
       <p class="notice">{{t('forceNote')}}</p>
       <p v-if="stage==='construction'" class="notice">{{t('noPoint')}} (P = {{f(current.point)}} kN / 1 m)</p>
-      <template v-if="analysisEnabled">
+      <template>
         <section v-for="key in ['construction','service']" :key="key" class="stage-analysis" :aria-label="t(key)">
           <h4 class="stage-heading">{{key==='construction'?'05.1 · Construction Stage':'05.2 · Service Stage'}} — M, N, V</h4>
           <div class="analysis-controls">
@@ -267,11 +267,10 @@ async function copyInput() {
             <DeckBeamDiagrams :analysis="stageResults[key]" :locale="locale" />
             <p class="notice">ΣR = {{f(stageResults[key].equilibrium.reactionKn)}} kN · ΣqL = {{f(stageResults[key].equilibrium.appliedKn)}} kN · residual = {{f(stageResults[key].equilibrium.residualKn)}} kN</p>
           </template>
-          <p v-else class="danger" role="status">{{stageResults[key].reason || stageResults[key].status}}</p>
+          <p v-else class="notice" role="status">{{analysisEnabled ? (stageResults[key].reason || stageResults[key].status) : t('notComputed')}}</p>
         </section>
         <p class="notice">{{t('noAxial')}}</p>
       </template>
-      <p v-else class="notice">{{t('notComputed')}}</p>
     </section>
   </section>
 </template>

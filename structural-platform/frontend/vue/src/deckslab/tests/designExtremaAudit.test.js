@@ -60,3 +60,22 @@ test('Construction and service extremes are reported with governing combo and lo
   }
  }
 })
+
+test('Independent 3×2.5 m LRFD construction & service governing M/V benchmark',()=>{
+ const fixtures=[
+  {stage:'construction',loads:C,factors:F.construction,
+   maxima:{Mmax:3.48993241,Mmin:-4.02700000,Vmax:8.53180000,Vmin:-8.53180000},
+   combos:{Mmax:'C-WET',Mmin:'C-WET',Vmax:'C-WET',Vmin:'C-WET'}},
+  {stage:'service',loads:S,factors:F.service,
+   maxima:{Mmax:5.21199760,Mmin:-6.24050000,Vmax:13.97720000,Vmin:-13.97720000},
+   combos:{Mmax:'S-DL',Mmin:'S-DL',Vmax:'S-DL',Vmin:'S-DL'}},
+ ]
+ for(const f of fixtures){
+  const e=designDeckComboEnvelope({stage:f.stage,dead,loads:f.loads,
+    spansM:[2.5,2.5,2.5],factors:f.factors})
+  for(const key of ['Mmax','Mmin','Vmax','Vmin']){
+   close(e.governing[key].value,f.maxima[key],1e-6)
+   assert.equal(e.governing[key].comboId,f.combos[key])
+  }
+ }
+})

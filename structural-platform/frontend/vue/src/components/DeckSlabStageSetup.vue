@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { solveDeckBeam } from '../deckslab/beamAnalysis.js'
 import {beamForceExtrema} from '../deckslab/beamForceExtrema.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
@@ -9,7 +9,7 @@ const props = defineProps({
   validDead: { type: Boolean, default: true },
 })
 const stage = ref('construction')
-const analysisCase = ref('stage')
+const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(false)
 const count = ref(1)
 const spans = reactive([2.5, 2.5, 2.5, 2.5, 2.5, 2.5])
@@ -17,12 +17,11 @@ const supportWidth = ref(150)
 const constructionShored = ref(false)
 const stages = reactive({
   construction: {
-    col: 0, mell: 0, constructionLive: 0.96, prePourLive: 2.40, equipment: 0,
-    otherDead: 0, point: 2.19, line: 0,
+    constructionLive: 0.960, prePourLive: 2.400, equipment: 0,
+    otherDead: 0, point: 2.190, line: 0,
   },
   service: {
-    col: 1, mell: 3, constructionLive: 0, prePourLive: 0, equipment: 0,
-    otherDead: 0, point: 0, line: 0,
+    col: 1, mell: 3, otherDead: 0, point: 0, line: 0,
   },
 })
 const labels = {
@@ -80,12 +79,38 @@ const labels = {
  },
 }
 const t = key => labels[props.locale]?.[key] || labels.en[key] || key
-const rows = [
- { key: 'col', unit: 'kN/m²' }, { key: 'mell', unit: 'kN/m²' },
- { key: 'constructionLive', unit: 'kN/m²' }, { key: 'prePourLive', unit: 'kN/m²' }, { key: 'equipment', unit: 'kN/m²' },
- { key: 'otherDead', unit: 'kN/m²' }, { key: 'point', unit: 'kN' }, { key: 'line', unit: 'kN/m' },
-]
-watch(stage, () => { if (analysisCase.value === 'prepour' || analysisCase.value === 'point') analysisCase.value = 'stage' })
+// Each phase has its own data schema; no duplicated service loads in construction.
+const fieldGroups = {
+ construction:[
+  {key:'constructionLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4 · w_lc ≥ 20 psf (0.958 kPa), wet-concrete placement'},
+  {key:'prePourLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4 · w_cdl ≥ 50 psf (2.394 kPa), bare deck without fresh concrete'},
+  {key:'equipment',unit:'kN/m²',source:'Project-specific equipment loading; not included in the SDI 20 psf minimum'},
+  {key:'otherDead',unit:'kN/m²',source:'Project-specific construction-only additional permanent actions'},
+  {key:'point',unit:'kN',source:'ANSI/SDI C-2017 §2.4 · P_lc = 150 lb/ft of deck width ≈ 2.190 kN on 1 m strip; alternative'},
+  {key:'line',unit:'kN/m',source:'Project-specific line load; location/distribution solver pending'},
+ ],
+ service:[
+  {key:'col',unit:'kN/m²',source:'Project-specific suspended permanent load; ASCE 7 dead load classification'},
+  {key:'otherDead',unit:'kN/m²',source:'Project-specific superimposed permanent load; ASCE 7 dead load classification'},
+  {key:'mell',unit:'kN/m²',source:'Occupancy-dependent floor live load; select from applicable ASCE 7 / building code'},
+  {key:'point',unit:'kN',source:'Project-specific service point load; solver pending'},
+  {key:'line',unit:'kN/m',source:'Project-specific service line load; solver pending'},
+ ],
+}
+const caseOptions = {
+ construction:[
+   {value:'wet',label:'Wet concrete + construction uniform live load'},
+   {value:'bare',label:'Bare steel deck + pre-pour uniform live load'},
+   {value:'dead',label:'Calculated D only'},
+   {value:'point',label:'Wet concrete + construction concentrated alternative (pending)'},
+ ],
+ service:[
+   {value:'serviceTotal',label:'D + COL + D_EXTRA + MELL (unfactored)'},
+   {value:'dead',label:'D + COL + D_EXTRA only'},
+   {value:'live',label:'MELL only'},
+ ],
+}
+const stageSourceUrl='https://sdi.org/wp-content/uploads/2024/03/FDDM2-072623.pdf'
 const current = computed(() => stages[stage.value])
 const visibleSpans = computed(() => spans.slice(0, Number(count.value)))
 const validSpans = computed(() => visibleSpans.value.every(v => Number.isFinite(v) && v > 0) && Number.isFinite(supportWidth.value) && supportWidth.value >= 0)
@@ -105,28 +130,32 @@ const f = v => Number.isFinite(v) ? v.toFixed(3) : '—'
 // All stage results are computed independently. Input stage tab does not control the displayed results.
 const analysisFor = (stageKey) => {
   if (!analysisEnabled.value) return {status:'NOT_ENABLED'}
-  if (!props.validDead || !validSpans.value || !loadsValid.value) return {status:'INVALID_INPUT',reason:'Check profile, span and load inputs.'}
-  const loadsForStage=stages[stageKey]
-  if (loadsForStage.line>0) return {status:'NOT_APPLICABLE',reason:'Line loads need a specified position/distribution.'}
-  if (stageKey==='construction' && constructionShored.value) return {status:'NOT_APPLICABLE',reason:'Temporary shoring support model is not implemented.'}
-  if (analysisCase.value==='point') return {status:'NOT_APPLICABLE',reason:'Point-load positions and effective distribution have not been implemented.'}
-  if (analysisCase.value==='prepour' && stageKey==='service') return {status:'NOT_APPLICABLE',reason:'Bare-deck loading applies to construction only.'}
-  let uniformLoad=0
-  if (analysisCase.value==='prepour') uniformLoad=Number(props.dead.steel||0)+loadsForStage.prePourLive
-  else if (analysisCase.value==='dead') uniformLoad=dTotal.value
-  else if (analysisCase.value==='live') uniformLoad=loadsForStage.mell
-  else uniformLoad=dTotal.value+loadsForStage.col+loadsForStage.mell+
-    loadsForStage.constructionLive+loadsForStage.equipment+loadsForStage.otherDead
+  if (!props.validDead || !validSpans.value || !loadsValid.value)
+    return {status:'INVALID_INPUT',reason:'Check deck geometry, spans and nonnegative loads.'}
+  const d=stages[stageKey], selected=analysisCases[stageKey]
+  if(stageKey==='construction' && constructionShored.value)
+    return {status:'NOT_APPLICABLE',reason:'Temporary shoring changes supports; solver not implemented.'}
+  if(selected==='point')
+    return {status:'NOT_APPLICABLE',reason:'Construction concentrated loading is an independent SDI alternative; point load solver pending.'}
+  if(d.line>0 || (stageKey==='service' && d.point>0))
+    return {status:'NOT_APPLICABLE',reason:'Entered point/line load is not yet supported by this solver. No partial total-load result is shown.'}
+  let uniformLoad
+  if(stageKey==='construction'){
+    if(selected==='bare')uniformLoad=Number(props.dead.steel||0)+d.prePourLive+d.equipment+d.otherDead
+    else if(selected==='dead')uniformLoad=dTotal.value
+    else uniformLoad=dTotal.value+d.constructionLive+d.equipment+d.otherDead
+  } else if(selected==='live')uniformLoad=d.mell
+  else if(selected==='dead')uniformLoad=dTotal.value+d.col+d.otherDead
+  else uniformLoad=dTotal.value+d.col+d.otherDead+d.mell
   try {
     const solution=solveDeckBeam({spansM:visibleSpans.value,loadsKnM:visibleSpans.value.map(()=>uniformLoad)})
-    return {...solution,extrema:beamForceExtrema(solution)}
-  } catch(err) {return {status:'INVALID_INPUT',reason:err.message}}
+    return {...solution,extrema:beamForceExtrema(solution),loadCase:selected,uniformLoadKnM2:uniformLoad}
+  } catch(err){return {status:'INVALID_INPUT',reason:err.message}}
 }
 const stageResults=computed(()=>({
   construction:analysisFor('construction'),
   service:analysisFor('service'),
 }))
-const internal=computed(()=>stageResults.value[stage.value])
 const fExt=(item)=>item? f(item.value)+' · L'+item.span+' @ X='+f(item.globalXM)+' m':'—'
 const copyStatus = ref('')
 async function copyInput() {
@@ -138,7 +167,7 @@ async function copyInput() {
     deadAutoKnM2: props.validDead ? { ...props.dead, total: dTotal.value } : null,
     loads: JSON.parse(JSON.stringify(stages)),
     solverMode: 'solver',
-    analysisCase: analysisCase.value,
+    analysisCase: {...analysisCases},
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
     analysisResult: Object.fromEntries(['construction','service'].map(k=>[k,
       stageResults.value[k].status==='PRELIMINARY_ANALYSIS'?stageResults.value[k]:null])),
@@ -192,15 +221,16 @@ async function copyInput() {
       </div>
       <h4>{{t('loading')}}</h4>
       <div class="load-grid">
-        <label v-for="row in rows.filter(row => row.key !== 'prePourLive' || stage === 'construction')" :key="row.key">
+        <label v-for="row in fieldGroups[stage]" :key="row.key">
           <span>{{t(row.key)}}</span><span class="unit">{{row.unit}}</span>
-          <input :value="current[row.key]" type="number" min="0" step="any" :aria-label="t(row.key)"
+          <input :value="current[row.key]" type="number" min="0" step="0.001" :aria-label="t(row.key)"
             @input="setLoad(row.key,$event.target.value)" />
+          <small class="load-reference">{{row.source}} <a v-if="stage==='construction' && ['constructionLive','prePourLive','point'].includes(row.key)" :href="stageSourceUrl" target="_blank" rel="noopener noreferrer">FDDM2 / C-2017 reference</a></small>
         </label>
       </div>
       <p v-if="!validDead" class="danger" role="alert">Invalid deck profile — calculated dead load unavailable.</p>
       <p v-if="!loadsValid" class="danger" role="alert">Load inputs must be nonnegative finite numbers.</p>
-      <p class="notice">{{t('deferred')}}</p>
+      <p class="notice">{{stage==='construction' ? 'SDI construction load cases are alternatives. Wet-concrete 20 psf and bare-deck 50 psf are NOT simultaneous. The 150 lb/ft concentrated case is not yet solved.' : 'Service actions are independent of construction activity. Point and line loads are not analyzed yet.'}}</p>
       <p class="notice">{{t('notes')}}</p>
       <p v-if="stage==='construction'" class="notice">{{t('standardDefaults')}}</p>
       <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
@@ -209,7 +239,6 @@ async function copyInput() {
       <div class="header-line"><h3>{{t('analysis')}}</h3><span class="muted">1 m STRIP · PRELIMINARY</span></div>
       <div class="analysis-controls">
         <span class="solver-name">{{t('solver')}}</span>
-        <label>{{t('selectedCase')}}<select v-model="analysisCase"><option value="stage">{{t('stageAll')}}</option><option value="dead">{{t('onlyDead')}}</option><option value="live">{{t('onlyLive')}}</option><option v-if="stage==='construction'" value="prepour">{{t('prePour')}}</option><option v-if="stage==='construction'" value="point">{{t('pointCase')}}</option></select></label>
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
       <p class="notice">{{t('warningAnalysis')}}</p>
@@ -217,8 +246,16 @@ async function copyInput() {
       <p v-if="stage==='construction'" class="notice">{{t('noPoint')}} (P = {{f(current.point)}} kN / 1 m)</p>
       <template v-if="analysisEnabled">
         <section v-for="key in ['construction','service']" :key="key" class="stage-analysis" :aria-label="t(key)">
-          <h4 class="stage-heading">{{key==='construction'?'A · ':'B · '}}{{t(key)}} · M, V, N</h4>
+          <h4 class="stage-heading">{{key==='construction'?'05.1 · Construction Stage':'05.2 · Service Stage'}} — M, N, V</h4>
+          <div class="analysis-controls">
+            <label>Load case
+              <select v-model="analysisCases[key]">
+                <option v-for="opt in caseOptions[key]" :key="opt.value" :value="opt.value">{{opt.label}}</option>
+              </select>
+            </label>
+          </div>
           <template v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'">
+            <p v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'" class="case-summary">Selected: {{caseOptions[key].find(x=>x.value===analysisCases[key])?.label}} · q = {{f(stageResults[key].uniformLoadKnM2)}} kN/m² (1 m strip)</p>
             <div class="result-summary">
               <div><small>M max (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmax.value)}}</strong></div>
               <div><small>M min (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmin.value)}}</strong></div>
@@ -249,4 +286,5 @@ async function copyInput() {
 .deck-stage-setup{display:grid;gap:16px;color:#26425c}.stage-panel{padding:18px;border:1px solid #c8d4df;border-radius:11px;background:white}.header-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.header-line h3{font-size:18px;margin:0 0 12px}.muted{font-size:11px;letter-spacing:.06em;color:#7991a4}.span-fields{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.span-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#57738a;min-width:106px}.span-fields label.shores{flex-direction:row;align-items:center;min-height:38px}.span-fields input:not([type=checkbox]),.span-fields select{width:115px;max-width:100%;box-sizing:border-box;border:1px solid #b4c5d4;padding:9px;border-radius:6px;color:#23445e;background:#f9fbfd}.span-fields input[type=checkbox]{accent-color:#234e76}.diagram{margin-top:17px;background:#f6f9fc;border:1px solid #dee6ed;border-radius:8px;padding:9px}.diagram svg{display:block;width:100%;max-height:180px}.notice{margin:12px 0 0;font-size:12px;line-height:1.6;color:#7b6334}.danger{color:#a72d2d;font-size:13px}.tabs{display:inline-flex;gap:5px;padding:4px;border-radius:8px;background:#e8eef3;margin:6px 0 16px}.tabs button{cursor:pointer;padding:9px 15px;border:0;border-radius:6px;background:transparent;color:#466684}.tabs button.active{background:#23395d;color:white}.stage-panel h4{margin:10px 0;font-size:15px}.dead-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.dead-grid div{background:#eff4f8;padding:12px;border-radius:7px}.dead-grid small,.dead-grid strong{display:block}.dead-grid small{font-size:11px;color:#54718a;min-height:28px}.dead-grid strong{font-size:18px;margin-top:6px}.load-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.load-grid label{display:grid;grid-template-columns:1fr auto;gap:5px;align-items:center;font-size:13px;color:#4b6780}.load-grid label input{grid-column:1/3;width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #b7c9d8;color:#223f5a;background:#fbfdff}.unit{font-size:11px;color:#8295a7}.footer-actions{display:flex;align-items:center;gap:15px;margin-top:17px;flex-wrap:wrap;font-size:12px;color:#55748d}.footer-actions button{border:none;border-radius:7px;padding:10px 15px;background:#244769;color:white;cursor:pointer}@media(max-width:680px){.load-grid{grid-template-columns:1fr}.dead-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .analysis-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}.analysis-controls label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#4e6b82}.analysis-controls select{padding:9px;border:1px solid #b7c9d8;border-radius:6px;color:#244769;background:#fff}.analysis-controls .analysis-toggle{flex-direction:row;align-items:center;min-height:38px}.result-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:17px 0}.result-summary div{background:#edf4fa;border-radius:7px;padding:12px}.result-summary small{font-size:11px;display:block;color:#587790}.result-summary strong{display:block;font-size:18px;margin-top:7px}.table-scroll{overflow-x:auto}.table-scroll table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}.table-scroll th,.table-scroll td{text-align:right;padding:9px;border-bottom:1px solid #dce6ee}.table-scroll th:first-child,.table-scroll td:first-child{text-align:left}@media(max-width:670px){.result-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .solver-name{font-size:12px;font-weight:700;color:#345974;align-self:center;padding:10px 12px;background:#eaf2f7;border-radius:6px}.stage-analysis{border-top:1px solid #cfdae3;padding-top:16px;margin-top:21px}.stage-heading{font-size:16px;color:#244b70;margin:2px 0 16px}.extrema-detail{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 14px}.extrema-detail span{font-size:12px;border-radius:5px;background:#f2f6fa;color:#385c77;padding:7px 9px}
+.load-reference{grid-column:1/3;font-size:11px;line-height:1.55;color:#60788b}.load-reference a{color:#245c86;text-decoration:underline}.case-summary{color:#3c627e;font-size:13px;font-weight:600;margin:12px 0}
 </style>

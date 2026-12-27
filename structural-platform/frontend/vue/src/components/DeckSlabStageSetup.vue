@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { solveDeckBeam } from '../deckslab/beamAnalysis.js'
 import {beamForceExtrema} from '../deckslab/beamForceExtrema.js'
 import {assembleStageUniformLoad,constructionDefaultLoads,serviceDefaultLoads} from '../deckslab/stageLoadCases.js'
+import {calculateFactoredStageLoad,defaultDesignFactors} from '../deckslab/designStageActions.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
@@ -10,7 +11,8 @@ const props = defineProps({
   validDead: { type: Boolean, default: true },
 })
 const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
-const analysisEnabled = ref(false)
+const analysisEnabled = ref(true)
+const designFactors=reactive({construction:{...defaultDesignFactors.construction},service:{...defaultDesignFactors.service}})
 const count = ref(1)
 const spans = reactive([2.5, 2.5, 2.5, 2.5, 2.5, 2.5])
 const supportWidth = ref(150)
@@ -63,7 +65,7 @@ const labels = {
    copy: 'Copy input JSON', copied: 'Input JSON copied', copyFail: 'Clipboard unavailable.',
    analysis: '05 · Elastic internal actions M, N, V', solver: 'Solver · Stiffness method',
    run: 'Show preliminary analysis', active: 'Analysis enabled', unsupported: 'Quick reference not applicable',
-   warningAnalysis: 'Preliminary results, not SDI/ASCE 7 design combinations. Full-span uniform vertical loads only; no point/line loads or shoring history.',
+   warningAnalysis: 'Editable LRFD design-action factors: SDI C-2017 §2.4 for Construction and ASCE 7-16 §2.3.1 gravity template for Service. This is not a complete combination or load-pattern envelope.',
    noAxial: 'N = 0 kN because the 1D model has vertical loads only.',
    selectedCase: 'Load case', stageAll: 'All uniform stage loads', onlyDead: 'Calculated D', onlyLive: 'MELL / Live',
    forceNote: 'Positive M is sagging; V uses left-end span sign; reactions are upward. Values are for a 1 m slab strip.',
@@ -92,6 +94,30 @@ const fieldGroups = {
   {key:'point',unit:'kN',source:'Project-specific service point load; solver pending'},
   {key:'line',unit:'kN/m',source:'Project-specific service line load; solver pending'},
  ],
+}
+const factorRows={
+  construction:[
+    {key:'deck',label:'γD,deck · Steel deck'},
+    {key:'concrete',label:'γD,wet · Wet concrete'},
+    {key:'mesh',label:'γD,mesh · Mesh / allowance'},
+    {key:'constructionLive',label:'γL,const · Wet placement live'},
+    {key:'prePourLive',label:'γL,prepour · Bare-deck live'},
+    {key:'equipment',label:'γL,equip · Equipment (provisional)'},
+    {key:'otherDead',label:'γD,const · Additional construction dead'},
+  ],
+  service:[
+    {key:'dead',label:'γD · Deck + concrete + mesh'},
+    {key:'col',label:'γCOL · Suspended dead'},
+    {key:'otherDead',label:'γSDL · Superimposed dead'},
+    {key:'live',label:'γL · Occupancy live'},
+  ],
+}
+const factorReference={
+ construction:'ANSI/SDI C-2017 §2.4: 1.6 wet concrete + 1.2 steel deck + 1.4 construction live; 1.2 deck + 1.4 bare-deck live. Additional dead/mesh/equipment require project review.',
+ service:'ASCE 7-16 §2.3.1 gravity template: 1.2D + 1.6L. COL and SDL are classified as D. This is not the full load-combination envelope.',
+}
+function setFactor(stageKey,key,raw) {
+  designFactors[stageKey][key]=raw===''?NaN:Number(raw)
 }
 const caseOptions = {
  construction:[
@@ -129,20 +155,27 @@ const loadLabel = (stageKey,fieldKey) => {
 const loadsValid = computed(() => Object.values(stages).every(data => Object.values(data).every(v => Number.isFinite(v) && v >= 0)))
 const f = v => Number.isFinite(v) ? v.toFixed(3) : '—'
 // All stage results are computed independently. Input stage tab does not control the displayed results.
-const analysisFor = (stageKey) => {
+const analysisFor = stageKey => {
   if (!analysisEnabled.value) return {status:'NOT_ENABLED'}
   if (!props.validDead || !validSpans.value || !loadsValid.value)
-    return {status:'INVALID_INPUT',reason:'Check deck geometry, spans and nonnegative loads.'}
-  if(stageKey==='construction' && constructionShored.value)
-    return {status:'NOT_APPLICABLE',reason:'Temporary shoring changes supports; solver not implemented.'}
+    return {status:'INVALID_INPUT',reason:'Check deck geometry, spans and load inputs.'}
+  if (stageKey==='construction' && constructionShored.value)
+    return {status:'NOT_APPLICABLE',reason:'Shored construction load path and support model not yet implemented.'}
   try {
-    const load=assembleStageUniformLoad(stageKey,analysisCases[stageKey],props.dead,stages[stageKey])
-    if(load.status!=='SUPPORTED') return load
-    const solution=solveDeckBeam({spansM:visibleSpans.value,
-      loadsKnM:visibleSpans.value.map(()=>load.uniformLoadKnM2)})
-    return {...solution,extrema:beamForceExtrema(solution),
-      loadCase:analysisCases[stageKey],uniformLoadKnM2:load.uniformLoadKnM2,
-      loadTerms:load.terms}
+    const characteristic=assembleStageUniformLoad(stageKey,analysisCases[stageKey],props.dead,stages[stageKey])
+    if(characteristic.status!=='SUPPORTED')return characteristic
+    const design=calculateFactoredStageLoad(stageKey,analysisCases[stageKey],
+      props.dead,stages[stageKey],designFactors[stageKey])
+    if(design.status!=='SUPPORTED')return design
+    const spansM=visibleSpans.value
+    const nominal=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>characteristic.uniformLoadKnM2)})
+    const factored=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>design.designKnM2)})
+    return {...factored,extrema:beamForceExtrema(factored),design,
+      characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
+      loadCase:analysisCases[stageKey],
+      uniformLoadKnM2:design.designKnM2,
+      nominalLoadKnM2:characteristic.uniformLoadKnM2,
+      loadTerms:Object.fromEntries(design.parts.map(p=>[p.key,p.designKnM2]))}
   } catch(err){return {status:'INVALID_INPUT',reason:err.message}}
 }
 const stageResults=computed(()=>({
@@ -161,6 +194,8 @@ async function copyInput() {
     loads: JSON.parse(JSON.stringify(stages)),
     solverMode: 'solver',
     analysisCase: {...analysisCases},
+    designFactors:JSON.parse(JSON.stringify(designFactors)),
+    factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
     concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
     analysisResult: Object.fromEntries(['construction','service'].map(k=>[k,
@@ -276,6 +311,7 @@ async function copyInput() {
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
       <p class="notice">{{t('warningAnalysis')}}</p>
+      <p class="notice">These are factored force demands only. Member strength, effective deck section, composite capacity and D/C checks remain REVIEW_REQUIRED.</p>
       <p class="notice">{{t('forceNote')}}</p>
       <p class="notice">CONCEN point and line load analysis remains inactive for both stages.</p>
       <template>
@@ -288,13 +324,31 @@ async function copyInput() {
               </select>
             </label>
           </div>
+          <div class="factors">
+            <div class="factor-heading"><strong>LRFD · Load factors (editable)</strong><small>{{factorReference[key]}}</small></div>
+            <div class="factor-input-grid">
+              <label v-for="item in factorRows[key]" :key="key+'-'+item.key">
+                <span>{{item.label}}</span>
+                <input type="number" min="0" step="0.001" :value="designFactors[key][item.key]"
+                  :aria-label="item.label" @input="setFactor(key,item.key,$event.target.value)"/>
+              </label>
+            </div>
+          </div>
           <template v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'">
-            <p class="case-summary">Selected: {{caseOptions[key].find(x=>x.value===analysisCases[key])?.label}} · q = {{f(stageResults[key].uniformLoadKnM2)}} kN/m² (1 m strip)</p>
+            <p class="case-summary">Selected: {{caseOptions[key].find(x=>x.value===analysisCases[key])?.label}} · q<sub>nom</sub> = {{f(stageResults[key].nominalLoadKnM2)}} kN/m² · <strong>q<sub>u</sub> = {{f(stageResults[key].uniformLoadKnM2)}} kN/m²</strong> (1 m strip)</p>
+            <div class="action-comparison">
+              <div><small>Nominal gravity action</small><strong>{{f(stageResults[key].nominalLoadKnM2)}} kN/m²</strong></div>
+              <div><small>Factored design action q<sub>u</sub></small><strong>{{f(stageResults[key].design.designKnM2)}} kN/m²</strong></div>
+            </div>
+            <div class="table-scroll"><table class="factor-table"><thead><tr><th>Load</th><th>Nominal (kN/m²)</th><th>γ</th><th>Factored (kN/m²)</th></tr></thead>
+              <tbody><tr v-for="part in stageResults[key].design.parts" :key="part.key">
+                <td>{{part.key}}</td><td>{{f(part.nominalKnM2)}}</td><td>{{f(part.factor)}}</td><td>{{f(part.designKnM2)}}</td></tr></tbody></table></div>
             <div class="load-breakdown" aria-label="Stage load decomposition">
               <div v-for="[term,value] in Object.entries(stageResults[key].loadTerms || {})" :key="term" class="load-term">
                 <span>{{term}}</span><strong>{{f(value)}} <small>kN/m²</small></strong>
               </div>
             </div>
+            <h4 class="demand-title">Factored design demands — M<sub>u</sub>, V<sub>u</sub>, N<sub>u</sub></h4>
             <div class="result-summary">
               <div><small>M max (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmax.value)}}</strong></div>
               <div><small>M min (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmin.value)}}</strong></div>
@@ -310,7 +364,16 @@ async function copyInput() {
             </div>
             <div class="table-scroll"><table><thead><tr><th>Span</th><th>L (m)</th><th>q (kN/m)</th><th>M max (kN·m)</th><th>M min (kN·m)</th><th>|V|max (kN)</th><th>N (kN)</th></tr></thead>
               <tbody><tr v-for="r in stageResults[key].spans" :key="r.index"><td>{{r.index}}</td><td>{{f(r.lengthM)}}</td><td>{{f(r.uniformLoadKnM)}}</td><td>{{f(r.MmaxKnM)}}</td><td>{{f(r.MminKnM)}}</td><td>{{f(r.VmaxAbsKn)}}</td><td>0.000</td></tr></tbody></table></div>
+            <h4 class="demand-title">Factored M<sub>u</sub> / V<sub>u</sub> diagrams</h4>
             <DeckBeamDiagrams :analysis="stageResults[key]" :locale="locale" />
+            <details class="nominal-details"><summary>Nominal (unfactored) M / V — comparison</summary>
+              <div class="nominal-summary">
+                <span>M<sub>max</sub> = {{f(stageResults[key].characteristic.extrema.Mmax.value)}} kN·m/m</span>
+                <span>M<sub>min</sub> = {{f(stageResults[key].characteristic.extrema.Mmin.value)}} kN·m/m</span>
+                <span>|V|<sub>max</sub> = {{f(stageResults[key].characteristic.extrema.Vabs.value)}} kN/m</span>
+              </div>
+              <DeckBeamDiagrams :analysis="stageResults[key].characteristic" :locale="locale" />
+            </details>
             <p class="notice">ΣR = {{f(stageResults[key].equilibrium.reactionKn)}} kN · ΣqL = {{f(stageResults[key].equilibrium.appliedKn)}} kN · residual = {{f(stageResults[key].equilibrium.residualKn)}} kN</p>
           </template>
           <p v-else class="notice" role="status">{{analysisEnabled ? (stageResults[key].reason || stageResults[key].status) : t('notComputed')}}</p>
@@ -352,4 +415,22 @@ async function copyInput() {
 .explanation-disclaimer{border-top:1px solid #e2eaf0;margin:0;padding:13px 18px;font-size:12px;color:#886b3d;line-height:1.6}
 @media(max-width:760px){.stage-load-columns,.load-explanation-grid{grid-template-columns:1fr}.load-explanation-grid section+section{padding-left:0;border-left:0;border-top:1px solid #d7e2eb;padding-top:16px}}
 
+
+.factors{background:#f5f9fc;border:1px solid #cbdae7;border-radius:9px;padding:14px;margin:13px 0}
+.factor-heading{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.factor-heading strong{font-size:15px;color:#234c70}
+.factor-heading small{font-size:12px;color:#6e7c89;line-height:1.6}
+.factor-input-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.factor-input-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#45677e}
+.factor-input-grid input{width:100%;box-sizing:border-box;font-size:15px;border:1px solid #abc1d2;border-radius:6px;padding:9px;min-height:40px;color:#254760;background:white}
+.action-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.action-comparison div{padding:12px;background:#ebf3f9;border-radius:7px}
+.action-comparison small,.action-comparison strong{display:block}
+.action-comparison small{font-size:12px;color:#547288}
+.action-comparison strong{font-size:19px;color:#214668;margin-top:5px}
+.demand-title{font-size:16px;margin:18px 0 6px;color:#244f74}
+.nominal-details{margin-top:17px;border:1px solid #d6e2ec;border-radius:8px;padding:13px}
+.nominal-details summary{cursor:pointer;font-weight:650;color:#335b7d}
+.nominal-summary{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0;font-size:13px}
+@media(max-width:640px){.action-comparison{grid-template-columns:1fr}}
 </style>

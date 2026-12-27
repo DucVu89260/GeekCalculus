@@ -2,6 +2,7 @@
 import {computed,reactive} from 'vue'
 import {aisiDeckEffectivePair} from '../deckslab/aisiDeckEffectiveWidth.js'
 import {aisiDeckWebCrippling,deckSupportReactionEnvelope} from '../deckslab/aisiDeckWebCrippling.js'
+import {aisiG2UnstiffenedWebShear} from '../deckslab/aisiDeckShear.js'
 import {sdiPrequalifiedPositiveMoment,sdiNegativeMomentTopRebar} from '../deckslab/sdiCompositeMoment.js'
 import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../deckslab/aisiConstructionInteractions.js'
 import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../deckslab/sdiServiceLimitStates.js'
@@ -30,6 +31,7 @@ const form=reactive({
  nominalLocalMoment:null,independentUnreinforcedWebsVerified:false,
  interiorCompressionFlangeBraced:false,adjacentWebSpacingMm:null,
  globalFlexureVerified:false,localFlexureVerified:false,distortionalVerified:false,shearVerified:false,
+ aisiB4Verified:false,
 })
 const construction=computed(()=>props.stage==='construction')
 const section=computed(()=>props.geometry?aisiDeckEffectivePair(props.geometry,props.profile,{
@@ -76,11 +78,17 @@ const ratios=computed(()=>({
  positive:positive.value.availableKnMPerM>0?Math.max(0,g.value.Mmax?.value||0)/positive.value.availableKnMPerM:null,
  negative:negative.value.availableKnMPerM>0?Math.max(0,-(g.value.Mmin?.value||0))/negative.value.availableKnMPerM:null,
 }))
+const shearG2=computed(()=>construction.value&&props.geometry?aisiG2UnstiffenedWebShear({
+ webFlatMm:props.geometry.segments[1].length,tMm:props.geometry.designThicknessMm,
+ FyMPa:form.FyMPa,EMPa:Number(props.profile.steelModulusMpa)||203000,
+ nu:form.nu,pitchMm:Number(props.profile.pitchMm),
+ aisib4Verified:form.aisiB4Verified
+}):{status:'REVIEW_REQUIRED'})
 const interaction=computed(()=>construction.value?aisiConstructionInteraction({
  envelope:props.envelope,
  momentPlusAvailable:form.flexureAvailablePositive,
  momentMinusAvailable:form.flexureAvailableNegative,
- shearAvailable:form.shearAvailable,
+ shearAvailable:form.shearAvailable||shearG2.value.availableKnPerM,
  globalFlexureVerified:form.globalFlexureVerified,localFlexureVerified:form.localFlexureVerified,
  distortionalVerified:form.distortionalVerified,shearVerified:form.shearVerified
 }):null)
@@ -166,8 +174,14 @@ function num(key,value){form[key]=value===''?null:Number(value)}
         <td>S{{support.support}} · {{support.type}}</td><td>{{fmt(support.reactionKn)}}</td><td>{{fmt(support.result.availableKnPerM)}}</td><td>{{fmt(support.ratio)}}</td><td>{{support.result.status}}</td>
       </tr></tbody></table>
     <p v-if="crippling.status!=='COMPUTED'" class="caution">{{crippling.reason}}</p>
+    <h5>AISI G2 · Unstiffened web shear buckling</h5>
+    <label class="check"><input type="checkbox" v-model="form.aisiB4Verified"/> Verify AISI B4 applicability for this exact unperforated deck profile and φv=0.95</label>
+    <table><tbody><tr><td>Shear slenderness λv</td><td>{{fmt(shearG2.lambdaV)}}</td></tr>
+      <tr><td>G2 φVn (kN/m)</td><td>{{fmt(shearG2.availableKnPerM)}}</td></tr>
+      <tr><td>G2 demand |Vu|/φVn</td><td>{{fmt(shearG2.availableKnPerM>0?Math.abs(g.Vabs?.value||0)/shearG2.availableKnPerM:null)}}</td></tr>
+      <tr><td>Qualification</td><td>{{shearG2.status}}</td></tr></tbody></table>
     <h5>AISI H2 · Concurrent bending and shear, global stability gate</h5>
-    <p class="intro">Enter independently qualified available LRFD strengths. Each H2 ratio is calculated using M and V at the same location in the same load pattern. Local-only EWM strength from above is not automatically treated as full available strength.</p>
+    <p class="intro">Enter independently qualified flexural strengths and confirm F2/F3/F4/G2. Available G2 shear is prefilled from the automatic B4-verified computation when no manual shear strength is entered. H2 uses simultaneous M and V in one load pattern, never unrelated extrema.</p>
     <div class="inputs">
       <label>Verified φM+ (kN·m/m)<input type="number" min="0" :value="form.flexureAvailablePositive??''" @input="num('flexureAvailablePositive',$event.target.value)"/></label>
       <label>Verified φM− (kN·m/m)<input type="number" min="0" :value="form.flexureAvailableNegative??''" @input="num('flexureAvailableNegative',$event.target.value)"/></label>

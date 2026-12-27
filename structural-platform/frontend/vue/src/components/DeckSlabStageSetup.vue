@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { solveDeckBeam } from '../deckslab/beamAnalysis.js'
 import {beamForceExtrema} from '../deckslab/beamForceExtrema.js'
+import {assembleStageUniformLoad,constructionDefaultLoads,serviceDefaultLoads} from '../deckslab/stageLoadCases.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
@@ -16,13 +17,8 @@ const spans = reactive([2.5, 2.5, 2.5, 2.5, 2.5, 2.5])
 const supportWidth = ref(150)
 const constructionShored = ref(false)
 const stages = reactive({
-  construction: {
-    constructionLive: 0.960, prePourLive: 2.400, equipment: 0,
-    otherDead: 0, point: 2.190, line: 0,
-  },
-  service: {
-    col: 1, mell: 3, otherDead: 0, point: 0, line: 0,
-  },
+  construction: {...constructionDefaultLoads},
+  service: {...serviceDefaultLoads},
 })
 const labels = {
  vi: {
@@ -82,11 +78,11 @@ const t = key => labels[props.locale]?.[key] || labels.en[key] || key
 // Each phase has its own data schema; no duplicated service loads in construction.
 const fieldGroups = {
  construction:[
-  {key:'constructionLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4 · w_lc ≥ 20 psf (0.958 kPa), wet-concrete placement'},
-  {key:'prePourLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4 · w_cdl ≥ 50 psf (2.394 kPa), bare deck without fresh concrete'},
+  {key:'constructionLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1; Appendix 1 Figure 1 · w_lc ≥ 20 psf (0.960 kN/m²), wet concrete'},
+  {key:'prePourLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1 · w_cdl ≥ 50 psf (2.400 kN/m²), bare deck'},
   {key:'equipment',unit:'kN/m²',source:'Project-specific equipment loading; not included in the SDI 20 psf minimum'},
   {key:'otherDead',unit:'kN/m²',source:'Project-specific construction-only additional permanent actions'},
-  {key:'point',unit:'kN',source:'ANSI/SDI C-2017 §2.4 · P_lc = 150 lb/ft of deck width ≈ 2.190 kN on 1 m strip; alternative'},
+  {key:'point',unit:'kN',source:'ANSI/SDI C-2017 §2.4; Appendix 1 Figure 1 · P_lc = 150 lb/ft width ≈ 2.190 kN / 1 m strip; alternate'},
   {key:'line',unit:'kN/m',source:'Project-specific line load; location/distribution solver pending'},
  ],
  service:[
@@ -132,24 +128,16 @@ const analysisFor = (stageKey) => {
   if (!analysisEnabled.value) return {status:'NOT_ENABLED'}
   if (!props.validDead || !validSpans.value || !loadsValid.value)
     return {status:'INVALID_INPUT',reason:'Check deck geometry, spans and nonnegative loads.'}
-  const d=stages[stageKey], selected=analysisCases[stageKey]
   if(stageKey==='construction' && constructionShored.value)
     return {status:'NOT_APPLICABLE',reason:'Temporary shoring changes supports; solver not implemented.'}
-  if(selected==='point')
-    return {status:'NOT_APPLICABLE',reason:'Construction concentrated loading is an independent SDI alternative; point load solver pending.'}
-  if(d.line>0 || (stageKey==='service' && d.point>0))
-    return {status:'NOT_APPLICABLE',reason:'Entered point/line load is not yet supported by this solver. No partial total-load result is shown.'}
-  let uniformLoad
-  if(stageKey==='construction'){
-    if(selected==='bare')uniformLoad=Number(props.dead.steel||0)+d.prePourLive+d.equipment+d.otherDead
-    else if(selected==='dead')uniformLoad=dTotal.value
-    else uniformLoad=dTotal.value+d.constructionLive+d.equipment+d.otherDead
-  } else if(selected==='live')uniformLoad=d.mell
-  else if(selected==='dead')uniformLoad=dTotal.value+d.col+d.otherDead
-  else uniformLoad=dTotal.value+d.col+d.otherDead+d.mell
   try {
-    const solution=solveDeckBeam({spansM:visibleSpans.value,loadsKnM:visibleSpans.value.map(()=>uniformLoad)})
-    return {...solution,extrema:beamForceExtrema(solution),loadCase:selected,uniformLoadKnM2:uniformLoad}
+    const load=assembleStageUniformLoad(stageKey,analysisCases[stageKey],props.dead,stages[stageKey])
+    if(load.status!=='SUPPORTED') return load
+    const solution=solveDeckBeam({spansM:visibleSpans.value,
+      loadsKnM:visibleSpans.value.map(()=>load.uniformLoadKnM2)})
+    return {...solution,extrema:beamForceExtrema(solution),
+      loadCase:analysisCases[stageKey],uniformLoadKnM2:load.uniformLoadKnM2,
+      loadTerms:load.terms}
   } catch(err){return {status:'INVALID_INPUT',reason:err.message}}
 }
 const stageResults=computed(()=>({

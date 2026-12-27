@@ -16,6 +16,8 @@ const props = defineProps({
 const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(true)
 const criticalSelect=reactive({construction:'Mmax',service:'Mmax'})
+const selectedPatternId=reactive({construction:null,service:null})
+const patternLabel=c=>`Pattern ${String(c.caseId).padStart(2,'0')} · ${c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(' + ')||'No variable spans'} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
 const capacities=reactive({
  construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
  service:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
@@ -184,8 +186,9 @@ const analysisFor = stageKey => {
     const governing=envelope.governing[criticalSelect[stageKey]]
     const selected=envelope.cases.find(c=>c.caseId===governing.caseId)||envelope.cases[0]
     const screening=screenDeckResistance(envelope,capacities[stageKey])
+    const selectedPattern=envelope.cases.find(c=>c.caseId===selectedPatternId[stageKey])||envelope.cases.at(-1)
     return {...factored,extrema:envelope.governing,envelope,screening,
-      criticalPattern:selected,criticalCriterion:criticalSelect[stageKey],
+      criticalPattern:selected,selectedPattern,criticalCriterion:criticalSelect[stageKey],
       design,characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
       loadCase:analysisCases[stageKey],
       uniformLoadKnM2:design.designKnM2,
@@ -211,6 +214,7 @@ async function copyInput() {
     analysisCase: {...analysisCases},
     designFactors:JSON.parse(JSON.stringify(designFactors)),
     criticalCriterion: {...criticalSelect},
+    selectedPatternId: {...selectedPatternId},
     resistanceInputs:JSON.parse(JSON.stringify(capacities)),
     factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
     concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
@@ -327,12 +331,19 @@ async function copyInput() {
         <span class="solver-name">{{t('solver')}}</span>
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
-      <p class="notice">{{t('warningAnalysis')}}</p>
-      <p class="notice">Factored actions and span-pattern envelopes are calculated. Capacity screening stays REVIEW_REQUIRED until independent qualified LRFD resistances are supplied. All other SDI/AISI limit states remain outside scope.</p>
-      <p class="notice">{{t('forceNote')}}</p>
-      <p class="notice">CONCEN point and line load analysis remains inactive for both stages.</p>
+      <div class="diagram-shortcuts">
+        <a href="#deckslab-stage-construction">05.1 · Construction M/V diagrams ↓</a>
+        <a href="#deckslab-stage-service">05.2 · Service M/V diagrams ↓</a>
+      </div>
+      <details class="analysis-info">
+        <summary>Analysis assumptions, SDI/ASCE notes &amp; limitations</summary>
+        <p class="notice">{{t('warningAnalysis')}}</p>
+        <p class="notice">Factored actions and span-pattern envelopes are calculated. Capacity screening stays REVIEW_REQUIRED until qualified LRFD resistances are supplied.</p>
+        <p class="notice">{{t('forceNote')}}</p>
+        <p class="notice">CONCEN point and line load analysis remains inactive for both stages.</p>
+      </details>
       <template>
-        <section v-for="key in ['construction','service']" :key="key" class="stage-analysis" :aria-label="t(key)">
+        <section v-for="key in ['construction','service']" :key="key" :id="'deckslab-stage-'+key" class="stage-analysis" :aria-label="t(key)">
           <h4 class="stage-heading">{{key==='construction'?'05.1 · Construction Stage':'05.2 · Service Stage'}} — M, N, V</h4>
           <div class="analysis-controls">
             <label>Load case
@@ -340,6 +351,53 @@ async function copyInput() {
                 <option v-for="opt in caseOptions[key]" :key="opt.value" :value="opt.value">{{opt.label}}</option>
               </select>
             </label>
+          </div>
+          <div v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'" class="pattern-dashboard">
+            <div class="pattern-header">
+              <strong>Design-action diagrams · Load Patterns</strong>
+              <span>{{stageResults[key].envelope.caseCount}} analyzed patterns (full-span UDL mask)</span>
+            </div>
+            <label class="pattern-picker">Select calculated load pattern / Combo
+              <select :value="stageResults[key].selectedPattern.caseId"
+                @change="selectedPatternId[key]=Number($event.target.value)">
+                <option v-for="c in stageResults[key].envelope.cases" :key="c.caseId" :value="c.caseId">
+                  {{patternLabel(c)}}
+                </option>
+              </select>
+            </label>
+            <p class="pattern-meta">Selected pattern #{{stageResults[key].selectedPattern.caseId}}:
+              <strong>{{stageResults[key].selectedPattern.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||'no variable-load spans'}}</strong>.
+              Permanent loads remain on all spans.
+            </p>
+            <div class="pattern-loads">
+              <span v-for="(q,i) in stageResults[key].selectedPattern.loadsKnM" :key="i">
+                L{{i+1}} · q = {{f(q)}} kN/m
+              </span>
+            </div>
+            <DeckBeamDiagrams :analysis="stageResults[key].selectedPattern.solution" locale="en"/>
+            <details class="all-patterns">
+              <summary>View all calculated patterns ({{stageResults[key].envelope.caseCount}})</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Pattern</th><th>Loaded spans</th><th>q per span (kN/m)</th><th>M+ max</th><th>M− min</th><th>|V| max</th></tr></thead>
+                  <tbody>
+                    <tr v-for="c in stageResults[key].envelope.cases" :key="c.caseId">
+                      <td><button class="pattern-row-button" type="button" @click="selectedPatternId[key]=c.caseId">#{{c.caseId}}</button></td>
+                      <td>{{c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||'none'}}</td>
+                      <td>{{c.loadsKnM.map(q=>f(q)).join(' / ')}}</td>
+                      <td>{{f(c.extrema.Mmax.value)}}</td><td>{{f(c.extrema.Mmin.value)}}</td><td>{{f(c.extrema.Vabs.value)}}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <details class="all-patterns">
+              <summary>View complete M/V load-pattern envelope</summary>
+              <DeckLoadEnvelopeDiagrams :envelope="stageResults[key].envelope" />
+            </details>
+          </div>
+          <div v-else class="pattern-error" role="status">
+            {{analysisEnabled ? (stageResults[key].reason || stageResults[key].status) : t('notComputed')}}
           </div>
           <div class="factors">
             <div class="factor-heading"><strong>LRFD · Load factors (editable)</strong><small>{{factorReference[key]}}</small></div>
@@ -385,7 +443,6 @@ async function copyInput() {
                 <td>{{r.span}}</td><td>{{f(r.Mmax.value)}}</td><td>{{f(r.Mmin.value)}}</td>
                 <td>{{f(r.Vmax.value)}}</td><td>{{f(r.Vmin.value)}}</td><td>{{f(r.Vabs.value)}}</td>
               </tr></tbody></table></div>
-            <DeckLoadEnvelopeDiagrams :envelope="stageResults[key].envelope" />
             <div class="critical-selection">
               <label>Show governing load pattern for
                 <select v-model="criticalSelect[key]">
@@ -394,7 +451,9 @@ async function copyInput() {
               </label>
               <span>Case #{{stageResults[key].criticalPattern.caseId}} · Loaded spans: {{stageResults[key].criticalPattern.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ') || 'none'}}</span>
             </div>
-            <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
+            <details class="all-patterns"><summary>View governing critical-case M/V diagram</summary>
+              <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
+            </details>
             <section class="capacity-panel">
               <h4>SDI / AISI · Qualified design resistance screening</h4>
               <p class="notice">Only use independently verified LRFD available resistance for this exact deck/slab system and effective 1 m design strip. Do not use gross Z, gross S, or assumed composite shear-bond as available strength.</p>
@@ -513,4 +572,23 @@ async function copyInput() {
 .capacity-result th,.capacity-result td{padding:9px;border-bottom:1px solid #dde6ed;text-align:right}
 .capacity-result th:first-child,.capacity-result td:first-child{text-align:left}
 @media(max-width:640px){.capacity-inputs{grid-template-columns:1fr}}
+
+.diagram-shortcuts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.diagram-shortcuts a{display:inline-block;background:#e7f0f8;color:#244d70;border:1px solid #acc5d9;border-radius:7px;padding:11px 13px;font-size:14px;font-weight:650;text-decoration:none}
+.analysis-info{margin:12px 0;border:1px solid #dbe5ed;border-radius:7px;padding:11px 14px;color:#52718b}
+.analysis-info summary{cursor:pointer;font-size:13px;font-weight:600}
+.stage-analysis{scroll-margin-top:20px}
+.pattern-dashboard{border:1px solid #b7cfdf;background:#f7fbfe;border-radius:10px;padding:15px;margin:13px 0}
+.pattern-header{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;color:#224c70;font-size:16px}
+.pattern-header span{color:#688499;font-size:12px}
+.pattern-picker{display:flex;flex-direction:column;gap:7px;font-size:14px;font-weight:600;color:#3e607c}
+.pattern-picker select{width:100%;max-width:100%;padding:11px 10px;font-size:15px;border:1px solid #a7c2d6;border-radius:6px;background:white;color:#203d56}
+.pattern-meta{font-size:13px;line-height:1.6;color:#426783;margin:11px 0}
+.pattern-loads{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pattern-loads span{padding:7px 9px;background:#e8f1f8;color:#345a77;border-radius:6px;font-size:12px}
+.all-patterns{margin-top:11px;border:1px solid #d7e3ed;border-radius:7px;background:#fff;padding:11px 12px}
+.all-patterns summary{font-size:13px;font-weight:650;color:#285777;cursor:pointer}
+.all-patterns .table-scroll{margin-top:10px}
+.pattern-row-button{background:#edf4f9;color:#245778;border:1px solid #b7d0e0;padding:5px 9px;border-radius:5px;cursor:pointer}
+.pattern-error{padding:11px 13px;margin:12px 0;background:#fff3e8;color:#936020;border-radius:7px;font-size:13px}
 </style>

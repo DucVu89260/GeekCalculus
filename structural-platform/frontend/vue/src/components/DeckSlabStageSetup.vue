@@ -7,6 +7,7 @@ import {calculateFactoredStageLoad,defaultDesignFactors} from '../deckslab/desig
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 import DeckLoadEnvelopeDiagrams from './DeckLoadEnvelopeDiagrams.vue'
 import DeckStageStrengthChecks from './DeckStageStrengthChecks.vue'
+import DeckAutomaticResistancePanel from './DeckAutomaticResistancePanel.vue'
 import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
 import {screenDeckResistance} from '../deckslab/deckResistanceScreen.js'
 import {namedDeckLoadCases,designDeckComboEnvelope} from '../deckslab/namedLoadCombos.js'
@@ -14,6 +15,8 @@ const props = defineProps({
   locale: { type: String, default: 'vi' },
   dead: { type: Object, required: true },
   validDead: { type: Boolean, default: true },
+  profile: { type: Object, required: true },
+  geometry: { type: Object, default: null },
 })
 const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(true)
@@ -535,6 +538,8 @@ async function copyInput() {
             <details class="all-patterns"><summary>View governing critical-case M/V diagram</summary>
               <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
             </details>
+            <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
+              :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)" />
             <DeckStageStrengthChecks :stage="key" :envelope="stageResults[key].envelope"
               v-model="stageStrengthInputs[key]"/>
 

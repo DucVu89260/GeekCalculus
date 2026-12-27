@@ -34,10 +34,50 @@ export function aisiConstructionInteraction({envelope,momentPlusAvailable,moment
  return {status:'SCREENING_ONLY',equation:'AISI S100-16 H2-1, no shear stiffeners',governing,passesNumericalScreen:governing.ratio<=1,finalApproval:false,
  warning:'Verified component strengths required; interaction is concurrent at each section, not envelope Mmax and Vmax combined.'};
 }
-export function aisiMomentWebCripplingInteraction({reactionEnvelope,sectionMomentAtSupports,webCripplingAvailable,flexureAvailable,connectionExceptionVerified=false}={}){
- if(!reactionEnvelope?.supports)return {status:'REVIEW_REQUIRED',reason:'Support reaction envelope and same-combination support moments are required.'};
- if(connectionExceptionVerified)return {status:'REVIEW_REQUIRED',reason:'AISI H3 interior-support exception requires engineering verification of compression-edge restraint and web spacing; not automatically waived.'};
- if(!pos(webCripplingAvailable)||!pos(flexureAvailable)||!sectionMomentAtSupports)
-  return {status:'REVIEW_REQUIRED',reason:'Provide verified G5 web crippling, F3 locally braced flexure and concurrent P/M at each support.'};
- return {status:'REVIEW_REQUIRED',reason:'AISI H3 multiweb deck-specific applicability/exception cannot be inferred from generic G5 multiweb coefficients. Check contact and bracing details; individual P and M checks remain mandatory.'};
+/**
+ * AISI S100-16 H3-1(b) checked per unreinforced independent web.
+ * AISI exception for interior deck supports is applied ONLY when explicitly
+ * confirmed compression-flange restraint and adjacent web spacing <=254mm.
+ * Requires nominal (not factored) strengths per web from verified AISI F3/G5.
+ */
+export function aisiMomentWebCripplingInteraction({
+ envelope,webResistanceBySupport,nominalLocalMomentKnMPerM,
+ websPerM,independentUnreinforcedWebsVerified=false,
+ interiorCompressionFlangeBraced=false,adjacentWebSpacingMm
+}={}){
+ if(envelope?.status!=='ENVELOPE_ANALYSIS'||envelope.stage!=='construction')
+  return {status:'NOT_AVAILABLE'};
+ if(!independentUnreinforcedWebsVerified||!pos(nominalLocalMomentKnMPerM)||
+  !pos(websPerM)||!Array.isArray(webResistanceBySupport)||
+  webResistanceBySupport.length!==envelope.spansM.length+1)
+  return {status:'REVIEW_REQUIRED',reason:'AISI H3 requires verified independent unreinforced single webs, nominal F3 local moment, nominal G5 resistance at each support and web count.'};
+ const exemptInterior=interiorCompressionFlangeBraced&&pos(adjacentWebSpacingMm)&&adjacentWebSpacingMm<=254;
+ const results=[];
+ for(let i=0;i<=envelope.spansM.length;i++){
+  const web=webResistanceBySupport[i];
+  if(!pos(web?.PnPerWebN)||!pos(web?.phi))return {status:'REVIEW_REQUIRED',reason:'Missing qualified nominal G5 support capacity/phi at support '+(i+1)};
+  const interior=i>0&&i<envelope.spansM.length;
+  let worst=null;
+  for(const c of envelope.cases){
+   const Pu=Math.max(0,c.solution.reactionsKn[i])/websPerM;
+   const Mglobal=i===0?c.solution.spans[0].MstartKnM:
+     c.solution.spans[i-1].MendKnM;
+   const Mu=Math.abs(Mglobal)/websPerM;
+   const Pn=web.PnPerWebN/1000;
+   const Mnlo=nominalLocalMomentKnMPerM/websPerM;
+   const individualP=Pu/(web.phi*Pn),individualM=Mu/(.9*Mnlo);
+   const interaction=(.91*Pu/Pn+Mu/Mnlo)/(1.33*.9);
+   const ratio=interior&&exemptInterior?Math.max(individualP,individualM):
+     Math.max(individualP,individualM,interaction);
+   if(!worst||ratio>worst.ratio)worst={support:i+1,caseId:c.caseId,
+     comboId:c.comboId,PuPerWebKn:Pu,MuPerWebKnM:Mu,
+     individualP,individualM,interaction,ratio,
+     exemptFromH3:interior&&exemptInterior};
+  }
+  results.push(worst);
+ }
+ return {status:'SCREENING_ONLY',results,
+  governing:results.reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null),
+  finalApproval:false,
+  warning:'Per-web H3-1 screening applies only after verification of web restraint, connections, actual contact and all component strengths. Interior exception requires explicit flange restraint and web spacing <=254 mm.'};
 }

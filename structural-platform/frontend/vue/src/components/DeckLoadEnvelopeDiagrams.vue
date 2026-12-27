@@ -44,11 +44,13 @@ function keyboard(event){
   event.preventDefault()
  }
 }
-const pattern=entry=>entry?entry.activeSpans.map((on,i)=>on?`L${i+1}`:null).filter(Boolean).join(', ')||'none':'—'
+const pattern=entry=>entry
+ ?`${entry.comboId||'Case'} · ${entry.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||'none'}`
+ :'—'
 </script>
 <template>
   <section class="envelope-plot">
-    <div class="envelope-heading"><h4>Pattern envelope · M / V</h4><small>{{envelope.caseCount}} span load patterns · exact section lookup</small></div>
+    <div class="envelope-heading"><h4>LRFD combination envelope · M / V</h4><small>{{envelope.caseCount}} factored combination-pattern variants · exact section lookup</small></div>
     <svg ref="canvas" viewBox="0 0 880 396" role="img" tabindex="0" aria-label="Envelope moment and shear diagrams, move pointer to read maximum and minimum"
       @pointermove="move" @pointerdown="move" @pointerleave="event=>{if(event.pointerType!=='touch')station=null}" @keydown="keyboard">
       <rect width="880" height="396" rx="8" fill="#f7fafc"/>
@@ -87,7 +89,7 @@ const pattern=entry=>entry?entry.activeSpans.map((on,i)=>on?`L${i+1}`:null).filt
       </template>
       <span v-else>Hover, touch, or use keyboard ← / → to inspect exact M and V envelope at any station.</span>
     </div>
-    <p class="envelope-note">Blue/purple: M max/min (positive bending drawn downward). Amber/green: V max/min. Shear jumps at intermediate supports; use the left/right side selector in the critical case diagram for support-side values. Envelope is ON/OFF span patterning, not the SDI chronological construction placement sequence.</p>
+    <p class="envelope-note">Blue/purple: M max/min (positive bending drawn downward). Amber/green: V max/min. Shear jumps at intermediate supports; use the left/right side selector in the critical case diagram for support-side values. Envelope covers the listed LRFD gravity templates with ON/OFF span loads. Not the full ASCE 7 combination set or chronological SDI concrete placement.</p>
   </section>
 </template>
 <style scoped>

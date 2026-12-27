@@ -8,6 +8,7 @@ import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 import DeckLoadEnvelopeDiagrams from './DeckLoadEnvelopeDiagrams.vue'
 import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
 import {screenDeckResistance} from '../deckslab/deckResistanceScreen.js'
+import {namedDeckLoadCases,designDeckComboEnvelope} from '../deckslab/namedLoadCombos.js'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
   dead: { type: Object, required: true },
@@ -17,6 +18,7 @@ const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(true)
 const criticalSelect=reactive({construction:'Mmax',service:'Mmax'})
 const selectedPatternId=reactive({construction:null,service:null})
+const selectedNamedCase=reactive({construction:'D',service:'D'})
 // Explicitly choose the stage shown immediately below the buttons.
 // Do not navigate (hash routing) or rely on scrollIntoView.
 const diagramPreviewStage=ref(null)
@@ -25,7 +27,8 @@ function showStageDiagram(stageKey) {
   analysisEnabled.value=true
   diagramPreviewStage.value=stageKey
 }
-const patternLabel=c=>`Pattern ${String(c.caseId).padStart(2,'0')} · ${c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(' + ')||'No variable spans'} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
+const patternLabel=c=>`${c.comboId} · P${String(c.patternId).padStart(2,'0')} · ${c.patternName} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
+const comboName=e=>e?.comboName||'—'
 const capacities=reactive({
  construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
  service:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
@@ -190,12 +193,15 @@ const analysisFor = stageKey => {
     const spansM=visibleSpans.value
     const nominal=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>characteristic.uniformLoadKnM2)})
     const factored=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>design.designKnM2)})
-    const envelope=envelopeDeckStage({spansM,stage:stageKey,selected:analysisCases[stageKey],design})
+    const envelope=designDeckComboEnvelope({spansM,stage:stageKey,dead:props.dead,loads:stages[stageKey],factors:designFactors[stageKey]})
+    if(envelope.status!=='ENVELOPE_ANALYSIS')return envelope
+    const namedCases=namedDeckLoadCases(stageKey,props.dead,stages[stageKey],spansM)
+    const namedCase=namedCases.find(c=>c.name===selectedNamedCase[stageKey])||namedCases[0]
     const governing=envelope.governing[criticalSelect[stageKey]]
     const selected=envelope.cases.find(c=>c.caseId===governing.caseId)||envelope.cases[0]
     const screening=screenDeckResistance(envelope,capacities[stageKey])
     const selectedPattern=envelope.cases.find(c=>c.caseId===selectedPatternId[stageKey])||envelope.cases.at(-1)
-    return {...factored,extrema:envelope.governing,envelope,screening,
+    return {...factored,extrema:envelope.governing,envelope,screening,namedCases,namedCase,
       criticalPattern:selected,selectedPattern,criticalCriterion:criticalSelect[stageKey],
       design,characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
       loadCase:analysisCases[stageKey],
@@ -208,7 +214,7 @@ const stageResults=computed(()=>({
   construction:analysisFor('construction'),
   service:analysisFor('service'),
 }))
-const fExt=(item)=>item? f(item.value)+' · L'+item.span+' @ X='+f(item.globalXM)+' m':'—'
+const fExt=(item)=>item? f(item.value)+' · L'+item.span+' @ X='+f(item.globalXM)+' m · '+comboName(item)+' / '+(item.patternName||'—'):'—'
 const copyStatus = ref('')
 async function copyInput() {
   const snapshot = {
@@ -223,6 +229,7 @@ async function copyInput() {
     designFactors:JSON.parse(JSON.stringify(designFactors)),
     criticalCriterion: {...criticalSelect},
     selectedPatternId: {...selectedPatternId},
+    selectedNamedCase: {...selectedNamedCase},
     resistanceInputs:JSON.parse(JSON.stringify(capacities)),
     factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
     concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
@@ -354,23 +361,41 @@ async function copyInput() {
           <button type="button" @click="diagramPreviewStage=null" aria-label="Close diagram preview">Close</button>
         </div>
         <template v-if="stageResults[diagramPreviewStage].status==='PRELIMINARY_ANALYSIS'">
-          <label class="pattern-picker">Load Pattern
+          <h5 class="diagram-subheading">A · Unfactored named Load Cases</h5>
+          <label class="pattern-picker">Load Case
+            <select v-model="selectedNamedCase[diagramPreviewStage]">
+              <option v-for="c in stageResults[diagramPreviewStage].namedCases" :key="c.name" :value="c.name">
+                {{c.name}} — {{f(c.qKnM2)}} kN/m²
+              </option>
+            </select>
+          </label>
+          <p class="pattern-meta">{{stageResults[diagramPreviewStage].namedCase.description}} · q = {{f(stageResults[diagramPreviewStage].namedCase.qKnM2)}} kN/m² (unfactored, all spans)</p>
+          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].namedCase.solution" locale="en" />
+          <h5 class="diagram-subheading">B · Factored LRFD Combination Envelope</h5>
+          <p class="pattern-meta">Included Construction: wet and bare-deck uniform alternatives; Service: 1.4D and 1.2D + 1.6L. Other load combinations and SDI concentrated loading are not yet calculated.</p>
+          <div class="table-scroll"><table class="combo-summary"><thead><tr><th>Combination</th><th>Full-span q (kN/m²)</th><th>Patterns</th></tr></thead>
+            <tbody><tr v-for="combo in stageResults[diagramPreviewStage].envelope.combinations" :key="combo.id">
+              <td>{{combo.label}}</td><td>{{f(combo.designKnM2)}}</td><td>{{combo.patternCount}}</td>
+            </tr></tbody></table></div>
+          <DeckLoadEnvelopeDiagrams :envelope="stageResults[diagramPreviewStage].envelope" />
+          <h5 class="diagram-subheading">Governing extrema and LRFD combinations</h5>
+          <div class="table-scroll"><table class="combo-extrema-table">
+            <thead><tr><th>Action</th><th>Extreme</th><th>Span / X</th><th>Governing combination</th><th>Loaded spans</th></tr></thead>
+            <tbody><tr v-for="item in [{id:'Mmax',unit:'kN·m/m'},{id:'Mmin',unit:'kN·m/m'},{id:'Vmax',unit:'kN/m'},{id:'Vmin',unit:'kN/m'}]" :key="item.id">
+              <td>{{item.id}}</td><td>{{f(stageResults[diagramPreviewStage].envelope.governing[item.id].value)}} {{item.unit}}</td>
+              <td>L{{stageResults[diagramPreviewStage].envelope.governing[item.id].span}} / {{f(stageResults[diagramPreviewStage].envelope.governing[item.id].globalXM)}} m</td>
+              <td>{{comboName(stageResults[diagramPreviewStage].envelope.governing[item.id])}}</td>
+              <td>{{stageResults[diagramPreviewStage].envelope.governing[item.id].patternName}}</td>
+            </tr></tbody></table></div>
+          <label class="pattern-picker">View a particular LRFD combination / loaded-span pattern
             <select :value="stageResults[diagramPreviewStage].selectedPattern.caseId"
-              @change="selectedPatternId[diagramPreviewStage]=Number($event.target.value)">
+              @change="selectedPatternId[diagramPreviewStage]=$event.target.value">
               <option v-for="c in stageResults[diagramPreviewStage].envelope.cases" :key="c.caseId" :value="c.caseId">
                 {{patternLabel(c)}}
               </option>
             </select>
           </label>
-          <div class="pattern-loads">
-            <span v-for="(q,i) in stageResults[diagramPreviewStage].selectedPattern.loadsKnM" :key="i">
-              L{{i+1}} · q = {{f(q)}} kN/m
-            </span>
-          </div>
-          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].selectedPattern.solution" locale="en"/>
-          <details class="all-patterns"><summary>Full M/V envelope ({{stageResults[diagramPreviewStage].envelope.caseCount}} patterns)</summary>
-            <DeckLoadEnvelopeDiagrams :envelope="stageResults[diagramPreviewStage].envelope"/>
-          </details>
+          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].selectedPattern.solution" locale="en" />
         </template>
         <div v-else class="pattern-error" role="status">
           Diagram unavailable: {{stageResults[diagramPreviewStage].reason || stageResults[diagramPreviewStage].status}}.
@@ -397,17 +422,17 @@ async function copyInput() {
           <div v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'" class="pattern-dashboard">
             <div class="pattern-header">
               <strong>Design-action diagrams · Load Patterns</strong>
-              <span>{{stageResults[key].envelope.caseCount}} analyzed patterns (full-span UDL mask)</span>
+              <span>{{stageResults[key].envelope.caseCount}} variants in {{stageResults[key].envelope.combinations.length}} LRFD templates</span>
             </div>
-            <label class="pattern-picker">Select calculated load pattern / Combo
+            <label class="pattern-picker">Select LRFD combination / loaded-span pattern
               <select :value="stageResults[key].selectedPattern.caseId"
-                @change="selectedPatternId[key]=Number($event.target.value)">
+                @change="selectedPatternId[key]=$event.target.value">
                 <option v-for="c in stageResults[key].envelope.cases" :key="c.caseId" :value="c.caseId">
                   {{patternLabel(c)}}
                 </option>
               </select>
             </label>
-            <p class="pattern-meta">Selected pattern #{{stageResults[key].selectedPattern.caseId}}:
+            <p class="pattern-meta">Selected combination/pattern {{stageResults[key].selectedPattern.caseId}}:
               <strong>{{stageResults[key].selectedPattern.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||'no variable-load spans'}}</strong>.
               Permanent loads remain on all spans.
             </p>
@@ -466,7 +491,7 @@ async function copyInput() {
               </div>
             </div>
             <h4 class="demand-title">Governing envelope — M<sub>u</sub>, V<sub>u</sub>, N<sub>u</sub></h4>
-            <p class="case-summary">{{stageResults[key].envelope.caseCount}} patterns · constant = {{f(stageResults[key].envelope.permanentKnM)}} kN/m · patterned = {{f(stageResults[key].envelope.patternVariableKnM)}} kN/m</p>
+            <p class="case-summary">{{stageResults[key].envelope.combinations.length}} gravity LRFD templates · {{stageResults[key].envelope.caseCount}} loaded-span variants (other code combinations excluded)</p>
             <div class="result-summary">
               <div><small>M max (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmax.value)}}</strong></div>
               <div><small>M min (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmin.value)}}</strong></div>
@@ -491,7 +516,7 @@ async function copyInput() {
                   <option v-for="criterion in criteria" :key="criterion.key" :value="criterion.key">{{criterion.label}}</option>
                 </select>
               </label>
-              <span>Case #{{stageResults[key].criticalPattern.caseId}} · Loaded spans: {{stageResults[key].criticalPattern.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ') || 'none'}}</span>
+              <span>Combination {{stageResults[key].criticalPattern.caseId}} · Loaded spans: {{stageResults[key].criticalPattern.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ') || 'none'}}</span>
             </div>
             <details class="all-patterns"><summary>View governing critical-case M/V diagram</summary>
               <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
@@ -615,6 +640,10 @@ async function copyInput() {
 .capacity-result th:first-child,.capacity-result td:first-child{text-align:left}
 @media(max-width:640px){.capacity-inputs{grid-template-columns:1fr}}
 
+.diagram-subheading{font-size:16px;color:#244e74;margin:22px 0 10px}
+.combo-summary,.combo-extrema-table{width:100%;border-collapse:collapse;font-size:13px}
+.combo-summary td,.combo-summary th,.combo-extrema-table td,.combo-extrema-table th{border-bottom:1px solid #dce6ef;padding:10px;text-align:left}
+.inline-diagram-preview .table-scroll{overflow-x:auto;margin:12px 0}
 .diagram-shortcuts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .diagram-shortcuts button{display:inline-block;background:#e7f0f8;color:#244d70;border:1px solid #acc5d9;border-radius:7px;padding:11px 13px;font-size:14px;font-weight:650;cursor:pointer}
 .diagram-shortcuts button:hover{background:#d7e8f6}

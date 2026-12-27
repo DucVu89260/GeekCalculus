@@ -6,6 +6,7 @@ import {assembleStageUniformLoad,constructionDefaultLoads,serviceDefaultLoads} f
 import {calculateFactoredStageLoad,defaultDesignFactors} from '../deckslab/designStageActions.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 import DeckLoadEnvelopeDiagrams from './DeckLoadEnvelopeDiagrams.vue'
+import DeckStageStrengthChecks from './DeckStageStrengthChecks.vue'
 import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
 import {screenDeckResistance} from '../deckslab/deckResistanceScreen.js'
 import {namedDeckLoadCases,designDeckComboEnvelope} from '../deckslab/namedLoadCombos.js'
@@ -29,6 +30,18 @@ function showStageDiagram(stageKey) {
 }
 const patternLabel=c=>`${c.comboId} · P${String(c.patternId).padStart(2,'0')} · ${c.patternName} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
 const comboName=e=>e?.comboName||'—'
+const stageStrengthInputs=reactive({
+ construction:{
+   confirmed:false,sourceReference:'',FyMPa:275.000,
+   effectiveSPositiveMm3PerM:null,effectiveSNegativeMm3PerM:null,phiB:0.900,
+   shearAvailableKnPerM:null,shearResistanceQualified:false
+ },
+ service:{
+   confirmed:false,sourceReference:'',
+   positiveMomentKnMPerM:null,negativeMomentKnMPerM:null,shearKnPerM:null,
+   negativeMomentRebarVerified:false
+ }
+})
 const capacities=reactive({
  construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
  service:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
@@ -231,6 +244,7 @@ async function copyInput() {
     selectedPatternId: {...selectedPatternId},
     selectedNamedCase: {...selectedNamedCase},
     resistanceInputs:JSON.parse(JSON.stringify(capacities)),
+    qualifiedStrengthInputs:JSON.parse(JSON.stringify(stageStrengthInputs)),
     factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
     concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
@@ -521,39 +535,9 @@ async function copyInput() {
             <details class="all-patterns"><summary>View governing critical-case M/V diagram</summary>
               <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
             </details>
-            <section class="capacity-panel">
-              <h4>SDI / AISI · Qualified design resistance screening</h4>
-              <p class="notice">Only use independently verified LRFD available resistance for this exact deck/slab system and effective 1 m design strip. Do not use gross Z, gross S, or assumed composite shear-bond as available strength.</p>
-              <div class="capacity-inputs">
-                <label>φM<sub>n,+</sub> (kN·m/m)
-                  <input type="number" min="0" step="0.001" :value="capacities[key].momentPositiveKnMPerM??''"
-                    @input="updateCapacity(key,'momentPositiveKnMPerM',$event.target.value)" placeholder="Qualified value"/>
-                </label>
-                <label>φM<sub>n,−</sub> (kN·m/m)
-                  <input type="number" min="0" step="0.001" :value="capacities[key].momentNegativeKnMPerM??''"
-                    @input="updateCapacity(key,'momentNegativeKnMPerM',$event.target.value)" placeholder="Qualified value"/>
-                </label>
-                <label>φV<sub>n</sub> (kN/m)
-                  <input type="number" min="0" step="0.001" :value="capacities[key].shearKnPerM??''"
-                    @input="updateCapacity(key,'shearKnPerM',$event.target.value)" placeholder="Qualified value"/>
-                </label>
-              </div>
-              <label class="capacity-source">Profile-specific source / table / approval reference
-                <input type="text" v-model="capacities[key].sourceReference" placeholder="Manufacturer table, edition, profile and material"/>
-              </label>
-              <label class="capacity-confirm"><input type="checkbox" v-model="capacities[key].confirmed"/>
-                I confirm these are verified LRFD available resistances for the applicable deck system, not nominal/gross section values.
-              </label>
-              <div v-if="stageResults[key].screening.status==='SCREENING_ONLY'" class="capacity-result">
-                <table><thead><tr><th>Check</th><th>Demand</th><th>φ Resistance</th><th>D/C</th></tr></thead>
-                  <tbody><tr v-for="check in stageResults[key].screening.checks" :key="check.key">
-                    <td>{{check.label}}</td><td>{{f(check.demand)}}</td><td>{{f(check.available)}}</td><td>{{f(check.ratio)}}</td></tr></tbody></table>
-                <p class="notice"><strong>Governing D/C = {{f(stageResults[key].screening.governing.ratio)}}</strong>
-                  · Numeric comparison {{stageResults[key].screening.passesNumericalScreen?'≤ 1.000':' > 1.000'}} · SCREENING ONLY, not project/code approval.
-                </p>
-              </div>
-              <p v-else class="pending-capacity">REVIEW_REQUIRED · {{stageResults[key].screening.reason}}</p>
-            </section>
+            <DeckStageStrengthChecks :stage="key" :envelope="stageResults[key].envelope"
+              v-model="stageStrengthInputs[key]"/>
+
             <details class="nominal-details"><summary>Nominal (unfactored) M / V — comparison</summary>
               <div class="nominal-summary">
                 <span>M<sub>max</sub> = {{f(stageResults[key].characteristic.extrema.Mmax.value)}} kN·m/m</span>

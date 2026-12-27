@@ -24,18 +24,18 @@ export function assembleStageUniformLoad(stage,selected,dead,loads) {
     if(selected==='dead')return {status:'SUPPORTED',uniformLoadKnM2:d,terms:{D:d}}
     if(selected==='bare')return {status:'SUPPORTED',
       uniformLoadKnM2:dead.steel+loads.prePourLive+loads.equipment+loads.otherDead,
-      terms:{D_DECK:dead.steel,L_PREPOUR:loads.prePourLive,E_CONST:loads.equipment,D_EXTRA:loads.otherDead}}
+      terms:{D_DECK:dead.steel,L_PREPOUR:loads.prePourLive,E_CONST:loads.equipment,D_CONST:loads.otherDead}}
     return {status:'SUPPORTED',uniformLoadKnM2:d+loads.constructionLive+loads.equipment+loads.otherDead,
-      terms:{D:d,L_CONST:loads.constructionLive,E_CONST:loads.equipment,D_EXTRA:loads.otherDead}}
+      terms:{D:d,L_CONST:loads.constructionLive,E_CONST:loads.equipment,D_CONST:loads.otherDead}}
   }
   if(stage==='service'){
     if(!['serviceTotal','dead','live'].includes(selected))throw Error('Invalid service case')
     if(loads.line>0||loads.point>0)return {status:'NOT_APPLICABLE',reason:'Service point/line solver pending',uniformLoadKnM2:null}
     if(selected==='live')return {status:'SUPPORTED',uniformLoadKnM2:loads.mell,terms:{MELL:loads.mell}}
     if(selected==='dead')return {status:'SUPPORTED',uniformLoadKnM2:d+loads.col+loads.otherDead,
-      terms:{D:d,COL:loads.col,D_EXTRA:loads.otherDead}}
+      terms:{D:d,COL:loads.col,SDL:loads.otherDead}}
     return {status:'SUPPORTED',uniformLoadKnM2:d+loads.col+loads.otherDead+loads.mell,
-      terms:{D:d,COL:loads.col,D_EXTRA:loads.otherDead,MELL:loads.mell}}
+      terms:{D:d,COL:loads.col,SDL:loads.otherDead,MELL:loads.mell}}
   }
   throw Error('Unknown stage')
 }

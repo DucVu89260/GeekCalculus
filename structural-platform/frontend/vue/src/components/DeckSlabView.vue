@@ -30,7 +30,8 @@ const dead = computed(() => {
   </header>
   <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Factored M/V pattern envelopes are available; qualified SDI/AISI resistance is required for any D/C screening.</p>
   <DeckProfilePanel :profile="profile" locale="en" @update:profile="profile=$event" />
-  <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)" />
+  <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)"
+    :profile="profile" :geometry="geometry" />
   <section class="notebook" aria-label="Design notes">
     <h3>06 · Engineering notes & references</h3>
     <p>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</p>

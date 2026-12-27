@@ -23,7 +23,8 @@ const form=reactive({
  developmentVerified:false,
  mainRebar:'D10A200',
  shearBondCapacity:null,shearBondSource:'',shearBondQualified:false,
- solidConcreteShearWidthMm:1000,solidConcreteWidthVerified:false,lightweightLambda:1,
+ solidConcreteShearWidthMm:1000,solidConcreteWidthVerified:false,
+ tensionSteelAtShearSectionVerified:false,lightweightLambda:1,
  effectiveDepthMm:null,verifiedEIknM2:null,deflectionRatio:360,
  punchingVuKn:null,punchingPerimeterMm:null,punchingBeta:1,punchingAlphaS:40,
  punchingPerimeterVerified:false,punchingLocationVerified:false,
@@ -108,7 +109,7 @@ const serviceShear=computed(()=>construction.value?null:aciOneWayShear({
  fcMPa:form.fcMPa,depthMm:depth.value,AsMm2M:mainBar.value.AsMm2M,
  sectionWidthMm:form.solidConcreteShearWidthMm,
  lightweightLambda:form.lightweightLambda,
- solidConcreteWidthVerified:form.solidConcreteWidthVerified,
+ solidConcreteWidthVerified:form.solidConcreteWidthVerified && form.tensionSteelAtShearSectionVerified,
  VuKnPerM:Math.abs(g.value.Vabs?.value||0)
 }))
 const bond=computed(()=>construction.value?null:sdiServiceShearBond({
@@ -240,6 +241,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <label>Effective d (mm)<input type="number" min="0" :value="form.effectiveDepthMm??''" placeholder="Calculated if blank" @input="num('effectiveDepthMm',$event.target.value)"/></label>
       <label>Verified concrete shear width (mm)<input type="number" min="0" :value="form.solidConcreteShearWidthMm" @input="num('solidConcreteShearWidthMm',$event.target.value)"/></label>
       <label class="check"><input type="checkbox" v-model="form.solidConcreteWidthVerified"/> Rib-equivalent shear width and depth verified</label>
+      <label class="check"><input type="checkbox" v-model="form.tensionSteelAtShearSectionVerified"/> D10A200 main bars are tension reinforcement at the governing shear section (not assumed for all spans)</label>
     </div>
     <table><tbody><tr><td>φVc (kN/m)</td><td>{{fmt(serviceShear.availableKnPerM)}}</td></tr>
       <tr><td>Vu (kN/m)</td><td>{{fmt(serviceShear.demandKnPerM)}}</td></tr>

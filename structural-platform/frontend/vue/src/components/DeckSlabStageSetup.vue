@@ -17,18 +17,14 @@ const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(true)
 const criticalSelect=reactive({construction:'Mmax',service:'Mmax'})
 const selectedPatternId=reactive({construction:null,service:null})
-/**
- * The app itself uses location.hash as a module route. Native #anchor links
- * trigger App.vue's hashchange listener and navigate away from DeckSlab.
- * Scroll within the existing view without changing the URL or router state.
- */
-function scrollToStage(stageKey){
+// Explicitly choose the stage shown immediately below the buttons.
+// Do not navigate (hash routing) or rely on scrollIntoView.
+const diagramPreviewStage=ref(null)
+function showStageDiagram(stageKey) {
   if(stageKey!=='construction' && stageKey!=='service') return
-  document.getElementById('deckslab-stage-'+stageKey)?.scrollIntoView({
-    behavior:'smooth',block:'start'
-  })
+  analysisEnabled.value=true
+  diagramPreviewStage.value=stageKey
 }
-
 const patternLabel=c=>`Pattern ${String(c.caseId).padStart(2,'0')} · ${c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(' + ')||'No variable spans'} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
 const capacities=reactive({
  construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
@@ -343,10 +339,44 @@ async function copyInput() {
         <span class="solver-name">{{t('solver')}}</span>
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
-      <div class="diagram-shortcuts">
-        <button type="button" @click="scrollToStage('construction')">05.1 · Construction M/V diagrams ↓</button>
-        <button type="button" @click="scrollToStage('service')">05.2 · Service M/V diagrams ↓</button>
+      <div class="diagram-shortcuts" role="group" aria-label="Show DeckSlab moment and shear diagrams">
+        <button type="button" :class="{active:diagramPreviewStage==='construction'}"
+          :aria-pressed="diagramPreviewStage==='construction'"
+          @click="showStageDiagram('construction')">05.1 · Show Construction M/V</button>
+        <button type="button" :class="{active:diagramPreviewStage==='service'}"
+          :aria-pressed="diagramPreviewStage==='service'"
+          @click="showStageDiagram('service')">05.2 · Show Service M/V</button>
       </div>
+      <section v-if="diagramPreviewStage" class="inline-diagram-preview" aria-live="polite"
+        aria-label="Selected DeckSlab force diagrams">
+        <div class="inline-preview-head">
+          <h4>{{diagramPreviewStage==='construction'?'05.1 · Construction':'05.2 · Service'}} · Moment &amp; Shear</h4>
+          <button type="button" @click="diagramPreviewStage=null" aria-label="Close diagram preview">Close</button>
+        </div>
+        <template v-if="stageResults[diagramPreviewStage].status==='PRELIMINARY_ANALYSIS'">
+          <label class="pattern-picker">Load Pattern
+            <select :value="stageResults[diagramPreviewStage].selectedPattern.caseId"
+              @change="selectedPatternId[diagramPreviewStage]=Number($event.target.value)">
+              <option v-for="c in stageResults[diagramPreviewStage].envelope.cases" :key="c.caseId" :value="c.caseId">
+                {{patternLabel(c)}}
+              </option>
+            </select>
+          </label>
+          <div class="pattern-loads">
+            <span v-for="(q,i) in stageResults[diagramPreviewStage].selectedPattern.loadsKnM" :key="i">
+              L{{i+1}} · q = {{f(q)}} kN/m
+            </span>
+          </div>
+          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].selectedPattern.solution" locale="en"/>
+          <details class="all-patterns"><summary>Full M/V envelope ({{stageResults[diagramPreviewStage].envelope.caseCount}} patterns)</summary>
+            <DeckLoadEnvelopeDiagrams :envelope="stageResults[diagramPreviewStage].envelope"/>
+          </details>
+        </template>
+        <div v-else class="pattern-error" role="status">
+          Diagram unavailable: {{stageResults[diagramPreviewStage].reason || stageResults[diagramPreviewStage].status}}.
+          Check the span model, profile geometry and stage load inputs.
+        </div>
+      </section>
       <details class="analysis-info">
         <summary>Analysis assumptions, SDI/ASCE notes &amp; limitations</summary>
         <p class="notice">{{t('warningAnalysis')}}</p>
@@ -588,6 +618,11 @@ async function copyInput() {
 .diagram-shortcuts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .diagram-shortcuts button{display:inline-block;background:#e7f0f8;color:#244d70;border:1px solid #acc5d9;border-radius:7px;padding:11px 13px;font-size:14px;font-weight:650;cursor:pointer}
 .diagram-shortcuts button:hover{background:#d7e8f6}
+.diagram-shortcuts button.active{background:#234f76;color:#fff;border-color:#234f76}
+.inline-diagram-preview{border:2px solid #b3cfe2;border-radius:10px;padding:17px;margin:15px 0 20px;background:#fafcff}
+.inline-preview-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.inline-preview-head h4{margin:0;font-size:18px;color:#21496c}
+.inline-preview-head button{background:#fff;border:1px solid #b6cbdd;border-radius:6px;padding:7px 12px;color:#345e7b;cursor:pointer}
 .diagram-shortcuts button:focus-visible{outline:2px solid #326c9b;outline-offset:2px}
 .analysis-info{margin:12px 0;border:1px solid #dbe5ed;border-radius:7px;padding:11px 14px;color:#52718b}
 .analysis-info summary{cursor:pointer;font-size:13px;font-weight:600}

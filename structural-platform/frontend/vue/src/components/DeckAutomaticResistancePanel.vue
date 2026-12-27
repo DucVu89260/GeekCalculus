@@ -3,10 +3,15 @@ import {computed,reactive} from 'vue'
 import {aisiDeckEffectivePair} from '../deckslab/aisiDeckEffectiveWidth.js'
 import {aisiDeckWebCrippling,deckSupportReactionEnvelope} from '../deckslab/aisiDeckWebCrippling.js'
 import {sdiPrequalifiedPositiveMoment,sdiNegativeMomentTopRebar} from '../deckslab/sdiCompositeMoment.js'
+import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../deckslab/aisiConstructionInteractions.js'
+import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../deckslab/sdiServiceLimitStates.js'
+import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
  profile:{type:Object,required:true},envelope:{type:Object,required:true},
  bearingWidthMm:{type:Number,default:150},
+ spansM:{type:Array,default:()=>[2.5]},
+ nominalServiceLoadKnM2:{type:Number,default:0},
 })
 const form=reactive({
  FyMPa:275,nu:.3,insideRadiusMm:null,fastened:false,fastenerSpacingMm:null,
@@ -15,6 +20,14 @@ const form=reactive({
  positiveSource:'',rebarFyMPa:420,barDiameterMm:10,
  barSpacingMm:200,topCoverMm:25,continuityVerified:false,
  developmentVerified:false,
+ mainRebar:'D10A200',
+ shearBondCapacity:null,shearBondSource:'',shearBondQualified:false,
+ solidConcreteShearWidthMm:1000,solidConcreteWidthVerified:false,lightweightLambda:1,
+ effectiveDepthMm:null,verifiedEIknM2:null,deflectionRatio:360,
+ punchingVuKn:null,punchingPerimeterMm:null,punchingBeta:1,punchingAlphaS:40,
+ punchingPerimeterVerified:false,punchingLocationVerified:false,
+ flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
+ globalFlexureVerified:false,localFlexureVerified:false,distortionalVerified:false,shearVerified:false,
 })
 const construction=computed(()=>props.stage==='construction')
 const section=computed(()=>props.geometry?aisiDeckEffectivePair(props.geometry,props.profile,{
@@ -45,9 +58,14 @@ const positive=computed(()=>props.geometry?sdiPrequalifiedPositiveMoment(props.g
  FyMPa:form.FyMPa,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
  sourceReference:form.positiveSource
 }):{status:'REVIEW_REQUIRED'})
+const mainBar=computed(()=>parseRebarDesignation(form.mainRebar))
+const rebarCheck=computed(()=>aciSlabReinforcement({designation:form.mainRebar,
+ slabDepthMm:Number(props.profile.slabTotalDepthMm),coverMm:form.topCoverMm,
+ barFyMPa:form.rebarFyMPa}))
 const negative=computed(()=>sdiNegativeMomentTopRebar(props.profile,{
  fcMPa:form.fcMPa,rebarFyMPa:form.rebarFyMPa,
- barDiameterMm:form.barDiameterMm,barSpacingMm:form.barSpacingMm,
+ barDiameterMm:mainBar.value.status==='PARSED'?mainBar.value.diameterMm:null,
+ barSpacingMm:mainBar.value.status==='PARSED'?mainBar.value.spacingMm:null,
  topCoverMm:form.topCoverMm,continuityVerified:form.continuityVerified,
  developmentVerified:form.developmentVerified
 }))
@@ -56,6 +74,44 @@ const ratios=computed(()=>({
  positive:positive.value.availableKnMPerM>0?Math.max(0,g.value.Mmax?.value||0)/positive.value.availableKnMPerM:null,
  negative:negative.value.availableKnMPerM>0?Math.max(0,-(g.value.Mmin?.value||0))/negative.value.availableKnMPerM:null,
 }))
+const interaction=computed(()=>construction.value?aisiConstructionInteraction({
+ envelope:props.envelope,
+ momentPlusAvailable:form.flexureAvailablePositive,
+ momentMinusAvailable:form.flexureAvailableNegative,
+ shearAvailable:form.shearAvailable,
+ globalFlexureVerified:form.globalFlexureVerified,localFlexureVerified:form.localFlexureVerified,
+ distortionalVerified:form.distortionalVerified,shearVerified:form.shearVerified
+}):null)
+const webMomentInteraction=computed(()=>construction.value?aisiMomentWebCripplingInteraction({
+ reactionEnvelope:reactions.value
+}):null)
+const depth=computed(()=>form.effectiveDepthMm||Number(props.profile.slabTotalDepthMm)-form.topCoverMm-(mainBar.value.diameterMm||10)/2)
+const serviceShear=computed(()=>construction.value?null:aciOneWayShear({
+ fcMPa:form.fcMPa,depthMm:depth.value,AsMm2M:mainBar.value.AsMm2M,
+ sectionWidthMm:form.solidConcreteShearWidthMm,
+ lightweightLambda:form.lightweightLambda,
+ solidConcreteWidthVerified:form.solidConcreteWidthVerified,
+ VuKnPerM:Math.abs(g.value.Vabs?.value||0)
+}))
+const bond=computed(()=>construction.value?null:sdiServiceShearBond({
+ source:form.shearBondSource,qualified:form.shearBondQualified,
+ qualifiedCapacityKnPerM:form.shearBondCapacity,
+ VuKnPerM:Math.abs(g.value.Vabs?.value||0)
+}))
+const punching=computed(()=>construction.value?null:aciPunchingShear({
+ fcMPa:form.fcMPa,depthMm:depth.value,perimeterMm:form.punchingPerimeterMm,
+ vuKn:form.punchingVuKn,beta:form.punchingBeta,alphaS:form.punchingAlphaS,
+ criticalPerimeterVerified:form.punchingPerimeterVerified,
+ loadLocationVerified:form.punchingLocationVerified,
+ lightweightLambda:form.lightweightLambda
+}))
+const serviceDeflection=computed(()=>{
+ if(construction.value||!Number.isFinite(props.nominalServiceLoadKnM2)||
+    props.nominalServiceLoadKnM2<0)return {status:'REVIEW_REQUIRED'};
+ const a=solveDeckBeam({spansM:props.spansM,
+  loadsKnM:props.spansM.map(()=>props.nominalServiceLoadKnM2)})
+ return deckElasticDeflection({analysis:a,EIknM2:form.verifiedEIknM2,allowableRatio:form.deflectionRatio})
+})
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(3):'—'
 function num(key,value){form[key]=value===''?null:Number(value)}
 </script>
@@ -79,8 +135,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <label class="check"><input type="checkbox" v-model="form.qualifiedProfile"/> Exact embossment/profile verified</label>
       <label class="wide">Manufacturer / approved K source<input type="text" v-model="form.positiveSource" placeholder="Manufacturer, profile, edition, prequalification report"/></label>
       <label>Top rebar F<sub>y</sub> (MPa)<input type="number" min="0" :value="form.rebarFyMPa" @input="num('rebarFyMPa',$event.target.value)"/></label>
-      <label>Bar diameter (mm)<input type="number" min="0" :value="form.barDiameterMm" @input="num('barDiameterMm',$event.target.value)"/></label>
-      <label>Bar spacing (mm)<input type="number" min="0" :value="form.barSpacingMm" @input="num('barSpacingMm',$event.target.value)"/></label>
+      <label>Main reinforcement (e.g. D10A200)<input type="text" v-model="form.mainRebar" placeholder="D10A200"/></label>
       <label>Top cover (mm)<input type="number" min="0" :value="form.topCoverMm" @input="num('topCoverMm',$event.target.value)"/></label>
       <label class="check"><input type="checkbox" v-model="form.continuityVerified"/> Negative-moment continuity and reinforcement path verified</label>
       <label class="check"><input type="checkbox" v-model="form.developmentVerified"/> Top reinforcement development/anchorage verified</label>
@@ -101,6 +156,22 @@ function num(key,value){form[key]=value===''?null:Number(value)}
         <td>S{{support.support}} · {{support.type}}</td><td>{{fmt(support.reactionKn)}}</td><td>{{fmt(support.result.availableKnPerM)}}</td><td>{{fmt(support.ratio)}}</td><td>{{support.result.status}}</td>
       </tr></tbody></table>
     <p v-if="crippling.status!=='COMPUTED'" class="caution">{{crippling.reason}}</p>
+    <h5>AISI H2 · Concurrent bending and shear, global stability gate</h5>
+    <p class="intro">Enter independently qualified available LRFD strengths. Each H2 ratio is calculated using M and V at the same location in the same load pattern. Local-only EWM strength from above is not automatically treated as full available strength.</p>
+    <div class="inputs">
+      <label>Verified φM+ (kN·m/m)<input type="number" min="0" :value="form.flexureAvailablePositive??''" @input="num('flexureAvailablePositive',$event.target.value)"/></label>
+      <label>Verified φM− (kN·m/m)<input type="number" min="0" :value="form.flexureAvailableNegative??''" @input="num('flexureAvailableNegative',$event.target.value)"/></label>
+      <label>Verified φV (kN/m)<input type="number" min="0" :value="form.shearAvailable??''" @input="num('shearAvailable',$event.target.value)"/></label>
+      <label class="check"><input type="checkbox" v-model="form.localFlexureVerified"/> AISI F3 local flexure verified</label>
+      <label class="check"><input type="checkbox" v-model="form.globalFlexureVerified"/> AISI F2 global/LTB verified</label>
+      <label class="check"><input type="checkbox" v-model="form.distortionalVerified"/> AISI F4 distortional verified</label>
+      <label class="check"><input type="checkbox" v-model="form.shearVerified"/> AISI G2 shear verified</label>
+    </div>
+    <table><tbody><tr><td>Governing H2 interaction</td><td>{{fmt(interaction?.governing?.ratio)}}</td></tr>
+    <tr><td>Governing combo / span / x</td><td>{{interaction?.governing?.comboId||'—'}} · {{interaction?.governing?.span||'—'}} / {{fmt(interaction?.governing?.xM)}} m</td></tr>
+    <tr><td>AISI H2 status</td><td>{{interaction?.status}}</td></tr>
+    <tr><td>AISI H3 moment + web crippling</td><td>{{webMomentInteraction?.status}} · {{webMomentInteraction?.reason}}</td></tr></tbody></table>
+    <p class="caution">AISI H3 applicability to multiweb deck/adjacent webs remains blocked until support, compression flange restraint and bearing conditions are verified. No construction concentrated-load solver is implemented.</p>
   </template>
   <template v-else>
     <h5>Positive moment — SDI C-2017 Appendix 2 · K M<sub>y</sub></h5>
@@ -119,8 +190,45 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <tr><td>Design |M<sub>u,−</sub>| / φM<sub>n,−</sub></td><td>{{fmt(ratios.negative)}}</td></tr>
     </tbody></table>
     <p class="caution">{{negative.status}} · {{negative.reason||negative.warning}}</p>
+    <h5>ACI 318 · Main reinforcement and minimum slab steel</h5>
+    <table><tbody><tr><td>Main steel designation</td><td>{{mainBar.normalized||form.mainRebar}} · {{mainBar.status}}</td></tr>
+    <tr><td>As provided (mm²/m)</td><td>{{fmt(mainBar.AsMm2M)}}</td></tr>
+    <tr><td>Temperature/shrinkage As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredShrinkageMm2M)}}</td></tr>
+    <tr><td>Shrinkage minimum / spacing (preliminary)</td><td>{{rebarCheck.providedAtLeastShrinkageMinimum?'Within minimum':'Review'}} / {{rebarCheck.spacingWithinShrinkageLimit?'Within limit':'Review'}}</td></tr></tbody></table>
+    <h5>SDI shear bond · Qualified longitudinal resistance</h5>
+    <div class="inputs"><label>Verified φVbond (kN/m)<input type="number" min="0" :value="form.shearBondCapacity??''" @input="num('shearBondCapacity',$event.target.value)"/></label>
+    <label class="wide">Test/manufacturer source<input type="text" v-model="form.shearBondSource"/></label>
+    <label class="check"><input type="checkbox" v-model="form.shearBondQualified"/> Bond capacity matches certified profile/test and shear span</label></div>
+    <p class="intro">{{bond.status}} · D/C = {{fmt(bond.ratio)}} · {{bond.reason}}</p>
+    <h5>ACI 318 · One-way shear</h5>
+    <div class="inputs">
+      <label>Effective d (mm)<input type="number" min="0" :value="form.effectiveDepthMm??''" placeholder="Calculated if blank" @input="num('effectiveDepthMm',$event.target.value)"/></label>
+      <label>Verified concrete shear width (mm)<input type="number" min="0" :value="form.solidConcreteShearWidthMm" @input="num('solidConcreteShearWidthMm',$event.target.value)"/></label>
+      <label class="check"><input type="checkbox" v-model="form.solidConcreteWidthVerified"/> Rib-equivalent shear width and depth verified</label>
+    </div>
+    <table><tbody><tr><td>φVc (kN/m)</td><td>{{fmt(serviceShear.availableKnPerM)}}</td></tr>
+      <tr><td>Vu (kN/m)</td><td>{{fmt(serviceShear.demandKnPerM)}}</td></tr>
+      <tr><td>D/C</td><td>{{fmt(serviceShear.ratio)}} · {{serviceShear.status}}</td></tr></tbody></table>
+    <h5>ACI 318 · Punching shear (service localized action only)</h5>
+    <p class="intro">Independent service punching inputs. Construction concentrated loading remains deferred. No punching capacity or D/C is returned unless actual local action, d/2 perimeter and location are verified.</p>
+    <div class="inputs">
+      <label>Factored local V (kN)<input type="number" min="0" :value="form.punchingVuKn??''" @input="num('punchingVuKn',$event.target.value)"/></label>
+      <label>Critical b₀ perimeter (mm)<input type="number" min="0" :value="form.punchingPerimeterMm??''" @input="num('punchingPerimeterMm',$event.target.value)"/></label>
+      <label>Load-face aspect ratio β<input type="number" min="1" :value="form.punchingBeta" @input="num('punchingBeta',$event.target.value)"/></label>
+      <label>ACI αs<input type="number" min="0" :value="form.punchingAlphaS" @input="num('punchingAlphaS',$event.target.value)"/></label>
+      <label class="check"><input type="checkbox" v-model="form.punchingLocationVerified"/> Load footprint and location verified</label>
+      <label class="check"><input type="checkbox" v-model="form.punchingPerimeterVerified"/> Ribbed critical perimeter verified</label>
+    </div>
+    <p class="intro">Punching φVc = {{fmt(punching.availableKn)}} kN · D/C = {{fmt(punching.ratio)}} · {{punching.status}}</p>
+    <h5>Service elastic deflection · Nominal full-span loading</h5>
+    <div class="inputs">
+      <label>Verified E·I (kN·m²)<input type="number" min="0" :value="form.verifiedEIknM2??''" @input="num('verifiedEIknM2',$event.target.value)"/></label>
+      <label>Deflection limit L / ...<input type="number" min="1" :value="form.deflectionRatio" @input="num('deflectionRatio',$event.target.value)"/></label>
+    </div>
+    <p class="intro">Governing Δ = {{fmt(serviceDeflection.governing?.peakMm)}} mm · Δ/allowable = {{fmt(serviceDeflection.governing?.ratio)}} · {{serviceDeflection.status}}</p>
+    <p class="caution">Elastic all-loaded nominal loads only; cracked-section stiffness, shrinkage, creep, variable stiffness, load staging and long-term displacement require independent verification.</p>
   </template>
-  <p class="caution"><strong>Final code compliance: REVIEW_REQUIRED.</strong> The full SDI construction concentrated-load case, construction chronology, support crippling/flexure interaction, composite longitudinal shear-bond, one-way shear, punching and service deflection must still be checked.</p>
+  <p class="caution"><strong>Final code compliance: REVIEW_REQUIRED.</strong> The full SDI construction concentrated-load case, construction chronology, support stability, code-qualified web crippling H3 interaction, composite bond qualification, effective concrete shear width, punching footprint and long-term serviceability must still be checked.</p>
  </section>
 </template>
 <style scoped>

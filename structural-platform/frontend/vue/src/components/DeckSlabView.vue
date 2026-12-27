@@ -26,16 +26,16 @@ const dead = computed(() => {
       <h2>DeckSlab — Steel Floor Deck</h2>
       <p>Standalone deck-slab · Construction / service · No SAP2000 integration</p>
     </div>
-    <span class="stage-status">GEOMETRY PRELIMINARY · M/V ELASTIC SOLVER</span>
+    <span class="stage-status">LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</span>
   </header>
-  <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Elastic M/V solver is available; SDI/AISI capacity and D/C remain under review.</p>
+  <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Factored M/V pattern envelopes are available; qualified SDI/AISI resistance is required for any D/C screening.</p>
   <DeckProfilePanel :profile="profile" locale="en" @update:profile="profile=$event" />
   <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)" />
   <section class="notebook" aria-label="Design notes">
     <h3>06 · Engineering notes & references</h3>
     <p>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</p>
     <p>References: SDI Floor Deck Design Manual (FDDM2); ANSI/SDI C-2017 & NC-2017; ANSI/SDI SD-2022/S1; AISI S100; ASCE 7.</p>
-    <p class="pending">REVIEW_REQUIRED · Patterned live-load envelopes, construction combinations, effective-width resistance, temporary shoring, ponding, and composite slab design are not yet verified.</p>
+    <p class="pending">REVIEW_REQUIRED · ON/OFF span pattern envelopes are implemented, but SDI sequential construction placement, full ASCE 7 combinations, effective-width resistance, temporary shoring, ponding, and composite slab qualification are not yet verified.</p>
   </section>
 </section>
 </template>

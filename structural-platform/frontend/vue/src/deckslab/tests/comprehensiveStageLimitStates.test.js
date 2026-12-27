@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../sdiServiceLimitStates.js'
 import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../aisiConstructionInteractions.js'
 import {solveDeckBeam} from '../beamAnalysis.js'
+import {aisiG2UnstiffenedWebShear} from '../aisiDeckShear.js'
 import {designDeckComboEnvelope} from '../namedLoadCombos.js'
 import {defaultDesignFactors as F} from '../designStageActions.js'
 import {constructionDefaultLoads as C} from '../stageLoadCases.js'
@@ -68,4 +69,18 @@ test('simple span service elastic deflection equals 5qL^4/(384 EI)',()=>{
  near(r.governing.peakM,5*q*L**4/(384*EI),1e-7)
  near(r.governing.xM,L/2,.01)
  assert.equal(deckElasticDeflection({analysis:a}).status,'REVIEW_REQUIRED')
+})
+
+test('AISI S100 G2.1 unreinforced flat-web shear three branches and phiB4 guard',()=>{
+ const args={webFlatMm:60,tMm:1,FyMPa:300,EMPa:200000,
+ pitchMm:200,websPerPitch:2};
+ const r=aisiG2UnstiffenedWebShear({...args,aisib4Verified:true})
+ assert.equal(r.status,'QUALIFIED_G2_SCREEN')
+ const Vy=.6*60*300,Vcr=60*(Math.PI**2*200000*5.34/(12*(1-.3**2)*60**2))
+ const lambda=Math.sqrt(Vy/Vcr)
+ const Vn=lambda<=.815?Vy:lambda<=1.227?.815*Math.sqrt(Vcr*Vy):Vcr
+ near(r.nominalKnPerM,Vn*10/1000)
+ near(r.availableKnPerM,.95*Vn*10/1000)
+ assert.equal(aisiG2UnstiffenedWebShear(args).status,'REVIEW_REQUIRED')
+ assert.equal(aisiG2UnstiffenedWebShear({...args,hasWebHoles:true}).status,'NOT_APPLICABLE')
 })

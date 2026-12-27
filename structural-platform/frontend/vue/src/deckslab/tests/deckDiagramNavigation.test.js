@@ -10,14 +10,18 @@ import {constructionDefaultLoads,serviceDefaultLoads} from '../stageLoadCases.js
 
 // Regression: App.vue owns location.hash routing. Native in-page hash links
 // cause a module route reset; the two shortcuts must never mutate the hash.
-test('DeckSlab stage diagram shortcut does not navigate the SPA hash router',()=>{
+test('clicking stage control opens an immediate inline M/V preview without changing SPA hash',()=>{
  const here=dirname(fileURLToPath(import.meta.url))
  const source=readFileSync(resolve(here,'../../components/DeckSlabStageSetup.vue'),'utf8')
- assert.match(source,/<button type="button" @click="scrollToStage\('construction'\)"/)
- assert.match(source,/<button type="button" @click="scrollToStage\('service'\)"/)
- assert.match(source,/scrollIntoView\(/)
+ assert.match(source,/<button type="button"[^>]*@click="showStageDiagram\('construction'\)"/)
+ assert.match(source,/<button type="button"[^>]*@click="showStageDiagram\('service'\)"/)
+ assert.match(source,/diagramPreviewStage\.value=stageKey/)
+ assert.match(source,/v-if="diagramPreviewStage"/)
+ assert.match(source,/<DeckBeamDiagrams :analysis="stageResults\[diagramPreviewStage\]\.selectedPattern\.solution"/)
+ assert.match(source,/<DeckLoadEnvelopeDiagrams :envelope="stageResults\[diagramPreviewStage\]\.envelope"/)
+ assert.match(source,/Diagram unavailable:/)
  assert.doesNotMatch(source,/<a href="#deckslab-stage-(construction|service)"/)
- assert.match(source,/:id="'deckslab-stage-'\+key"/)
+ assert.doesNotMatch(source,/scrollIntoView\(/)
 })
 test('previous M/V stiffness solver still yields valid plotted load patterns for both stages',()=>{
  const D={steel:.082,concrete:2.52,reinforcement:.052}

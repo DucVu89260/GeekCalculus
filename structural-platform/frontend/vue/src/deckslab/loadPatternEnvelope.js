@@ -67,7 +67,7 @@ export function envelopeDeckStage({spansM,stage,selected,design}){
         const data={span:i+1,localXM:x,globalXM:offset+x,side,caseId,activeSpans,value:v(x)}
         perSpan[i].Vmax=add(perSpan[i].Vmax,data,true)
         perSpan[i].Vmin=add(perSpan[i].Vmin,data,false)
-        perSpan[i].Vabs=add(perSpan[i].Vabs,{...data,magnitude:Math.abs(data.value)},true,'magnitude')
+        // Absolute extreme is selected after comparing the signed Vmax/Vmin on both support sides.
       }
       offset+=L
     }

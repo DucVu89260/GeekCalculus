@@ -9,7 +9,6 @@ const props = defineProps({
   dead: { type: Object, required: true },
   validDead: { type: Boolean, default: true },
 })
-const stage = ref('construction')
 const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(false)
 const count = ref(1)
@@ -81,13 +80,13 @@ const fieldGroups = {
   {key:'constructionLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1; Appendix 1 Figure 1 · w_lc ≥ 20 psf (0.960 kN/m²), wet concrete'},
   {key:'prePourLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1 · w_cdl ≥ 50 psf (2.400 kN/m²), bare deck'},
   {key:'equipment',unit:'kN/m²',source:'Project-specific equipment loading; not included in the SDI 20 psf minimum'},
-  {key:'otherDead',unit:'kN/m²',source:'Project-specific construction-only additional permanent actions'},
+  {key:'otherDead',unit:'kN/m²',source:'Construction-only additional dead load; must not duplicate deck, concrete, or mesh in D'},
   {key:'point',unit:'kN',source:'ANSI/SDI C-2017 §2.4; Appendix 1 Figure 1 · P_lc = 150 lb/ft width ≈ 2.190 kN / 1 m strip; alternate'},
   {key:'line',unit:'kN/m',source:'Project-specific line load; location/distribution solver pending'},
  ],
  service:[
   {key:'col',unit:'kN/m²',source:'Project-specific suspended permanent load; ASCE 7 dead load classification'},
-  {key:'otherDead',unit:'kN/m²',source:'Project-specific superimposed permanent load; ASCE 7 dead load classification'},
+  {key:'otherDead',unit:'kN/m²',source:'Finishes / screed / waterproofing / miscellaneous permanent load, excluding COL'},
   {key:'mell',unit:'kN/m²',source:'Occupancy-dependent floor live load; select from applicable ASCE 7 / building code'},
   {key:'point',unit:'kN',source:'Project-specific service point load; solver pending'},
   {key:'line',unit:'kN/m',source:'Project-specific service line load; solver pending'},
@@ -107,7 +106,6 @@ const caseOptions = {
  ],
 }
 const stageSourceUrl='https://sdi.org/wp-content/uploads/2024/03/FDDM2-072623.pdf'
-const current = computed(() => stages[stage.value])
 const visibleSpans = computed(() => spans.slice(0, Number(count.value)))
 const validSpans = computed(() => visibleSpans.value.every(v => Number.isFinite(v) && v > 0) && Number.isFinite(supportWidth.value) && supportWidth.value >= 0)
 const spanTotal = computed(() => visibleSpans.value.reduce((sum,v) => sum + (Number(v) || 0),0))
@@ -120,7 +118,14 @@ const xPositions = computed(() => {
 const pointBetween = i => (xPositions.value[i] + xPositions.value[i+1]) / 2
 const dTotal = computed(() => Number(props.dead.steel || 0) + Number(props.dead.concrete || 0) + Number(props.dead.reinforcement || 0))
 function setSpan(index, raw) { spans[index] = raw === '' ? NaN : Number(raw) }
-function setLoad(key, raw) { stages[stage.value][key] = raw === '' ? 0 : Number(raw) }
+function setLoad(stageKey, key, raw) { stages[stageKey][key] = raw === '' ? 0 : Number(raw) }
+const visibleFields = key => fieldGroups[key].filter(row => row.key !== 'point' && row.key !== 'line')
+const loadLabel = (stageKey,fieldKey) => {
+ if(fieldKey==='otherDead') return stageKey==='construction'
+   ? 'D_CONST — Additional construction dead load'
+   : 'SDL — Superimposed dead load (finishes / miscellaneous)'
+ return t(fieldKey)
+}
 const loadsValid = computed(() => Object.values(stages).every(data => Object.values(data).every(v => Number.isFinite(v) && v >= 0)))
 const f = v => Number.isFinite(v) ? v.toFixed(3) : '—'
 // All stage results are computed independently. Input stage tab does not control the displayed results.
@@ -156,6 +161,7 @@ async function copyInput() {
     loads: JSON.parse(JSON.stringify(stages)),
     solverMode: 'solver',
     analysisCase: {...analysisCases},
+    concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
     analysisResult: Object.fromEntries(['construction','service'].map(k=>[k,
       stageResults.value[k].status==='PRELIMINARY_ANALYSIS'?stageResults.value[k]:null])),
@@ -198,8 +204,7 @@ async function copyInput() {
     </section>
     <section class="stage-panel">
       <div class="header-line"><h3>{{t('loadTitle')}}</h3><span class="muted">kN/m² · kN · kN/m</span></div>
-      <div class="tabs"><button v-for="s in ['construction','service']" :key="s" type="button"
-        :class="{active:stage===s}" :aria-pressed="stage===s" @click="stage=s">{{t(s)}}</button></div>
+
       <h4>{{t('dead')}}</h4>
       <div class="dead-grid">
         <div><small>{{t('steel')}}</small><strong>{{validDead ? Number(dead.steel || 0).toFixed(3) : '—'}}</strong></div>
@@ -207,20 +212,61 @@ async function copyInput() {
         <div><small>{{t('reinforcement')}}</small><strong>{{validDead ? Number(dead.reinforcement || 0).toFixed(3) : '—'}}</strong></div>
         <div><small>Σ D (kN/m²)</small><strong>{{validDead ? dTotal.toFixed(3) : '—'}}</strong></div>
       </div>
-      <h4>{{t('loading')}}</h4>
-      <div class="load-grid">
-        <label v-for="row in fieldGroups[stage]" :key="row.key">
-          <span>{{t(row.key)}}</span><span class="unit">{{row.unit}}</span>
-          <input :value="current[row.key]" type="number" min="0" step="0.001" :aria-label="t(row.key)"
-            @input="setLoad(row.key,$event.target.value)" />
-          <small class="load-reference">{{row.source}} <a v-if="stage==='construction' && ['constructionLive','prePourLive','point'].includes(row.key)" :href="stageSourceUrl" target="_blank" rel="noopener noreferrer">FDDM2 / C-2017 reference</a></small>
-        </label>
+      <div class="stage-load-columns">
+        <section v-for="stageKey in ['construction','service']" :key="stageKey" class="load-stage-column"
+          :aria-label="stageKey==='construction'?'Construction load inputs':'Service load inputs'">
+          <div class="load-column-heading">
+            <h4>{{stageKey==='construction'?'Construction Stage':'Service Stage'}}</h4>
+            <span>{{stageKey==='construction'?'Steel deck as formwork':'Composite deck–slab'}}</span>
+          </div>
+          <div class="load-stage-fields">
+            <label v-for="row in visibleFields(stageKey)" :key="stageKey+'-'+row.key">
+              <span class="field-caption">{{loadLabel(stageKey,row.key)}}</span>
+              <span class="unit">{{row.unit}}</span>
+              <input :value="stages[stageKey][row.key]" type="number" min="0" step="0.001"
+                :aria-label="loadLabel(stageKey,row.key)"
+                @input="setLoad(stageKey,row.key,$event.target.value)" />
+              <small v-if="stageKey==='construction' && ['constructionLive','prePourLive'].includes(row.key)"
+                class="load-reference">{{row.source}}
+                <a :href="stageSourceUrl" target="_blank" rel="noopener noreferrer">SDI FDDM2 reference</a>
+              </small>
+            </label>
+          </div>
+          <p class="stage-hint" v-if="stageKey==='construction'">
+            Wet-concrete 20 psf and pre-pour 50 psf are alternative construction cases, not additive loads.
+          </p>
+          <p class="stage-hint" v-else>
+            COL applies to permanent suspended systems; SDL covers floor finishes and other permanent loads. Do not double-count.
+          </p>
+        </section>
       </div>
+      <p class="pending-concen"><strong>CONCEN — Point / Line:</strong> Reserved for a future update; no active input or analysis in this version.
+        The SDI 150 lb/ft construction concentrated alternative is also pending.</p>
       <p v-if="!validDead" class="danger" role="alert">Invalid deck profile — calculated dead load unavailable.</p>
       <p v-if="!loadsValid" class="danger" role="alert">Load inputs must be nonnegative finite numbers.</p>
-      <p class="notice">{{stage==='construction' ? 'SDI construction load cases are alternatives. Wet-concrete 20 psf and bare-deck 50 psf are NOT simultaneous. The 150 lb/ft concentrated case is not yet solved.' : 'Service actions are independent of construction activity. Point and line loads are not analyzed yet.'}}</p>
-      <p class="notice">{{t('notes')}}</p>
-      <p v-if="stage==='construction'" class="notice">{{t('standardDefaults')}}</p>
+      <details class="load-explanations">
+        <summary>Load Explanations — Construction &amp; Service <span class="closed-note">Click to expand</span></summary>
+        <div class="load-explanation-grid">
+          <section>
+            <h4>Construction Stage</h4>
+            <p><strong>D — Calculated dead load:</strong> Steel deck, wet concrete and reinforcement/allowance. Steel deck alone applies before concrete placement; wet-concrete D applies during pouring.</p>
+            <p><strong>L_CONST — Wet-concrete construction live load:</strong> Minimum 20 psf (approximately 0.960 kN/m²), representing ordinary personnel and activities while placing wet concrete. <a :href="stageSourceUrl" target="_blank" rel="noopener noreferrer">SDI FDDM2 §2.1</a>; ANSI/SDI C-2017 §2.4.</p>
+            <p><strong>L_PREPOUR — Bare deck construction live load:</strong> Minimum 50 psf (approximately 2.400 kN/m²), for construction use before concrete is placed. This is an alternative to the wet-concrete scenario, not an additional simultaneous load.</p>
+            <p><strong>E_CONST — Construction equipment:</strong> Actual equipment action from the construction method; verify footprint, distribution and whether it already replaces or overlaps the standard construction live load.</p>
+            <p><strong>D_CONST — Additional construction dead:</strong> Fixed temporary construction items not included in the calculated D. Do not count the same steel, concrete or reinforcement twice.</p>
+            <p><strong>CONCEN (future):</strong> SDI's concentrated construction alternative is 150 lb per foot of deck width, approximately 2.190 kN for a 1 m design strip. It is a separate design case; placement, footprint and load distribution must be specified before analysis.</p>
+          </section>
+          <section>
+            <h4>Service Stage</h4>
+            <p><strong>D — Calculated dead load:</strong> Permanent steel deck, hardened concrete and reinforcing allowance, with the same gravitational magnitude as the construction D but a different structural resisting system after curing.</p>
+            <p><strong>COL — Suspended dead load:</strong> Permanently suspended MEP, pipes, cable trays and ceilings. This is a dead-load classification, not a separate ASCE 7 load category.</p>
+            <p><strong>SDL — Superimposed dead load:</strong> Screed, floor finishing, waterproofing and other permanent non-suspended items. SDL and COL are both dead loads but kept separate for input transparency; neither should duplicate the other.</p>
+            <p><strong>MELL — Floor live load:</strong> Occupancy/use-dependent floor live load to be selected from the adopted ASCE 7 edition and project requirements; the example value is not a universal requirement.</p>
+            <p><strong>CONCEN (future):</strong> Point/line loads from equipment, partitions or other concentrated actions require position along span, footprint, line orientation and effective transverse load distribution. No default midspan or line orientation is assumed.</p>
+          </section>
+        </div>
+        <p class="explanation-disclaimer">The current 05.1 / 05.2 results are preliminary unfactored elastic analyses of uniform loads, not SDI/ASCE 7 strength combinations or complete deck-slab design checks.</p>
+      </details>
       <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
     </section>
     <section class="stage-panel" aria-label="Deck internal forces">
@@ -231,7 +277,7 @@ async function copyInput() {
       </div>
       <p class="notice">{{t('warningAnalysis')}}</p>
       <p class="notice">{{t('forceNote')}}</p>
-      <p v-if="stage==='construction'" class="notice">{{t('noPoint')}} (P = {{f(current.point)}} kN / 1 m)</p>
+      <p class="notice">CONCEN point and line load analysis remains inactive for both stages.</p>
       <template>
         <section v-for="key in ['construction','service']" :key="key" class="stage-analysis" :aria-label="t(key)">
           <h4 class="stage-heading">{{key==='construction'?'05.1 · Construction Stage':'05.2 · Service Stage'}} — M, N, V</h4>
@@ -280,4 +326,30 @@ async function copyInput() {
 .solver-name{font-size:12px;font-weight:700;color:#345974;align-self:center;padding:10px 12px;background:#eaf2f7;border-radius:6px}.stage-analysis{border-top:1px solid #cfdae3;padding-top:16px;margin-top:21px}.stage-heading{font-size:16px;color:#244b70;margin:2px 0 16px}.extrema-detail{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 14px}.extrema-detail span{font-size:12px;border-radius:5px;background:#f2f6fa;color:#385c77;padding:7px 9px}
 .load-reference{grid-column:1/3;font-size:11px;line-height:1.55;color:#60788b}.load-reference a{color:#245c86;text-decoration:underline}.case-summary{color:#3c627e;font-size:13px;font-weight:600;margin:12px 0}
 .load-breakdown{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.load-term{display:flex;align-items:center;justify-content:space-between;gap:15px;flex:1 1 155px;min-width:0;padding:10px 12px;border:1px solid #dbe6ef;background:#f8fbfd;border-radius:7px;color:#395c78;font-size:12px}.load-term strong{font-variant-numeric:tabular-nums}.load-term small{font-size:10px;font-weight:400}
+.stage-load-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:17px}
+.load-stage-column{min-width:0;border:1px solid #d8e3ec;border-radius:10px;padding:16px;background:#fbfdff}
+.load-column-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;border-bottom:1px solid #dfe7ee;padding-bottom:12px;margin-bottom:14px}
+.load-column-heading h4{font-size:19px!important;margin:0!important;color:#234b70}
+.load-column-heading span{font-size:12px;color:#637e95}
+.load-stage-fields{display:grid;gap:15px}
+.load-stage-fields label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;font-size:14px;color:#385b78;min-width:0}
+.load-stage-fields input{grid-column:1/-1;box-sizing:border-box;width:100%;min-height:44px;border:1px solid #abc0d1;border-radius:6px;background:white;padding:10px;color:#23435f;font-size:16px}
+.load-stage-fields .load-reference{grid-column:1/-1;font-size:12px;line-height:1.65;color:#59758b}
+.field-caption{min-width:0}.stage-hint{font-size:12px;color:#637b90;line-height:1.65;margin:14px 0 0}
+.pending-concen{font-size:13px;line-height:1.65;color:#855f27;border-left:3px solid #c9a36a;background:#fff9f0;padding:11px 13px;margin:16px 0}
+.load-explanations{margin:18px 0 10px;border:1px solid #cbd9e4;border-radius:9px;overflow:hidden;background:#fff}
+.load-explanations summary{display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:14px 17px;font-size:16px;font-weight:700;color:#294d6d;background:#edf3f8}
+.load-explanations summary::-webkit-details-marker{display:none}
+.load-explanations summary::before{content:"▸";font-size:16px}
+.load-explanations[open] summary::before{content:"▾"}
+.closed-note{font-size:12px;font-weight:400;color:#607f97}
+.load-explanation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:18px}
+.load-explanation-grid section{min-width:0}
+.load-explanation-grid section+section{border-left:1px solid #d7e2eb;padding-left:20px}
+.load-explanation-grid h4{font-size:17px!important;color:#224a6c;margin:0 0 12px!important}
+.load-explanation-grid p{line-height:1.75;font-size:13px;color:#455f75;margin:0 0 12px}
+.load-explanation-grid a{color:#23618d}
+.explanation-disclaimer{border-top:1px solid #e2eaf0;margin:0;padding:13px 18px;font-size:12px;color:#886b3d;line-height:1.6}
+@media(max-width:760px){.stage-load-columns,.load-explanation-grid{grid-template-columns:1fr}.load-explanation-grid section+section{padding-left:0;border-left:0;border-top:1px solid #d7e2eb;padding-top:16px}}
+
 </style>

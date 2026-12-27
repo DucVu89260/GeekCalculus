@@ -5,6 +5,9 @@ import {beamForceExtrema} from '../deckslab/beamForceExtrema.js'
 import {assembleStageUniformLoad,constructionDefaultLoads,serviceDefaultLoads} from '../deckslab/stageLoadCases.js'
 import {calculateFactoredStageLoad,defaultDesignFactors} from '../deckslab/designStageActions.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
+import DeckLoadEnvelopeDiagrams from './DeckLoadEnvelopeDiagrams.vue'
+import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
+import {screenDeckResistance} from '../deckslab/deckResistanceScreen.js'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
   dead: { type: Object, required: true },
@@ -12,6 +15,13 @@ const props = defineProps({
 })
 const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(true)
+const criticalSelect=reactive({construction:'Mmax',service:'Mmax'})
+const capacities=reactive({
+ construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
+ service:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
+})
+function updateCapacity(stage,key,raw){capacities[stage][key]=raw===''?null:Number(raw)}
+const criteria=[{key:'Mmax',label:'Maximum positive M'},{key:'Mmin',label:'Maximum negative M'},{key:'Vabs',label:'Maximum |V|'}]
 const designFactors=reactive({construction:{...defaultDesignFactors.construction},service:{...defaultDesignFactors.service}})
 const count = ref(1)
 const spans = reactive([2.5, 2.5, 2.5, 2.5, 2.5, 2.5])
@@ -65,7 +75,7 @@ const labels = {
    copy: 'Copy input JSON', copied: 'Input JSON copied', copyFail: 'Clipboard unavailable.',
    analysis: '05 · Elastic internal actions M, N, V', solver: 'Solver · Stiffness method',
    run: 'Show preliminary analysis', active: 'Analysis enabled', unsupported: 'Quick reference not applicable',
-   warningAnalysis: 'Editable LRFD design-action factors: SDI C-2017 §2.4 for Construction and ASCE 7-16 §2.3.1 gravity template for Service. This is not a complete combination or load-pattern envelope.',
+   warningAnalysis: 'Editable LRFD factors with 1–6 span ON/OFF variable-load envelope. Construction patterns approximate staged wet concrete; true sequential pouring, support flexibility and other load combinations remain unverified.',
    noAxial: 'N = 0 kN because the 1D model has vertical loads only.',
    selectedCase: 'Load case', stageAll: 'All uniform stage loads', onlyDead: 'Calculated D', onlyLive: 'MELL / Live',
    forceNote: 'Positive M is sagging; V uses left-end span sign; reactions are upward. Values are for a 1 m slab strip.',
@@ -170,8 +180,13 @@ const analysisFor = stageKey => {
     const spansM=visibleSpans.value
     const nominal=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>characteristic.uniformLoadKnM2)})
     const factored=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>design.designKnM2)})
-    return {...factored,extrema:beamForceExtrema(factored),design,
-      characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
+    const envelope=envelopeDeckStage({spansM,stage:stageKey,selected:analysisCases[stageKey],design})
+    const governing=envelope.governing[criticalSelect[stageKey]]
+    const selected=envelope.cases.find(c=>c.caseId===governing.caseId)||envelope.cases[0]
+    const screening=screenDeckResistance(envelope,capacities[stageKey])
+    return {...factored,extrema:envelope.governing,envelope,screening,
+      criticalPattern:selected,criticalCriterion:criticalSelect[stageKey],
+      design,characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
       loadCase:analysisCases[stageKey],
       uniformLoadKnM2:design.designKnM2,
       nominalLoadKnM2:characteristic.uniformLoadKnM2,
@@ -195,6 +210,8 @@ async function copyInput() {
     solverMode: 'solver',
     analysisCase: {...analysisCases},
     designFactors:JSON.parse(JSON.stringify(designFactors)),
+    criticalCriterion: {...criticalSelect},
+    resistanceInputs:JSON.parse(JSON.stringify(capacities)),
     factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
     concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
@@ -311,7 +328,7 @@ async function copyInput() {
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
       <p class="notice">{{t('warningAnalysis')}}</p>
-      <p class="notice">These are factored force demands only. Member strength, effective deck section, composite capacity and D/C checks remain REVIEW_REQUIRED.</p>
+      <p class="notice">Factored actions and span-pattern envelopes are calculated. Capacity screening stays REVIEW_REQUIRED until independent qualified LRFD resistances are supplied. All other SDI/AISI limit states remain outside scope.</p>
       <p class="notice">{{t('forceNote')}}</p>
       <p class="notice">CONCEN point and line load analysis remains inactive for both stages.</p>
       <template>
@@ -348,7 +365,8 @@ async function copyInput() {
                 <span>{{term}}</span><strong>{{f(value)}} <small>kN/m²</small></strong>
               </div>
             </div>
-            <h4 class="demand-title">Factored design demands — M<sub>u</sub>, V<sub>u</sub>, N<sub>u</sub></h4>
+            <h4 class="demand-title">Governing envelope — M<sub>u</sub>, V<sub>u</sub>, N<sub>u</sub></h4>
+            <p class="case-summary">{{stageResults[key].envelope.caseCount}} patterns · constant = {{f(stageResults[key].envelope.permanentKnM)}} kN/m · patterned = {{f(stageResults[key].envelope.patternVariableKnM)}} kN/m</p>
             <div class="result-summary">
               <div><small>M max (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmax.value)}}</strong></div>
               <div><small>M min (kN·m/m)</small><strong>{{f(stageResults[key].extrema.Mmin.value)}}</strong></div>
@@ -362,10 +380,54 @@ async function copyInput() {
               <span>Vmin: {{fExt(stageResults[key].extrema.Vmin)}}</span>
               <span>|V|max: {{fExt(stageResults[key].extrema.Vabs)}}</span>
             </div>
-            <div class="table-scroll"><table><thead><tr><th>Span</th><th>L (m)</th><th>q (kN/m)</th><th>M max (kN·m)</th><th>M min (kN·m)</th><th>|V|max (kN)</th><th>N (kN)</th></tr></thead>
-              <tbody><tr v-for="r in stageResults[key].spans" :key="r.index"><td>{{r.index}}</td><td>{{f(r.lengthM)}}</td><td>{{f(r.uniformLoadKnM)}}</td><td>{{f(r.MmaxKnM)}}</td><td>{{f(r.MminKnM)}}</td><td>{{f(r.VmaxAbsKn)}}</td><td>0.000</td></tr></tbody></table></div>
-            <h4 class="demand-title">Factored M<sub>u</sub> / V<sub>u</sub> diagrams</h4>
-            <DeckBeamDiagrams :analysis="stageResults[key]" :locale="locale" />
+            <div class="table-scroll"><table><thead><tr><th>Span</th><th>M+ envelope (kN·m/m)</th><th>M− envelope (kN·m/m)</th><th>V+ envelope (kN/m)</th><th>V− envelope (kN/m)</th><th>|V|max (kN/m)</th></tr></thead>
+              <tbody><tr v-for="r in stageResults[key].envelope.perSpan" :key="r.span">
+                <td>{{r.span}}</td><td>{{f(r.Mmax.value)}}</td><td>{{f(r.Mmin.value)}}</td>
+                <td>{{f(r.Vmax.value)}}</td><td>{{f(r.Vmin.value)}}</td><td>{{f(r.Vabs.value)}}</td>
+              </tr></tbody></table></div>
+            <DeckLoadEnvelopeDiagrams :envelope="stageResults[key].envelope" />
+            <div class="critical-selection">
+              <label>Show governing load pattern for
+                <select v-model="criticalSelect[key]">
+                  <option v-for="criterion in criteria" :key="criterion.key" :value="criterion.key">{{criterion.label}}</option>
+                </select>
+              </label>
+              <span>Case #{{stageResults[key].criticalPattern.caseId}} · Loaded spans: {{stageResults[key].criticalPattern.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ') || 'none'}}</span>
+            </div>
+            <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
+            <section class="capacity-panel">
+              <h4>SDI / AISI · Qualified design resistance screening</h4>
+              <p class="notice">Only use independently verified LRFD available resistance for this exact deck/slab system and effective 1 m design strip. Do not use gross Z, gross S, or assumed composite shear-bond as available strength.</p>
+              <div class="capacity-inputs">
+                <label>φM<sub>n,+</sub> (kN·m/m)
+                  <input type="number" min="0" step="0.001" :value="capacities[key].momentPositiveKnMPerM??''"
+                    @input="updateCapacity(key,'momentPositiveKnMPerM',$event.target.value)" placeholder="Qualified value"/>
+                </label>
+                <label>φM<sub>n,−</sub> (kN·m/m)
+                  <input type="number" min="0" step="0.001" :value="capacities[key].momentNegativeKnMPerM??''"
+                    @input="updateCapacity(key,'momentNegativeKnMPerM',$event.target.value)" placeholder="Qualified value"/>
+                </label>
+                <label>φV<sub>n</sub> (kN/m)
+                  <input type="number" min="0" step="0.001" :value="capacities[key].shearKnPerM??''"
+                    @input="updateCapacity(key,'shearKnPerM',$event.target.value)" placeholder="Qualified value"/>
+                </label>
+              </div>
+              <label class="capacity-source">Profile-specific source / table / approval reference
+                <input type="text" v-model="capacities[key].sourceReference" placeholder="Manufacturer table, edition, profile and material"/>
+              </label>
+              <label class="capacity-confirm"><input type="checkbox" v-model="capacities[key].confirmed"/>
+                I confirm these are verified LRFD available resistances for the applicable deck system, not nominal/gross section values.
+              </label>
+              <div v-if="stageResults[key].screening.status==='SCREENING_ONLY'" class="capacity-result">
+                <table><thead><tr><th>Check</th><th>Demand</th><th>φ Resistance</th><th>D/C</th></tr></thead>
+                  <tbody><tr v-for="check in stageResults[key].screening.checks" :key="check.key">
+                    <td>{{check.label}}</td><td>{{f(check.demand)}}</td><td>{{f(check.available)}}</td><td>{{f(check.ratio)}}</td></tr></tbody></table>
+                <p class="notice"><strong>Governing D/C = {{f(stageResults[key].screening.governing.ratio)}}</strong>
+                  · Numeric comparison {{stageResults[key].screening.passesNumericalScreen?'≤ 1.000':' > 1.000'}} · SCREENING ONLY, not project/code approval.
+                </p>
+              </div>
+              <p v-else class="pending-capacity">REVIEW_REQUIRED · {{stageResults[key].screening.reason}}</p>
+            </section>
             <details class="nominal-details"><summary>Nominal (unfactored) M / V — comparison</summary>
               <div class="nominal-summary">
                 <span>M<sub>max</sub> = {{f(stageResults[key].characteristic.extrema.Mmax.value)}} kN·m/m</span>
@@ -374,7 +436,7 @@ async function copyInput() {
               </div>
               <DeckBeamDiagrams :analysis="stageResults[key].characteristic" :locale="locale" />
             </details>
-            <p class="notice">ΣR = {{f(stageResults[key].equilibrium.reactionKn)}} kN · ΣqL = {{f(stageResults[key].equilibrium.appliedKn)}} kN · residual = {{f(stageResults[key].equilibrium.residualKn)}} kN</p>
+            <p class="notice">All-loaded case equilibrium: ΣR = {{f(stageResults[key].equilibrium.reactionKn)}} kN · ΣqL = {{f(stageResults[key].equilibrium.appliedKn)}} kN · residual = {{f(stageResults[key].equilibrium.residualKn)}} kN</p>
           </template>
           <p v-else class="notice" role="status">{{analysisEnabled ? (stageResults[key].reason || stageResults[key].status) : t('notComputed')}}</p>
         </section>
@@ -433,4 +495,22 @@ async function copyInput() {
 .nominal-details summary{cursor:pointer;font-weight:650;color:#335b7d}
 .nominal-summary{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0;font-size:13px}
 @media(max-width:640px){.action-comparison{grid-template-columns:1fr}}
+
+.critical-selection{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:16px 0 7px;padding:12px;background:#f0f5f9;border-radius:8px}
+.critical-selection label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#3b5b74}
+.critical-selection select{font-size:14px;border:1px solid #aebfce;padding:8px;border-radius:6px}
+.critical-selection span{font-size:13px;color:#536e83}
+.capacity-panel{border-top:1px solid #cad9e5;padding-top:15px;margin-top:20px}
+.capacity-panel h4{font-size:17px;color:#244b70}
+.capacity-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.capacity-inputs label,.capacity-source{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#47647d}
+.capacity-inputs input,.capacity-source input{width:100%;box-sizing:border-box;border:1px solid #b2c5d4;border-radius:6px;font-size:15px;padding:10px;min-height:42px}
+.capacity-source{margin:13px 0}
+.capacity-confirm{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:#44627a;line-height:1.6}
+.pending-capacity{font-size:13px;color:#966e30;line-height:1.7}
+.capacity-result{overflow:auto;margin:15px 0}
+.capacity-result table{width:100%;border-collapse:collapse;font-size:13px}
+.capacity-result th,.capacity-result td{padding:9px;border-bottom:1px solid #dde6ed;text-align:right}
+.capacity-result th:first-child,.capacity-result td:first-child{text-align:left}
+@media(max-width:640px){.capacity-inputs{grid-template-columns:1fr}}
 </style>

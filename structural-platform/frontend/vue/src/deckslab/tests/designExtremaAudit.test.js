@@ -16,8 +16,8 @@ test('Analytical single-span check for both construction and service: M=qL²/8, 
   close(env.governing.Mmin.value,0)
   close(env.governing.Vmax.value,q*2.5/2)
   close(env.governing.Vmin.value,-q*2.5/2)
-  close(env.governing.Vabs.value===undefined?NaN:Math.abs(env.governing.Vabs.value),q*2.5/2)
- })
+  close(Math.abs(env.governing.Vabs.value),q*2.5/2)
+ }
 })
 test('Independent two-span all-loaded analytical stiffness reference',()=>{
  const q=5.537,L=2.5

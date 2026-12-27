@@ -75,6 +75,7 @@ const labels = {
 }
 const t = key => labels[props.locale]?.[key] || labels.en[key] || key
 // Each phase has its own data schema; no duplicated service loads in construction.
+// CONCEN input fields remain in the data schema but are deliberately hidden/disabled.
 const fieldGroups = {
  construction:[
   {key:'constructionLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1; Appendix 1 Figure 1 · w_lc ≥ 20 psf (0.960 kN/m²), wet concrete'},
@@ -97,7 +98,6 @@ const caseOptions = {
    {value:'wet',label:'Wet concrete + construction uniform live load'},
    {value:'bare',label:'Bare steel deck + pre-pour uniform live load'},
    {value:'dead',label:'Calculated D only'},
-   {value:'point',label:'Wet concrete + construction concentrated alternative (pending)'},
  ],
  service:[
    {value:'serviceTotal',label:'D + COL + D_EXTRA + MELL (unfactored)'},

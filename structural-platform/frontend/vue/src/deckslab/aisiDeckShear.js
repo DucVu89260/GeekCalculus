@@ -17,8 +17,8 @@ export function aisiG2UnstiffenedWebShear({webFlatMm,tMm,FyMPa,EMPa=203000,
  const nominalKnPerM=Vn*websPerM/1000;
  return {status:aisib4Verified?'QUALIFIED_G2_SCREEN':'REVIEW_REQUIRED',
   VyPerWebN:Vy,VcrPerWebN:Vcr,lambdaV,kv,
-  nominalKnPerM,availableKnPerM:aisib4Verified?.95*nominalKnPerM:null,
-  phi:aisib4Verified?.95:null,
+  nominalKnPerM,availableKnPerM:aisib4Verified ? 0.95*nominalKnPerM : null,
+  phi:aisib4Verified ? 0.95 : null,
   warning:aisib4Verified?'G2 numerical check only. Confirm actual longitudinal shear distribution, material, transverse support and profile.':'Confirm AISI B4 profile qualification before adopting phi_v=0.95.',
   clauses:['AISI S100-16 G2.1','G2.3','B4']};
 }

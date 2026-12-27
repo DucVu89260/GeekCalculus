@@ -75,13 +75,13 @@ export function deckElasticDeflection({analysis,EIknM2,allowableRatio=360}={}){
   const F=x=>-(M0*x*x/2+V0*x**3/6-w*x**4/24)/EIknM2;
   const c=-F(L)/L;
   const v=x=>F(x)+c*x;
-  let min=0,max=0,xmax=0;
+  let min=0,max=0,xmax=0,xmin=0;
   for(let i=0;i<=1000;i++){const x=L*i/1000,y=v(x);
-    if(y<min)min=y;if(y>max){max=y;xmax=x}}
+    if(y<min){min=y;xmin=x}if(y>max){max=y;xmax=x}}
   const peak=Math.max(Math.abs(min),Math.abs(max));
   return {span:s.index,L,peakM:peak,peakMm:peak*1000,
     allowableMm:L*1000/allowableRatio,ratio:peak*allowableRatio/L,
-    xM:xmax};
+    xM:Math.abs(min)>Math.abs(max)?xmin:xmax};
  });
  return {status:'ELASTIC_ONLY',spans,governing:spans.reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null),
   warning:'Elastic constant EI, no creep/long-term deflection or full SDI stage load combinations.'};

@@ -17,6 +17,18 @@ const analysisCases = reactive({construction:'wet',service:'serviceTotal'})
 const analysisEnabled = ref(true)
 const criticalSelect=reactive({construction:'Mmax',service:'Mmax'})
 const selectedPatternId=reactive({construction:null,service:null})
+/**
+ * The app itself uses location.hash as a module route. Native #anchor links
+ * trigger App.vue's hashchange listener and navigate away from DeckSlab.
+ * Scroll within the existing view without changing the URL or router state.
+ */
+function scrollToStage(stageKey){
+  if(stageKey!=='construction' && stageKey!=='service') return
+  document.getElementById('deckslab-stage-'+stageKey)?.scrollIntoView({
+    behavior:'smooth',block:'start'
+  })
+}
+
 const patternLabel=c=>`Pattern ${String(c.caseId).padStart(2,'0')} · ${c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(' + ')||'No variable spans'} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
 const capacities=reactive({
  construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
@@ -332,8 +344,8 @@ async function copyInput() {
         <label class="analysis-toggle"><input v-model="analysisEnabled" type="checkbox" /> {{t('run')}}</label>
       </div>
       <div class="diagram-shortcuts">
-        <a href="#deckslab-stage-construction">05.1 · Construction M/V diagrams ↓</a>
-        <a href="#deckslab-stage-service">05.2 · Service M/V diagrams ↓</a>
+        <button type="button" @click="scrollToStage('construction')">05.1 · Construction M/V diagrams ↓</button>
+        <button type="button" @click="scrollToStage('service')">05.2 · Service M/V diagrams ↓</button>
       </div>
       <details class="analysis-info">
         <summary>Analysis assumptions, SDI/ASCE notes &amp; limitations</summary>
@@ -574,7 +586,9 @@ async function copyInput() {
 @media(max-width:640px){.capacity-inputs{grid-template-columns:1fr}}
 
 .diagram-shortcuts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
-.diagram-shortcuts a{display:inline-block;background:#e7f0f8;color:#244d70;border:1px solid #acc5d9;border-radius:7px;padding:11px 13px;font-size:14px;font-weight:650;text-decoration:none}
+.diagram-shortcuts button{display:inline-block;background:#e7f0f8;color:#244d70;border:1px solid #acc5d9;border-radius:7px;padding:11px 13px;font-size:14px;font-weight:650;cursor:pointer}
+.diagram-shortcuts button:hover{background:#d7e8f6}
+.diagram-shortcuts button:focus-visible{outline:2px solid #326c9b;outline-offset:2px}
 .analysis-info{margin:12px 0;border:1px solid #dbe5ed;border-radius:7px;padding:11px 14px;color:#52718b}
 .analysis-info summary{cursor:pointer;font-size:13px;font-weight:600}
 .stage-analysis{scroll-margin-top:20px}

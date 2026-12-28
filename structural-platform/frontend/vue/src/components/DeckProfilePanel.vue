@@ -13,6 +13,17 @@ const fields=[
  ['steelDensityKgM3','Steel density (kg/m³)'],['concreteUnitWeightKnM3','Concrete unit weight (kN/m³)'],
  ['meshMiscPercent','Mesh + misc allowance (% MEDL)'],['steelModulusMpa','E steel (MPa)'],
 ]
+const steelDetails=[
+ ['steelFyMPa','Fy — Steel yield strength (MPa)'],
+ ['steelPoissonRatio','ν — Poisson ratio'],
+ ['insideRadiusMm','Inside bend radius R (mm)'],
+ ['fastenerSpacingMm','Fastener spacing (mm)'],
+]
+const studDetails=[
+ ['shearStudDiameterMm','Shear stud diameter (mm)'],
+ ['shearStudHeightMm','Shear stud height (mm)'],
+ ['shearStudSpacingMm','Shear stud spacing (mm)'],
+]
 const geo=computed(()=>{try{return {data:deckProfileGeometry(props.profile),error:null}}catch(e){return {data:null,error:e.message}}})
 const dims=computed(()=>geo.value.data?.points || [])
 const designThickness=computed(()=>{try{return designBaseThicknessMm(props.profile)}catch{return null}})
@@ -35,7 +46,7 @@ const sketch=computed(()=>{
 const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—'
 const inputValue=(value,type)=>type==='text'||value===null||value===undefined?value:Number(value).toFixed(3)
 function set(key,value,type){
- const next={...props.profile,[key]:type==='text'?value:(value===''?null:Math.round(Number(value)*1000)/1000)}
+ const next={...props.profile,[key]:type==='text'?value:type==='checkbox'?Boolean(value):(value===''?null:Math.round(Number(value)*1000)/1000)}
  if(key==='nominalThicknessMm'||key==='coatingDeductionMm') next.designThicknessMm=Number(next.nominalThicknessMm)-Number(next.coatingDeductionMm)
  emit('update:profile',next)
 }
@@ -43,6 +54,31 @@ function set(key,value,type){
 <template>
 <section class="profile-shell" aria-label="Deck profile geometry">
  <div class="profile-title"><h3>01 · Deck Profile Geometry / Sectional Properties</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
+ <section class="profile-detail-sections">
+    <div class="profile-subgroup">
+      <h4>Steel Deck · Material, Bends &amp; Support Fastening</h4>
+      <div class="field-grid">
+        <label v-for="[key,title] in steelDetails" :key="key"><span>{{title}}</span>
+          <input type="number" step="0.001" :min="key==='insideRadiusMm'?'0':undefined"
+            :value="inputValue(profile[key])??''" :placeholder="key==='insideRadiusMm'||key==='fastenerSpacingMm'?'From manufacturer':' '"
+            @input="set(key,$event.target.value)" /></label>
+        <label class="profile-toggle"><input type="checkbox" :checked="profile.deckFastenedToSupport===true"
+          @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> Deck fastened to support</label>
+        <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
+          @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> Fastening / connection verified</label>
+      </div>
+      <p class="profile-subnote">Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.</p>
+    </div>
+    <div class="profile-subgroup">
+      <h4>Shear Studs · Geometry</h4>
+      <div class="field-grid">
+        <label v-for="[key,title] in studDetails" :key="key"><span>{{title}}</span>
+          <input type="number" min="0" step="0.001" :value="inputValue(profile[key])??''"
+            placeholder="Not specified" @input="set(key,$event.target.value)" /></label>
+      </div>
+      <p class="profile-subnote">Future composite checks only. Stud geometry does not automatically add strength or dead weight without approved details.</p>
+    </div>
+  </section>
  <div class="profile-grid">
   <div class="field-grid">
    <label v-for="[key,label,type] in fields" :key="key"><span>{{label}}</span>
@@ -146,4 +182,13 @@ function set(key,value,type){
  .design-properties-panel th,.design-properties-panel td{font-size:13px;padding:10px 6px}
  .design-properties-panel th{width:60%}
 }
+.profile-detail-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.profile-subgroup{border:1px solid #d2e1ec;border-radius:9px;padding:14px;background:#f8fbfd}
+.profile-subgroup h4{margin:0 0 13px;font-size:16px;color:#244b6b}
+.profile-subgroup .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.profile-toggle{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:13px!important;line-height:1.5}
+.profile-toggle input{width:18px;height:18px;flex:none}
+.profile-subnote{font-size:12px;line-height:1.6;color:#647b90}
+@media(max-width:850px){.profile-detail-sections{grid-template-columns:1fr}}
+@media(max-width:510px){.profile-subgroup .field-grid{grid-template-columns:1fr}}
 </style>

@@ -7,6 +7,7 @@ import {sdiPrequalifiedPositiveMoment,sdiNegativeMomentTopRebar} from '../decksl
 import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../deckslab/aisiConstructionInteractions.js'
 import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../deckslab/sdiServiceLimitStates.js'
 import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
+import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '../deckslab/constructionResistanceCandidates.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
  profile:{type:Object,required:true},envelope:{type:Object,required:true},
@@ -15,8 +16,7 @@ const props=defineProps({
  nominalServiceLoadKnM2:{type:Number,default:0},
 })
 const form=reactive({
- FyMPa:275,nu:.3,insideRadiusMm:null,fastened:false,fastenerSpacingMm:null,
- connectionVerified:false,
+ // All deck material / fastening inputs are now owned by Section 01.
  fcMPa:30,EcMPa:null,K:null,qualifiedK:false,qualifiedProfile:false,
  positiveSource:'',rebarFyMPa:420,barDiameterMm:10,
  barSpacingMm:200,topCoverMm:25,continuityVerified:false,
@@ -29,30 +29,33 @@ const form=reactive({
  punchingVuKn:null,punchingPerimeterMm:null,punchingBeta:1,punchingAlphaS:40,
  punchingPerimeterVerified:false,punchingLocationVerified:false,
  flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
- nominalLocalMoment:null,independentUnreinforcedWebsVerified:false,
- interiorCompressionFlangeBraced:false,adjacentWebSpacingMm:null,
+ independentUnreinforcedWebsVerified:false,
+ interiorCompressionFlangeBraced:false,
  globalFlexureVerified:false,localFlexureVerified:false,distortionalVerified:false,shearVerified:false,
  aisiB4Verified:false,
 })
 const construction=computed(()=>props.stage==='construction')
+const steelFy=computed(()=>Number(props.profile.steelFyMPa))
+const steelNu=computed(()=>Number(props.profile.steelPoissonRatio))
+const webSpacing=computed(()=>deckWebSpacingAtHoggingSupport(props.profile))
 const section=computed(()=>props.geometry?aisiDeckEffectivePair(props.geometry,props.profile,{
- FyMPa:form.FyMPa,EMPa:Number(props.profile.steelModulusMpa)||203000,nu:form.nu
+ FyMPa:steelFy.value,EMPa:Number(props.profile.steelModulusMpa)||203000,nu:steelNu.value
 }):{status:'REVIEW_REQUIRED'})
 const reactions=computed(()=>deckSupportReactionEnvelope(props.envelope))
 const webAngle=computed(()=>Math.atan2(Number(props.profile.deckDepthMm),
  (Number(props.profile.pitchMm)-Number(props.profile.topFlatMm)-Number(props.profile.bottomFlatMm))/2)*180/Math.PI)
 const crippling=computed(()=>{
- if(!construction.value||!props.geometry||form.insideRadiusMm===null)return {status:'REVIEW_REQUIRED',reason:'Provide inside corner radius measured from the actual deck profile.'}
+ if(!construction.value||!props.geometry||props.profile.insideRadiusMm===null||props.profile.insideRadiusMm===undefined)return {status:'REVIEW_REQUIRED',reason:'Provide inside corner radius measured from the actual deck profile.'}
  const loads=reactions.value.supports||[]
  return {status:'COMPUTED',supports:loads.map(s=>{
   const result=aisiDeckWebCrippling({
-   tMm:props.geometry.designThicknessMm,FyMPa:form.FyMPa,
+   tMm:props.geometry.designThicknessMm,FyMPa:steelFy.value,
    webFlatMm:props.geometry.segments[1].length,
-   bearingMm:props.bearingWidthMm,insideRadiusMm:form.insideRadiusMm,
+   bearingMm:props.bearingWidthMm,insideRadiusMm:Number(props.profile.insideRadiusMm),
    webAngleDeg:webAngle.value,pitchMm:props.profile.pitchMm,
    loadCase:s.type==='END'?'EOF':'IOF',
-   fastened:form.fastened,fastenerSpacingMm:form.fastenerSpacingMm,
-   connectionVerified:form.connectionVerified
+   fastened:props.profile.deckFastenedToSupport===true,fastenerSpacingMm:props.profile.fastenerSpacingMm,
+   connectionVerified:props.profile.fasteningConnectionVerified===true
   })
   return {...s,result,ratio:result.status==='GEOMETRIC_G5_SCREEN'?
     Math.max(0,s.reactionKn)/result.availableKnPerM:null}
@@ -60,7 +63,7 @@ const crippling=computed(()=>{
 })
 const positive=computed(()=>props.geometry?sdiPrequalifiedPositiveMoment(props.geometry,props.profile,{
  K:form.K,qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
- FyMPa:form.FyMPa,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
+ FyMPa:steelFy.value,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
  sourceReference:form.positiveSource
 }):{status:'REVIEW_REQUIRED'})
 const mainBar=computed(()=>parseRebarDesignation(form.mainRebar))
@@ -81,10 +84,12 @@ const ratios=computed(()=>({
 }))
 const shearG2=computed(()=>construction.value&&props.geometry?aisiG2UnstiffenedWebShear({
  webFlatMm:props.geometry.segments[1].length,tMm:props.geometry.designThicknessMm,
- FyMPa:form.FyMPa,EMPa:Number(props.profile.steelModulusMpa)||203000,
- nu:form.nu,pitchMm:Number(props.profile.pitchMm),
+ FyMPa:steelFy.value,EMPa:Number(props.profile.steelModulusMpa)||203000,
+ nu:steelNu.value,pitchMm:Number(props.profile.pitchMm),
  aisib4Verified:form.aisiB4Verified
 }):{status:'REVIEW_REQUIRED'})
+const strengthCandidates=computed(()=>constructionResistanceCandidates(props.profile,section.value,shearG2.value))
+const qualifiedLocalMoment=computed(()=>form.localFlexureVerified?strengthCandidates.value.nominalMinusKnMPerM:null)
 const interaction=computed(()=>construction.value?aisiConstructionInteraction({
  envelope:props.envelope,
  momentPlusAvailable:form.flexureAvailablePositive,
@@ -98,11 +103,11 @@ const webMomentInteraction=computed(()=>construction.value?aisiMomentWebCripplin
  webResistanceBySupport:crippling.value.supports?.map(x=>({
   PnPerWebN:x.result?.PnPerWebN,phi:x.result?.coefficientSet?.phi
  })),
- nominalLocalMomentKnMPerM:form.nominalLocalMoment,
+ nominalLocalMomentKnMPerM:qualifiedLocalMoment.value,
  websPerM:2*1000/Number(props.profile.pitchMm),
  independentUnreinforcedWebsVerified:form.independentUnreinforcedWebsVerified,
  interiorCompressionFlangeBraced:form.interiorCompressionFlangeBraced,
- adjacentWebSpacingMm:form.adjacentWebSpacingMm
+ adjacentWebSpacingMm:webSpacing.value.spacingMm
 }):null)
 const depth=computed(()=>form.effectiveDepthMm||Number(props.profile.slabTotalDepthMm)-form.topCoverMm-(mainBar.value.diameterMm||10)/2)
 const serviceShear=computed(()=>construction.value?null:aciOneWayShear({
@@ -139,15 +144,11 @@ function num(key,value){form[key]=value===''?null:Number(value)}
   <h4>06.{{construction?'1':'2'}} · Automatic {{construction?'AISI Construction':'SDI Composite Service'}} Resistance Calculations</h4>
   <p class="intro">Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</p>
   <div class="inputs">
-    <label>Deck steel F<sub>y</sub> (MPa)<input type="number" min="0" :value="form.FyMPa" @input="num('FyMPa',$event.target.value)"/></label>
-    <template v-if="construction">
-      <label>Poisson ratio ν<input type="number" min="0" max="0.49" step=".01" :value="form.nu" @input="num('nu',$event.target.value)"/></label>
-      <label>Inside bend radius R (mm)<input type="number" min="0" step=".01" :value="form.insideRadiusMm??''" placeholder="Measured from profile" @input="num('insideRadiusMm',$event.target.value)"/></label>
-      <label>Fastener spacing (mm)<input type="number" min="0" :value="form.fastenerSpacingMm??''" @input="num('fastenerSpacingMm',$event.target.value)"/></label>
-      <label class="check"><input type="checkbox" v-model="form.fastened"/> Deck fastened to support</label>
-      <label class="check"><input type="checkbox" v-model="form.connectionVerified"/> Fastening/connection verified</label>
-    </template>
-    <template v-else>
+    <div class="profile-source"><strong>Steel Deck data from Section 01</strong> · Fy = {{fmt(steelFy)}} MPa · ν = {{fmt(steelNu)}}.
+      <span v-if="construction"> R = {{fmt(profile.insideRadiusMm)}} mm · fastener spacing = {{fmt(profile.fastenerSpacingMm)}} mm · fastened = {{profile.deckFastenedToSupport?'Yes':'No'}} · verified = {{profile.fasteningConnectionVerified?'Yes':'No'}}.</span>
+      <span> Change these values in Steel Deck above.</span>
+    </div>
+    <template v-if="!construction">
       <label>Concrete f'<sub>c</sub> (MPa)<input type="number" min="21" :value="form.fcMPa" @input="num('fcMPa',$event.target.value)"/></label>
       <label>Qualified embossment factor K (≤1)<input type="number" min="0" max="1" step=".001" :value="form.K??''" placeholder="From manufacturer SDI report" @input="num('K',$event.target.value)"/></label>
       <label class="check"><input type="checkbox" v-model="form.qualifiedK"/> K factor independently qualified</label>
@@ -182,11 +183,20 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <tr><td>G2 demand |Vu|/φVn</td><td>{{fmt(shearG2.availableKnPerM>0?Math.abs(g.Vabs?.value||0)/shearG2.availableKnPerM:null)}}</td></tr>
       <tr><td>Qualification</td><td>{{shearG2.status}}</td></tr></tbody></table>
     <h5>AISI H2 · Concurrent bending and shear, global stability gate</h5>
-    <p class="intro">Enter independently qualified flexural strengths and confirm F2/F3/F4/G2. Available G2 shear is prefilled from the automatic B4-verified computation when no manual shear strength is entered. H2 uses simultaneous M and V in one load pattern, never unrelated extrema.</p>
+    <p class="intro">Local F3 estimates and AISI G2 shear are computed above. H2 stays REVIEW_REQUIRED until full-member F2/F3/F4/G2 strengths are qualified.</p>
     <div class="inputs">
-      <label>Verified φM+ (kN·m/m)<input type="number" min="0" :value="form.flexureAvailablePositive??''" @input="num('flexureAvailablePositive',$event.target.value)"/></label>
-      <label>Verified φM− (kN·m/m)<input type="number" min="0" :value="form.flexureAvailableNegative??''" @input="num('flexureAvailableNegative',$event.target.value)"/></label>
-      <label>Verified φV (kN/m)<input type="number" min="0" :value="form.shearAvailable??''" @input="num('shearAvailable',$event.target.value)"/></label>
+      <div class="resistance-readout"><small>Local-only φM+ candidate (kN·m/m)</small><strong>{{fmt(strengthCandidates.localPhiPlusKnMPerM)}}</strong></div>
+      <div class="resistance-readout"><small>Local-only φM− candidate (kN·m/m)</small><strong>{{fmt(strengthCandidates.localPhiMinusKnMPerM)}}</strong></div>
+      <div class="resistance-readout"><small>AISI G2 qualified φV candidate (kN/m)</small><strong>{{fmt(strengthCandidates.qualifiedG2ShearKnPerM)}}</strong></div>
+      <details class="verified-resistance-details">
+        <summary>Advanced · Verified full-member LRFD strengths for H2</summary>
+        <p class="caution">These are <strong>capacities</strong> established independently for F2/F3/F4, NOT Mu/Vu demands from the section 05 envelope.</p>
+        <div class="inputs">
+          <label>Qualified φMn+ (kN·m/m)<input type="number" min="0" :value="form.flexureAvailablePositive??''" @input="num('flexureAvailablePositive',$event.target.value)"/></label>
+          <label>Qualified φMn− (kN·m/m)<input type="number" min="0" :value="form.flexureAvailableNegative??''" @input="num('flexureAvailableNegative',$event.target.value)"/></label>
+          <label>Qualified φVn override (kN/m)<input type="number" min="0" :value="form.shearAvailable??''" @input="num('shearAvailable',$event.target.value)"/></label>
+        </div>
+      </details>
       <label class="check"><input type="checkbox" v-model="form.localFlexureVerified"/> AISI F3 local flexure verified</label>
       <label class="check"><input type="checkbox" v-model="form.globalFlexureVerified"/> AISI F2 global/LTB verified</label>
       <label class="check"><input type="checkbox" v-model="form.distortionalVerified"/> AISI F4 distortional verified</label>
@@ -198,8 +208,14 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <tr><td>AISI H3 moment + web crippling</td><td>{{webMomentInteraction?.status}} · {{webMomentInteraction?.reason||fmt(webMomentInteraction?.governing?.ratio)}}</td></tr></tbody></table>
     <h5>AISI H3 · Support bending–web crippling interaction</h5>
     <div class="inputs">
-      <label>Verified nominal M<sub>nlo</sub> (kN·m/m)<input type="number" min="0" :value="form.nominalLocalMoment??''" @input="num('nominalLocalMoment',$event.target.value)"/></label>
-      <label>Adjacent web spacing (mm)<input type="number" min="0" :value="form.adjacentWebSpacingMm??''" @input="num('adjacentWebSpacingMm',$event.target.value)"/></label>
+      <div class="resistance-readout"><small>Nominal local M<sub>nlo</sub> (kN·m/m) · F3 EWM</small>
+        <strong>{{fmt(strengthCandidates.nominalMinusKnMPerM)}}</strong>
+        <span>Automatic Fy × Seff,−. Only available for H3 after F3 strength verification.</span>
+      </div>
+      <div class="resistance-readout"><small>Adjacent compression-flange web spacing (mm)</small>
+        <strong>{{fmt(webSpacing.spacingMm)}}</strong>
+        <span>Derived from bottom flat width wb. Verify deck orientation and restraints for H3 exception.</span>
+      </div>
       <label class="check"><input type="checkbox" v-model="form.independentUnreinforcedWebsVerified"/> Individual unreinforced webs and connections verified</label>
       <label class="check"><input type="checkbox" v-model="form.interiorCompressionFlangeBraced"/> Interior negative-moment compression flange restraint verified (H3 exception)</label>
     </div>
@@ -281,4 +297,11 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 .auto-strength td,.auto-strength th{padding:10px 8px;border-bottom:1px solid #dae5ed;text-align:right}
 .auto-strength td:first-child,.auto-strength th:first-child{text-align:left}
 .caution{font-size:12px;color:#875f27;line-height:1.6;margin:10px 0}
+.profile-source{grid-column:1/-1;font-size:13px;line-height:1.65;padding:12px;background:#eaf3fa;color:#315b7c;border-radius:7px}
+.resistance-readout{display:flex;flex-direction:column;gap:5px;border:1px solid #dae7f0;background:#eef5fa;border-radius:7px;padding:11px;min-width:0}
+.resistance-readout small{font-size:12px;color:#51738c}
+.resistance-readout strong{font-size:19px;font-variant-numeric:tabular-nums;color:#244968}
+.resistance-readout span{font-size:11px;line-height:1.5;color:#698194}
+.verified-resistance-details{grid-column:1/-1;border:1px solid #d6e5ee;border-radius:8px;padding:10px;background:white}
+.verified-resistance-details summary{cursor:pointer;font-weight:650;font-size:13px;color:#315a75}
 </style>

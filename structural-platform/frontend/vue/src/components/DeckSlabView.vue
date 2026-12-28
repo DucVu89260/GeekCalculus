@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import DeckProfilePanel from './DeckProfilePanel.vue'
 import DeckSlabStageSetup from './DeckSlabStageSetup.vue'
 import { deckProfileDefaults, deckProfileGeometry } from '../deckslab/deckProfileGeometry.js'
+import { DECK_LRFD_NOTE } from '../deckslab/lrfdResistanceFactors.js'
 const props = defineProps({ locale: { type: String, default: 'en' } })
 const profile = ref({ ...deckProfileDefaults })
 const geometry = computed(() => {
@@ -28,6 +29,7 @@ const dead = computed(() => {
     </div>
     <span class="stage-status">LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</span>
   </header>
+  <div class="lrfd-method-note" role="note"><strong>Design Method · LRFD (Load and Resistance Factor Design)</strong><p>{{ DECK_LRFD_NOTE }}</p><small>Strength: factored load combinations + limit-state-specific φ resistance factors. Serviceability: characteristic/unfactored loads. ASD not implemented in DeckSlab.</small></div>
   <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</p>
   <DeckProfilePanel :profile="profile" locale="en" @update:profile="profile=$event" />
   <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)"
@@ -74,4 +76,8 @@ const dead = computed(() => {
 .deck-slab :deep(.stage-panel .beam-plot .plot-heading h4){font-size:18px}
 .deck-slab :deep(.stage-panel .beam-plot .plot-heading small){font-size:13px}
 
+.lrfd-method-note{padding:15px 18px;border:1px solid #bdd0df;border-left:4px solid #365f87;border-radius:9px;background:#edf5fa;color:#244866}
+.lrfd-method-note strong{font-size:16px}
+.lrfd-method-note p{font-size:14px;line-height:1.65;margin:8px 0}
+.lrfd-method-note small{color:#5c748a;font-size:12px;line-height:1.6}
 </style>

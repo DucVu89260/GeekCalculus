@@ -1,3 +1,4 @@
+import {DECK_PHI} from './lrfdResistanceFactors.js'
 const p=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 export function parseRebarDesignation(value){
  const s=String(value??'').trim().toUpperCase().replace(/\s+/g,'');
@@ -38,7 +39,7 @@ export function aciOneWayShear({fcMPa,sectionWidthMm=1000,depthMm,AsMm2M,
  if(!solidConcreteWidthVerified)return {status:'REVIEW_REQUIRED',reason:'Confirm the rib-equivalent concrete shear width and effective depth before using ACI 318-19 one-way shear.'};
  const rho=AsMm2M/(sectionWidthMm*depthMm);
  const lambdaS=Math.min(1,Math.sqrt(2/(1+.004*depthMm)));
- const phi=.75;
+ const phi=DECK_PHI.aciConcreteShear;
  const nominalN=.66*lambdaS*lightweightLambda*Math.cbrt(rho)*Math.sqrt(fcMPa)*sectionWidthMm*depthMm;
  const availableKnPerM=phi*nominalN/1000;
  return {status:'GEOMETRY_VERIFIED_SCREEN',phi,lambdaS,rho,availableKnPerM,demandKnPerM:VuKnPerM,
@@ -57,8 +58,8 @@ export function aciPunchingShear({fcMPa,depthMm,perimeterMm,vuKn,beta=1,alphaS=4
  const lambdaS=Math.min(1,Math.sqrt(2/(1+.004*depthMm)));
  const vc=Math.min(.33,.17*(1+2/beta),.083*(2+alphaS*depthMm/perimeterMm))*
    lambdaS*lightweightLambda*Math.sqrt(fcMPa);
- const availableKn=.75*vc*perimeterMm*depthMm/1000;
- return {status:'GEOMETRY_VERIFIED_SCREEN',phi:.75,nominalStressMPa:vc,
+ const availableKn=DECK_PHI.aciConcreteShear*vc*perimeterMm*depthMm/1000;
+ return {status:'GEOMETRY_VERIFIED_SCREEN',phi:DECK_PHI.aciConcreteShear,nominalStressMPa:vc,
   availableKn,demandKn:vuKn,ratio:vuKn/availableKn,finalApproval:false,
   clauses:['ACI 318-19 Table 22.6.5.2']};
 }

@@ -1,3 +1,4 @@
+import {DECK_PHI} from './lrfdResistanceFactors.js'
 /**
  * Construction: geometric strength CANDIDATES, never LRFD demands.
  * Positive/negative local bending resistance from AISI local EWM only.
@@ -12,7 +13,7 @@ export function constructionResistanceCandidates(profile,section,shearG2){
  const hasEwm=section?.status==='PRELIMINARY_EWM'&&[Fy,pos,neg].every(positive);
  const nominalPlusKnMPerM=hasEwm?Fy*pos/1e6:null;
  const nominalMinusKnMPerM=hasEwm?Fy*neg/1e6:null;
- const phi=.9;
+ const phi=DECK_PHI.aisiNonBoxFlexure;
  return {
   status:hasEwm?'PRELIMINARY_LOCAL_ONLY':'REVIEW_REQUIRED',
   nominalPlusKnMPerM,nominalMinusKnMPerM,

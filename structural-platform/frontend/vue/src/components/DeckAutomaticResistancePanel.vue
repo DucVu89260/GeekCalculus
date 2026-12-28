@@ -10,6 +10,7 @@ import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
 import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '../deckslab/constructionResistanceCandidates.js'
 import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
+import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {compositeServiceFlexureSummary} from '../deckslab/compositeServiceDesign.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
@@ -164,6 +165,15 @@ const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexure
  anchorageBySupport:form.supportAnchorage,
  topCoverMm:form.topCoverMm,rebarFyMPa:form.rebarFyMPa
 }))
+function useKReference(row){
+ // Published K is NOT proof that today's H50W1000 or edited profile has
+ // the identical embossments and flange/web details. Reset verification.
+ form.K=row.K
+ form.qualifiedK=false
+ form.qualifiedProfile=false
+ form.positiveSource=`${row.manufacturer} ${row.name}; ${row.sourceSection}; ${row.source} (historical reference only)`
+ form.compositeMethod='prequalified'
+}
 function fillSupportRebar(){
  for(const key of interiorSupportIds.value)form.supportRebar[key]=form.mainRebar
 }
@@ -174,7 +184,9 @@ function num(key,value){form[key]=value===''?null:Number(value)}
  <section class="auto-strength">
   <h4>06.{{construction?'1':'2'}} · Automatic {{construction?'AISI Construction':'SDI Composite Service'}} Resistance Calculations</h4>
   <p class="intro"><strong>LRFD resistance factors (φ), not load factors:</strong>
-    <template v-if="construction">AISI bending φb = {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}, G2 shear φv = {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} (qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template>
+    <DeckQualifiedKReferenceTable v-if="!construction" :current-profile="profile"
+    @select-k-reference="useKReference" />
+  <template v-if="construction">AISI bending φb = {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}, G2 shear φv = {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} (qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template>
     <template v-else>SDI prequalified positive flexure φs = {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}; ACI tension-controlled flexure φ = {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}; ACI shear/punching φ = {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
   </p>
   <p class="intro">Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</p>

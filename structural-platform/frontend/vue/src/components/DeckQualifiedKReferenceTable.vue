@@ -1,7 +1,8 @@
 <script setup>
 import {computed,ref} from 'vue'
+import DeckDecimalInput from './DeckDecimalInput.vue'
 import {ASC_K_REFERENCE_PROFILES,K_REFERENCE_SOURCE,K_REFERENCE_VALID_THROUGH,trial150mmKReference,matchesPublishedReferenceName} from '../deckslab/qualifiedKReferenceFixtures.js'
-const props=defineProps({currentProfile:{type:Object,required:true}})
+const props=defineProps({currentProfile:{type:Object,required:true},selectedReferenceId:{type:String,default:''}})
 const emit=defineEmits(['select-k-reference'])
 const slabDepth=ref(150)
 const rows=computed(()=>ASC_K_REFERENCE_PROFILES.map(record=>({
@@ -21,23 +22,26 @@ function select(row){emit('select-k-reference',{id:row.id,name:row.name,K:row.K,
       <p>Manufacturer-listed embossment K factors; the historical report is evidence for reference testing, not a universal K for every deck profile.</p>
     </div>
     <label>Trial overall slab depth (mm)
-      <input type="text" inputmode="numeric" :value="slabDepth" readonly aria-label="Trial slab depth 150 mm" />
+      <DeckDecimalInput :model-value="slabDepth" field-label="Trial total slab depth (mm)"
+        :min="1" :required="true" @update:model-value="slabDepth=$event" />
     </label>
   </div>
   <div class="table-scroll">
    <table>
-    <thead><tr><th>Manufacturer / profile</th><th>Depth (mm)</th><th>Pitch (mm)</th><th>Embossment</th><th>K</th><th>150mm topping</th><th>Historical 6in φMn<br/>(kN·m/m)</th><th>Reference</th></tr></thead>
-    <tbody><tr v-for="r in rows" :key="r.id">
+    <thead><tr><th>Manufacturer / profile</th><th>Depth (mm)</th><th>Pitch (mm)</th><th>Embossment</th><th>K</th><th>Trial topping (mm)</th><th>Historical 6in φMn (kN·m/m)</th><th>Reference</th></tr></thead>
+    <tbody><tr v-for="r in rows" :key="r.id" :class="{'selected-reference':selectedReferenceId===r.id}">
       <td><strong>{{r.manufacturer}}</strong><small>{{r.name}}</small></td>
       <td>{{fmt(r.depthMm)}}</td><td>{{fmt(r.pitchMm)}}</td>
       <td>{{r.embossmentType}}</td><td>{{fmt(r.K)}}</td>
       <td>{{fmt(r.trial.toppingMm)}} mm <small>{{r.trial.status}}</small></td>
       <td>{{fmt(r.trial.reference6in?.publishedPhiMnKnMPerM)}} <small v-if="r.trial.reference6in">{{r.trial.reference6in.sourceTable}} · 20 ga</small></td>
-      <td><button type="button" @click="select(r)">Use reference K</button><small>{{r.sourceSection}}</small></td>
+      <td><button type="button" :class="{'selected-reference-button':selectedReferenceId===r.id}"
+          :aria-pressed="selectedReferenceId===r.id" @click="select(r)">{{selectedReferenceId===r.id?'Selected K ✓':'Use reference K'}}</button>
+          <small>{{r.sourceSection}}</small></td>
     </tr></tbody>
    </table>
   </div>
-  <p class="k-warning">The reference strength values apply to a <strong>152.400 mm (6 in) NWC slab</strong>, 20 ga, Fy = 50 ksi, not to 150.000 mm. The 150mm trial checks topping only, NOT flexural strength or D/C. Flat widths, bend radii, embossment geometry and test matching must be verified against actual manufacturer CAD before qualification.</p>
+  <p class="k-warning">The reference strength values apply to a <strong>152.400 mm (6 in) NWC slab</strong>, 20 ga, Fy = 50 ksi. Trial thickness is adjustable and is used to check topping only, NOT flexural strength or D/C. Flat widths, bend radii, embossment geometry and test matching must be verified against actual manufacturer CAD before qualification.</p>
   <p class="k-warning">ER-329 revised 2024-12-23; listed validity ended <strong>{{K_REFERENCE_VALID_THROUGH}}</strong>. Use for historical comparison only; verify current approvals before design release. <a :href="K_REFERENCE_SOURCE" target="_blank" rel="noopener noreferrer">Manufacturer evaluation report ER-329</a></p>
  </section>
 </template>
@@ -54,6 +58,9 @@ function select(row){emit('select-k-reference',{id:row.id,name:row.name,K:row.K,
 .k-reference-section td small{display:block;font-size:11px;color:#687f92;margin-top:4px;white-space:normal;max-width:175px}
 .k-reference-section button{border:1px solid #8faec5;background:white;color:#254d6d;border-radius:6px;padding:7px 9px;cursor:pointer;font-weight:650}
 .k-reference-section button:hover{background:#e3f1fb}
+.k-reference-section .selected-reference{background:#e5f2ff;box-shadow:inset 4px 0 0 #24618d}
+.k-reference-section button.selected-reference-button{background:#254d71;color:#fff;border-color:#254d71}
+.k-reference-section :deep(input[inputmode="decimal"]){width:135px;color:#111111;background:#fff}
 .k-warning{font-size:12px;line-height:1.65;color:#845f30;margin:12px 0 0}
 .k-reference-section a{color:#24648c;text-decoration:underline}
 </style>

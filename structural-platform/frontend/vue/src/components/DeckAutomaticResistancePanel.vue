@@ -23,12 +23,11 @@ const props=defineProps({
 const form=reactive({
  // All deck material / fastening inputs are now owned by Section 01.
  concreteClass:'B30',fcMPa:24,confirmedCylinderFcMPa:null,EcMPa:null,K:null,selectedReferenceId:'',qualifiedK:false,qualifiedProfile:false,
- positiveSource:'',rebarFyMPa:420,barDiameterMm:10,
- barSpacingMm:200,topCoverMm:25,continuityVerified:false,
+ positiveSource:'',topCoverMm:25,continuityVerified:false,
  developmentVerified:false,
  rebarGrade:'CB400',topBarDiameterMm:10,topBarSpacingMm:200,
  compositeMethod:'prequalified',
- supportRebar:{},supportContinuity:{},supportAnchorage:{},
+ supportContinuity:{},supportAnchorage:{},
  testedVtKnPerM:null,testSource:'',testedQualified:false,
  testedGeometryMatch:false,testedMaterialMatch:false,
  testedSpanMatch:false,testedAnchorageMatch:false,

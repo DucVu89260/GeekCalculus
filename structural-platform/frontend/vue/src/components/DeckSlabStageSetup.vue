@@ -26,6 +26,8 @@ const selectedNamedCase=reactive({construction:'D',service:'D'})
 // Explicitly choose the stage shown immediately below the buttons.
 // Do not navigate (hash routing) or rely on scrollIntoView.
 const diagramPreviewStage=ref(null)
+const designStage=ref('construction')
+const showQualifiedManual=ref(false)
 function showStageDiagram(stageKey) {
   if(stageKey!=='construction' && stageKey!=='service') return
   analysisEnabled.value=true
@@ -538,12 +540,6 @@ async function copyInput() {
             <details class="all-patterns"><summary>View governing critical-case M/V diagram</summary>
               <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
             </details>
-            <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
-              :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
-              :spans-m="visibleSpans" :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
-            <DeckStageStrengthChecks :stage="key" :envelope="stageResults[key].envelope"
-              v-model="stageStrengthInputs[key]"/>
-
             <details class="nominal-details"><summary>Nominal (unfactored) M / V — comparison</summary>
               <div class="nominal-summary">
                 <span>M<sub>max</sub> = {{f(stageResults[key].characteristic.extrema.Mmax.value)}} kN·m/m</span>
@@ -558,6 +554,69 @@ async function copyInput() {
         </section>
         <p class="notice">{{t('noAxial')}}</p>
       </template>
+    </section>
+    <section class="stage-panel design-verification" aria-label="DeckSlab strength and serviceability design checks">
+      <div class="header-line">
+        <h3>06 · Strength &amp; Serviceability Checks</h3>
+        <span class="design-review-tag">DESIGN REVIEW REQUIRED</span>
+      </div>
+      <p class="design-intro">Design checks use the factored LRFD envelopes from 05 for strength and nominal service-stage actions for deflection. Results marked preliminary or screening-only are not a final SDI/AISI/ACI compliance approval.</p>
+      <div class="design-stage-tabs" role="group" aria-label="Choose design verification stage">
+        <button type="button" :class="{active:designStage==='construction'}"
+          :aria-pressed="designStage==='construction'" @click="designStage='construction'">
+          06.1 · Construction Design
+        </button>
+        <button type="button" :class="{active:designStage==='service'}"
+          :aria-pressed="designStage==='service'" @click="designStage='service'">
+          06.2 · Service Design
+        </button>
+      </div>
+      <div v-for="key in ['construction','service']" :key="'design-'+key"
+        v-show="designStage===key" class="design-stage-content">
+        <template v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'">
+          <div class="design-demand-summary">
+            <div><small>M<sub>u,max</sub> (kN·m/m)</small><strong>{{f(stageResults[key].envelope.governing.Mmax.value)}}</strong></div>
+            <div><small>M<sub>u,min</sub> (kN·m/m)</small><strong>{{f(stageResults[key].envelope.governing.Mmin.value)}}</strong></div>
+            <div><small>|V<sub>u</sub>|<sub>max</sub> (kN/m)</small><strong>{{f(Math.abs(stageResults[key].envelope.governing.Vabs.value))}}</strong></div>
+            <div><small>LRFD combinations</small><strong>{{stageResults[key].envelope.combinations.length}}</strong></div>
+          </div>
+          <p class="design-demand-source">Envelope from 05.{{key==='construction'?'1':'2'}} · {{stageResults[key].envelope.caseCount}} factored loading cases. Governing load patterns and locations remain available in section 05.</p>
+          <div class="design-check-overview">
+            <h4>{{key==='construction'?'Construction verification scope · AISI S100':'Service verification scope · SDI / ACI 318'}}</h4>
+            <div class="design-check-grid" v-if="key==='construction'">
+              <span>Effective section S<sub>eff</sub>⁺ / S<sub>eff</sub>⁻</span>
+              <span>Flexural stability (F2 / F3 / F4)</span>
+              <span>Shear strength (G2)</span>
+              <span>Web crippling &amp; support reactions (G5)</span>
+              <span>Bending–shear / bearing interactions (H2 / H3)</span>
+              <span>Construction deflection &amp; ponding: pending verification</span>
+            </div>
+            <div class="design-check-grid" v-else>
+              <span>Composite positive bending · SDI</span>
+              <span>Top-rebar negative bending · ACI</span>
+              <span>Longitudinal shear bond · qualified strength</span>
+              <span>One-way shear &amp; local punching · ACI</span>
+              <span>Elastic deflection · verified effective EI</span>
+              <span>Reinforcement input: D10A200 format</span>
+            </div>
+          </div>
+          <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
+            :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
+            :spans-m="visibleSpans"
+            :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
+          <details class="qualified-screen-details" :open="showQualifiedManual" @toggle="showQualifiedManual=$event.target.open">
+            <summary>Additional qualified-resistance input and manual D/C screening</summary>
+            <p class="design-intro">Optional manufacturer-qualified strengths. This is an alternative screening workflow, not an additional load case and not a substitute for all required limit-state checks.</p>
+            <DeckStageStrengthChecks :stage="key" :envelope="stageResults[key].envelope"
+              v-model="stageStrengthInputs[key]"/>
+          </details>
+        </template>
+        <div v-else class="design-unavailable" role="status">
+          <strong>Design checks unavailable for {{key}}.</strong>
+          <p>{{stageResults[key].reason || stageResults[key].status}}</p>
+          <p>Review profile geometry, support conditions, stage loads and section 05 solver inputs.</p>
+        </div>
+      </div>
     </section>
   </section>
 </template>
@@ -659,4 +718,26 @@ async function copyInput() {
 .all-patterns .table-scroll{margin-top:10px}
 .pattern-row-button{background:#edf4f9;color:#245778;border:1px solid #b7d0e0;padding:5px 9px;border-radius:5px;cursor:pointer}
 .pattern-error{padding:11px 13px;margin:12px 0;background:#fff3e8;color:#936020;border-radius:7px;font-size:13px}
+
+.design-verification{scroll-margin-top:20px}
+.design-review-tag{font-size:11px;font-weight:700;color:#926824;border:1px solid #e4d3aa;border-radius:16px;background:#fff6e5;padding:7px 10px;letter-spacing:.035em}
+.design-intro{font-size:14px;line-height:1.7;color:#546f85;margin:8px 0 15px}
+.design-stage-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:4px;margin:16px 0 20px;border-radius:9px;background:#e8f0f6;width:max-content;max-width:100%}
+.design-stage-tabs button{border:1px solid transparent;background:transparent;padding:12px 16px;border-radius:7px;color:#355b7b;font-size:15px;font-weight:650;cursor:pointer}
+.design-stage-tabs button.active{color:white;background:#253f64;border-color:#253f64}
+.design-stage-tabs button:focus-visible{outline:2px solid #397eb2;outline-offset:2px}
+.design-stage-content{min-width:0}
+.design-demand-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0}
+.design-demand-summary>div{border-radius:8px;background:#edf4fa;padding:14px}
+.design-demand-summary small{display:block;color:#56728a;font-size:12px}
+.design-demand-summary strong{display:block;font-size:21px;font-variant-numeric:tabular-nums;color:#244662;margin-top:6px}
+.design-demand-source{font-size:13px;color:#526d80;margin:10px 0 18px}
+.design-check-overview{border:1px solid #d9e5ed;background:#f9fcfe;border-radius:9px;padding:16px;margin-bottom:18px}
+.design-check-overview h4{font-size:16px;color:#2b526f;margin:0 0 12px}
+.design-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.design-check-grid span{font-size:13px;color:#365b78;padding:10px 12px;background:white;border:1px solid #dfebf3;border-radius:6px}
+.qualified-screen-details{border:1px solid #d4e3ee;border-radius:9px;margin:18px 0;padding:15px;background:#fff}
+.qualified-screen-details summary{font-size:15px;cursor:pointer;font-weight:650;color:#315c7a}
+.design-unavailable{border:1px solid #edd7b6;border-radius:8px;padding:14px;background:#fff8ed;color:#936d2f;font-size:14px}
+@media(max-width:760px){.design-demand-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.design-check-grid{grid-template-columns:1fr}}
 </style>

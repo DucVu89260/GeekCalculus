@@ -48,7 +48,7 @@ test('K table is on Service stage and reference selection does not certify curre
  assert.match(ui,/<DeckQualifiedKReferenceTable v-if="!construction"/)
  assert.match(ui,/form\.qualifiedK=false/)
  assert.match(ui,/form\.qualifiedProfile=false/)
- assert.match(table,/Reference K/)
+ assert.match(table,/Use reference K/)
  assert.match(table,/150mm topping/)
  assert.match(table,/152\.400 mm \(6 in\)/)
  assert.match(table,/validity ended/)

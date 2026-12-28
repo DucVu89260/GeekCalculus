@@ -1,3 +1,4 @@
+import {DECK_PHI} from './lrfdResistanceFactors.js'
 import {crackedSteelTransformedSlabSection} from './crackedCompositeSection.js'
 
 /**
@@ -33,7 +34,7 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  const steelDistance=H-cr.neutralAxisFromTop;
  if(!valid(steelDistance))return {status:'INVALID_INPUT'};
  const MyNmmPerM=input.FyMPa*cr.crackedInertiaTransformedToSteel/steelDistance;
- const phi=.85;
+ const phi=DECK_PHI.sdiPrequalifiedCompositeFlexure;
  const nominalKnMPerM=input.K*MyNmmPerM/1e6;
  return {status:'QUALIFIED_PREQUALIFIED_SECTION',method:'ANSI/SDI C-2017 Appendix 2',
   K:input.K,crackedNeutralAxisFromTopMm:cr.neutralAxisFromTop,
@@ -96,6 +97,6 @@ export function sdiNegativeMomentTopRebar(profile,input={}){
  if(!valid(Mn))return {status:'INVALID_INPUT',reason:'Compression resultant/lever arm not positive.'};
  return {status:'TENSION_CONTROLLED_FLEXURE',method:'ACI 318 Whitney stress block on rib-aware strip',
   AsMm2M:As,dMm:d,aMm:a,cMm:c,compressionCentroidYfromBottomMm:yc,
-  epsilonT,epsY,phi:.9,nominalKnMPerM:Mn,availableKnMPerM:.9*Mn,
+  epsilonT,epsY,phi:DECK_PHI.aciTensionControlledFlexure,nominalKnMPerM:Mn,availableKnMPerM:DECK_PHI.aciTensionControlledFlexure*Mn,
   warning:'Flexural preliminary capacity ONLY; qualified continuity, reinforcement anchorage, minimum/maximum steel, rib geometry, slab shear and cracking not automatically verified.'};
 }

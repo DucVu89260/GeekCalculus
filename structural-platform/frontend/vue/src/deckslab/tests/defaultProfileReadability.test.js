@@ -15,7 +15,7 @@ test('Requested default H50W1000 160mm slab / 1.15 nominal deck and 350 MPa stee
  assert.equal(p.coatingDeductionMm,0.04)
  assert.equal(p.designThicknessMm,1.11)
  assert.equal(p.slabTotalDepthMm,160)
- assert.equal(designBaseThicknessMm(p),1.11)
+ assert.ok(Math.abs(designBaseThicknessMm(p)-1.11)<1e-9)
  const geometry=deckProfileGeometry(p)
  assert.ok(geometry.gross.areaMm2M>0)
  assert.ok(geometry.concrete.wetWeightKnM2>0)

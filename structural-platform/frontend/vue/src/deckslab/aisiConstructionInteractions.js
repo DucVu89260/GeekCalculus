@@ -1,3 +1,4 @@
+import {DECK_PHI} from './lrfdResistanceFactors.js'
 // Explicit section-local interaction; never combine nonconcurrent envelope peaks.
 const pos=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 export function aisiConstructionInteraction({envelope,momentPlusAvailable,momentMinusAvailable,shearAvailable,globalFlexureVerified=false,localFlexureVerified=false,distortionalVerified=false,shearVerified=false,unreinforcedWeb=true}={}){
@@ -65,8 +66,8 @@ export function aisiMomentWebCripplingInteraction({
    const Mu=Math.abs(Mglobal)/websPerM;
    const Pn=web.PnPerWebN/1000;
    const Mnlo=nominalLocalMomentKnMPerM/websPerM;
-   const individualP=Pu/(web.phi*Pn),individualM=Mu/(.9*Mnlo);
-   const interaction=(.91*Pu/Pn+Mu/Mnlo)/(1.33*.9);
+   const individualP=Pu/(web.phi*Pn),individualM=Mu/(DECK_PHI.aisiNonBoxFlexure*Mnlo);
+   const interaction=(.91*Pu/Pn+Mu/Mnlo)/(1.33*DECK_PHI.aisiNonBoxFlexure);
    const ratio=interior&&exemptInterior?Math.max(individualP,individualM):
      Math.max(individualP,individualM,interaction);
    if(!worst||ratio>worst.ratio)worst={support:i+1,caseId:c.caseId,

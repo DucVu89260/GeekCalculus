@@ -12,6 +12,7 @@ import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {compositeServiceFlexureSummary} from '../deckslab/compositeServiceDesign.js'
+import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,concreteFromTcvn,mainTopRebar} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
  profile:{type:Object,required:true},envelope:{type:Object,required:true},
@@ -21,13 +22,12 @@ const props=defineProps({
 })
 const form=reactive({
  // All deck material / fastening inputs are now owned by Section 01.
- fcMPa:30,EcMPa:null,K:null,qualifiedK:false,qualifiedProfile:false,
- positiveSource:'',rebarFyMPa:420,barDiameterMm:10,
- barSpacingMm:200,topCoverMm:25,continuityVerified:false,
+ concreteClass:'B30',fcMPa:24,confirmedCylinderFcMPa:null,EcMPa:null,K:null,selectedReferenceId:'',qualifiedK:false,qualifiedProfile:false,
+ positiveSource:'',topCoverMm:25,continuityVerified:false,
  developmentVerified:false,
- mainRebar:'D10A200',
+ rebarGrade:'CB400',topBarDiameterMm:10,topBarSpacingMm:200,
  compositeMethod:'prequalified',
- supportRebar:{},supportContinuity:{},supportAnchorage:{},
+ supportContinuity:{},supportAnchorage:{},
  testedVtKnPerM:null,testSource:'',testedQualified:false,
  testedGeometryMatch:false,testedMaterialMatch:false,
  testedSpanMatch:false,testedAnchorageMatch:false,
@@ -75,12 +75,17 @@ const positive=computed(()=>props.geometry?sdiPrequalifiedPositiveMoment(props.g
  FyMPa:steelFy.value,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
  sourceReference:form.positiveSource
 }):{status:'REVIEW_REQUIRED'})
-const mainBar=computed(()=>parseRebarDesignation(form.mainRebar))
-const rebarCheck=computed(()=>aciSlabReinforcement({designation:form.mainRebar,
+const concreteSelection=computed(()=>concreteFromTcvn(form.concreteClass,{confirmedFcMPa:form.confirmedCylinderFcMPa}))
+const topRebar=computed(()=>mainTopRebar({diameterMm:form.topBarDiameterMm,spacingMm:form.topBarSpacingMm,grade:form.rebarGrade}))
+const mainDesignation=computed(()=>topRebar.value.designation||'')
+function updateConcreteGrade(code){form.concreteClass=code;form.confirmedCylinderFcMPa=null;form.fcMPa=concreteFromTcvn(code).fcMPa}
+function updateConfirmedFc(value){form.confirmedCylinderFcMPa=value;form.fcMPa=concreteFromTcvn(form.concreteClass,{confirmedFcMPa:value}).fcMPa}
+const mainBar=computed(()=>parseRebarDesignation(mainDesignation.value))
+const rebarCheck=computed(()=>aciSlabReinforcement({designation:mainDesignation.value,
  slabDepthMm:Number(props.profile.slabTotalDepthMm),coverMm:form.topCoverMm,
  barFyMPa:form.rebarFyMPa}))
 const negative=computed(()=>sdiNegativeMomentTopRebar(props.profile,{
- fcMPa:form.fcMPa,rebarFyMPa:form.rebarFyMPa,
+ fcMPa:form.fcMPa,rebarFyMPa:topRebar.value.fyMPa,
  barDiameterMm:mainBar.value.status==='PARSED'?mainBar.value.diameterMm:null,
  barSpacingMm:mainBar.value.status==='PARSED'?mainBar.value.spacingMm:null,
  topCoverMm:form.topCoverMm,continuityVerified:form.continuityVerified,
@@ -160,23 +165,23 @@ const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexure
   matchingShearSpan:form.testedSpanMatch,
   matchingAnchorage:form.testedAnchorageMatch
  },
- designationBySupport:form.supportRebar,
+ designationBySupport:Object.fromEntries(interiorSupportIds.value.map(key=>[key,mainDesignation.value])),
  continuityBySupport:form.supportContinuity,
  anchorageBySupport:form.supportAnchorage,
- topCoverMm:form.topCoverMm,rebarFyMPa:form.rebarFyMPa
+ topCoverMm:form.topCoverMm,rebarFyMPa:topRebar.value.fyMPa
 }))
 function useKReference(row){
  // Published K is NOT proof that today's H50W1000 or edited profile has
  // the identical embossments and flange/web details. Reset verification.
  form.K=row.K
+ form.selectedReferenceId=row.id
  form.qualifiedK=false
  form.qualifiedProfile=false
  form.positiveSource=`${row.manufacturer} ${row.name}; ${row.sourceSection}; ${row.source} (historical reference only)`
  form.compositeMethod='prequalified'
 }
-function fillSupportRebar(){
- for(const key of interiorSupportIds.value)form.supportRebar[key]=form.mainRebar
-}
+// The single upper reinforcement schedule applies to every internal support.
+ // Each support still has independent continuity and anchorage confirmation.
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(3):'—'
 function num(key,value){form[key]=value===''?null:Number(value)}
 </script>
@@ -184,27 +189,64 @@ function num(key,value){form[key]=value===''?null:Number(value)}
  <section class="auto-strength">
   <h4>06.{{construction?'1':'2'}} · Automatic {{construction?'AISI Construction':'SDI Composite Service'}} Resistance Calculations</h4>
   <p class="intro"><strong>LRFD resistance factors (φ), not load factors:</strong>
-    <DeckQualifiedKReferenceTable v-if="!construction" :current-profile="profile"
-    @select-k-reference="useKReference" />
   <template v-if="construction">AISI bending φb = {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}, G2 shear φv = {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} (qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template>
     <template v-else>SDI prequalified positive flexure φs = {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}; ACI tension-controlled flexure φ = {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}; ACI shear/punching φ = {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
   </p>
   <p class="intro">Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</p>
+  <section v-if="!construction" class="service-material-card">
+    <h5>06.2.0 · Service Materials &amp; Primary Top Reinforcement</h5>
+    <div class="inputs">
+      <label>TCVN concrete strength class
+        <select :value="form.concreteClass" @change="updateConcreteGrade($event.target.value)">
+          <option v-for="c in CONCRETE_TCVN_OPTIONS" :key="c.code" :value="c.code">{{c.code}} · cube {{fmt(c.cubeMpa)}} MPa</option>
+        </select>
+      </label>
+      <label>Estimated ACI cylinder f'<sub>c</sub> (MPa)
+        <input type="text" readonly :value="fmt(form.fcMPa)" aria-label="Estimated or confirmed ACI cylinder concrete strength"/>
+      </label>
+      <label>Project-verified cylinder f'<sub>c</sub> (MPa), optional
+        <DeckDecimalInput :model-value="form.confirmedCylinderFcMPa" field-label="Project confirmed cylinder strength"
+          :min="1e-9" @update:model-value="updateConfirmedFc" placeholder="Unconfirmed" />
+      </label>
+      <label>Main upper rebar grade
+        <select v-model="form.rebarGrade">
+          <option v-for="r in REBAR_TCVN_OPTIONS" :key="r.code" :value="r.code">{{r.code}} — Fy {{r.fyMPa}} MPa</option>
+        </select>
+      </label>
+      <label>Main top rebar diameter D (mm)
+        <DeckDecimalInput :model-value="form.topBarDiameterMm" field-label="Main top steel diameter mm"
+          :min="1e-9" :required="true" @update:model-value="form.topBarDiameterMm=$event" />
+      </label>
+      <label>Main top rebar spacing (mm)
+        <DeckDecimalInput :model-value="form.topBarSpacingMm" field-label="Main top steel spacing mm"
+          :min="1e-9" :required="true" @update:model-value="form.topBarSpacingMm=$event" />
+      </label>
+      <label>Top concrete cover (mm)
+        <DeckDecimalInput :model-value="form.topCoverMm" field-label="Top concrete cover mm"
+          :min="0" :required="true" @update:model-value="form.topCoverMm=$event" />
+      </label>
+      <div class="resistance-readout">
+        <small>Main top reinforcement (negative bending)</small>
+        <strong>{{mainDesignation||'—'}} · A<sub>s</sub> = {{fmt(topRebar.AsMm2M)}} mm²/m</strong>
+      </div>
+    </div>
+    <p class="caution">Concrete B class denotes a cube-based TCVN classification. f'<sub>c</sub> = 0.8 × B is a preliminary approximation, <strong>not an automatically certified ACI cylinder strength</strong>. {{concreteSelection.status}}. B20/B22.5 estimates are below the SDI 21 MPa minimum and cannot qualify positive composite flexure.</p>
+    <p class="intro">Only the primary top layer in the deck span direction is entered here for negative moments over internal supports. Transverse distribution, shrinkage/temperature steel, bottom supplemental steel, cover, development and detailing need separate verification.</p>
+  </section>
+  <DeckQualifiedKReferenceTable v-if="!construction" :current-profile="profile"
+    :selected-reference-id="form.selectedReferenceId" @select-k-reference="useKReference" />
   <div class="inputs">
     <div class="profile-source"><strong>Steel Deck data from Section 01</strong> · Fy = {{fmt(steelFy)}} MPa · ν = {{fmt(steelNu)}}.
       <span v-if="construction"> R = {{fmt(profile.insideRadiusMm)}} mm · fastener spacing = {{fmt(profile.fastenerSpacingMm)}} mm · fastened = {{profile.deckFastenedToSupport?'Yes':'No'}} · verified = {{profile.fasteningConnectionVerified?'Yes':'No'}}.</span>
       <span> Change these values in Steel Deck above.</span>
     </div>
     <template v-if="!construction">
-      <label>Concrete f'<sub>c</sub> (MPa)<DeckDecimalInput :model-value="form.fcMPa" field-label="fcMPa" :min="21" :required="true" @update:model-value="form.fcMPa=$event" /></label>
-      <label>Qualified embossment factor K (≤1)<DeckDecimalInput :model-value="form.K" field-label="K" :min="1e-9" :max="1.000000001" @update:model-value="form.K=$event" /></label>
+      <label>Qualified embossment factor K (≤1)
+        <DeckDecimalInput :model-value="form.K" field-label="K" :min="1e-9" :max="1.000000001" @update:model-value="form.K=$event" />
+      </label>
       <label class="check"><input type="checkbox" v-model="form.qualifiedK"/> K factor independently qualified</label>
       <label class="check"><input type="checkbox" v-model="form.qualifiedProfile"/> Exact embossment/profile verified</label>
       <label class="wide">Manufacturer / approved K source<input type="text" v-model="form.positiveSource" placeholder="Manufacturer, profile, edition, prequalification report"/></label>
-      <label>Top rebar F<sub>y</sub> (MPa)<DeckDecimalInput :model-value="form.rebarFyMPa" field-label="rebarFyMPa" :min="1e-9" :required="true" @update:model-value="form.rebarFyMPa=$event" /></label>
-      <label>Main reinforcement (e.g. D10A200)<input type="text" v-model="form.mainRebar" placeholder="D10A200"/></label>
-      <label>Top cover (mm)<DeckDecimalInput :model-value="form.topCoverMm" field-label="topCoverMm" :min="0" :required="true" @update:model-value="form.topCoverMm=$event" /></label>
-      <p class="intro wide">Negative-moment continuity and anchorage are confirmed individually at each interior support below. Top rebar designation here is a suggested input only.</p>
     </template>
   </div>
   <template v-if="construction">
@@ -306,12 +348,12 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <p class="caution">{{serviceDesign.positiveStrength?.status||'REVIEW_REQUIRED'}} · {{serviceDesign.positiveStrength?.reason||serviceDesign.positiveStrength?.warning||'Profile-specific qualification required.'}}</p>
     <h5>06.2.2 · Negative Moment — Top Reinforcement at Each Interior Support</h5>
     <p class="intro">Governing negative moments are found separately for every support from all service LRFD patterns. No reinforcement continuity or anchorage is assumed.</p>
-    <button v-if="interiorSupportIds.length" type="button" class="copy-rebar-btn" @click="fillSupportRebar">Copy {{form.mainRebar}} designation to all internal supports (verification still required)</button>
+    <p v-if="interiorSupportIds.length" class="intro">Single upper reinforcing schedule <strong>{{mainDesignation}}</strong> applies to all internal supports; verify continuity and development separately at each support.</p>
     <div v-if="!interiorSupportIds.length" class="intro">Simple-span deck: no interior negative support to design.</div>
     <div v-for="key in interiorSupportIds" :key="'support-'+key" class="support-design-card">
       <h5>Interior Support S{{key}} · LRFD governing hogging</h5>
       <div class="inputs">
-        <label>Top reinforcement<input type="text" v-model="form.supportRebar[key]" placeholder="D10A200"/></label>
+        <div class="resistance-readout"><small>Top reinforcement from 06.2.0</small><strong>{{mainDesignation}} · Fy = {{fmt(topRebar.fyMPa)}} MPa</strong></div>
         <label class="check"><input type="checkbox" v-model="form.supportContinuity[key]"/> Reinforcement passes across support with required continuity</label>
         <label class="check"><input type="checkbox" v-model="form.supportAnchorage[key]"/> Anchorage/development independently verified</label>
       </div>
@@ -332,7 +374,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <p class="intro"><strong>Governing screened D/C:</strong> {{fmt(serviceDesign.governing?.ratio)}} · {{serviceDesign.governing?.id||'—'}} · {{serviceDesign.status}}</p>
     <p class="caution">Not a final design PASS. Service shear, punching where applicable, deflection, ACI reinforcement detailing and full load-pattern/code qualification remain separate checks.</p>
     <h5>ACI 318 · Main reinforcement and minimum slab steel</h5>
-    <table><tbody><tr><td>Main steel designation</td><td>{{mainBar.normalized||form.mainRebar}} · {{mainBar.status}}</td></tr>
+    <table><tbody><tr><td>Main steel designation</td><td>{{mainBar.normalized||mainDesignation}} · {{mainBar.status}}</td></tr>
     <tr><td>As provided (mm²/m)</td><td>{{fmt(mainBar.AsMm2M)}}</td></tr>
     <tr><td>Temperature/shrinkage As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredShrinkageMm2M)}}</td></tr>
     <tr><td>Shrinkage minimum / spacing (preliminary)</td><td>{{rebarCheck.providedAtLeastShrinkageMinimum?'Within minimum':'Review'}} / {{rebarCheck.spacingWithinShrinkageLimit?'Within limit':'Review'}}</td></tr></tbody></table>
@@ -341,7 +383,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <label>Effective d (mm)<DeckDecimalInput :model-value="form.effectiveDepthMm" field-label="effectiveDepthMm" :min="1e-9" @update:model-value="form.effectiveDepthMm=$event" /></label>
       <label>Verified concrete shear width (mm)<DeckDecimalInput :model-value="form.solidConcreteShearWidthMm" field-label="solidConcreteShearWidthMm" :min="1e-9" :required="true" @update:model-value="form.solidConcreteShearWidthMm=$event" /></label>
       <label class="check"><input type="checkbox" v-model="form.solidConcreteWidthVerified"/> Rib-equivalent shear width and depth verified</label>
-      <label class="check"><input type="checkbox" v-model="form.tensionSteelAtShearSectionVerified"/> D10A200 main bars are tension reinforcement at the governing shear section (not assumed for all spans)</label>
+      <label class="check"><input type="checkbox" v-model="form.tensionSteelAtShearSectionVerified"/> The specified main top bars are tension reinforcement at the governing shear section (not assumed for all spans)</label>
     </div>
     <table><tbody><tr><td>φVc (kN/m)</td><td>{{fmt(serviceShear.availableKnPerM)}}</td></tr>
       <tr><td>Vu (kN/m)</td><td>{{fmt(serviceShear.demandKnPerM)}}</td></tr>
@@ -392,4 +434,9 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 .support-design-card h5{margin-top:0}
 .copy-rebar-btn{padding:9px 13px;border:1px solid #abc3d6;color:#214768;background:#ecf4fa;border-radius:7px;font-size:13px;cursor:pointer}
 .auto-strength select{width:100%;min-height:40px;border:1px solid #aec7d8;border-radius:6px;background:white;color:#244866;padding:8px;font-size:14px}
+.service-material-card{border:1px solid #bfd5e5;border-radius:9px;padding:16px;background:#f4f9fc;margin:16px 0}
+.service-material-card h5{margin:0 0 12px;font-size:16px;color:#111}
+.service-material-card .inputs label,.service-material-card .inputs select,.service-material-card .inputs input{color:#111}
+.service-material-card .inputs input[readonly]{background:#e9eff3;cursor:default}
+.service-material-card .resistance-readout strong{font-size:16px;color:#111}
 </style>

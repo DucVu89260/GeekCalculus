@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
+import {STUD_MATERIAL_OPTIONS,studFromMaterialCode} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
 const fields=[
@@ -25,6 +26,7 @@ const studDetails=[
  ['shearStudHeightMm','Shear stud height (mm)'],
  ['shearStudSpacingMm','Shear stud spacing (mm)'],
 ]
+const selectedStudMaterial=computed(()=>studFromMaterialCode(props.profile.shearStudMaterialCode))
 const geo=computed(()=>{try{return {data:deckProfileGeometry(props.profile),error:null}}catch(e){return {data:null,error:e.message}}})
 const dims=computed(()=>geo.value.data?.points || [])
 const designThickness=computed(()=>{try{return designBaseThicknessMm(props.profile)}catch{return null}})
@@ -80,7 +82,16 @@ function set(key,value,type){
             :min="0.000000001" placeholder="Not specified"
             @update:model-value="set(key,$event,'raw-number')" /></label>
       </div>
-      <p class="profile-subnote">Future composite checks only. Stud geometry does not automatically add strength or dead weight without approved details.</p>
+      <label class="stud-material-label">Stud material / mechanical property class
+        <select :value="profile.shearStudMaterialCode||'AWS_TYPE_B'"
+          @change="set('shearStudMaterialCode',$event.target.value,'text')">
+          <option v-for="m in STUD_MATERIAL_OPTIONS" :key="m.code" :value="m.code">{{m.name}}</option>
+        </select>
+      </label>
+      <p class="profile-subnote">Reference Fy = {{selectedStudMaterial?.fyMPa??'—'}} MPa, Fu = {{selectedStudMaterial?.fuMPa??'—'}} MPa.
+        <strong v-if="selectedStudMaterial?.application==='BOLT_STYLE_ONLY'">ISO bolt property classes are NOT AWS qualified headed shear studs. Do not use bolt-grade strength for composite connector design.</strong>
+        <span v-else>Verify AWS Type B material certificate and stud-weld qualification.</span>
+        Stud geometry/material do not automatically add resistance or dead load to the DeckSlab.</p>
     </div>
   </section>
  <div class="profile-grid">
@@ -244,4 +255,7 @@ function set(key,value,type){
 }
 .profile-shell :deep(.numeric-error),
 .profile-shell .invalid { color:#b42318; }
+.profile-subgroup .stud-material-label{display:flex;flex-direction:column;gap:7px;font-size:14px;color:#111}
+.profile-subgroup .stud-material-label select{box-sizing:border-box;width:100%;min-height:44px;background:#fff;border:1px solid #afc5d5;border-radius:6px;color:#111;padding:8px 10px;font-size:14px}
+.profile-subgroup .stud-material-label option{color:#111}
 </style>

@@ -1,3 +1,4 @@
+import {DECK_PHI} from './lrfdResistanceFactors.js'
 /**
  * DeckSlab strength-check groundwork, based on verified manufacturer-specific
  * resistance data. Demand MUST be factored per 1-m strip from combo envelope.
@@ -26,7 +27,7 @@ export function qualifiedBareDeckFlexure(properties){
     return {status:'REVIEW_REQUIRED',reason:'Provide qualified manufacturer effective Sp/Sn (mm³/m), steel Fy (MPa), source and engineer confirmation.'}
   if(p.phiB!==undefined && (!(typeof p.phiB==='number'&&Number.isFinite(p.phiB))||p.phiB<=0||p.phiB>1))
     return {status:'INVALID_INPUT',reason:'Resistance factor must be within (0,1].'}
-  const phiB=p.phiB??0.9
+  const phiB=p.phiB??DECK_PHI.aisiNonBoxFlexure
   return {status:'QUALIFIED_INPUT',
     positiveMomentKnMPerM:phiB*p.FyMPa*p.effectiveSPositiveMm3PerM/1e6,
     negativeMomentKnMPerM:phiB*p.FyMPa*p.effectiveSNegativeMm3PerM/1e6,

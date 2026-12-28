@@ -45,7 +45,6 @@ const sketch=computed(()=>{
  return {path,concrete,width:700,height:240,xp,yp}
 })
 const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—'
-const inputValue=(value,type)=>type==='text'||value===null||value===undefined?value:Number(value).toFixed(3)
 function set(key,value,type){
  const next={...props.profile,[key]:type==='text'?value:type==='checkbox'?Boolean(value):type==='raw-number'?value:(value===''?null:Math.round(Number(value)*1000)/1000)}
  if(key==='nominalThicknessMm'||key==='coatingDeductionMm') next.designThicknessMm=Number(next.nominalThicknessMm)-Number(next.coatingDeductionMm)
@@ -87,7 +86,11 @@ function set(key,value,type){
  <div class="profile-grid">
   <div class="field-grid">
    <label v-for="[key,label,type] in fields" :key="key"><span>{{label}}</span>
-    <input :type="type||'number'" :step="key==='meshMiscPercent'?'0.5':'0.001'" :value="inputValue(profile[key],type)??''" @input="set(key,$event.target.value,type)" /></label>
+    <input v-if="type==='text'" type="text" :value="profile[key]??''"
+      autocomplete="off" @change="set(key,$event.target.value,'text')" />
+    <DeckDecimalInput v-else :model-value="profile[key]" :field-label="label"
+      :required="true" :min="key==='coatingDeductionMm'||key==='meshMiscPercent'?0:0.000000001"
+      @update:model-value="set(key,$event,'raw-number')" /></label>
   </div>
   <div class="profile-preview">
    <p class="preview-caption">{{profile.name||'DECK PROFILE'}} · Transverse section across three pitches</p>

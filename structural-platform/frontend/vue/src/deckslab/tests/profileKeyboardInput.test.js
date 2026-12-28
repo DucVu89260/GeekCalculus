@@ -47,3 +47,26 @@ test('fastening remains checkbox and steel profile is the only numeric source',(
   'shearStudDiameterMm','shearStudHeightMm','shearStudSpacingMm'])
   assert.ok(parent.includes(key),key)
 })
+
+
+test('ALL general profile geometry/material numeric fields use multi-digit text component',()=>{
+ const grid=parent.slice(parent.indexOf(' <div class="profile-grid">'),parent.indexOf('  <div class="profile-preview">'))
+ assert.match(grid,/<input v-if="type==='text'" type="text"/)
+ assert.match(grid,/<DeckDecimalInput v-else/)
+ assert.match(grid,/:model-value="profile\[key\]"/)
+ assert.match(grid,/@update:model-value="set\(key,\$event,'raw-number'\)"/)
+ assert.doesNotMatch(grid,/type="number"/)
+ assert.doesNotMatch(grid,/@input="set\(key,\$event\.target\.value/)
+ const keys=['pitchMm','topFlatMm','bottomFlatMm','deckDepthMm','nominalThicknessMm',
+ 'coatingDeductionMm','slabTotalDepthMm','steelDensityKgM3','concreteUnitWeightKnM3',
+ 'meshMiscPercent','steelModulusMpa']
+ for(const key of keys)assert.ok(parent.includes("['"+key+"'"),key)
+ assert.equal((parent.match(/<DeckDecimalInput /g)||[]).length,3)
+})
+
+test('staged typing cannot set an intermediate invalid slab depth or recalculate the geometry on input',()=>{
+ const decimalInputFn=field.slice(field.indexOf('function input('),field.indexOf('function commit('))
+ assert.doesNotMatch(decimalInputFn,/emit\(/)
+ assert.match(parent,/:required="true"/)
+ assert.match(parent,/@update:model-value="set\(key,\$event,'raw-number'\)"/)
+})

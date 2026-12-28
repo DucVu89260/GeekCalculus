@@ -3,26 +3,47 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-const text=readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),'../../components/DeckProfilePanel.vue'),'utf8')
-const subgroup=text.slice(text.indexOf('<section class="profile-detail-sections">'),text.indexOf(' <div class="profile-grid">'))
-test('Steel Deck / Stud number controls are keyboard-only text and never scroll-spinners',()=>{
- assert.equal((subgroup.match(/type="text" inputmode="decimal"/g)||[]).length,2)
- assert.equal((subgroup.match(/type="number"/g)||[]).length,0)
- assert.equal((subgroup.match(/@blur="commitNumber\(key\)"/g)||[]).length,2)
- assert.equal((subgroup.match(/@keydown\.enter\.prevent/g)||[]).length,2)
- assert.match(subgroup,/shearStudDiameterMm|studDetails/)
+const base=resolve(dirname(fileURLToPath(import.meta.url)),'../../components')
+const parent=readFileSync(resolve(base,'DeckProfilePanel.vue'),'utf8')
+const field=readFileSync(resolve(base,'DeckDecimalInput.vue'),'utf8')
+const subgroup=parent.slice(parent.indexOf('<section class="profile-detail-sections">'),parent.indexOf(' <div class="profile-grid">'))
+
+test('Steel Deck and Shear Stud inputs are isolated text fields, not native number spinners',()=>{
+ assert.equal((subgroup.match(/<DeckDecimalInput /g)||[]).length,2)
+ assert.doesNotMatch(subgroup,/type="number"/)
+ assert.match(subgroup,/:model-value="profile\[key\]"/)
+ assert.match(subgroup,/@update:model-value="set\(key,\$event,'raw-number'\)"/)
+ assert.match(field,/<input type="text" inputmode="decimal"/)
+ assert.doesNotMatch(field,/type="number"/)
 })
-test('Typing is buffered; typed decimal values are not rounded every keystroke',()=>{
- assert.match(text,/numericDrafts=reactive\(\{\}\)/)
- assert.match(text,/numericDrafts\[key\]=value/)
- assert.match(text,/set\(key,value,'raw-number'\)/)
- assert.match(text,/type==='raw-number'\?value/)
- assert.match(subgroup,/numericDrafts\[key\]\?\?inputValue/)
- assert.match(text,/normalized=raw\.replace\(',', '\.'\)/)
- assert.match(text,/Number\.isFinite\(value\)/)
+
+test('multi-digit typing does NOT emit updates to parent on every keystroke',()=>{
+ assert.match(field,/const draft=ref\(display\(props\.modelValue\)\)/)
+ assert.match(field,/function input\(event\)\{\s*draft\.value=event\.target\.value/)
+ assert.match(field,/@input="input"/)
+ assert.match(field,/@blur="commit"/)
+ assert.match(field,/@keydown\.enter\.prevent="\$event\.target\.blur\(\)"/)
+ assert.match(field,/if\(!focused\.value\)draft\.value=display\(value\)/)
+ const inputFn=field.slice(field.indexOf('function input('),field.indexOf('function commit('))
+ assert.doesNotMatch(inputFn,/emit\(/)
+ assert.match(field,/event\.target\.select\(\)/)
+ const commitFn=field.slice(field.indexOf('function commit('),field.indexOf('</script>'))
+ assert.match(commitFn,/emit\('update:modelValue',value\)/)
 })
-test('Boolean fastening checkboxes stay explicitly boolean and outside text handler',()=>{
+
+test('accepts keyboard decimal syntax and preserves three-decimal display only after committing',()=>{
+ assert.match(field,/raw\.replace\(',', '\.'\)/)
+ assert.match(field,/\^\(\?:\\d\+/)
+ assert.match(field,/Number\.isFinite\(value\)/)
+ assert.match(field,/Number\(v\)\.toFixed\(3\)/)
+ assert.match(field,/draft\.value=display\(value\)/)
+ assert.match(field,/role="alert"/)
+})
+
+test('fastening remains checkbox and steel profile is the only numeric source',()=>{
  assert.match(subgroup,/type="checkbox"/)
- assert.match(text,/type==='checkbox'\?Boolean\(value\)/)
- assert.match(text,/numericErrors\[key\]/)
+ assert.match(parent,/type==='checkbox'\?Boolean\(value\)/)
+ for(const key of ['steelFyMPa','steelPoissonRatio','insideRadiusMm','fastenerSpacingMm',
+  'shearStudDiameterMm','shearStudHeightMm','shearStudSpacingMm'])
+  assert.ok(parent.includes(key),key)
 })

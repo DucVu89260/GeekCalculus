@@ -1,6 +1,7 @@
 <script setup>
 import {computed} from 'vue'
 import {checkDeckStageStrength} from '../deckslab/stageStrengthChecks.js'
+import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 const props=defineProps({
  stage:{type:String,required:true},
  envelope:{type:Object,required:true},
@@ -36,6 +37,7 @@ const labels={
     <h4>{{construction?'06.1 · Construction Steel Deck Strength':'06.2 · Composite Deck-Slab Service Strength'}}</h4>
     <p class="explanation" v-if="construction">AISI S100 / SDI FDDM2 · Design resistance from qualified effective S<sub>p</sub> and S<sub>n</sub> for the actual deck profile and steel grade. Gross sectional modulus is NOT a design strength. Flexural strengths are computed after qualification; web crippling and other checks remain independent.</p>
     <p class="explanation" v-else>SDI C-2017 / SD-2022 · Composite resistance requires qualified deck–concrete interaction. Enter actual LRFD available strengths from qualified manufacturer/test or separately validated calculations. Negative moment requires verified top reinforcement and continuity.</p>
+    <p class="explanation">All entered φM<sub>n</sub> and φV<sub>n</sub> are already <strong>LRFD available strengths</strong>. Do not multiply them by φ again. For an override to the code-default φ, record and verify the adopted standard basis.</p>
     <div class="strength-fields">
       <template v-if="construction">
         <label>F<sub>y</sub> (MPa)
@@ -47,8 +49,8 @@ const labels={
         <label>S<sub>n,eff</sub> (mm³/m)
           <input type="number" min="0" step="0.001" :value="modelValue.effectiveSNegativeMm3PerM??''" placeholder="Certified effective S−" @input="setNumber('effectiveSNegativeMm3PerM',$event.target.value)"/>
         </label>
-        <label>φ<sub>b</sub> (LRFD)
-          <input type="number" min="0" max="1" step="0.001" :value="modelValue.phiB??0.9" @input="setNumber('phiB',$event.target.value)"/>
+        <label>φ<sub>b</sub> (AISI LRFD, default 0.900)
+          <input type="number" min="0" max="1" step="0.001" :value="modelValue.phiB??DECK_PHI.aisiNonBoxFlexure" @input="setNumber('phiB',$event.target.value)"/>
         </label>
         <label>Qualified φV<sub>n</sub> (kN/m)
           <input type="number" min="0" step="0.001" :value="modelValue.shearAvailableKnPerM??''" placeholder="Manufacturer / AISI" @input="setNumber('shearAvailableKnPerM',$event.target.value)"/>

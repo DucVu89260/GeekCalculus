@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
+import {deckDesignSectionInventory} from '../deckslab/deckDesignSectionInventory.js'
 import {STUD_MATERIAL_OPTIONS,studFromMaterialCode} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
@@ -31,6 +32,7 @@ const geo=computed(()=>{try{return {data:deckProfileGeometry(props.profile),erro
 const dims=computed(()=>geo.value.data?.points || [])
 const designThickness=computed(()=>{try{return designBaseThicknessMm(props.profile)}catch{return null}})
 const extra=computed(()=>geo.value.data?extendedDeckProperties(geo.value.data,props.profile):null)
+const designInventory=computed(()=>geo.value.data?deckDesignSectionInventory(geo.value.data,props.profile):null)
 const sketch=computed(()=>{
  if(!geo.value.data)return {path:'',concrete:'',width:700,height:240}
  const {pitchMm:p,deckDepthMm:h,slabTotalDepthMm:H}=props.profile
@@ -154,9 +156,21 @@ function set(key,value,type){
         <tr><th>I<sub>1,gross</sub> — pitch-local</th><td>{{fmt(extra.pitchLocal.I1Mm4M/1e4)}} cm⁴/m</td></tr>
         <tr><th>I<sub>2,gross</sub> — pitch-local</th><td>{{fmt(extra.pitchLocal.I2Mm4M/1e4)}} cm⁴/m</td></tr>
         <tr><th>Mean web flat width / t (geometric)</th><td>{{fmt(extra.steelFlexure.webFlatSlendernessApprox)}}</td></tr>
-        <tr v-for="[key,status] in Object.entries(extra.status)" :key="key"><th>{{key.replaceAll(/([A-Z])/g,' $1')}}</th><td class="pending">{{status}}</td></tr>
       </tbody></table>
-      <p class="warning">02.2 is an engineering property inventory, not a verified effective section design. Positive/negative effective stiffness and modulus, local/distortional buckling, shear, web crippling and composite shear-bond require AISI S100/SDI methods and qualified profile data.</p>
+      <h4 class="inventory-heading">02.2.1 · AISI S100 Material &amp; Effective Steel Section Screens — Construction</h4>
+      <p class="inventory-description">Automatic EWM calculations use the currently entered deck geometry, design base thickness, Fy and E. Results are steel-only. They do not represent composite Service-stage cracked stiffness or a verified member strength.</p>
+      <table class="engineering-inventory">
+        <thead><tr><th>Parameter / AISI clause</th><th>Calculated value</th><th>Verification status</th></tr></thead>
+        <tbody>
+          <tr v-for="item in designInventory?.rows||[]" :key="item.id">
+            <th scope="row"><strong>{{item.label}}</strong><small>{{item.reference}}</small></th>
+            <td class="inventory-value">{{item.value===null?'—':fmt(item.value)}} <span v-if="item.value!==null">{{item.unit}}</span></td>
+            <td><span class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{item.status}}</span><small class="inventory-explanation">{{item.detail}}</small></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="warning"><strong>{{designInventory?.status||'REVIEW_REQUIRED'}}.</strong> {{designInventory?.qualification}} {{designInventory?.scope}}</p>
+      <p class="warning">Web crippling capacity depends on support bearing/fastening and design reactions (06.1), whereas composite shear bond requires the exact qualified profile and test evidence (06.2). Neither is inferred from Fy or a rectangular plate calculation.</p>
     </section>
 </template>
 <style scoped>
@@ -258,4 +272,14 @@ function set(key,value,type){
 .profile-subgroup .stud-material-label{display:flex;flex-direction:column;gap:7px;font-size:14px;color:#111}
 .profile-subgroup .stud-material-label select{box-sizing:border-box;width:100%;min-height:44px;background:#fff;border:1px solid #afc5d5;border-radius:6px;color:#111;padding:8px 10px;font-size:14px}
 .profile-subgroup .stud-material-label option{color:#111}
+.inventory-heading{margin-top:22px!important}
+.inventory-description{font-size:14px;color:#111;line-height:1.7}
+.engineering-inventory th,.engineering-inventory td{vertical-align:top!important}
+.engineering-inventory th:first-child{width:42%}
+.engineering-inventory td:nth-child(2){width:24%;text-align:right;font-variant-numeric:tabular-nums}
+.engineering-inventory td:nth-child(3){width:34%;text-align:left}
+.engineering-inventory th small,.engineering-inventory .inventory-explanation{display:block;font-size:12px;font-weight:400;color:#3e4550;line-height:1.5;margin-top:5px}
+.engineering-inventory .inventory-status{font-size:12px;font-weight:700;color:#855d18;overflow-wrap:anywhere}
+.engineering-inventory .inventory-status.inventory-calculated{color:#1a644f}
+@media(max-width:700px){.engineering-inventory th,.engineering-inventory td{font-size:12px!important;padding:8px 4px!important}}
 </style>

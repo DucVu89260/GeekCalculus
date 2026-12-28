@@ -6,14 +6,14 @@
  */
 export const deckProfileDefaults = Object.freeze({
   name:'H50W1000', pitchMm:1000/3, topFlatMm:135, bottomFlatMm:135,
-  deckDepthMm:50, nominalThicknessMm:0.95, coatingDeductionMm:0.04,
-  designThicknessMm:0.91, slabTotalDepthMm:130,
+  deckDepthMm:50, nominalThicknessMm:1.15, coatingDeductionMm:0.04,
+  designThicknessMm:1.11, slabTotalDepthMm:160,
   steelDensityKgM3:7850, concreteUnitWeightKnM3:24,
   meshMiscPercent:2, steelModulusMpa:203000,
-  steelFyMPa:275, steelPoissonRatio:0.3,
-  insideRadiusMm:null, fastenerSpacingMm:null,
+  steelFyMPa:350, steelPoissonRatio:0.3,
+  insideRadiusMm:2, fastenerSpacingMm:500,
   deckFastenedToSupport:false, fasteningConnectionVerified:false,
-  shearStudDiameterMm:null, shearStudHeightMm:null, shearStudSpacingMm:null,
+  shearStudDiameterMm:19, shearStudHeightMm:120, shearStudSpacingMm:500,
 });
 const finite = v => typeof v === 'number' && Number.isFinite(v);
 export function designBaseThicknessMm(profile) {

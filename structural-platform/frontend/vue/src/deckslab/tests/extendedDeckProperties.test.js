@@ -3,24 +3,24 @@ import assert from 'node:assert/strict'
 import {deckProfileDefaults,deckProfileGeometry,designBaseThicknessMm} from '../deckProfileGeometry.js'
 import {extendedDeckProperties} from '../extendedDeckProperties.js'
 const near=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`)
-test('H50W1000 baseline 3 pitches, 50 mm deck depth, base steel thickness 0.91 mm',()=>{
+test('H50W1000 baseline 3 pitches, 50 mm deck depth, base steel thickness 1.11 mm',()=>{
  const p=deckProfileDefaults
  assert.equal(p.name,'H50W1000')
  near(p.pitchMm*3,1000)
  near(p.deckDepthMm,50)
- near(designBaseThicknessMm(p),.91)
+ near(designBaseThicknessMm(p),1.11)
  const g=deckProfileGeometry(p)
- near(g.designThicknessMm,.91)
+ near(g.designThicknessMm,1.11)
  assert.ok(g.concrete.volumeM3M2>0)
 })
 test('coating deduction changes gross area linearly, keeps concrete geometry independent',()=>{
  const a=deckProfileGeometry({...deckProfileDefaults,coatingDeductionMm:.04})
  const b=deckProfileGeometry({...deckProfileDefaults,coatingDeductionMm:.14})
- near(b.gross.areaMm2M/a.gross.areaMm2M,.81/.91)
+ near(b.gross.areaMm2M/a.gross.areaMm2M,1.01/1.11)
  near(a.concrete.volumeM3M2,b.concrete.volumeM3M2)
 })
 test('invalid coating deduction is rejected',()=>{
- assert.throws(()=>designBaseThicknessMm({...deckProfileDefaults,coatingDeductionMm:.95}))
+ assert.throws(()=>designBaseThicknessMm({...deckProfileDefaults,coatingDeductionMm:1.15}))
  assert.throws(()=>deckProfileGeometry({...deckProfileDefaults,coatingDeductionMm:-1}))
 })
 test('extended geometry: positive bending and torsion tensors, symmetric pitch Ixy=0',()=>{

@@ -32,7 +32,7 @@ test('multi-digit typing does NOT emit updates to parent on every keystroke',()=
 })
 
 test('accepts keyboard decimal syntax and preserves three-decimal display only after committing',()=>{
- assert.ok(field.includes("raw.replace(',', '.')"))
+ assert.ok(field.includes("raw.replace(',','.')"))
  assert.match(field,/\^\(\?:\\d\+/)
  assert.match(field,/Number\.isFinite\(value\)/)
  assert.match(field,/Number\(v\)\.toFixed\(3\)/)

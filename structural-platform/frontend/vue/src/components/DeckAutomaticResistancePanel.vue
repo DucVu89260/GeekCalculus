@@ -12,6 +12,7 @@ import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {compositeServiceFlexureSummary} from '../deckslab/compositeServiceDesign.js'
+import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,concreteFromTcvn,mainTopRebar} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
  profile:{type:Object,required:true},envelope:{type:Object,required:true},
@@ -21,11 +22,11 @@ const props=defineProps({
 })
 const form=reactive({
  // All deck material / fastening inputs are now owned by Section 01.
- fcMPa:30,EcMPa:null,K:null,qualifiedK:false,qualifiedProfile:false,
+ concreteClass:'B30',fcMPa:24,confirmedCylinderFcMPa:null,EcMPa:null,K:null,selectedReferenceId:'',qualifiedK:false,qualifiedProfile:false,
  positiveSource:'',rebarFyMPa:420,barDiameterMm:10,
  barSpacingMm:200,topCoverMm:25,continuityVerified:false,
  developmentVerified:false,
- mainRebar:'D10A200',
+ rebarGrade:'CB400',topBarDiameterMm:10,topBarSpacingMm:200,
  compositeMethod:'prequalified',
  supportRebar:{},supportContinuity:{},supportAnchorage:{},
  testedVtKnPerM:null,testSource:'',testedQualified:false,
@@ -75,12 +76,17 @@ const positive=computed(()=>props.geometry?sdiPrequalifiedPositiveMoment(props.g
  FyMPa:steelFy.value,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
  sourceReference:form.positiveSource
 }):{status:'REVIEW_REQUIRED'})
-const mainBar=computed(()=>parseRebarDesignation(form.mainRebar))
-const rebarCheck=computed(()=>aciSlabReinforcement({designation:form.mainRebar,
+const concreteSelection=computed(()=>concreteFromTcvn(form.concreteClass,{confirmedFcMPa:form.confirmedCylinderFcMPa}))
+const topRebar=computed(()=>mainTopRebar({diameterMm:form.topBarDiameterMm,spacingMm:form.topBarSpacingMm,grade:form.rebarGrade}))
+const mainDesignation=computed(()=>topRebar.value.designation||'')
+function updateConcreteGrade(code){form.concreteClass=code;form.confirmedCylinderFcMPa=null;form.fcMPa=concreteFromTcvn(code).fcMPa}
+function updateConfirmedFc(value){form.confirmedCylinderFcMPa=value;form.fcMPa=concreteFromTcvn(form.concreteClass,{confirmedFcMPa:value}).fcMPa}
+const mainBar=computed(()=>parseRebarDesignation(mainDesignation.value))
+const rebarCheck=computed(()=>aciSlabReinforcement({designation:mainDesignation.value,
  slabDepthMm:Number(props.profile.slabTotalDepthMm),coverMm:form.topCoverMm,
  barFyMPa:form.rebarFyMPa}))
 const negative=computed(()=>sdiNegativeMomentTopRebar(props.profile,{
- fcMPa:form.fcMPa,rebarFyMPa:form.rebarFyMPa,
+ fcMPa:form.fcMPa,rebarFyMPa:topRebar.value.fyMPa,
  barDiameterMm:mainBar.value.status==='PARSED'?mainBar.value.diameterMm:null,
  barSpacingMm:mainBar.value.status==='PARSED'?mainBar.value.spacingMm:null,
  topCoverMm:form.topCoverMm,continuityVerified:form.continuityVerified,
@@ -160,23 +166,23 @@ const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexure
   matchingShearSpan:form.testedSpanMatch,
   matchingAnchorage:form.testedAnchorageMatch
  },
- designationBySupport:form.supportRebar,
+ designationBySupport:Object.fromEntries(interiorSupportIds.value.map(key=>[key,mainDesignation.value])),
  continuityBySupport:form.supportContinuity,
  anchorageBySupport:form.supportAnchorage,
- topCoverMm:form.topCoverMm,rebarFyMPa:form.rebarFyMPa
+ topCoverMm:form.topCoverMm,rebarFyMPa:topRebar.value.fyMPa
 }))
 function useKReference(row){
  // Published K is NOT proof that today's H50W1000 or edited profile has
  // the identical embossments and flange/web details. Reset verification.
  form.K=row.K
+ form.selectedReferenceId=row.id
  form.qualifiedK=false
  form.qualifiedProfile=false
  form.positiveSource=`${row.manufacturer} ${row.name}; ${row.sourceSection}; ${row.source} (historical reference only)`
  form.compositeMethod='prequalified'
 }
-function fillSupportRebar(){
- for(const key of interiorSupportIds.value)form.supportRebar[key]=form.mainRebar
-}
+// The single upper reinforcement schedule applies to every internal support.
+ // Each support still has independent continuity and anchorage confirmation.
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(3):'—'
 function num(key,value){form[key]=value===''?null:Number(value)}
 </script>

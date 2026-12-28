@@ -110,7 +110,7 @@ function set(key,value,type){
    <p v-else class="invalid" role="alert">{{geo.error}}</p>
    <p class="profile-note">Idealized trapezoidal centerline; corner radii, embossments and lap seams excluded. H50W1000 pitch and 50 mm depth are nominal; top/bottom flats are provisional and must be measured from CAD.</p>
    <div class="design-thickness"><strong>Design base steel thickness: {{fmt(designThickness,3)}} mm</strong><span>t = nominal coated thickness − coating deduction = {{fmt(Number(profile.nominalThicknessMm))}} − {{fmt(Number(profile.coatingDeductionMm))}} mm</span></div>
-   <p class="warning">Thickness notation: the requested example 0.950 − 0.040 = 0.910 mm implies 0.040 mm, NOT 0.400 mm. Please confirm the actual coating specification before structural design.</p>
+   <p class="warning">Design base thickness = nominal coated thickness − total coating deduction. Verify coating thickness and measured steel base thickness against the actual manufacturer specification before final structural design.</p>
    <div v-if="geo.data" class="properties">
     <h4>02.1 · Gross Sectional Properties / 1 m</h4>
     <table><tbody>
@@ -199,4 +199,49 @@ function set(key,value,type){
 .profile-subnote{font-size:12px;line-height:1.6;color:#647b90}
 @media(max-width:850px){.profile-detail-sections{grid-template-columns:1fr}}
 @media(max-width:510px){.profile-subgroup .field-grid{grid-template-columns:1fr}}
+
+/* Readability: black text for all Deck profile/stud input labels, numeric values,
+   placeholders and Section 02 property tables. Keep invalid input red. */
+.profile-shell,
+.design-properties-panel { color:#111111; }
+.profile-shell .profile-title h3,
+.profile-shell .profile-title small,
+.profile-shell .profile-subgroup h4,
+.profile-shell .field-grid label,
+.profile-shell .field-grid label span,
+.profile-shell .profile-toggle,
+.profile-shell .profile-subnote,
+.profile-shell .profile-note,
+.profile-shell .preview-caption,
+.profile-shell .properties h4,
+.profile-shell .properties th,
+.profile-shell .properties td,
+.profile-shell .design-thickness,
+.profile-shell .design-thickness strong,
+.profile-shell .design-thickness span,
+.profile-shell .warning,
+.design-properties-panel h4,
+.design-properties-panel th,
+.design-properties-panel td,
+.design-properties-panel .warning,
+.design-properties-panel .pending {
+ color:#111111;
+}
+.profile-shell .field-grid input:not([type="checkbox"]),
+.profile-shell :deep(input[inputmode="decimal"]) {
+ color:#111111;
+ caret-color:#111111;
+ -webkit-text-fill-color:#111111;
+}
+.profile-shell .field-grid input::placeholder,
+.profile-shell :deep(input[inputmode="decimal"]::placeholder) {
+ color:#333333;
+ opacity:1;
+}
+.profile-shell :deep(input[aria-invalid="true"]) {
+ color:#111111;
+ border-color:#b43d3d;
+}
+.profile-shell :deep(.numeric-error),
+.profile-shell .invalid { color:#b42318; }
 </style>

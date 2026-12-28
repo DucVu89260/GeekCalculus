@@ -1,5 +1,6 @@
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed } from 'vue'
+import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
@@ -19,8 +20,6 @@ const steelDetails=[
  ['insideRadiusMm','Inside bend radius R (mm)'],
  ['fastenerSpacingMm','Fastener spacing (mm)'],
 ]
-const numericDrafts=reactive({})
-const numericErrors=reactive({})
 const studDetails=[
  ['shearStudDiameterMm','Shear stud diameter (mm)'],
  ['shearStudHeightMm','Shear stud height (mm)'],
@@ -47,42 +46,6 @@ const sketch=computed(()=>{
 })
 const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—'
 const inputValue=(value,type)=>type==='text'||value===null||value===undefined?value:Number(value).toFixed(3)
-function draftNumber(key,value){
- numericDrafts[key]=value
- numericErrors[key]=null
-}
-function commitNumber(key){
- if(!Object.prototype.hasOwnProperty.call(numericDrafts,key))return
- const raw=String(numericDrafts[key]).trim()
- const normalized=raw.replace(',', '.')
- if(!raw){
-   if(key==='steelFyMPa'||key==='steelPoissonRatio'){
-     numericErrors[key]='This value is required.'
-     return
-   }
-   set(key,'')
-   delete numericDrafts[key]
-   delete numericErrors[key]
-   return
- }
- // Strict decimal-only input: no exponential notation, no Infinity, no
- // thousands separators. Do not silently round engineering inputs.
- if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)){
-   numericErrors[key]='Enter a valid nonnegative decimal number.'
-   return
- }
- const value=Number(normalized)
- if(!Number.isFinite(value) || (key==='steelFyMPa'&&value<=0) ||
-    (key==='steelPoissonRatio'&&(value<=0||value>=0.5)) ||
-    (key==='fastenerSpacingMm'&&value<=0) ||
-    (key.startsWith('shearStud')&&value<=0)){
-   numericErrors[key]=key==='steelPoissonRatio'?'Poisson ratio must be between 0 and 0.5.':'Enter a positive value.'
-   return
- }
- set(key,value,'raw-number')
- delete numericDrafts[key]
- delete numericErrors[key]
-}
 function set(key,value,type){
  const next={...props.profile,[key]:type==='text'?value:type==='checkbox'?Boolean(value):type==='raw-number'?value:(value===''?null:Math.round(Number(value)*1000)/1000)}
  if(key==='nominalThicknessMm'||key==='coatingDeductionMm') next.designThicknessMm=Number(next.nominalThicknessMm)-Number(next.coatingDeductionMm)
@@ -97,13 +60,12 @@ function set(key,value,type){
       <h4>Steel Deck · Material, Bends &amp; Support Fastening</h4>
       <div class="field-grid">
         <label v-for="[key,title] in steelDetails" :key="key"><span>{{title}}</span>
-          <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
-            :aria-invalid="Boolean(numericErrors[key])" :aria-label="title"
-            :value="numericDrafts[key]??inputValue(profile[key])??''"
+          <DeckDecimalInput :model-value="profile[key]" :field-label="title"
+            :required="key==='steelFyMPa'||key==='steelPoissonRatio'"
+            :min="key==='steelFyMPa'||key==='steelPoissonRatio'||key==='fastenerSpacingMm'?0.000000001:0"
+            :max="key==='steelPoissonRatio'?0.5:null"
             :placeholder="key==='insideRadiusMm'||key==='fastenerSpacingMm'?'From manufacturer':''"
-            @input="draftNumber(key,$event.target.value)"
-            @blur="commitNumber(key)" @keydown.enter.prevent="$event.target.blur()" />
-          <small v-if="numericErrors[key]" class="numeric-error" role="alert">{{numericErrors[key]}}</small></label>
+            @update:model-value="set(key,$event,'raw-number')" /></label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.deckFastenedToSupport===true"
           @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> Deck fastened to support</label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
@@ -115,13 +77,9 @@ function set(key,value,type){
       <h4>Shear Studs · Geometry</h4>
       <div class="field-grid">
         <label v-for="[key,title] in studDetails" :key="key"><span>{{title}}</span>
-          <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
-            :aria-invalid="Boolean(numericErrors[key])" :aria-label="title"
-            :value="numericDrafts[key]??inputValue(profile[key])??''"
-            placeholder="Not specified"
-            @input="draftNumber(key,$event.target.value)"
-            @blur="commitNumber(key)" @keydown.enter.prevent="$event.target.blur()" />
-          <small v-if="numericErrors[key]" class="numeric-error" role="alert">{{numericErrors[key]}}</small></label>
+          <DeckDecimalInput :model-value="profile[key]" :field-label="title"
+            :min="0.000000001" placeholder="Not specified"
+            @update:model-value="set(key,$event,'raw-number')" /></label>
       </div>
       <p class="profile-subnote">Future composite checks only. Stud geometry does not automatically add strength or dead weight without approved details.</p>
     </div>
@@ -238,7 +196,4 @@ function set(key,value,type){
 .profile-subnote{font-size:12px;line-height:1.6;color:#647b90}
 @media(max-width:850px){.profile-detail-sections{grid-template-columns:1fr}}
 @media(max-width:510px){.profile-subgroup .field-grid{grid-template-columns:1fr}}
-.numeric-error{font-size:12px;color:#b43d3d;line-height:1.4}
-.profile-subgroup input[aria-invalid="true"]{border-color:#b43d3d}
-.profile-subgroup input[inputmode="decimal"]{font-variant-numeric:tabular-nums}
 </style>

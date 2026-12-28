@@ -8,6 +8,7 @@ import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../
 import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../deckslab/sdiServiceLimitStates.js'
 import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
 import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '../deckslab/constructionResistanceCandidates.js'
+import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
  profile:{type:Object,required:true},envelope:{type:Object,required:true},
@@ -142,6 +143,10 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 <template>
  <section class="auto-strength">
   <h4>06.{{construction?'1':'2'}} · Automatic {{construction?'AISI Construction':'SDI Composite Service'}} Resistance Calculations</h4>
+  <p class="intro"><strong>LRFD resistance factors (φ), not load factors:</strong>
+    <template v-if="construction">AISI bending φb = {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}, G2 shear φv = {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} (qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template>
+    <template v-else>SDI prequalified positive flexure φs = {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}; ACI tension-controlled flexure φ = {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}; ACI shear/punching φ = {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
+  </p>
   <p class="intro">Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</p>
   <div class="inputs">
     <div class="profile-source"><strong>Steel Deck data from Section 01</strong> · Fy = {{fmt(steelFy)}} MPa · ν = {{fmt(steelNu)}}.

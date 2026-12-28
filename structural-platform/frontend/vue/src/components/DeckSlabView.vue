@@ -28,15 +28,15 @@ const dead = computed(() => {
     </div>
     <span class="stage-status">LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</span>
   </header>
-  <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Factored M/V pattern envelopes are available; qualified SDI/AISI resistance is required for any D/C screening.</p>
+  <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</p>
   <DeckProfilePanel :profile="profile" locale="en" @update:profile="profile=$event" />
   <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)"
     :profile="profile" :geometry="geometry" />
   <section class="notebook" aria-label="Design notes">
-    <h3>06 · Engineering notes & references</h3>
+    <h3>07 · Engineering notes & references</h3>
     <p>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</p>
     <p>References: SDI Floor Deck Design Manual (FDDM2); ANSI/SDI C-2017 & NC-2017; ANSI/SDI SD-2022/S1; AISI S100; ASCE 7.</p>
-    <p class="pending">REVIEW_REQUIRED · ON/OFF span pattern envelopes are implemented, but SDI sequential construction placement, full ASCE 7 combinations, effective-width resistance, temporary shoring, ponding, and composite slab qualification are not yet verified.</p>
+    <p class="pending">REVIEW_REQUIRED · Partial SDI/AISI/ACI design screens are implemented in Section 06. Full load combinations, actual construction sequencing, qualified bond strength, global/distortional checks, shoring/ponding and long-term serviceability still require verification.</p>
   </section>
 </section>
 </template>

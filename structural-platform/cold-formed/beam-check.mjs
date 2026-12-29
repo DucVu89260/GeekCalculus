@@ -9,7 +9,10 @@
  *   material    designMaterial result
  *   analysisMethod 'EWM' | 'DSM', zEquation   passed to flexuralStrength
  *   bracing     {top, bottom}: 'CONTINUOUS' | 'SUPPORTS' | spacing in mm measured from the left end of each span
- *               inflectionPointAsBrace (default false; S100 is silent), Cb: number (default 1) or 'AUTO',
+ *               or {positions: [x, ...]} in mm from the left end of the beam; supports are always brace points.
+ *               lapsBraced (default true, design guide practice; false keeps the full brace spacing at laps),
+ *               inflectionPointAsBrace (default false; S100 is silent), Cb: number (default 1) or 'AUTO'
+ *               (F2.1.1-2; sections with unequal flanges also stay below 1/CTF of F2.1.2-3),
  *               Lm, kPhi for distortional buckling
  *   supports    one per support, or one for all: {webBolted: true} when the reaction enters through the web
  *               (no bearing on the flange), or {bearingLength, fastened}
@@ -70,17 +73,24 @@ function momentAt(stations, x) {
   return a.right.M + (b.left.M - a.right.M) * ((x - a.x) / (b.x - a.x || 1));
 }
 
-function gradientFactor(stations, x1, x2) {
+function gradientFactor(stations, x1, x2, section) {
   const L = x2 - x1;
   const m = (r) => Math.abs(momentAt(stations, x1 + r * L));
   const inside = stations.filter((s) => s.x >= x1 - TOL && s.x <= x2 + TOL);
   const top = Math.max(m(0), m(1), ...inside.map((s) => Math.max(Math.abs(s.left.M), Math.abs(s.right.M))));
-  return top > 0 ? (12.5 * top) / (2.5 * top + 3 * m(0.25) + 4 * m(0.5) + 3 * m(0.75)) : 1;
+  if (!(top > 0)) return 1;
+  const Cb = (12.5 * top) / (2.5 * top + 3 * m(0.25) + 4 * m(0.5) + 3 * m(0.75));
+  const { flangeTop, flangeBottom, lipTop, lipBottom } = section.input;
+  if (flangeTop === flangeBottom && lipTop === lipBottom) return Cb;
+  // Cb assumes symmetry. Without it take the lower of Cb and 1/CTF, F2.1.2-3: M1/M2 > 0 in reverse curvature.
+  const [M1, M2] = [momentAt(stations, x1), momentAt(stations, x2)].sort((a, b) => Math.abs(a) - Math.abs(b));
+  const peakInside = top > Math.abs(M2) * (1 + 1e-9);
+  return Math.min(Cb, peakInside || M2 === 0 ? 1 : 1 / (0.6 + 0.4 * (M1 / M2)));
 }
 
-function bracePoints(geometry, rule) {
+function bracePoints(geometry, rule, lapsBraced) {
   const { supports, spans, laps, length } = geometry;
-  const points = [0, length, ...supports, ...laps.flatMap((l) => [supports[l.support] - l.left, supports[l.support] + l.right])];
+  const points = [0, length, ...supports, ...(rule.positions ?? []), ...(lapsBraced ? laps : []).flatMap((l) => [supports[l.support] - l.left, supports[l.support] + l.right])];
   if (Number.isFinite(rule)) spans.forEach((L, i) => { for (let s = rule; s < L - TOL; s += rule) points.push(supports[i] + s); });
   return points;
 }
@@ -96,7 +106,7 @@ function unbracedSegment(points, x, side) {
   return [lo, hi];
 }
 
-const validRule = (r) => r === 'CONTINUOUS' || r === 'SUPPORTS' || (Number.isFinite(r) && r > 0);
+const validRule = (r) => r === 'CONTINUOUS' || r === 'SUPPORTS' || (Number.isFinite(r) && r > 0) || (Array.isArray(r?.positions) && r.positions.every(Number.isFinite));
 
 function checkInput(input) {
   const { beam, members, material, bracing, supports } = input ?? {};
@@ -106,7 +116,7 @@ function checkInput(input) {
   if (list.length !== beam.spans.length) return `members needs one entry per span (${beam.spans.length})`;
   const bad = list.find((m) => m?.section?.status !== 'COMPUTED');
   if (bad !== undefined || list.some((m) => !m)) return bad?.section?.reason ?? 'every member needs a valid section';
-  if (!validRule(bracing?.top) || !validRule(bracing?.bottom)) return "bracing.top and bracing.bottom must be 'CONTINUOUS', 'SUPPORTS' or a spacing in mm";
+  if (!validRule(bracing?.top) || !validRule(bracing?.bottom)) return "bracing.top and bracing.bottom must be 'CONTINUOUS', 'SUPPORTS', a spacing in mm or {positions}";
   if (bracing.Cb !== undefined && bracing.Cb !== 'AUTO' && !(bracing.Cb > 0)) return "bracing.Cb must be positive or 'AUTO'";
   if (!supports) return 'support details are required for web crippling';
   if (perItem(supports, beam.spans.length + 1).length !== beam.spans.length + 1) return `supports needs one entry per support (${beam.spans.length + 1})`;
@@ -122,6 +132,10 @@ export function checkBeam(input) {
   const gross = members.map((m) => grossProperties(m.section));
   const base = { ...beam, elasticModulus: material.E, inertia: gross.map((g) => g.Ix) };
   let analysis = analyzeBeam(base);
+  if (analysis.status !== 'COMPUTED') return analysis;
+  // Lb changes at brace points, so the strength is checked on both sides of each one.
+  base.extraStations = [...(beam.extraStations ?? []), ...[bracing.top, bracing.bottom].flatMap((rule) => bracePoints(analysis.geometry, rule, false))];
+  analysis = analyzeBeam(base);
   if (analysis.status !== 'COMPUTED') return analysis;
 
   // Deflection inertia from the largest service moment in each member; one pass, on gross-section moments.
@@ -159,7 +173,8 @@ function checkCombination(ctx) {
   const out = [];
   const inLap = (x) => geometry.laps.some((l) => x >= geometry.supports[l.support] - l.left - TOL && x <= geometry.supports[l.support] + l.right + TOL);
   const extra = bracing.inflectionPointAsBrace ? c.inflectionPoints : [];
-  const points = { positive: [...bracePoints(geometry, bracing.top), ...extra], negative: [...bracePoints(geometry, bracing.bottom), ...extra] };
+  const lapsBraced = bracing.lapsBraced !== false;
+  const points = { positive: [...bracePoints(geometry, bracing.top, lapsBraced), ...extra], negative: [...bracePoints(geometry, bracing.bottom, lapsBraced), ...extra] };
   const zeros = [0, ...c.inflectionPoints, geometry.length];
   // I6.2.1 excludes cantilevers and the region between the inflection points next to a support.
   const upliftRegion = (x) => {
@@ -171,10 +186,10 @@ function checkCombination(ctx) {
     const lapped = segments.some((s) => s.members.length > 1 && x >= s.x1 - TOL && x <= s.x2 + TOL && !(side === 'left' && Math.abs(x - s.x1) <= TOL) && !(side === 'right' && Math.abs(x - s.x2) <= TOL));
     const rule = sign === 'positive' ? bracing.top : bracing.bottom;
     const [x1, x2] = unbracedSegment(points[sign], x, side);
-    const Lb = lapped || rule === 'CONTINUOUS' ? 0 : x2 - x1;
+    const Lb = (lapped && lapsBraced) || rule === 'CONTINUOUS' ? 0 : x2 - x1;
     // A free cantilever end is not a brace point for the general equation; Cb stays 1 there.
     const free = x1 < geometry.supports[0] - TOL || x2 > geometry.supports.at(-1) + TOL;
-    const Cb = Lb === 0 || free ? 1 : bracing.Cb === 'AUTO' ? gradientFactor(c.stations, x1, x2) : bracing.Cb ?? 1;
+    const Cb = Lb === 0 || free ? 1 : bracing.Cb === 'AUTO' ? gradientFactor(c.stations, x1, x2, members[member].section) : bracing.Cb ?? 1;
     const options = { sign, Lb, Cb: Number(Cb.toFixed(6)), Lm: bracing.Lm, kPhi: bracing.kPhi };
     if (sign === 'negative' && !lapped && input.uplift?.method === 'R' && upliftRegion(x)) {
       if (input.uplift.conditionsConfirmed !== true) return fail('INPUT_REQUIRED', 'confirm the I6.2.1 panel, fastener and support conditions');

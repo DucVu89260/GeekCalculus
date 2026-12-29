@@ -96,3 +96,25 @@ test('selection returns the lightest passing option and lists the lighter ones t
   assert.equal(r.status, 'COMPUTED'); assert.equal(r.tried.at(-1).ok, true); assert.ok(r.tried.slice(0, -1).every((t) => !t.ok && t.reason && t.weight <= r.selected.weight));
   assert.equal(selectLightest(input, { candidates: candidates.slice(0, 1), lapRatios: [0.1], method: 'ASD' }).status, 'NO_SOLUTION');
 });
+
+test('bracing: explicit positions set Lb; laps shorten it only when they count as braces', () => {
+  const L = 6000; const laps = [{ support: 1, left: 600, right: 600 }]; const rule = { positions: [2500, 4000, 8000] };
+  const lb = (lapsBraced, x, side) => checkBeam(setup('CONTINUOUS_LAPPED', [L, L], { beam: { laps }, bracing: { top: rule, bottom: rule, lapsBraced } }))
+    .ASD.checks.find((c) => c.check === 'flexure' && Math.abs(c.x - x) < 1 && c.side === side).Lb;
+  near(lb(false, 5400, 'left'), 2000); near(lb(true, 5400, 'left'), 1400);
+  near(lb(false, 6000, 'left'), 2000); near(lb(true, 6000, 'left'), 0);
+});
+
+test('moment gradient: unequal flanges use 1/CTF of F2.1.2-3 when it is below Cb', () => {
+  const L = 6000; const run = (flangeBottom, positions) => {
+    const section = buildSection({ type: 'Z', depth: 200, flangeTop: 65, flangeBottom, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 3, lipAngleDeg: 90 });
+    return checkBeam(setup('SIMPLE', [L], { members: { section }, bracing: { top: { positions }, bottom: 'SUPPORTS', Cb: 'AUTO' } })).ASD.checks.filter((c) => c.check === 'flexure');
+  };
+  const cb = (rows, x, side) => rows.find((c) => Math.abs(c.x - x) < 1 && c.side === side).Cb;
+  // The peak lies inside the middle segment: CTF = 1. From the support to 1000 mm M1 = 0: 1/CTF = 1/0.6, above Cb.
+  const uneven = run(72, [1000, 5000]); const even = run(65, [1000, 5000]);
+  near(cb(uneven, 3000, 'left'), 1); assert.ok(cb(even, 3000, 'left') > 1.02);
+  near(cb(uneven, 1000, 'left'), Math.min(1 / 0.6, cb(even, 1000, 'left')));
+  // 1000 to 3000 mm: M is proportional to x (L - x), 5e6 and 9e6, single curvature.
+  near(cb(run(72, [1000, 3000]), 2100, 'left'), 1 / (0.6 + 0.4 * 5 / 9), 2e-6);
+});

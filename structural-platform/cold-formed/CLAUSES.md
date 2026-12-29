@@ -148,6 +148,13 @@ phi_b = 0.90, Omega_b = 1.67 ([S100] p. 100, CONFIRMED). F2.3 round tubes use 0.
 
 Unequal-flange C and Z are neither singly- nor point-symmetric about the usual axes: F2.1.5 sends them to Appendix 2 (numerical). The closed forms above must not be applied silently.
 
+**Elastic solution used for Z (default) and for unequal-flange C and Z.** F2.1 takes Fcre from F2.1.1 to F2.1.5 "as applicable, or Appendix 2" ([S100] F2.1, CONFIRMED). `elasticLateralTorsionalMoment` solves the simply supported member under uniform moment about x with free biaxial bending:
+
+    T - k beta M - M^2/Pe = 0;  Pe = pi^2 E (Ix Iy - Ixy^2)/(Ix Ly^2);  T = G J + pi^2 E Cw/Lt^2
+    k = +1 (top flange compressed) or -1;  Fcre = Cb Mcr/Sf
+
+beta is the monosymmetry term, zero for an equal-flange Z. It is thin-walled beam theory, not an equation printed in S100. Check: at a 9 to 10 m half-wavelength it agrees with the finite strip module within 0.4 %, and for an equal-flange C it equals F2.1.1-1. At shorter lengths finite strips also contain cross-section distortion and are lower (about 3 % at 3.1 m for a 300 mm Z); F4 covers distortional buckling separately. The S100 Cb of F2.1.1-2 is stated for symmetric sections. For unequal flanges `Cb: 'AUTO'` takes the lower of it and 1/CTF (F2.1.2-3), which is an engineering choice for a case S100 does not state. F2.1.3-1 and F2.1.3-2 (`zEquation`) are lower and remain available for an equal-flange Z.
+
 ### Inelastic reserve
 
 | Clause | Content | Source | Status |

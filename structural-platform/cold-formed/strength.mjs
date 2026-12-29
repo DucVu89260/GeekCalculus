@@ -223,7 +223,28 @@ export function effectiveSection(section, material, f, sign = 'positive') {
 }
 
 // ---- global buckling, F2 ----
-export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt = Lb, Cb = 1, zEquation = 'F2.1.3-1' } = {}) {
+/**
+ * Elastic lateral-torsional buckling moment of an open section bent about x, both ends
+ * simply supported and free to warp, uniform moment (F2.1.5 and Appendix 2 allow an
+ * elastic analysis). Classical thin-walled beam theory with free biaxial bending:
+ *   T - k beta M - M^2 / Pe = 0 (k = 1 top flange compressed, -1 bottom),  Pe = pi^2 E (Ix Iy - Ixy^2) / (Ix Ly^2),
+ *   T = G J + pi^2 E Cw / Lt^2,   beta = integral(sigma/M r^2 dA) - 2 yo.
+ * Verified against the finite strip module at long half-wavelengths.
+ */
+export function elasticLateralTorsionalMoment(section, material, { sign = 'positive', Ly, Lt = Ly }) {
+  const g = grossProperties(section);
+  const { E, G } = material;
+  const det = g.Ix * g.Iy - g.Ixy ** 2;
+  const Pe = (PI2 * E * det) / (g.Ix * Ly ** 2);
+  const T = G * g.J + (PI2 * E * g.Cw) / Lt ** 2;
+  const Qx = (g.betaX + 2 * g.yo) * g.Ix;
+  const Qy = (g.betaY + 2 * g.xo) * g.Iy;
+  const beta = (g.Iy * Qx - g.Ixy * Qy) / det - 2 * g.yo;
+  const b = sign === 'positive' ? -beta : beta;
+  return ((b + Math.sqrt(b * b + (4 * T) / Pe)) * Pe) / 2;
+}
+
+export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt = Lb, Cb = 1, zEquation = 'ELASTIC' } = {}) {
   if (section?.status !== 'COMPUTED') return missing('a valid section is required');
   if (!(Lb >= 0 && Lt >= 0) || !positive(Cb)) return missing('Lb and Lt must be zero or positive and Cb positive');
   const g = grossProperties(section);
@@ -240,9 +261,13 @@ export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt
     const Fcre = (Cb * root) / (L * Sf);
     return done(Fcre, columnCurve(Fcre, Fy), 'F2.1.4-2');
   }
-  if (flangeTop !== flangeBottom || lipTop !== lipBottom) return outside('unequal flanges need a numerical Fcre', 'F2.1.5');
   if (Lb === 0 || Lt === 0) return done(null, Fy, 'F2 (lateral or twist movement fully restrained)');
+  const unequal = flangeTop !== flangeBottom || lipTop !== lipBottom;
   let Fcre;
+  if (unequal || (type === 'Z' && zEquation === 'ELASTIC')) {
+    Fcre = (Cb * elasticLateralTorsionalMoment(section, material, { sign, Ly: Lb, Lt })) / Sf;
+    return done(Fcre, columnCurve(Fcre, Fy), unequal ? 'F2.1.5, elastic analysis' : 'F2.1, Appendix 2 elastic analysis');
+  }
   if (type === 'Z' && zEquation === 'F2.1.3-2') {
     Fcre = (Cb * PI2 * E * depth * (g.Iy / 2)) / (2 * Sf * Lb ** 2);
   } else {

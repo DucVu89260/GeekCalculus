@@ -27,6 +27,7 @@
  *                   With `span`, positions are local to that span.
  *   combinations    {LRFD: [{id, factors:{caseId: factor}, reference?}], ASD: [...], deflection: [...]}
  *   divisionsPerSpan   regular output stations, default 20
+ *   extraStations      more output positions in mm from the left end
  */
 
 export const SCHEMES = Object.freeze(['SIMPLE', 'CONTINUOUS', 'CONTINUOUS_LAPPED']);
@@ -224,10 +225,12 @@ function readInput(input) {
   const cases = Object.entries(input.loadCases).map(([id, c]) => ({ id, ...readLoads(id, c, supports, total, tol) }));
   for (const c of cases) if (c.selfWeight && !selfWeight) required(`load case ${c.id} uses self weight but selfWeight is not given`);
   const divisions = input.divisionsPerSpan ?? 20;
+  const extraStations = input.extraStations ?? [];
+  if (!Array.isArray(extraStations) || !extraStations.every(Number.isFinite)) required('extraStations must be an array of positions');
   if (!Number.isInteger(divisions) || divisions < 1 || divisions > 500) required('divisionsPerSpan must be an integer from 1 to 500');
   return {
     scheme: input.scheme, spans, overhangLeft, overhangRight, supports, total, tol, E, inertia, deflectionInertia, lapInertiaFactor,
-    laps, selfWeight, cases, divisions, combinations: readCombinations(input.combinations, cases.map((c) => c.id)),
+    laps, selfWeight, cases, divisions, extraStations, combinations: readCombinations(input.combinations, cases.map((c) => c.id)),
   };
 }
 
@@ -542,7 +545,7 @@ function runGroup(b, mesh, solved, combos) {
   const grid = zoneEnds.slice(1).flatMap((x2, i) => Array.from({ length: b.divisions + 1 }, (_, k) => zoneEnds[i] + (x2 - zoneEnds[i]) * k / b.divisions));
   // Mesh nodes win over computed positions that differ only by rounding.
   const positions = [...mesh.nodes];
-  for (const x of uniqueSorted([...grid, ...described.flatMap(({ d }) => d.positions)], b.tol)) {
+  for (const x of uniqueSorted([...grid, ...b.extraStations.filter((x) => x > 0 && x < b.total), ...described.flatMap(({ d }) => d.positions)], b.tol)) {
     if (!mesh.nodes.some((n) => Math.abs(n - x) <= b.tol)) positions.push(x);
   }
   positions.sort((p, q) => p - q);

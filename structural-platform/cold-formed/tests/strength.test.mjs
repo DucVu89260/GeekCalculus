@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { signatureCurve } from '../finite-strip.mjs';
 import { buildSection, grossProperties } from '../geometry.mjs';
 import * as S from '../strength.mjs';
 
@@ -56,12 +57,13 @@ test('Example D: unlipped C, lateral-torsional buckling and local strength', () 
   within(S.shearStrength(c, steel(33)).Vn / KIP, 4.38, 0.01);
 });
 
-test('Z sections: both clause equations; the default is the general one with half the C value', () => {
+test('Z sections: both clause equations agree and stay below the default elastic solution', () => {
   const z = metric('Z'); const g = grossProperties(z);
-  const a = S.globalFlexure(z, G350, { Lb: 6000 }); const b = S.globalFlexure(z, G350, { Lb: 6000, zEquation: 'F2.1.3-2' });
+  const a = S.globalFlexure(z, G350, { Lb: 6000, zEquation: 'F2.1.3-1' }); const b = S.globalFlexure(z, G350, { Lb: 6000, zEquation: 'F2.1.3-2' });
   within(b.Fcre, Math.PI ** 2 * G350.E * 200 * (g.Iy / 2) / (2 * g.SxTop * 6000 ** 2), 1e-12);
   assert.ok(a.Fcre < b.Fcre * 1.2 && a.Fcre > b.Fcre * 0.8);
   assert.equal(a.clause, 'F2.1.3-1');
+  assert.ok(S.globalFlexure(z, G350, { Lb: 6000 }).Fcre > a.Fcre);
 });
 
 test('global strength is continuous at both ends of the inelastic range and falls with length', () => {
@@ -121,4 +123,38 @@ test('missing or out-of-scope input is reported, not guessed', () => {
   const slender = buildSection({ type: 'C', depth: 450, flangeTop: 75, flangeBottom: 75, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 3 });
   assert.equal(S.shearStrength(slender, G350).status, 'NOT_APPLICABLE');
   assert.equal(S.flexuralStrength(slender, G350, {}).status, 'NOT_APPLICABLE');
+});
+
+/** Buckling moment of the first mode at one half-wavelength from the finite strip method, free biaxial bending. */
+function stripMoment(section, m, sign, L) {
+  const g = grossProperties(section); const det = g.Ix * g.Iy - g.Ixy ** 2; const nodes = []; const strips = [];
+  const add = (x, y) => nodes.push({ x, y }) - 1;
+  let last = add(section.elements[0].x1, section.elements[0].y1);
+  for (const e of section.elements) {
+    const n = e.kind === 'arc' ? 4 : 8;
+    for (let k = 1; k <= n; k++) {
+      const a = (e.startDeg + (e.sweepDeg * k) / n) * Math.PI / 180;
+      const next = e.kind === 'arc' ? add(e.cx + e.radius * Math.cos(a), e.cy + e.radius * Math.sin(a))
+        : add(e.x1 + ((e.x2 - e.x1) * k) / n, e.y1 + ((e.y2 - e.y1) * k) / n);
+      strips.push({ i: last, j: next, t: e.thickness }); last = next;
+    }
+  }
+  const stressAtNode = nodes.map((p) => (sign * 1e6 * (g.Iy * (p.y - g.yc) - g.Ixy * (p.x - g.xc))) / det);
+  return signatureCurve({ nodes, strips, stressAtNode, E: m.E, nu: 0.3, halfWavelengths: [L] })[0].loadFactor * 1e6;
+}
+
+test('elastic lateral-torsional moment agrees with finite strips for equal and unequal flanges', () => {
+  const m = { ...G350, G: G350.E / 2.6 };
+  for (const [type, flangeTop, flangeBottom, lipAngleDeg] of [['Z', 70, 70, 90], ['Z', 60, 85, 90], ['Z', 65, 72, 45], ['C', 60, 85, 90]]) {
+    const section = buildSection({ type, depth: 250, flangeTop, flangeBottom, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 4, lipAngleDeg });
+    for (const sign of [1, -1]) {
+      const M = S.elasticLateralTorsionalMoment(section, m, { sign: sign > 0 ? 'positive' : 'negative', Ly: 9000 });
+      within(M, stripMoment(section, m, sign, 9000), 0.004);
+    }
+  }
+});
+
+test('elastic solution reduces to F2.1.1-1 for an equal-flange C', () => {
+  const c = metric('C'); const g = grossProperties(c); const M = S.elasticLateralTorsionalMoment(c, G350, { Ly: 5000 });
+  within(M, S.globalFlexure(c, G350, { Lb: 5000 }).Fcre * g.SxTop, 1e-9);
 });

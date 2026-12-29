@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSection, grossProperties } from '../geometry.mjs';
+import * as S from '../strength.mjs';
+import { checkBeam, selectLightest, serviceInertia, upliftFactor } from '../beam-check.mjs';
+
+const make = (type, t = 2, depth = 200) => buildSection({ type, depth, flangeTop: 65, flangeBottom: 65, lipTop: 20, lipBottom: 20, thickness: t, insideRadius: 3, lipAngleDeg: 90 });
+const material = S.designMaterial({ Fy: 350, Fu: 420, ductilityPath: 'A3.1.1' });
+const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} != ${b}`);
+const w = 1.5; // N/mm
+const setup = (scheme, spans, more = {}, type = 'Z') => ({
+  beam: { scheme, spans, loadCases: { D: { loads: [{ type: 'uniform', w }] } }, combinations: { LRFD: [{ id: 'L1', factors: { D: 1.6 } }], ASD: [{ id: 'A1', factors: { D: 1 } }], deflection: [{ id: 'S', factors: { D: 1 } }] }, ...more.beam },
+  members: { section: make(type) }, material, bracing: { top: 'CONTINUOUS', bottom: 'SUPPORTS' }, supports: { bearingLength: 100, fastened: true }, deflection: { limitRatio: 150 }, ...more, ...(more.beam && { beam: { scheme, spans, loadCases: { D: { loads: [{ type: 'uniform', w }] } }, combinations: { LRFD: [{ id: 'L1', factors: { D: 1.6 } }], ASD: [{ id: 'A1', factors: { D: 1 } }], deflection: [{ id: 'S', factors: { D: 1 } }] }, ...more.beam } }),
+});
+
+test('simple beam: hand values for flexure, shear, web crippling and deflection', () => {
+  const L = 5000; const r = checkBeam(setup('SIMPLE', [L])); const s = make('Z');
+  const f = S.flexuralStrength(s, material, { Lb: 0 });
+  near(r.ASD.governing.flexure.ratio, (w * L * L / 8) / (f.Mn / 1.67)); near(r.LRFD.governing.flexure.ratio, (1.6 * w * L * L / 8) / (0.9 * f.Mn));
+  near(r.ASD.governing.shear.ratio, (w * L / 2) / (S.shearStrength(s, material).Vn / 1.6));
+  const p = S.webCripplingStrength(s, material, { loadCase: 'EOF', bearingLength: 100, fastened: true });
+  assert.equal(r.ASD.governing.webCrippling.loadCase, 'EOF'); near(r.ASD.governing.webCrippling.ratio, (w * L / 2) / (p.Pn / p.factor.omega));
+  near(r.deflection.worst.demand, 5 * w * L ** 4 / (384 * material.E * r.deflectionInertia.values[0]));
+  assert.ok(r.deflectionInertia.values[0] <= grossProperties(s).Ix);
+});
+
+test('two equal spans: support moment, IOF bearing and the H3-1 interaction', () => {
+  const L = 5000; const r = checkBeam(setup('CONTINUOUS', [L, L])); const s = make('Z');
+  const M = w * L * L / 8; const R = 1.25 * w * L;
+  const at = r.ASD.checks.filter((c) => c.support === 1);
+  const wc = at.find((c) => c.check === 'webCrippling'); assert.equal(wc.loadCase, 'IOF'); near(wc.demand, R);
+  const p = S.webCripplingStrength(s, material, { loadCase: 'IOF', bearingLength: 100, fastened: true });
+  const f = S.flexuralStrength(s, material, { sign: 'negative', Lb: 0 });
+  near(at.find((c) => c.check === 'bendingCrippling').ratio, (0.91 * R / p.Pn + M / f.Mno) / (1.33 / 1.7));
+  const neg = r.ASD.checks.find((c) => c.check === 'flexure' && c.x === L && c.side === 'left');
+  assert.equal(neg.Lb, L); assert.ok(neg.demand < 0);
+});
+
+test('laps: braced and shared inside, single member outside, H3-3 only when confirmed', () => {
+  const L = 6000; const laps = [{ support: 1, left: 600, right: 600 }];
+  const plain = checkBeam(setup('CONTINUOUS_LAPPED', [L, L], { beam: { laps } }));
+  const inside = plain.ASD.checks.filter((c) => c.check === 'flexure' && c.x === L && c.side === 'left');
+  assert.equal(inside.length, 2); assert.ok(inside.every((c) => c.Lb === 0)); near(inside[0].demand, inside[1].demand);
+  const end = plain.ASD.checks.filter((c) => c.check === 'flexure' && c.x === L - 600);
+  assert.equal(end.find((c) => c.side === 'left').Lb, L - 600); assert.equal(end.filter((c) => c.side === 'right').length, 2);
+  assert.equal(plain.ASD.governing.bendingCrippling.clause, 'H3-1');
+  const nested = checkBeam(setup('CONTINUOUS_LAPPED', [L, L], { beam: { laps }, nestedZConfirmed: true }));
+  const h = nested.ASD.checks.find((c) => c.check === 'bendingCrippling' && c.support === 1);
+  assert.equal(h.clause, 'H3-3'); assert.ok(h.ratio < plain.ASD.checks.find((c) => c.check === 'bendingCrippling' && c.support === 1).ratio);
+});
+
+test('bracing: spacing shortens Lb, the inflection point is a brace only when asked, Cb AUTO matches theory', () => {
+  const L = 6000; const run = (bracing) => checkBeam(setup('SIMPLE', [L], { bracing }));
+  assert.equal(run({ top: 2000, bottom: 'SUPPORTS' }).ASD.checks.find((c) => c.check === 'flexure' && Math.abs(c.x - 3000) < 1e-3).Lb, 2000);
+  near(run({ top: 'SUPPORTS', bottom: 'SUPPORTS', Cb: 'AUTO' }).ASD.governing.flexure.Cb, 12.5 / 11, 2e-3); // uniform load: 1.136
+  const two = (flag) => checkBeam(setup('CONTINUOUS', [L, L], { bracing: { top: 'CONTINUOUS', bottom: 'SUPPORTS', inflectionPointAsBrace: flag } })).ASD.checks.find((c) => c.check === 'flexure' && c.x === L && c.side === 'left').Lb;
+  assert.equal(two(false), L); near(two(true), L / 4);
+});
+
+test('uplift: R applies in the span, not next to a support under gravity', () => {
+  const loads = (v) => ({ D: { loads: [{ type: 'uniform', w: v }] } }); const uplift = { method: 'R', conditionsConfirmed: true };
+  const r = checkBeam(setup('SIMPLE', [5000], { beam: { loadCases: loads(-1) }, uplift }));
+  const f = r.ASD.governing.flexure; assert.equal(f.R, 0.65); assert.equal(f.clause, 'I6.2.1-1');
+  near(f.nominal, 0.65 * S.flexuralStrength(make('Z'), material, { sign: 'negative' }).Mno);
+  assert.ok(r.ASD.notes.some((n) => /Uplift reaction/.test(n)));
+  const laps = [{ support: 1, left: 600, right: 600 }];
+  const gravity = checkBeam(setup('CONTINUOUS_LAPPED', [6000, 6000], { beam: { laps }, uplift }));
+  assert.ok(gravity.ASD.checks.every((c) => !c.R || Math.abs(c.demand) < 1));
+  const up = checkBeam(setup('CONTINUOUS_LAPPED', [6000, 6000], { beam: { laps, loadCases: loads(-1) }, uplift }));
+  assert.ok(up.ASD.checks.some((c) => c.R === 0.7 && c.demand < -1e6));
+  assert.equal(checkBeam(setup('SIMPLE', [5000], { beam: { loadCases: loads(-1) }, uplift: { method: 'R' } })).ASD.verdict, 'INCOMPLETE');
+  const g450 = S.designMaterial({ Fy: 450, Fu: 480, ductilityPath: 'A3.2.1' });
+  assert.match(upliftFactor(make('Z'), g450, { continuous: false, span: 5000 }).reason, /\(o\)/);
+});
+
+test('an uncomputed check never passes, and web-bolted supports are declared', () => {
+  const box = buildSection({ type: 'BOX', depth: 200, width: 100, thickness: 3, insideRadius: 4 });
+  const r = checkBeam(setup('SIMPLE', [4000], { members: { section: box } }));
+  assert.equal(r.ASD.verdict, 'INCOMPLETE'); assert.equal(r.ASD.notComputed[0].check, 'webCrippling');
+  const bolted = checkBeam(setup('SIMPLE', [4000], { members: { section: box }, supports: { webBolted: true } }));
+  assert.equal(bolted.ASD.verdict, 'PASS'); assert.match(bolted.ASD.notes[0], /web connection/);
+  assert.equal(checkBeam(setup('SIMPLE', [4000], { deflection: {} })).deflection.status, 'INPUT_REQUIRED');
+  for (const patch of [{ bracing: {} }, { supports: undefined }, { members: [] }, { material: {} }]) assert.equal(checkBeam({ ...setup('SIMPLE', [4000]), ...patch }).status, 'INPUT_REQUIRED');
+});
+
+test('service inertia is gross at low moment and falls as the moment grows', () => {
+  const s = make('Z', 1.5); const g = grossProperties(s).Ix;
+  near(serviceInertia(s, material, 1e5, 'positive'), g, 1e-3);
+  assert.ok(serviceInertia(s, material, 8e6, 'positive') < g);
+});
+
+test('selection returns the lightest passing option and lists the lighter ones that fail', () => {
+  const candidates = [1.2, 1.5, 1.8, 2, 2.5, 3].map((t) => ({ id: `Z200x${t}`, section: make('Z', t) }));
+  const input = setup('CONTINUOUS_LAPPED', [7000, 7000], { bracing: { top: 'CONTINUOUS', bottom: 1500, inflectionPointAsBrace: true }, supports: { webBolted: true } });
+  const r = selectLightest(input, { candidates, lapRatios: [0.1, 0.125, 0.15], method: 'ASD' });
+  assert.equal(r.status, 'COMPUTED'); assert.equal(r.tried.at(-1).ok, true); assert.ok(r.tried.slice(0, -1).every((t) => !t.ok && t.reason && t.weight <= r.selected.weight));
+  assert.equal(selectLightest(input, { candidates: candidates.slice(0, 1), lapRatios: [0.1], method: 'ASD' }).status, 'NO_SOLUTION');
+});
+
+test('bracing: explicit positions set Lb; laps shorten it only when they count as braces', () => {
+  const L = 6000; const laps = [{ support: 1, left: 600, right: 600 }]; const rule = { positions: [2500, 4000, 8000] };
+  const lb = (lapsBraced, x, side) => checkBeam(setup('CONTINUOUS_LAPPED', [L, L], { beam: { laps }, bracing: { top: rule, bottom: rule, lapsBraced } }))
+    .ASD.checks.find((c) => c.check === 'flexure' && Math.abs(c.x - x) < 1 && c.side === side).Lb;
+  near(lb(false, 5400, 'left'), 2000); near(lb(true, 5400, 'left'), 1400);
+  near(lb(false, 6000, 'left'), 2000); near(lb(true, 6000, 'left'), 0);
+});
+
+test('moment gradient: unequal flanges use 1/CTF of F2.1.2-3 when it is below Cb', () => {
+  const L = 6000; const run = (flangeBottom, positions) => {
+    const section = buildSection({ type: 'Z', depth: 200, flangeTop: 65, flangeBottom, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 3, lipAngleDeg: 90 });
+    return checkBeam(setup('SIMPLE', [L], { members: { section }, bracing: { top: { positions }, bottom: 'SUPPORTS', Cb: 'AUTO' } })).ASD.checks.filter((c) => c.check === 'flexure');
+  };
+  const cb = (rows, x, side) => rows.find((c) => Math.abs(c.x - x) < 1 && c.side === side).Cb;
+  // The peak lies inside the middle segment: CTF = 1. From the support to 1000 mm M1 = 0: 1/CTF = 1/0.6, above Cb.
+  const uneven = run(72, [1000, 5000]); const even = run(65, [1000, 5000]);
+  near(cb(uneven, 3000, 'left'), 1); assert.ok(cb(even, 3000, 'left') > 1.02);
+  near(cb(uneven, 1000, 'left'), Math.min(1 / 0.6, cb(even, 1000, 'left')));
+  // Two equal spans, brace at 4000: M is proportional to 1 there and -4.5 at the support, reverse curvature.
+  const section = buildSection({ type: 'Z', depth: 200, flangeTop: 65, flangeBottom: 72, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 3, lipAngleDeg: 90 });
+  const two = checkBeam(setup('CONTINUOUS', [L, L], { members: { section }, bracing: { top: 'SUPPORTS', bottom: { positions: [4000] }, Cb: 'AUTO' } })).ASD.checks.filter((c) => c.check === 'flexure');
+  near(cb(two, L, 'left'), 1 / (0.6 - 0.4 / 4.5), 1e-5);
+});

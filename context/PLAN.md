@@ -1,5 +1,8 @@
 # Repository implementation plan
 
+## CFS Design · own AISI calculation core
+Compute C, Z and BOX flexural members in `structural-platform/cold-formed/` to AISI S100-16 with S1-18, LRFD and ASD. This replaces the engine role of CFS 11 in `CFS-11.0.2-INTEGRATION-PLAN.md`; CFS output is used only for comparison. Schemes: simple, continuous, continuous with laps. Clause register and open items: `structural-platform/cold-formed/CLAUSES.md`. Order: core and tests, beam checks, comparison with CFS, section library and beam page in CFS Design, VI/EN report, lightest section and lap search, `.cfsa` import and saved projects. Checks that cannot be computed keep the verdict INCOMPLETE. Not covered: axial force, biaxial bending, torsion, holes, inelastic reserve. No project models or reports in Git.
+
 ## CSI-04 — SAP2000 V2 · LRFD/ASD recognition and force extraction · 2026-12-29
 
 Status: steps 1-4 implemented on feat/sap2000-lrfd-asd-recognition. Step 5 passed on SAP2000 26.2.0 with a synthetic model; review on a real project model by the engineer is still open. Part 1 of two; Part 2 (IDEA StatiCa) consumes its member-end output.

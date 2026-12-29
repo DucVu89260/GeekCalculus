@@ -248,8 +248,8 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 <template>
  <section class="auto-strength">
   <h4>06.{{construction?'1':'2'}} · {{construction?L('Sức kháng của tôn theo AISI khi thi công','AISI Resistance of the Deck, Construction Stage'):L('Sức kháng sàn liên hợp theo SDI và ACI khi sử dụng','SDI/ACI Resistance of the Composite Slab, Service Stage')}}</h4>
-  <p class="intro"><strong><template v-if="vi">Hệ số sức kháng φ theo LRFD:</template><template v-else>LRFD resistance factors (φ), not load factors:</template></strong>
-  <template v-if="construction"><template v-if="vi">AISI, uốn φb =</template><template v-else>AISI bending φb =</template> {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}<template v-if="vi">, cắt G2 φv =</template><template v-else>, G2 shear φv =</template> {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} <template v-if="vi">; ép bụng G5 dùng φ theo từng trường hợp của Bảng G5-5.</template><template v-else>(qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template></template>
+  <p class="intro"><strong><template v-if="vi">Hệ số sức kháng φ theo LRFD:</template><template v-else>LRFD resistance factors (φ), not load factors:</template></strong>{{' '}}
+  <template v-if="construction"><template v-if="vi">AISI, uốn φb =</template><template v-else>AISI bending φb =</template> {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}<template v-if="vi">, cắt G2 φv =</template><template v-else>, G2 shear φv =</template> {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}}<template v-if="vi">; ép bụng G5 dùng φ theo từng trường hợp của Bảng G5-5.</template><template v-else> (qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template></template>
     <template v-else><template v-if="vi">SDI, uốn dương φs =</template><template v-else>SDI prequalified positive flexure φs =</template> {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}<template v-if="vi">; ACI, uốn khống chế kéo φ =</template><template v-else>; ACI tension-controlled flexure φ =</template> {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}<template v-if="vi">; ACI, cắt φ =</template><template v-else>; ACI shear/punching φ =</template> {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
   </p>
   <p class="intro"><template v-if="vi">Tính từ hình học và vật liệu đã nhập. Các ô xác nhận ghi nhận hồ sơ kỹ sư đã kiểm tra, phần chưa xác nhận được liệt kê trong mục 07.</template><template v-else>Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</template></p>
@@ -314,7 +314,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
   <div class="inputs">
     <div class="profile-source"><strong><template v-if="vi">Số liệu tôn từ mục 01</template><template v-else>Steel Deck data from Section 01</template></strong> · Fy = {{fmt(steelFy)}} MPa · ν = {{fmt(steelNu)}}.
       <span v-if="construction"> R = {{fmt(profile.insideRadiusMm)}} mm · {{L('bước liên kết','fastener spacing')}} = {{fmt(profile.fastenerSpacingMm)}} mm · {{L('có liên kết','fastened')}} = {{profile.deckFastenedToSupport?L('Có','Yes'):L('Không','No')}} · {{L('đã xác nhận','verified')}} = {{profile.fasteningConnectionVerified?L('Có','Yes'):L('Không','No')}}.</span>
-      <span> <template v-if="vi">Sửa các giá trị này ở phần Tôn deck phía trên.</template><template v-else>Change these values in Steel Deck above.</template></span>
+      <span> {{' '}}<template v-if="vi">Sửa các giá trị này ở phần Tôn deck phía trên.</template><template v-else>Change these values in Steel Deck above.</template></span>
     </div>
     <template v-if="!construction">
       <label>{{L('Hệ số gân dập K (≤ 1)','Embossment factor K (≤ 1)')}}

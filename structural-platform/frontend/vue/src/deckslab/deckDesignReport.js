@@ -47,7 +47,20 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
  const g=envelope.governing||{};
  const set=(id,update)=>{const index=rows.findIndex(x=>x.id===id);rows[index]=screen(rows[index],update)};
  const cap=resistance;
+ // Populate LRFD DEMAND and governing location even when resistance qualification
+ // is absent. A demand alone must never become a numerical D/C or PASS.
+ const demandRow=(id,action,value,reference)=>{
+  if(action&&finite(value))set(id,{demand:value,...meta(action),
+   reference,note:'Factored action calculated. Resistance and D/C require qualification.',
+   status:'REVIEW_REQUIRED'});
+ };
  if(stage==='construction'){
+  demandRow('C01',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'AISI S100 Chapter F');
+  demandRow('C02',g.Mmin,Math.max(0,-(g.Mmin?.value??NaN)),'AISI S100 Chapter F');
+  demandRow('C03',g.Vabs,Math.abs(g.Vabs?.value??NaN),'AISI S100 G2/B4');
+  demandRow('C06',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'AISI S100 H2; simultaneous M,V required');
+  demandRow('C07',g.Mmin,Math.max(0,-(g.Mmin?.value??NaN)),'AISI S100 H3; support moment and bearing reaction required');
+  demandRow('C08',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'AISI S100 F2/F3/F4');
   const ready=cap.flexureQualified===true;
   for(const [id,action,available] of [['C01',g.Mmax,cap.phiMplus],['C02',g.Mmin,cap.phiMminus]]){
    const demand=action?Math.max(0,id==='C02'?-action.value:action.value):null;
@@ -61,6 +74,10 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
   }
   const supports=cap.crippling?.supports||[];
   for(const [id,kind] of [['C04','END'],['C05','INTERIOR']]){
+   const availableReactions=supports.filter(x=>x.type===kind&&finite(x.reactionKn));
+   const governingReaction=availableReactions.reduce((a,b)=>!a||b.reactionKn>a.reactionKn?b:a,null);
+   if(governingReaction)set(id,{demand:governingReaction.reactionKn,location:'S'+governingReaction.support,
+     reference:'AISI S100 G5',status:'REVIEW_REQUIRED',note:'Reaction known; requires qualified bearing geometry/connection.'});
    const candidates=supports.filter(x=>x.type===kind&&positive(x.result?.availableKnPerM)&&finite(x.ratio));
    const x=candidates.reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null);
    if(x)set(id,{demand:x.reactionKn,resistance:x.result.availableKnPerM,ratio:x.ratio,
@@ -74,6 +91,10 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
    set('C07',{demand:cap.h3.governing.ratio,resistance:1,ratio:cap.h3.governing.ratio,
     location:'S'+cap.h3.governing.support,combo:cap.h3.governing.comboId,reference:'AISI S100 H3'});
  }else{
+  demandRow('S01',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'SDI C-2017 Appendix 2/3');
+  demandRow('S02',g.Vabs,Math.abs(g.Vabs?.value??NaN),'SDI C-2017 Appendix 3 (when applicable)');
+  demandRow('S03',g.Mmin,Math.max(0,-(g.Mmin?.value??NaN)),'ACI 318 / SDI negative moment');
+  demandRow('S04',g.Vabs,Math.abs(g.Vabs?.value??NaN),'ACI 318 §22.5');
   const comp=cap.composite?.comparisons||[];
   const pos=comp.find(x=>x.id==='POSITIVE_FLEXURE');
   if(pos&&finite(pos.ratio))set('S01',{...pos,location:meta(g.Mmax).location,

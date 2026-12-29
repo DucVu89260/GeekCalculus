@@ -231,7 +231,7 @@ export function effectiveSection(section, material, f, sign = 'positive') {
  *   T = G J + pi^2 E Cw / Lt^2,   beta = integral(sigma/M r^2 dA) - 2 yo.
  * Verified against the finite strip module at long half-wavelengths.
  */
-export function elasticLateralTorsionalMoment(section, material, { sign = 'positive', Ly, Lt = Ly }) {
+export function elasticLateralTorsionalTerms(section, material, { sign = 'positive', Ly, Lt = Ly }) {
   const g = grossProperties(section);
   const { E, G } = material;
   const det = g.Ix * g.Iy - g.Ixy ** 2;
@@ -241,8 +241,9 @@ export function elasticLateralTorsionalMoment(section, material, { sign = 'posit
   const Qy = (g.betaY + 2 * g.xo) * g.Iy;
   const beta = (g.Iy * Qx - g.Ixy * Qy) / det - 2 * g.yo;
   const b = sign === 'positive' ? -beta : beta;
-  return ((b + Math.sqrt(b * b + (4 * T) / Pe)) * Pe) / 2;
+  return { Pe, T, beta, Mcr: ((b + Math.sqrt(b * b + (4 * T) / Pe)) * Pe) / 2 };
 }
+export const elasticLateralTorsionalMoment = (section, material, options) => elasticLateralTorsionalTerms(section, material, options).Mcr;
 
 export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt = Lb, Cb = 1, zEquation = 'ELASTIC' } = {}) {
   if (section?.status !== 'COMPUTED') return missing('a valid section is required');
@@ -251,7 +252,7 @@ export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt
   const { Fy, E, G } = material;
   const Sf = sign === 'positive' ? g.SxTop : g.SxBottom;
   const My = Math.min(g.SxTop, g.SxBottom) * Fy;
-  const done = (Fcre, Fn, clause) => ({ status: 'COMPUTED', Fcre, Fn: Math.min(Fn, My / Sf), Mne: Math.min(Sf * Fn, My), My, Sf, Lb, Lt, Cb, clause });
+  const done = (Fcre, Fn, clause, terms) => ({ status: 'COMPUTED', ...(terms && { terms }), Fcre, Fn: Math.min(Fn, My / Sf), Mne: Math.min(Sf * Fn, My), My, Sf, Lb, Lt, Cb, clause });
   if (Lb === 0 && Lt === 0) return done(null, Fy, 'F2 (continuously braced)');
   const { type, depth, flangeTop, flangeBottom, lipTop, lipBottom, thickness: t } = section.input;
   if (type === 'BOX') {
@@ -265,8 +266,9 @@ export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt
   const unequal = flangeTop !== flangeBottom || lipTop !== lipBottom;
   let Fcre;
   if (unequal || (type === 'Z' && zEquation === 'ELASTIC')) {
-    Fcre = (Cb * elasticLateralTorsionalMoment(section, material, { sign, Ly: Lb, Lt })) / Sf;
-    return done(Fcre, columnCurve(Fcre, Fy), unequal ? 'F2.1.5, elastic analysis' : 'F2.1, Appendix 2 elastic analysis');
+    const terms = elasticLateralTorsionalTerms(section, material, { sign, Ly: Lb, Lt });
+    Fcre = (Cb * terms.Mcr) / Sf;
+    return done(Fcre, columnCurve(Fcre, Fy), unequal ? 'F2.1.5, elastic analysis' : 'F2.1, Appendix 2 elastic analysis', terms);
   }
   if (type === 'Z' && zEquation === 'F2.1.3-2') {
     Fcre = (Cb * PI2 * E * depth * (g.Iy / 2)) / (2 * Sf * Lb ** 2);
@@ -297,6 +299,7 @@ export function distortionalFlexure(section, material, { sign = 'positive', Lm =
   let Mcrd = given;
   let L = null;
   let Fcrd = null;
+  let terms = null;
   if (Mcrd === undefined) {
     const t = input.thickness;
     const ho = input.depth;
@@ -331,11 +334,12 @@ export function distortionalFlexure(section, material, { sign = 'positive', Lm =
       * ((45360 * (1 - xi) + 62160) * r ** 2 + 448 * PI2 + (53 + 3 * (1 - xi)) * Math.PI ** 4 / r ** 2)
       / (Math.PI ** 4 + 28 * PI2 * r ** 2 + 420 * r ** 4);
     Fcrd = (kfe + kwe + kPhi) / (kfg + kwg);
+    terms = { kfe, kwe, kPhi, kfg, kwg };
     Mcrd = Sf * Fcrd;
   } else if (!positive(Mcrd)) return missing('Mcrd must be positive');
   const lambda = Math.sqrt(My / Mcrd);
   const q = Math.sqrt(Mcrd / My);
-  return { status: 'COMPUTED', Mnd: lambda <= 0.673 ? My : (1 - 0.22 * q) * q * My, My, Mcrd, Fcrd, lambda, L, clause: given === undefined ? 'F4.1, 2.3.3.3 (beta = 1.0)' : 'F4.1, Mcrd by finite strip' };
+  return { status: 'COMPUTED', Mnd: lambda <= 0.673 ? My : (1 - 0.22 * q) * q * My, My, Mcrd, Fcrd, lambda, L, ...(terms && { terms }), clause: given === undefined ? 'F4.1, 2.3.3.3 (beta = 1.0)' : 'F4.1, Mcrd by finite strip' };
 }
 
 /** Elastic local and distortional moments from the finite strip method. */

@@ -220,7 +220,7 @@ function checkCombination(ctx) {
     out.push({ check: 'shear', ...at, status: 'COMPUTED', ratio: Math.abs(m.V) / Va, demand: m.V, capacity: Va, nominal: v.Vn, clause: v.clause });
     if (f.status === 'COMPUTED') {
       const h = bendingShear({ M: m.M, V: m.V, Mno: f.Mno, Vn: v.Vn, method });
-      out.push({ check: 'bendingShear', ...at, status: 'COMPUTED', ratio: h.ratio, demand: { M: m.M, V: m.V }, capacity: { M: available(f.Mno, FACTORS.flexure, method), V: Va }, clause: h.clause });
+      out.push({ check: 'bendingShear', ...at, status: 'COMPUTED', ratio: h.ratio, Lb: f.Lb, nominal: { Mno: f.Mno, Vn: v.Vn }, demand: { M: m.M, V: m.V }, capacity: { M: available(f.Mno, FACTORS.flexure, method), V: Va }, clause: h.clause });
     }
   }
 
@@ -256,8 +256,9 @@ function checkCombination(ctx) {
     if (lapped && both.type === 'Z' && input.nestedZConfirmed === true) {
       const limits = nestedLimits(present.map((i) => members[i].section), material, detail);
       if (!limits) {
-        const j = bendingCrippling({ M, P: r.R, Mno: own.reduce((a, p) => a + p.f.Mno, 0), Pn: own.reduce((a, p) => a + p.w.Pn, 0), method, nestedZ: true });
-        out.push({ check: 'bendingCrippling', ...at, ...j, demand: { M: r.M, P: r.R } });
+        const nominal = { Mno: own.reduce((a, p) => a + p.f.Mno, 0), Pn: own.reduce((a, p) => a + p.w.Pn, 0) };
+        const j = bendingCrippling({ M, P: r.R, ...nominal, method, nestedZ: true });
+        out.push({ check: 'bendingCrippling', ...at, ...j, nominal, demand: { M: r.M, P: r.R } });
         continue;
       }
       out.push({ check: 'bendingCrippling', ...at, status: 'NOTE', reason: `H3-3 limits not met (${limits}); each member is checked with H3-1.` });
@@ -265,7 +266,7 @@ function checkCombination(ctx) {
     for (const { member, w, f } of own) {
       const share = lapped ? shareOf(member) : 1;
       const j = bendingCrippling({ M: M * share, P: r.R * share, Mno: f.Mno, Pn: w.Pn, method });
-      out.push({ check: 'bendingCrippling', ...at, member, ...j, demand: { M: r.M * share, P: r.R * share } });
+      out.push({ check: 'bendingCrippling', ...at, member, ...j, nominal: { Mno: f.Mno, Pn: w.Pn }, demand: { M: r.M * share, P: r.R * share } });
     }
   }
   return out;

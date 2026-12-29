@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, writeLibrary } from '../cfs/beam-form.js'
+import CfsBeamReport from './CfsBeamReport.vue'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
@@ -12,6 +13,7 @@ const method = ref('ASD')
 const result = shallowRef(null)
 const search = shallowRef(null)
 const chosen = ref(0)
+const showReport = ref(false)
 
 const section = computed(() => buildSection({ ...form.section }))
 const properties = computed(() => section.value.status === 'COMPUTED' ? grossProperties(section.value) : null)
@@ -220,6 +222,8 @@ const diagram = computed(() => {
       </div>
       <template v-if="result">
         <p v-if="verdict" class="verdict" :class="verdict.toLowerCase()" role="status">{{ method }}: {{ verdicts[verdict] }}</p>
+        <p v-if="group?.status === 'COMPUTED'"><button type="button" @click="showReport = true">{{ m('Xem thuyết minh và lưu PDF', 'Open the report and save as PDF') }}</button></p>
+        <CfsBeamReport v-if="showReport" :source="{ form, library, result, method }" :locale="locale" @close="showReport = false" />
         <ul v-if="problems.length" class="alert"><li v-for="p in problems" :key="p">{{ p }}</li></ul>
         <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
           <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="c.governing">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.clause }}</td></tr></tbody></table></div>

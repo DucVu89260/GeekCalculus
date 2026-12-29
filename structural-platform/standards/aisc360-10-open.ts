@@ -422,7 +422,7 @@ export async function calculateOpen(raw: OpenInput) {
       if (i.braced !== true && !(i.braced === false && d === w && n >= 0 && !(mx && my)))
         return block(axis, 'F10.2 · LTB', load, 'kN·m')
       const scale = i.braced ? 1 : 0.8
-      const local = toe ? angleStress(lambda, fy) * Sc * scale : Infinity
+      const local = angleStress(lambda, fy) * Sc * scale
       const yieldMoment = fy * S * scale
       let limit = 1.5 * yieldMoment,
         ref = 'F10-1'
@@ -448,8 +448,9 @@ export async function calculateOpen(raw: OpenInput) {
       }
       return bend(axis, ref + (Number.isFinite(local) ? ' · F10.3' : ''), Math.min(limit, local), load)
     }
-    cx = leg('Mx', Sx, e.sx_positive, lw, mx, mx >= 0)
-    cy = leg('My', Sy, e.sy_positive, lf, my, my >= 0)
+    // F10.3 uses the leg in compression. A reversed moment compresses the other leg.
+    cx = mx >= 0 ? leg('Mx', Sx, e.sx_positive, lw, mx, true) : leg('Mx', Sx, e.sx_negative, lf, mx, false)
+    cy = my >= 0 ? leg('My', Sy, e.sy_positive, lf, my, true) : leg('My', Sy, e.sy_negative, lw, my, false)
     if (!i.braced && cx) eq('F10.2', m`M_y=0.8 F_y S,\quad C_b=1`)
     if (i.braced) eq('F10-1', m`M_{n,Y}=1.5 F_y S`)
   }

@@ -60,13 +60,13 @@ const capacities=reactive({
 function updateCapacity(stage,key,raw){capacities[stage][key]=raw===''?null:Number(raw)}
 const criteria=[{key:'Mmax',label:'Maximum positive M'},{key:'Mmin',label:'Maximum negative M'},{key:'Vabs',label:'Maximum |V|'}]
 const designFactors=reactive({construction:{...defaultDesignFactors.construction},service:{...defaultDesignFactors.service}})
-const count = ref(1)
-const spans = reactive([2.5, 2.5, 2.5, 2.5, 2.5, 2.5])
+const count = ref(6)
+const spans = reactive([2.25, 2.25, 2.25, 2.25, 2.25, 2.25])
 const supportWidth = ref(150)
 const constructionShored = ref(false)
 const stages = reactive({
   construction: {...constructionDefaultLoads},
-  service: {...serviceDefaultLoads},
+  service: {...serviceDefaultLoads,col:0.5,mell:18},
 })
 const labels = {
  vi: {

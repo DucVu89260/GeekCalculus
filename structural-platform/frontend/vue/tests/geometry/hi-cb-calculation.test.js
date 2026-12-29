@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {cbF11,calculateIH36010} from '../../../../standards/aisc360-10-verified-hi.mjs';
 
 const html=readFileSync(new URL('../../public/hi-doubly-symmetric-aisc360-10.html',import.meta.url),'utf8');
-const report=readFileSync(new URL('../../public/hi-report.mjs',import.meta.url),'utf8');
+const report=readFileSync(new URL('../../public/hi-aisc-report.mjs',import.meta.url),'utf8');
 const start=html.indexOf('// Cb UI adapter:'),end=html.indexOf('function syncAnalysisUi(){',start);
 assert.ok(start>=0&&end>start);
 const valid={mode:'QUARTER_POINTS',mmax:100,ma:50,mb:0,mc:-50,ends_braced:true,same_case:true,segment_maximum_confirmed:true,case_label:'ULS1'};
@@ -91,7 +91,7 @@ test('primary report Cb is the actual shared member result in both ASD and LRFD'
   const result=calculateIH36010(input,props,lib),rows=h.call('cbCalculationRows',result,input);
   near(result.assumptions.cb,25/11);assert.equal(rows.at(-1)[2],result.limit_states.major_flexure.trace.cb.toFixed(3));
  }
- assert.match(report,/#cb-calculation-table/);assert.match(html,/renderCbCalculation\(result,input\)/);
+ assert.match(report,/'F1-1'/);assert.match(html,/renderCbCalculation\(result,input\)/);
 });
 
 test('F1-1 stays with LTB in 04, never in 03 or page headers, and edits clear the previous calculation',()=>{
@@ -109,7 +109,7 @@ test('F1-1 stays with LTB in 04, never in 03 or page headers, and edits clear th
  const summary=html.slice(html.indexOf('id="calculation-results"'),html.indexOf('id="design-calculation"'))
  assert.doesNotMatch(summary,/\bCb\b|cb-calculation/)
  const order=['id="design-calculation"','id="resolved-lengths"','id="flow-classification"','id="flow-axial"','id="flow-limits"','id="cb-calculation-body"','id="flow-ltb"','id="flow-strength"']
- const print=["step('resolved-lengths'","step('flow-classification'","step('flow-axial'","step('flow-limits'","const cb=document.querySelector('#cb-calculation-table')","step('flow-ltb'","step('flow-strength'"]
+ const print=["Section properties'","Classification of cross section","Compressive strength (Chapter E)","Tensile strength (Chapter D)","Flexural strength about x axis","'F1-1'","Lateral-torsional buckling'","Flexural strength about y axis","Combined axial force and flexure"]
  for(const [list,source] of [[order,html],[print,report]])for(const [i,key] of list.entries())assert.ok(source.indexOf(key)>(i?source.indexOf(list[i-1]):-1),key)
 });
 test('MD remains reserved and cannot influence F1-1, Mmax stays independent',()=>{

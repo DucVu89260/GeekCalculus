@@ -4900,11 +4900,6 @@ async function buildFormulaReport(result, selectedProfileId) {
     const value = propertyValue(result, descriptor.key);
     if (typeof value === "number") numericSymbols[descriptor.symbol] = value;
   }
-  const { x_max: overallWidth, y_max: overallHeight } = result.diagnostics.bounding_box;
-  const expressionSymbols = {
-    "elastic.sx_positive": { H: overallHeight },
-    "elastic.sy_positive": { B: overallWidth }
-  };
   const properties = section_registry_default.properties.map((descriptor) => {
     const advanced = descriptor.key.startsWith("advanced.");
     const mechanics = descriptor.key.startsWith("mechanics.");
@@ -4931,7 +4926,7 @@ async function buildFormulaReport(result, selectedProfileId) {
       method,
       expression,
       substitution: {
-        expression: substitute(expression, { ...numericSymbols, ...expressionSymbols[descriptor.key] }, descriptor.symbol),
+        expression: substitute(expression, numericSymbols, descriptor.symbol),
         dimensions: dimensionSymbols,
         context_ref: "inputs",
         result: `${descriptor.symbol} = ${printable(value)} ${descriptor.unit}`

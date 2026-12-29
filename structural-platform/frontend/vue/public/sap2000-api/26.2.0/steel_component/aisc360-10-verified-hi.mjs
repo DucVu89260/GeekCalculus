@@ -340,8 +340,7 @@ export function calculateIH36010(input,canonical,factorLib) {
  // F13.2 is a geometric requirement in addition to F5 resistance, not an aw clamp.
  if(cls.flexureWeb==='SLENDER'){
   const a=input.stiffeners?.spacing_mm,awActual=cls.hw*section.tw_mm/(section.bf_mm*section.tf_mm);
-  // Without stiffeners a/h exceeds 1.5, so F13-4 applies together with the 260 limit.
-  const maxSlender=Number.isFinite(a)&&a>0?(a/cls.hw<=1.5?12*Math.sqrt(e/fy):.40*e/fy):Math.min(260,.40*e/fy);
+  const maxSlender=Number.isFinite(a)&&a>0?(a/cls.hw<=1.5?12*Math.sqrt(e/fy):.40*e/fy):260;
   const utilization=Math.max(cls.lw/maxSlender,awActual/10);
   limits.proportion_limits={id:'PROPORTION_LIMITS',status:'CALCULATED',nominal:utilization,available:1,demand:utilization,unit:'ratio',clause:'F13.2/F13-3/F13-4',
    trace:{h_over_tw:cls.lw,maximum_h_over_tw:maxSlender,aw_actual:awActual,maximum_aw:10,stiffener_spacing_mm:a??null},

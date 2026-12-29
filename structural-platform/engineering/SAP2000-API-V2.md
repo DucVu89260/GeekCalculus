@@ -10,16 +10,18 @@ Trong cửa sổ Steel Design, **Đọc định nghĩa Combo / Read Combo defini
 
 ## Tự nhận diện LRFD / ASD và nội lực hai đầu — LRFD / ASD recognition and end forces
 
-Ở mục 2, chọn **LRFD** hoặc **ASD** trong **Tự chọn tổ hợp theo phương pháp**. Connector đọc hệ số tải thực của từng tổ hợp (kể cả tổ hợp lồng nhau và case phi tuyến) rồi so trọn bộ với ASCE 7-10 mục 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2. Tên, ghi chú và danh sách tổ hợp thiết kế trong SAP chỉ là bằng chứng phụ.
+Ở mục 2, chọn **LRFD** hoặc **ASD** trong **Tự chọn tổ hợp theo phương pháp**. Connector đọc hệ số tải thực của từng tổ hợp (kể cả tổ hợp lồng nhau và case phi tuyến) rồi so trọn bộ với tổ hợp LRFD và ASD của ASCE 7-10, 7-16 và 7-22. Tên, ghi chú và danh sách tổ hợp thiết kế trong SAP chỉ là bằng chứng phụ.
 
 - Tổ hợp mơ hồ (ví dụ D + L) hoặc không khớp nằm trong **Tổ hợp cần xác nhận** và không tự được chọn. Xác nhận được lưu trên trình duyệt theo từng model, tự hết hiệu lực khi định nghĩa tổ hợp đổi.
+- Ba phiên bản dùng chung phần lớn hệ số; chủ yếu tải tuyết phân biệt được 7-22. Panel báo phiên bản nào phù hợp và không tự chọn khi hệ số giống nhau. Một model có thể có nhiều phiên bản.
+- Tổ hợp có gió chỉ được dùng sau khi xác nhận **Chu kỳ lặp của gió trong model** (300, 700, 1700 hoặc 3000 năm). SAP không lưu chu kỳ này. Nếu chọn 50 năm hoặc chu kỳ khác, các tổ hợp có gió không được dùng. Xác nhận lưu theo model và hết hiệu lực khi danh sách load pattern gió đổi; đổi giá trị gió trong cùng pattern thì phải tự xác nhận lại.
 - Envelope được nhận diện nhưng không tự chọn vì lực không đồng thời.
 - Tổ hợp bằng 1.6 × ASD (phân tích bậc hai, AISC 360-10 C2.1(4)) không được gán ASD: lực phải chia 1.6 trước khi dùng.
-- **Tải hai đầu I/J · JSON / CSV** đọc cấu kiện đang chọn trong SAP, giữ nguyên dấu và trục local. I/J là station đầu/cuối SAP xuất ra; có End Length Offset thì đó là mặt offset, không phải nút.
+- **Tải hai đầu I/J · JSON / CSV** đọc cấu kiện đang chọn trong SAP, giữ nguyên dấu và trục local. I/J là station đầu/cuối SAP xuất ra; có End Length Offset thì đó là mặt offset, không phải nút. Với chân cột, chọn **Chân cột · chỉ đầu I**; panel cảnh báo nếu đầu I có offset. Cột phải được vẽ với đầu I ở chân.
 - Nếu tổ hợp bị sửa trong SAP sau khi kết nối, panel từ chối nội lực và yêu cầu kết nối lại.
-- Nhận diện không chứng minh model đã đủ các tổ hợp yêu cầu. Tiêu chuẩn khác ASCE 7-10 cần xác nhận thủ công.
+- Nhận diện không chứng minh model đã đủ các tổ hợp yêu cầu. Tiêu chuẩn khác cần xác nhận thủ công.
 
-Choose LRFD or ASD in section 2 to preselect matching combinations; confirm ambiguous ones. The I/J downloads keep signed SAP2000 local forces at the first and last exported stations. Requires a connector with `GET /load-combinations`; kits packaged before this feature keep manual selection only.
+Choose LRFD or ASD in section 2 to preselect matching combinations; confirm ambiguous ones. ASCE 7-10, 7-16 and 7-22 are recognised; editions with the same factors are reported together. Combinations with wind need a confirmed return period. Use the column base option for end I only. The I/J downloads keep signed SAP2000 local forces at the first and last exported stations. Requires a connector with `GET /load-combinations`; kits packaged before this feature keep manual selection only.
 
 ## In / Lưu PDF — Print / Save PDF
 

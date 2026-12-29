@@ -78,6 +78,43 @@ def test_unmatched_sets_are_never_guessed(factors):
     assert item['method'] == 'REVIEW' and item['reasons']
 
 
+ALL, OLD, NEW = ['7-10', '7-16', '7-22'], ['7-10', '7-16'], ['7-22']
+
+
+@pytest.mark.parametrize('factors, method, editions', [
+    # Sets without snow are printed identically in the three editions.
+    ({'D': 1.4}, 'LRFD', ALL), ({'D': 1.2, 'L': 1.6, 'Lr': .5}, 'LRFD', ALL), ({'D': 1.2, 'W': 1., 'L': .5, 'Lr': .5}, 'LRFD', ALL),
+    ({'D': .9, 'W': 1.}, 'LRFD', ALL), ({'D': 1., 'W': .6}, 'ASD', ALL), ({'D': .6, 'W': .6}, 'ASD', ALL), ({'D': .6, 'E': .7}, 'ASD', ALL),
+    ({'D': 1., 'L': .75, 'W': .45, 'Lr': .75}, 'ASD', ALL), ({'D': 1., 'L': .75, 'E': .525}, 'ASD', ALL),
+    ({'D': 1.2, 'L': 1.6, 'S': .5}, 'LRFD', OLD), ({'D': 1.2, 'S': 1.6, 'L': 1.}, 'LRFD', OLD), ({'D': 1.2, 'E': 1., 'L': .5, 'S': .2}, 'LRFD', OLD),
+    ({'D': 1., 'L': .75, 'S': .75}, 'ASD', OLD), ({'D': 1., 'L': .75, 'E': .525, 'S': .75}, 'ASD', OLD),
+    # ICC EC-85122 part 1, slides 62-64
+    ({'D': 1.2, 'L': 1.6, 'S': .3}, 'LRFD', NEW), ({'D': 1.2, 'S': 1., 'L': 1.}, 'LRFD', NEW), ({'D': 1.2, 'S': 1., 'W': .5}, 'LRFD', NEW),
+    ({'D': 1.2, 'W': 1., 'L': 1., 'S': .3}, 'LRFD', NEW), ({'D': 1.2, 'E': 1., 'L': 1., 'S': .15}, 'LRFD', NEW),
+    ({'D': 1., 'S': .7}, 'ASD', NEW), ({'D': 1., 'L': .75, 'S': .525}, 'ASD', NEW), ({'D': 1., 'L': .75, 'W': .45, 'S': .525}, 'ASD', NEW),
+    ({'D': 1., 'L': .75, 'E': .525, 'S': .1}, 'ASD', NEW),
+    # Roof live load with 0.525E is in 7-10 section 12.4.2.3 only.
+    ({'D': 1.1, 'L': .75, 'E': .525, 'Lr': .75}, 'ASD', ['7-10']),
+])
+def test_editions_are_reported_only_as_far_as_the_factors_prove(factors, method, editions):
+    item = one(factors)
+    assert item['method'] == method and item['editions'][method] == editions
+
+
+def test_snow_factors_of_different_editions_do_not_mix_in_one_set():
+    for factors in ({'D': 1.2, 'L': 1.6, 'S': 1.}, {'D': 1.2, 'S': .3, 'L': 1.2}, {'D': 1., 'L': .75, 'E': .525, 'S': .7}):
+        assert one(factors)['method'] == 'REVIEW'
+    combos = {'A': {'D': 1.2, 'L': 1.6, 'S': .5}, 'B': {'D': 1.2, 'L': 1.6, 'S': .3}, 'ENV': linear(('combination', 'A', 1.), ('combination', 'B', 1.), kind=1)}
+    result = classify_all(model(combos))
+    env = next(i for i in result['data'] if i['name'] == 'ENV')
+    assert env['method'] == 'LRFD' and env['editions'] == {'LRFD': []}
+    assert result['wind_patterns'] == ['W', 'WY']
+
+
+def test_reason_names_the_clause_of_each_edition():
+    assert one({'D': 1.2, 'L': 1.6})['reasons'][0]['en'] == 'Factors match ASCE 7-10 2.3.2-2; 7-16/7-22 2.3.1-2'
+
+
 def test_name_conflicting_with_factors_needs_review():
     item = one({'D': 1.2, 'L': 1.6}, 'ASD-3')
     assert item['method'] == 'REVIEW' and item['suggested'] == 'ASD' and 'LRFD' in item['reasons'][0]['en']

@@ -10,7 +10,7 @@ Existing surface: V2 already reads combo type/components, load-case loads, `Desi
 
 Recognition contract:
 - Resolve effective factors per load pattern: multiply factors through nested combos and through linear/nonlinear static case loads, and follow nonlinear initial cases. A Direct Analysis case at combo factor 1.0 must not read as ASD.
-- Match the whole factor set, by load pattern type, against ASCE 7-10 2.3.2 (LRFD, printed p. 7) or 2.4.1 (ASD, p. 8). Source: PDF SHA-256 ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248, physical pages 50-51. Account for SDS, rho and Omega0 (section 12.4) before judging seismic sets.
+- Match the whole factor set, by load pattern type, against ASCE 7-10 2.3.2 (LRFD, printed p. 7) or 2.4.1 (ASD, p. 8), and the 7-16 and 7-22 sets. Source: PDF SHA-256 ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248, physical pages 50-51. Account for SDS, rho and Omega0 (section 12.4) before judging seismic sets.
 - Names, notes, SAP design-combo lists and the design provision are supporting evidence, never sole proof.
 - Result: `LRFD`, `ASD`, `SERVICE` or `REVIEW`, always with evidence. D, D+L and similar sets fit both ASD and service: need naming/list evidence or user confirmation. Conflicts, unknown pattern types and unresolved cases are `REVIEW`; never guessed or auto-selected.
 - A user override wins, is stored per model and is dropped when the combo definition changes.
@@ -27,7 +27,7 @@ Dependencies: 1 → 2 → 3/4 → 5. Distribution to other machines also needs t
 
 Forces are refused when a selected combination changed after recognition. The method reaches the I/H page and the other member modules, which block a mismatch.
 
-Open decisions: combo naming in the user's models; ASCE edition if not 7-10; whether service combos are ever extracted under ASD.
+Decided 2026-12-29: recognise ASCE 7-10, 7-16 and 7-22; confirm the wind return period; column bases use end I, other locations the offset faces. Open: whether service combos are ever extracted under ASD.
 
 ## SAP I/H · stability inputs and offset stations
 Read existing V2 releases and offsets. Keep signed station records separate from interpolation, identify support faces, and provide P and M33 traces. Default advanced elastic solvers off, require actual restraints and compatible reference profiles. Check shared boundaries, partial releases, offset gaps, state reset and prismatic/tapered regression.

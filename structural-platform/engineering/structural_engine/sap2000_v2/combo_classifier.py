@@ -1,8 +1,10 @@
 """Recognise LRFD / ASD / service combinations from SAP definitions. Pure data, no SAP calls.
 
-Factors are matched as a whole set against ASCE 7-10 (PDF SHA-256
-ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248):
+Factors are matched as a whole set against ASCE 7-10, 7-16 and 7-22.
+7-10 (PDF SHA-256 ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248):
 2.3.2 and 2.4.1 (printed p. 7-8), 12.4.2.3 and 12.4.3.2 (p. 86-87), service CC-1..CC-3 (Appendix C).
+7-22 snow factors: ICC, Demystifying Loads (EC-85122) part 1, slides 62-64. The 7-16 and 7-22 originals were not read.
+Without snow, or roof live load in the ASD seismic set, the three editions share one factor set and cannot be told apart.
 Recognition only: a match does not verify that the model covers every required combination.
 """
 from __future__ import annotations
@@ -12,7 +14,8 @@ from itertools import product
 import json
 import re
 
-BASIS = 'ASCE 7-10 · 2.3.2 / 2.4.1 / 12.4.2.3 / 12.4.3.2'
+BASIS = 'ASCE 7-10 / 7-16 / 7-22 · LRFD 2.3 · ASD 2.4'
+EDITIONS = ('7-10', '7-16', '7-22')
 METHODS = ('LRFD', 'ASD', 'SERVICE')
 TOLERANCE = .006  # covers factors typed with two decimals, e.g. 0.53 for 0.525
 MAX_BRANCHES = 200
@@ -24,33 +27,36 @@ RHO = (1., 1.3)
 OMEGA = (1.25, 1.5, 1.75, 2., 2.25, 2.5, 3.)
 ROOF = ('Lr', 'S')
 
-# (clause, dead range, {symbol: allowed factors}). An absent load is always allowed; roof loads are alternatives.
+# (7-10 clause, 7-16/7-22 clause, dead range, {symbol: allowed factors}, (snow 7-10 and 7-16, snow 7-22)).
+# An absent load is always allowed; roof loads are alternatives.
 TEMPLATES = {
     'LRFD': [
-        ('2.3.2-1', (1.4, 1.4), {}),
-        ('2.3.2-2', (1.2, 1.2), {'L': (1.6,), 'Lr': (.5,), 'S': (.5,)}),
-        ('2.3.2-3', (1.2, 1.2), {'L': (1., .5), 'Lr': (1.6,), 'S': (1.6,)}),
-        ('2.3.2-3', (1.2, 1.2), {'W': (.5,), 'Lr': (1.6,), 'S': (1.6,)}),
-        ('2.3.2-4', (1.2, 1.2), {'W': (1.,), 'L': (1., .5), 'Lr': (.5,), 'S': (.5,)}),
-        ('2.3.2-6', (.9, .9), {'W': (1.,)}),
-        ('2.3.2-5', (1.2, 1.2+.2*SDS_MAX), {'E': (1., 1.3, *OMEGA), 'L': (1., .5), 'S': (.2,)}),
-        ('2.3.2-7', (.9-.2*SDS_MAX, .9), {'E': (1., 1.3, *OMEGA)}),
+        ('2.3.2-1', '2.3.1-1', (1.4, 1.4), {}, None),
+        ('2.3.2-2', '2.3.1-2', (1.2, 1.2), {'L': (1.6,), 'Lr': (.5,)}, (.5, .3)),
+        ('2.3.2-3', '2.3.1-3', (1.2, 1.2), {'L': (1., .5), 'Lr': (1.6,)}, (1.6, 1.)),
+        ('2.3.2-3', '2.3.1-3', (1.2, 1.2), {'W': (.5,), 'Lr': (1.6,)}, (1.6, 1.)),
+        ('2.3.2-4', '2.3.1-4', (1.2, 1.2), {'W': (1.,), 'L': (1., .5), 'Lr': (.5,)}, (.5, .3)),
+        ('2.3.2-6', '2.3.1-5', (.9, .9), {'W': (1.,)}, None),
+        ('2.3.2-5', '2.3.6-6', (1.2, 1.2+.2*SDS_MAX), {'E': (1., 1.3, *OMEGA), 'L': (1., .5)}, (.2, .15)),
+        ('2.3.2-7', '2.3.6-7', (.9-.2*SDS_MAX, .9), {'E': (1., 1.3, *OMEGA)}, None),
     ],
     'ASD': [
-        ('2.4.1-1/2', (1., 1.), {'L': (1.,)}),
-        ('2.4.1-3', (1., 1.), {'Lr': (1.,), 'S': (1.,)}),
-        ('2.4.1-4', (1., 1.), {'L': (.75,), 'Lr': (.75,), 'S': (.75,)}),
-        ('2.4.1-5', (1., 1.), {'W': (.6,)}),
-        ('2.4.1-6a', (1., 1.), {'W': (.45,), 'L': (.75,), 'Lr': (.75,), 'S': (.75,)}),
-        ('2.4.1-7', (.6, .6), {'W': (.6,)}),
-        ('2.4.1-5', (1., 1.+.14*SDS_MAX), {'E': tuple(.7*x for x in (*RHO, *OMEGA))}),
-        ('2.4.1-6b', (1., 1.+.105*SDS_MAX), {'E': tuple(.525*x for x in (*RHO, *OMEGA)), 'L': (.75,), 'Lr': (.75,), 'S': (.75,)}),
-        ('2.4.1-8', (.6-.14*SDS_MAX, .6), {'E': tuple(.7*x for x in (*RHO, *OMEGA))}),
+        ('2.4.1-1/2', '2.4.1-1/2', (1., 1.), {'L': (1.,)}, None),
+        ('2.4.1-3', '2.4.1-3', (1., 1.), {'Lr': (1.,)}, (1., .7)),
+        ('2.4.1-4', '2.4.1-4', (1., 1.), {'L': (.75,), 'Lr': (.75,)}, (.75, .525)),
+        ('2.4.1-5', '2.4.1-5', (1., 1.), {'W': (.6,)}, None),
+        ('2.4.1-6a', '2.4.1-6', (1., 1.), {'W': (.45,), 'L': (.75,), 'Lr': (.75,)}, (.75, .525)),
+        ('2.4.1-7', '2.4.1-7', (.6, .6), {'W': (.6,)}, None),
+        ('2.4.1-5', '2.4.5-8', (1., 1.+.14*SDS_MAX), {'E': tuple(.7*x for x in (*RHO, *OMEGA))}, None),
+        # Roof live load in this set comes from 7-10 12.4.2.3 only.
+        ('2.4.1-6b', None, (1., 1.+.105*SDS_MAX), {'E': tuple(.525*x for x in (*RHO, *OMEGA)), 'L': (.75,), 'Lr': (.75,)}, (.75, None)),
+        (None, '2.4.5-9', (1., 1.+.105*SDS_MAX), {'E': tuple(.525*x for x in (*RHO, *OMEGA)), 'L': (.75,)}, (.75, .1)),
+        ('2.4.1-8', '2.4.5-10', (.6-.14*SDS_MAX, .6), {'E': tuple(.7*x for x in (*RHO, *OMEGA))}, None),
     ],
     'SERVICE': [
-        ('1.0D + 1.0(L, Lr, S, W, E)', (1., 1.), {k: (1.,) for k in ('L', 'Lr', 'S', 'W', 'E')}),
-        ('CC-1b', (1., 1.), {'S': (.5,)}),
-        ('CC-2/CC-3', (1., 1.), {'L': (.5,), 'W': (1.,)}),
+        ('1.0D + 1.0(L, Lr, S, W, E)',)*2+((1., 1.), {k: (1.,) for k in ('L', 'Lr', 'W', 'E')}, (1., 1.)),
+        ('CC-1b',)*2+((1., 1.), {}, (.5, .5)),
+        ('CC-2/CC-3',)*2+((1., 1.), {'L': (.5,), 'W': (1.,)}, None),
     ],
 }
 # Self-straining (2.3.5/2.4.4: bounds) and earth pressure (2.3.2/2.4.1: two values) never decide the method.
@@ -252,29 +258,47 @@ def load_factors(branch):
     return result
 
 
-def matches(factors):
-    """{method: clause} for every method whose combination contains this factor set."""
+def edition_matches(factors):
+    """{method: {edition: clause}} for every method and edition whose combination contains this factor set."""
     found = {}
     dead = factors.get('D')
     if dead is None or all(factors.get(s) for s in ROOF):
         return found
-    variable = {k: v for k, v in factors.items() if k not in ('D', 'N', 'T', 'H')}
+    variable = {k: v for k, v in factors.items() if k not in ('D', 'N', 'T', 'H', 'S')}
+    snow = factors.get('S')
     for method, templates in TEMPLATES.items():
         least, most = SELF_STRAINING[method]
         if 'T' in factors and not least-TOLERANCE <= factors['T'] <= most+TOLERANCE:
             continue
         if 'H' in factors and not any(_near(factors['H'], f) for f in EARTH[method]):
             continue
-        for clause, (low, high), allowed in templates:
+        for old, new, (low, high), allowed, snow_factors in templates:
             if not low-TOLERANCE <= dead <= high+TOLERANCE:
                 continue
             # The widened dead range exists only through Ev, i.e. together with E.
             if low != high and 'E' not in factors:
                 continue
-            if all(any(_near(v, f) for f in allowed.get(k, ())) for k, v in variable.items()):
-                found[method] = clause
-                break
-    return found
+            if not all(any(_near(v, f) for f in allowed.get(k, ())) for k, v in variable.items()):
+                continue
+            for edition in EDITIONS:
+                clause = old if edition == '7-10' else new
+                expected = (snow_factors or (None, None))[edition == '7-22']
+                if clause and (snow is None or expected is not None and _near(snow, expected)):
+                    found.setdefault(method, {}).setdefault(edition, clause)
+    return {method: {e: found[method][e] for e in EDITIONS if e in found[method]} for method in found}
+
+
+def matches(factors):
+    """{method: clause of the earliest matching edition}."""
+    return {method: next(iter(editions.values())) for method, editions in edition_matches(factors).items()}
+
+
+def clause_text(clauses):
+    """{edition: clause} as 'ASCE 7-10 2.3.2-2; 7-16/7-22 2.3.1-2'."""
+    grouped = {}
+    for edition, clause in clauses.items():
+        grouped.setdefault(clause, []).append(edition)
+    return 'ASCE '+'; '.join('/'.join(editions)+' '+clause for clause, editions in grouped.items())
 
 
 def name_method(*texts):
@@ -289,10 +313,10 @@ def _unmatched_reason(sets):
     if all(matches(s) for s in sets):
         return text('Các nhánh Envelope thuộc các phương pháp khác nhau', 'Envelope branches belong to different methods')
     if any(_near(s.get('W', 0), 1.6) or _near(s.get('W', 0), .8) for s in sets):
-        return text('Hệ số gió giống ASCE 7-05, không phải 7-10', 'Wind factor looks like ASCE 7-05, not 7-10')
+        return text('Hệ số gió giống ASCE 7-05, không phải 7-10/7-16/7-22', 'Wind factor looks like ASCE 7-05, not 7-10/7-16/7-22')
     if any('D' not in s for s in sets):
         return text('Không có tĩnh tải: có thể là tổ hợp phụ', 'No dead load: possibly a helper combination')
-    return text('Hệ số không khớp trọn tổ hợp nào của ASCE 7-10', 'Factors do not fully match any ASCE 7-10 combination')
+    return text('Hệ số không khớp trọn tổ hợp nào của ASCE 7-10, 7-16, 7-22', 'Factors do not fully match any ASCE 7-10, 7-16 or 7-22 combination')
 
 
 def _used_for(method):
@@ -303,7 +327,7 @@ def classify(name, resolver, *, note='', strength=(), deflection=(), provision=N
     """strength/deflection: names in the SAP design lists, or None when SAP did not return that list."""
     fingerprint, complete = resolver.definition(name)
     item = {'name': name, 'method': 'REVIEW', 'suggested': None, 'envelope': False, 'factors': [],
-            'clauses': {}, 'reasons': [], 'amplified_asd': False, 'fingerprint': fingerprint, 'complete': complete,
+            'clauses': {}, 'editions': {}, 'reasons': [], 'amplified_asd': False, 'fingerprint': fingerprint, 'complete': complete,
             'in_strength_list': None if strength is None else name in strength,
             'in_deflection_list': None if deflection is None else name in deflection}
     named = name_method(name, note)
@@ -315,9 +339,12 @@ def classify(name, resolver, *, note='', strength=(), deflection=(), provision=N
         item['suggested'] = named
         return item
     item['factors'] = [{k: round(v, 6) for k, v in s.items()} for s in sets]
-    per_branch = [matches(s) for s in sets]
-    candidates = {m: per_branch[0][m] for m in METHODS if per_branch and all(m in found for found in per_branch)}
-    item['clauses'] = candidates
+    per_branch = [edition_matches(s) for s in sets]
+    common = [m for m in METHODS if per_branch and all(m in found for found in per_branch)]
+    # An empty edition list means that the envelope branches come from different editions.
+    item['editions'] = {m: [e for e in EDITIONS if all(e in found[m] for found in per_branch)] for m in common}
+    candidates = {m: clause_text(per_branch[0][m]) for m in common}
+    item['clauses'] = {m: next(iter(per_branch[0][m].values())) for m in common}
     possible = set(candidates)
     listed = None
     if strength is None or deflection is None:
@@ -379,4 +406,5 @@ def classify_all(definitions):
     lists = {key: definitions.get(key, ()) for key in ('strength', 'deflection')}
     data = [classify(name, resolver, note=item.get('note') or '', provision=definitions.get('provision'), **lists)
             for name, item in definitions['combos'].items()]
-    return {'data': data, 'counts': {m: sum(i['method'] == m for i in data) for m in (*METHODS, 'REVIEW')}, 'basis': BASIS}
+    wind = sorted(name for name, code in definitions['patterns'].items() if SYMBOLS.get(code) == 'W')
+    return {'data': data, 'wind_patterns': wind, 'counts': {m: sum(i['method'] == m for i in data) for m in (*METHODS, 'REVIEW')}, 'basis': BASIS}

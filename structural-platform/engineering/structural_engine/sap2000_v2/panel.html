@@ -191,7 +191,7 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <div class="actions"><button id="connect" class="primary">Kết nối / Làm mới model</button></div>
 </div><div class="info"><div><small>PID đã kết nối</small><strong id="detected-pid">Chưa xác định</strong></div><div><small>File đang hoạt động</small><strong id="filename">Chưa kết nối</strong><small id="modelpath"></small></div><div><small>Trạng thái</small><strong id="modelstate">—</strong></div></div></div></section>
 
-<section class="card outputs" id="outputs-panel"><h2>2. Output Cases &amp; Combos</h2><label for="search">Tìm case / combination</label><input type="search" id="search" placeholder="Nhập tên…"><label for="case-kind">Loại output</label><select id="case-kind"><option value="">Case &amp; Combo</option><option value="case">Chỉ Load Cases</option><option value="combination">Chỉ Load Combinations</option></select><div id="combo-basis"><label for="design-basis">Tự chọn tổ hợp theo phương pháp</label><select id="design-basis" disabled><option value="">Chọn thủ công</option><option value="LRFD">LRFD</option><option value="ASD">ASD</option></select><p id="combo-basis-status" class="muted" role="status"></p><details id="combo-review" hidden><summary id="combo-review-title"></summary><button type="button" id="combo-accept"></button><div id="combo-review-list"></div></details></div><div class="actions"><button id="select-all">Chọn các mục đang hiển thị</button><button id="select-none">Bỏ chọn tất cả</button></div><p id="case-count" class="muted">0 mục được chọn</p><p class="result-note muted">Chọn mục đầu, giữ Shift rồi bấm mục cuối để chọn cả dải đang hiển thị. Giữ Shift và bỏ chọn để bỏ cả dải.</p><div id="cases" class="cases" tabindex="0" aria-label="Danh sách Case và Combo, có thể cuộn ngang"></div><div id="case-preview" role="status" aria-live="polite"></div>
+<section class="card outputs" id="outputs-panel"><h2>2. Output Cases &amp; Combos</h2><label for="search">Tìm case / combination</label><input type="search" id="search" placeholder="Nhập tên…"><label for="case-kind">Loại output</label><select id="case-kind"><option value="">Case &amp; Combo</option><option value="case">Chỉ Load Cases</option><option value="combination">Chỉ Load Combinations</option></select><div id="combo-basis"><label for="design-basis">Tự chọn tổ hợp theo phương pháp</label><select id="design-basis" disabled><option value="">Chọn thủ công</option><option value="LRFD">LRFD</option><option value="ASD">ASD</option></select><p id="combo-basis-status" class="muted" role="status"></p><div id="wind-basis" hidden><label for="wind-period">Chu kỳ lặp của gió trong model</label><select id="wind-period"><option value="">Chưa xác nhận</option><option value="300">300 năm · Risk Category I</option><option value="700">700 năm · Risk Category II</option><option value="1700">1700 năm · Risk Category III (7-10: III, IV)</option><option value="3000">3000 năm · Risk Category IV (7-16, 7-22)</option><option value="OTHER">50 năm hoặc chu kỳ khác</option></select><p id="wind-status" role="alert"></p></div><details id="combo-review" hidden><summary id="combo-review-title"></summary><button type="button" id="combo-accept"></button><div id="combo-review-list"></div></details></div><div class="actions"><button id="select-all">Chọn các mục đang hiển thị</button><button id="select-none">Bỏ chọn tất cả</button></div><p id="case-count" class="muted">0 mục được chọn</p><p class="result-note muted">Chọn mục đầu, giữ Shift rồi bấm mục cuối để chọn cả dải đang hiển thị. Giữ Shift và bỏ chọn để bỏ cả dải.</p><div id="cases" class="cases" tabindex="0" aria-label="Danh sách Case và Combo, có thể cuộn ngang"></div><div id="case-preview" role="status" aria-live="polite"></div>
 <div class="sap-handoff" id="workflow-model-handoff" aria-live="polite">
 <strong data-vi="Bước 1 → 2 · Chuẩn bị dữ liệu từ SAP2000" data-en="Step 1 → 2 · Prepare SAP2000 data">Bước 1 → 2 · Chuẩn bị dữ liệu từ SAP2000</strong>
 <p id="workflow-model-state">Chọn Case/Combo để đưa sang Internal Forces và Steel Member Design.</p>
@@ -205,7 +205,7 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <strong data-vi="Bước 2 → 3 · Dữ liệu thiết kế" data-en="Step 2 → 3 · Design data">Bước 2 → 3 · Dữ liệu thiết kế</strong>
 <p id="workflow-force-state">Chưa có dữ liệu đồng bộ.</p>
 <div class="actions"><button id="workflow-force-prepare" type="button" class="primary">Đồng bộ hồ sơ &amp; nội lực</button><button id="workflow-force-cases" type="button">Chọn Case/Combo ở bước 1</button><button id="workflow-force-design" type="button">Tiếp tục → Steel Member Design</button></div>
-</div><div class="selection-grid"><div><p class="muted">Quay sang SAP2000 và chọn một hoặc nhiều frame objects.</p><button id="selection">Đọc lựa chọn hiện tại</button><p id="frames" class="frames">Chưa đọc lựa chọn.</p></div><div><button id="extract" class="primary">Lấy nội lực cấu kiện đang chọn</button><p id="force-readiness" class="muted" role="status"></p><div class="actions"><button id="ends-json" type="button">Tải hai đầu I/J · JSON</button><button id="ends-csv" type="button">Tải hai đầu I/J · CSV</button></div><p><small>Lệnh xuất đọc lại lựa chọn SAP2000 tại thời điểm bấm. Không thao tác model khi đang xuất.</small></p></div></div><h3 id="force-filter-title">4.1. Lọc nội lực</h3><p id="snapshot" class="result-note">Chưa có dữ liệu xuất.</p><div class="actions"><button id="json">Tải dữ liệu JSON</button><button id="csv">Xuất liên kết CSV</button><button id="position-json">Tải vị trí / nội suy JSON</button></div><p class="muted result-note">Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.</p>
+</div><div class="selection-grid"><div><p class="muted">Quay sang SAP2000 và chọn một hoặc nhiều frame objects.</p><button id="selection">Đọc lựa chọn hiện tại</button><p id="frames" class="frames">Chưa đọc lựa chọn.</p></div><div><button id="extract" class="primary">Lấy nội lực cấu kiện đang chọn</button><p id="force-readiness" class="muted" role="status"></p><label for="ends-location">Vị trí lấy nội lực</label><select id="ends-location"><option value="OFFSET_FACES">Hai đầu I/J · tại mặt End Length Offset</option><option value="COLUMN_BASE">Chân cột · chỉ đầu I</option></select><div class="actions"><button id="ends-json" type="button">Tải hai đầu I/J · JSON</button><button id="ends-csv" type="button">Tải hai đầu I/J · CSV</button></div><p><small>Lệnh xuất đọc lại lựa chọn SAP2000 tại thời điểm bấm. Không thao tác model khi đang xuất.</small></p></div></div><h3 id="force-filter-title">4.1. Lọc nội lực</h3><p id="snapshot" class="result-note">Chưa có dữ liệu xuất.</p><div class="actions"><button id="json">Tải dữ liệu JSON</button><button id="csv">Xuất liên kết CSV</button><button id="position-json">Tải vị trí / nội suy JSON</button></div><p class="muted result-note">Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.</p>
 <div class="result-filters" aria-label="Bộ lọc bảng nội lực">
 <label>Cấu kiện<select id="filter-frame" aria-label="Lọc cấu kiện"><option value="">Tất cả</option></select></label>
 <label>Section<select id="filter-section" aria-label="Lọc section"><option value="">Tất cả</option></select></label>
@@ -317,7 +317,7 @@ function applyPanelLanguage(lang=panelLanguage){
  const labels=lang==='en'?words:{'2. Output Cases & Combos':'2. Load Cases & Tổ hợp tải','5. Extreme Cases & Combos':'5. Cực trị Case & Combo','Frame':'Cấu kiện','Element':'Phần tử'};
  Object.assign(words,reportWords);
  Object.assign(words,{'Kiểm tra Steel Design':'Check Steel Design','Kiểm tra nhanh từ Summary':'Quick check from Summary','Frame':'Member','Element':'Element','Summary cực trị theo Section':'Extreme summary by Section','Tạo Summary theo Section':'Build Section summary','Tải Summary JSON':'Download Summary JSON','Summary xét cả 6 thành phần tại vị trí đã chọn, độc lập với bộ lọc thành phần ở bảng chi tiết. Mỗi hàng giữ bộ lực tại đúng dòng chi phối; envelope/modal không phải bộ lực đồng thời để thiết kế liên kết.':'Summary evaluates all six components at the selected position, independently of the detailed component filter. Each row retains its governing force vector; envelope/modal rows are not concurrent connection design vectors.','V2 · Dữ liệu cấu kiện thép':'V2 · Steel member data','Đọc hồ sơ từ các frame đang chọn trong SAP2000. V2 chỉ đọc dữ liệu, không chạy analysis/design và không gán hoặc sửa model.':'Read the currently selected SAP2000 frames. V2 reads data only; it does not run analysis/design or modify the model.',
- 'Tự chọn tổ hợp theo phương pháp':'Select combinations by method','Chọn thủ công':'Manual selection','Tải hai đầu I/J · JSON':'Download I/J ends · JSON','Tải hai đầu I/J · CSV':'Download I/J ends · CSV',
+ 'Tự chọn tổ hợp theo phương pháp':'Select combinations by method','Chọn thủ công':'Manual selection','Chu kỳ lặp của gió trong model':'Return period of the wind loads in the model','Chưa xác nhận':'Not confirmed','300 năm · Risk Category I':'300 years · Risk Category I','700 năm · Risk Category II':'700 years · Risk Category II','1700 năm · Risk Category III (7-10: III, IV)':'1700 years · Risk Category III (7-10: III, IV)','3000 năm · Risk Category IV (7-16, 7-22)':'3000 years · Risk Category IV (7-16, 7-22)','50 năm hoặc chu kỳ khác':'50 years or another period','Vị trí lấy nội lực':'Force location','Hai đầu I/J · tại mặt End Length Offset':'Both ends I/J · at the End Length Offset faces','Chân cột · chỉ đầu I':'Column base · end I only','Tải hai đầu I/J · JSON':'Download I/J ends · JSON','Tải hai đầu I/J · CSV':'Download I/J ends · CSV',
   'Nhóm cơ bản':'Basic groups','Chọn đủ các nhóm':'Select all groups','Đọc hồ sơ cấu kiện':'Read member snapshot','Tải hồ sơ JSON':'Download snapshot JSON','Kiểm tra getter trong DLL':'Inspect installed DLL getters','Tải khả năng DLL JSON':'Download DLL capabilities JSON',
  'Overwrites và kết quả theo nhiều case có thể đọc lâu. Chọn tối đa 200 frame cho mỗi hồ sơ. Nội lực lấy riêng ở mục 4; hồ sơ V2 không đọc lặp tải, nội lực hay chuyển vị.':'Overwrites and multi-case results can take time. Select up to 200 frames per snapshot. Forces / Displacements use cases selected in section 2; no implicit output selection.',
  'Đối tượng dữ liệu':'Data target','Nhóm / Thuộc tính':'Group / Property','Database Tables · Đọc bảng SAP':'Database Tables · Read SAP tables','Bảng dùng lựa chọn hiển thị hiện tại của SAP, độc lập checkbox Case/Combo của panel. Đọc raw table không đồng nghĩa dữ liệu đã phù hợp để thiết kế.':'Tables use SAP current display selections, independently of panel case checkboxes. Raw table data is not automatically design-ready.',
@@ -430,13 +430,43 @@ let comboInfo=null,comboError='',oldConnector=false;
 const comboStoreKey=path=>'sap2000-combo-method:'+path;
 function comboOverrides(path){try{return JSON.parse(localStorage.getItem(comboStoreKey(path))||'{}')||{}}catch{return {}}}
 function comboConfirmed(item){return comboInfo.overrides[item.name]?.fingerprint===item.fingerprint}
-function comboMethod(name){
+// Method from the factors or from the user, before the wind return period is considered.
+function comboBase(name){
  const item=comboInfo?.byName.get(name);if(!item)return null;
  return comboConfirmed(item)?comboInfo.overrides[name].method:item.method==='REVIEW'?null:item.method;
 }
+/* W has a strength-level factor (1.0W, 0.6W) in ASCE 7-10, 7-16 and 7-22. SAP does not record the return period of the
+   wind speed, so combinations with W stay unconfirmed until the user states it. Kept per model; expires when the wind patterns change. */
+const windStoreKey=path=>'sap2000-wind-period:'+path;
+const windPeriods=['300','700','1700','3000'];
+const windPatternKey=()=>JSON.stringify(comboInfo?.windPatterns||[]);
+function storedWind(path,key){try{const saved=JSON.parse(localStorage.getItem(windStoreKey(path))||'null');return saved?.patterns===key&&[...windPeriods,'OTHER'].includes(saved.period)?saved.period:''}catch{return ''}}
+const hasWind=item=>item.factors.some(f=>f.W);
+function windPending(name){const item=comboInfo?.byName.get(name);
+ return Boolean(item&&hasWind(item)&&['LRFD','ASD'].includes(comboBase(name))&&!windPeriods.includes(comboInfo.wind))}
+function comboMethod(name){return windPending(name)?null:comboBase(name)}
+function applyWindPeriod(){
+ comboInfo.wind=$('wind-period').value;const basis=$('design-basis').value;
+ try{localStorage.setItem(windStoreKey(model.model),JSON.stringify({period:comboInfo.wind,patterns:windPatternKey()}))}catch{}
+ // Only combinations with wind follow this confirmation; other picks stay.
+ if(basis)for(const i of comboInfo.byName.values())if(hasWind(i)&&comboBase(i.name)===basis){const key=caseKey({kind:'combination',name:i.name});comboMethod(i.name)===basis&&!i.envelope?chosen.add(key):chosen.delete(key)}
+ renderCases();renderComboBasis();
+}
+const allEditions=['7-10','7-16','7-22'];
+const windRelevant=i=>hasWind(i)&&['LRFD','ASD'].includes(comboBase(i.name));
+const comboEditions=name=>comboInfo.byName.get(name)?.editions?.[comboBase(name)];
+// Editions share most factors. Report what the factors prove and never pick one edition from an ambiguous match.
+function editionSummary(){
+ const sets=[...comboInfo.byName.keys()].filter(n=>['LRFD','ASD'].includes(comboBase(n))).map(comboEditions).filter(Boolean);if(!sets.length)return '';
+ const common=allEditions.filter(e=>sets.every(s=>s.includes(e)));
+ if(common.length===1)return ui(' Phiên bản theo hệ số: ASCE ',' Edition from the factors: ASCE ')+common[0]+'.';
+ if(common.length)return ui(' Hệ số phù hợp cả ASCE ',' The factors fit ASCE ')+common.join(' / ')+ui('; không đủ để phân biệt phiên bản.','; they do not identify one edition.');
+ const groups=new Map();for(const s of sets){const key=s.join('/')||ui('lẫn phiên bản','mixed');groups.set(key,(groups.get(key)||0)+1)}
+ return ui(' Model dùng nhiều phiên bản ASCE 7: ',' The model uses several ASCE 7 editions: ')+[...groups].map(([k,n])=>k+' ('+n+')').join(', ')+'.';
+}
 const comboLabel=method=>({SERVICE:ui('Sử dụng','Service'),SKIP:ui('Bỏ qua','Skip')}[method]||method);
 function comboTag(name){const item=comboInfo?.byName.get(name);if(!item)return '';
- const method=comboMethod(name);return ' · '+(method?comboLabel(method):ui('Cần xác nhận','Needs review'))+(item.envelope?' · Envelope':'')}
+ const method=comboBase(name),editions=comboEditions(name);return ' · '+(method?comboLabel(method):ui('Cần xác nhận','Needs review'))+(['LRFD','ASD'].includes(method)&&editions?.length&&editions.length<3?' · ASCE '+editions.join('/'):'')+(windPending(name)?ui(' · Chờ xác nhận chu kỳ gió',' · Wind period not confirmed'):'')+(item.envelope?' · Envelope':'')}
 const comboFactors=item=>item.factors.slice(0,3).map(f=>Object.entries(f).map(([k,v])=>v+k).join(' + ')).join(' | ')+(item.factors.length>3?' | …':'');
 function applyDesignBasis(){
  const method=$('design-basis').value;caseAnchor=null;
@@ -456,16 +486,19 @@ function saveComboMethod(names,methodFor){
 }
 function renderComboBasis(){
  const status=$('combo-basis-status'),box=$('combo-review-list'),basis=$('design-basis').value;box.replaceChildren();status.classList.remove('warning');
- $('design-basis').disabled=!comboInfo;$('combo-review').hidden=true;
+ $('design-basis').disabled=!comboInfo;$('combo-review').hidden=true;$('wind-basis').hidden=true;
  if(!comboInfo){status.textContent=model?ui('Không nhận diện được tổ hợp: ','Combinations not recognised: ')+comboError:'';return}
- const items=[...comboInfo.byName.values()],count=m=>items.filter(i=>comboMethod(i.name)===m).length;
- const listed=items.filter(i=>i.method==='REVIEW'||comboConfirmed(i)),open=listed.filter(i=>!comboMethod(i.name));
+ const items=[...comboInfo.byName.values()],count=m=>items.filter(i=>comboMethod(i.name)===m).length,wind=items.filter(i=>windPending(i.name)).length;
+ const listed=items.filter(i=>i.method==='REVIEW'||comboConfirmed(i)),open=listed.filter(i=>!comboBase(i.name));
  const envelopes=basis?items.filter(i=>i.envelope&&comboMethod(i.name)===basis).length:0;
  const mismatch=Boolean(basis&&comboInfo.sapMethod&&comboInfo.sapMethod!==basis);
- status.textContent='LRFD '+count('LRFD')+' · ASD '+count('ASD')+ui(' · Sử dụng ',' · Service ')+count('SERVICE')+ui(' · Cần xác nhận ',' · Needs review ')+open.length+'. '+comboInfo.basis+'.'+
+ status.textContent='LRFD '+count('LRFD')+' · ASD '+count('ASD')+ui(' · Sử dụng ',' · Service ')+count('SERVICE')+ui(' · Cần xác nhận ',' · Needs review ')+open.length+(wind?ui(' · Chờ xác nhận chu kỳ gió ',' · Wind period not confirmed ')+wind:'')+'. '+comboInfo.basis+'.'+editionSummary()+
   (envelopes?ui(' Không tự chọn '+envelopes+' Envelope vì lực không đồng thời.',' '+envelopes+' envelopes not preselected: forces are not simultaneous.'):'')+
   (mismatch?ui(' Lưu ý: Steel Design trong SAP đang đặt ',' Note: SAP Steel Design is set to ')+comboInfo.sapMethod+'.':'');
  status.classList.toggle('warning',mismatch);
+ $('wind-basis').hidden=!items.some(windRelevant);$('wind-period').value=comboInfo.wind;
+ $('wind-status').textContent=comboInfo.wind==='OTHER'?ui('Hệ số 1.0W (LRFD) và 0.6W (ASD) chỉ đúng với gió 300 đến 3000 năm. Với gió 50 năm, tải gió bị thiếu khoảng 1.6 lần. Các tổ hợp có gió không được dùng.','1.0W (LRFD) and 0.6W (ASD) apply only to 300 to 3000-year wind. With 50-year wind, the wind load is about 1.6 times too low. Combinations with wind are not used.')
+  :comboInfo.wind?'':ui('Xác nhận chu kỳ lặp của vận tốc gió đã nhập trong model. Trước khi xác nhận, các tổ hợp có gió không được tự chọn và không dùng để kiểm tra cấu kiện.','Confirm the return period of the wind speed used in the model. Until then, combinations with wind are not preselected and cannot be used for member checks.');
  $('combo-review').hidden=!listed.length;$('combo-review-title').textContent=ui('Tổ hợp cần xác nhận: ','Combinations to confirm: ')+open.length+' / '+listed.length;
  const suggested=open.filter(i=>i.suggested);$('combo-accept').hidden=!suggested.length;$('combo-accept').textContent=ui('Dùng gợi ý cho '+suggested.length+' tổ hợp','Accept '+suggested.length+' suggestions');
  for(const item of listed){
@@ -476,7 +509,7 @@ function renderComboBasis(){
    const option=document.createElement('option');option.value=value;option.textContent=value?comboLabel(value):ui('Chưa xác nhận','Not confirmed');
    // 1.6-amplified ASD forces are not usable demands until divided by 1.6, which this panel does not do.
    option.disabled=item.amplified_asd&&['LRFD','ASD'].includes(value);select.append(option)}
-  select.value=comboMethod(item.name)||'';select.setAttribute('aria-label',ui('Phương pháp của ','Method of ')+item.name);
+  select.value=comboBase(item.name)||'';select.setAttribute('aria-label',ui('Phương pháp của ','Method of ')+item.name);
   select.onchange=()=>saveComboMethod([item.name],()=>select.value);
   row.append(title,info,select);box.append(row);
  }
@@ -486,7 +519,8 @@ async function loadComboInfo(info){
  try{
   const result=await api('/load-combinations');
   if(result.model!==info.model||result.pid!==info.pid)throw Error(ui('model đã đổi','model changed'));
-  comboInfo={byName:new Map(result.data.map(i=>[i.name,i])),basis:result.basis,sapMethod:result.design_method,overrides:comboOverrides(info.model)};
+  comboInfo={byName:new Map(result.data.map(i=>[i.name,i])),basis:result.basis,sapMethod:result.design_method,overrides:comboOverrides(info.model),windPatterns:result.wind_patterns||[],wind:''};
+  comboInfo.wind=storedWind(info.model,windPatternKey());
   for(const i of result.data)if(i.complete===false)delete comboInfo.overrides[i.name];
  }catch(error){oldConnector=/not found/i.test(error.message);comboError=oldConnector?ui('cần cập nhật connector trên máy này','update the connector on this computer'):error.message}
 }
@@ -503,18 +537,18 @@ function comboMethodMap(outputs){return comboInfo?Object.fromEntries(outputs.fil
 function forceMethods(rows){return comboInfo?[...new Set((rows||[]).filter(r=>r.case_kind==='combination').map(r=>comboMethod(r.output_case)))]:[]}
 function checkForceMethods(rows,method){
  const wrong=[...new Set(comboInfo?rows.filter(r=>r.case_kind==='combination'&&comboMethod(r.output_case)!==method).map(r=>r.output_case):[])];
- if(wrong.length)throw Error(ui('Tổ hợp không được xác nhận là ','Combinations not confirmed as ')+method+': '+wrong.slice(0,5).map(n=>n+' ('+(comboMethod(n)?comboLabel(comboMethod(n)):ui('Cần xác nhận','Needs review'))+')').join(', ')+(wrong.length>5?' +'+(wrong.length-5):'')+ui('. Xác nhận ở mục 2 hoặc bỏ khỏi nội lực đã xuất.','. Confirm them in section 2 or remove them from the extracted forces.'));
+ if(wrong.length)throw Error(ui('Tổ hợp không được xác nhận là ','Combinations not confirmed as ')+method+': '+wrong.slice(0,5).map(n=>n+' ('+(windPending(n)?ui('Chưa xác nhận chu kỳ gió','Wind period not confirmed'):comboMethod(n)?comboLabel(comboMethod(n)):ui('Cần xác nhận','Needs review'))+')').join(', ')+(wrong.length>5?' +'+(wrong.length-5):'')+ui('. Xác nhận ở mục 2 hoặc bỏ khỏi nội lực đã xuất.','. Confirm them in section 2 or remove them from the extracted forces.'));
 }
 function uniformMethod(outputs){const methods=[...new Set(outputs.map(c=>c.kind==='combination'?comboMethod(c.name):null))];return methods.length===1&&['LRFD','ASD'].includes(methods[0])?methods[0]:null}
 // I/J = lowest/highest exported station per frame, output and step. With end offsets these are the offset faces, not the joints.
-function endDataset(data,outputs){
+function endDataset(data,outputs,location='OFFSET_FACES'){
  const key=r=>JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_type,r.step_num]),first=new Map();
  for(const r of data.rows)first.set(key(r),Math.min(first.get(key(r))??Infinity,r.station));
- return {...data,schema_version:'gc-sap-member-ends-1',design_method:uniformMethod(outputs),pid:model.pid,basis:comboInfo?.basis||null,
+ return {...data,schema_version:'gc-sap-member-ends-1',design_method:uniformMethod(outputs),pid:model.pid,basis:comboInfo?.basis||null,location,wind_return_period:comboInfo?.wind||null,
   combinations:outputs.map(c=>{const i=c.kind==='combination'?comboInfo?.byName.get(c.name):null;
-   return {...c,method:i?comboMethod(c.name):null,confirmed_by:!i?null:comboConfirmed(i)?'user':i.method==='REVIEW'?null:'classifier',factors:i?.factors??null,clauses:i?.clauses??null}}),
+   return {...c,method:i?comboMethod(c.name):null,confirmed_by:!i?null:comboConfirmed(i)?'user':i.method==='REVIEW'?null:'classifier',factors:i?.factors??null,editions:i?comboEditions(c.name)??null:null,clauses:i?.clauses??null}}),
   note:'Signed SAP2000 local-123 section forces at the first/last exported station; each row is one vector. Nonconcurrent rows are not design vectors. No axis/sign mapping to other software is applied.',
-  rows:data.rows.map(r=>({...r,end:r.station===first.get(key(r))?'I':'J'}))};
+  rows:data.rows.map(r=>({...r,end:r.station===first.get(key(r))?'I':'J'})).filter(r=>location!=='COLUMN_BASE'||r.end==='I')};
 }
 async function exportEnds(format){
  const outputs=cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
@@ -522,14 +556,18 @@ async function exportEnds(format){
  const data=await api('/frame-forces',{output_cases:outputs,expected_model:model.model,stations:'ends'});
  await checkCombos(outputs);
  if(!data.rows.length)throw Error(ui('Không có nội lực cho lựa chọn này. Kiểm tra analysis và Case/Combo.','No forces for this selection. Check analysis and Case/Combo.'));
- const method=uniformMethod(outputs),suffix=(method?'-'+method:'')+'-ends.';
- if(format==='json')download(endDataset(data,outputs),'sap2000-forces'+suffix+'json');
- else download(await api('/connection-export',{dataset:data,format:'csv',...(method?{design_method:method}:{})},true),'sap2000-connection-forces'+suffix+'csv','text/csv');
- const missing=data.missing_results?.length||0;
- message(ui('Đã xuất '+data.rows.length+' dòng nội lực hai đầu','Exported '+data.rows.length+' end-force rows')+(method?' · '+method:'')+(missing?ui(' · '+missing+' mục không có kết quả',' · '+missing+' outputs without results'):'')+'.');
+ const location=$('ends-location').value||'OFFSET_FACES',base=location==='COLUMN_BASE',ends=endDataset(data,outputs,location);
+ const method=uniformMethod(outputs),suffix=(method?'-'+method:'')+(base?'-column-base-I.':'-ends.');
+ // The export request accepts only original rows, so the end label is dropped again.
+ const kept=new Set(ends.rows.map(r=>r.record_id)),exported={...data,rows:data.rows.filter(r=>kept.has(r.record_id))};
+ if(format==='json')download(ends,'sap2000-forces'+suffix+'json');
+ else download(await api('/connection-export',{dataset:exported,format:'csv',...(method?{design_method:method}:{})},true),'sap2000-connection-forces'+suffix+'csv','text/csv');
+ const missing=data.missing_results?.length||0,offset=base?[...new Set(ends.rows.filter(r=>r.station>1e-6).map(r=>r.frame))]:[];
+ message(ui('Đã xuất '+ends.rows.length+(base?' dòng nội lực đầu I':' dòng nội lực hai đầu'),'Exported '+ends.rows.length+(base?' end I rows':' end-force rows'))+(method?' · '+method:'')+(missing?ui(' · '+missing+' mục không có kết quả',' · '+missing+' outputs without results'):'')+'.'+
+  (offset.length?ui(' Lưu ý: đầu I của Frame ',' Note: end I of Frame ')+offset.slice(0,5).join(', ')+ui(' có End Length Offset, nên lực nằm tại mặt offset, không phải tại nút chân cột.',' has an End Length Offset, so the force is at the offset face, not at the base joint.'):''));
 }
-$('design-basis').onchange=applyDesignBasis;
-$('combo-accept').onclick=()=>saveComboMethod([...comboInfo.byName.values()].filter(i=>!comboMethod(i.name)&&i.suggested).map(i=>i.name),i=>i.suggested);
+$('design-basis').onchange=applyDesignBasis;$('wind-period').onchange=applyWindPeriod;
+$('combo-accept').onclick=()=>saveComboMethod([...comboInfo.byName.values()].filter(i=>!comboBase(i.name)&&i.suggested).map(i=>i.name),i=>i.suggested);
 $('ends-json').onclick=()=>run(()=>exportEnds('json'));$('ends-csv').onclick=()=>run(()=>exportEnds('csv'));
 function tableRow(body,values){const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}body.append(tr)}
 const resultFilterIds=['filter-frame','filter-section','filter-position','filter-case','filter-kind','filter-step'];

@@ -2,11 +2,11 @@
 
 ## SAP2000 V2 LRFD/ASD recognition and I/J end forces · CSI-04 · 2026-12-29 · feat/sap2000-lrfd-asd-recognition
 
-New combo_classifier.py (ASCE 7-10 2.3.2, 2.4.1, 12.4, CC), GET /load-combinations, ExtractionRequest.stations=ends, optional ExportRequest.design_method. Panel: method selector, confirmation list, I/J JSON (gc-sap-member-ends-1) and CSV. The gc-ih-v2-data message carries combinationMethods; I/H (both mirrors) and memberSap.js block a method mismatch.
+New combo_classifier.py (ASCE 7-10, 7-16, 7-22 LRFD and ASD, CC; editions with equal factors stay ambiguous). Combinations with wind need a confirmed return period. The end export has a column base option (end I only). Endpoints, GET /load-combinations, ExtractionRequest.stations=ends, optional ExportRequest.design_method. Panel: method selector, confirmation list, I/J JSON (gc-sap-member-ends-1) and CSV. The gc-ih-v2-data message carries combinationMethods; I/H (both mirrors) and memberSap.js block a method mismatch.
 
 Checks: Vue 478 passed, typecheck passed. Shared Node tests 114 of 115; sap2000-component-picker.test.cjs already failed before this work. Python with SAP_TEST_CLR=1: 526 passed, 1 skipped, 2 failed. test_sap_portable_env failed before this work. test_i_advanced_matches_independent_high_precision_energy_integral fails in full runs on one generated section (depth 4562.25, 1 mm wide): relative error 1.13e-11 against a 1e-11 tolerance, solver.py and the test unchanged; passes when run alone. Live SAP2000 26.2.0, synthetic model in a private instance: 12 of 12 combinations as expected, end forces of five combinations equal hand statics (one frame with end offsets), units, output selection and frame selection restored. Panel checked in a browser against a synthetic connector only.
 
-Not done: a real project model, the panel against live SAP, Laravel, browser smokes, Vite build. Next: engineer reviews the classification on a real model, then repackage API_IF_SAP26.2.0_V2.zip (the current kit has no recognition; the hosted panel then asks for a connector update).
+Not done: a real project model, the panel against live SAP, Laravel, browser smokes, Vite build. The edition, wind-period and column-base additions were checked with synthetic data only, not live SAP. Next: engineer reviews the classification on a real model, then repackage API_IF_SAP26.2.0_V2.zip (the current kit has no recognition; the hosted panel then asks for a connector update).
 
 ## Calculation review fixes · 2026-12-29 · feat/sap2000-lrfd-asd-recognition
 

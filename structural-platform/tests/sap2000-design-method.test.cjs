@@ -7,7 +7,7 @@ const code=cut(source);
 const item=(name,method,extra={})=>({name,method,suggested:null,envelope:false,factors:[{D:1}],clauses:{},reasons:[],amplified_asd:false,fingerprint:'f-'+name,...extra});
 const items=()=>[item('U1','LRFD'),item('U-ENV','LRFD',{envelope:true}),item('S1','ASD'),item('SLS','SERVICE'),item('D+L','REVIEW',{suggested:'ASD'}),item('X','REVIEW')];
 
-function panel({data=items(),store={},fail=null}={}){
+function panel({data=items(),store={},fail=null,patterns=['WX'],rows=null}={}){
  const element=()=>({value:'',textContent:'',children:[],classList:{add(){},remove(){},toggle(){}},replaceChildren(){this.children=[]},append(...c){this.children.push(...c)},setAttribute(){}});
  const definitions={data},nodes={},$=id=>nodes[id]??=element(),calls=[],files=[];
  const context={$,ui:(vi,en)=>en,document:{createElement:element},chosen:new Set(),caseAnchor:null,caseKey:c=>JSON.stringify([c.kind,c.name]),
@@ -15,9 +15,9 @@ function panel({data=items(),store={},fail=null}={}){
   model:{model:'m.sdb',pid:7},cases:data.map(i=>({name:i.name,kind:'combination'})).concat({name:'DEAD',kind:'case'}),
   download:(content,name)=>files.push([name,content]),
   api:async(url,payload)=>{calls.push([url,payload]);
-   if(url==='/load-combinations'){if(fail)throw Error(fail);return {model:'m.sdb',pid:7,data:definitions.data,basis:'ASCE 7-10',design_method:'LRFD'}}
+   if(url==='/load-combinations'){if(fail)throw Error(fail);return {model:'m.sdb',pid:7,data:definitions.data,basis:'ASCE 7-10',design_method:'LRFD',wind_patterns:patterns}}
    if(url==='/connection-export')return 'csv';
-   return {model:'m.sdb',rows:[0,4].map(station=>({frame:'F1',case_kind:'combination',output_case:'S1',step_type:'',step_num:0,station})),missing_results:[]}}};
+   return {model:'m.sdb',rows:rows||[0,4].map((station,i)=>({record_id:'r'+i,frame:'F1',case_kind:'combination',output_case:'S1',step_type:'',step_num:0,station})),missing_results:[]}}};
  vm.createContext(context);vm.runInContext(code,context);
  return {context,$,calls,files,store,definitions,picked:()=>[...context.chosen].map(k=>JSON.parse(k)[1]),load:()=>context.loadComboInfo(context.model),
   choose(method){$('design-basis').value=method;$('design-basis').onchange()}};
@@ -79,4 +79,40 @@ test('a design check names combinations that are not confirmed for its method',a
  assert.deepEqual({...p.context.comboMethodMap([{name:'U1',kind:'combination'},{name:'D+L',kind:'combination'},{name:'DEAD',kind:'case'}])},{U1:'LRFD','D+L':null});
  const old=panel({fail:'Not Found'});await old.load();old.context.checkForceMethods(rows(['U1']),'ASD');
  assert.equal(old.context.comboMethodMap([]),null);assert.equal(vm.runInContext('oldConnector',old.context),true);
+});
+
+const wind=(name,method,extra={})=>item(name,method,{factors:[{D:1.2,W:1}],...extra});
+test('combinations with wind wait for the return period, per model and wind pattern set',async()=>{
+ const data=[item('U1','LRFD'),wind('U-W','LRFD'),wind('U-WENV','LRFD',{envelope:true}),wind('A-W','ASD'),wind('SLS-W','SERVICE')];
+ const p=panel({data});await p.load();p.choose('LRFD');
+ assert.deepEqual(p.picked(),['U1']);assert.equal(p.context.comboMethod('SLS-W'),'SERVICE');assert.equal(p.context.comboMethod('A-W'),null);
+ assert.equal(p.$('wind-basis').hidden,false);assert.match(p.$('wind-status').textContent,/Confirm the return period/);assert.match(p.context.comboTag('U-W'),/LRFD · Wind period not confirmed/);
+ assert.throws(()=>p.context.checkForceMethods([{case_kind:'combination',output_case:'U-W'}],'LRFD'),/U-W \(Wind period not confirmed\)/);
+ const set=value=>{p.$('wind-period').value=value;p.$('wind-period').onchange()};
+ set('700');assert.deepEqual(p.picked(),['U1','U-W']);assert.equal(p.$('wind-status').textContent,'');
+ set('OTHER');assert.deepEqual(p.picked(),['U1']);assert.match(p.$('wind-status').textContent,/1.6 times too low/);
+ set('700');const same=panel({data,store:p.store});await same.load();assert.equal(same.context.comboMethod('U-W'),'LRFD');
+ const changed=panel({data,store:p.store,patterns:['WX','WY']});await changed.load();assert.equal(changed.context.comboMethod('U-W'),null);
+ const none=panel();await none.load();none.context.renderComboBasis();assert.equal(none.$('wind-basis').hidden,true);
+});
+test('a user-confirmed combination with wind also waits for the return period',async()=>{
+ const p=panel({data:[wind('Q','REVIEW')]});await p.load();p.context.saveComboMethod(['Q'],()=>'LRFD');
+ assert.equal(p.context.comboBase('Q'),'LRFD');assert.equal(p.context.comboMethod('Q'),null);assert.equal(p.$('combo-review-list').children[0].children[2].value,'LRFD');
+});
+test('editions are reported without choosing between shared factors',async()=>{
+ const e=(name,...editions)=>item(name,'LRFD',{editions:{LRFD:editions}}),all=['7-10','7-16','7-22'];
+ const text=async data=>{const p=panel({data});await p.load();p.context.renderComboBasis();return p.$('combo-basis-status').textContent};
+ assert.match(await text([e('A',...all)]),/fit ASCE 7-10 \/ 7-16 \/ 7-22; they do not identify one edition/);
+ assert.match(await text([e('A',...all),e('B','7-22')]),/Edition from the factors: ASCE 7-22/);
+ assert.match(await text([e('A',...all),e('B','7-22'),e('C','7-10','7-16')]),/several ASCE 7 editions: 7-10\/7-16\/7-22 \(1\), 7-22 \(1\), 7-10\/7-16 \(1\)/);
+ const p=panel({data:[e('B','7-22')]});await p.load();assert.match(p.context.comboTag('B'),/LRFD · ASCE 7-22/);
+});
+test('column base export keeps end I only and reports an offset',async()=>{
+ const rows=['F1','F2'].flatMap(frame=>[frame==='F2'?.3:0,2,4].filter(x=>x!==2).map(station=>({record_id:frame+station,frame,case_kind:'combination',output_case:'S1',step_type:'',step_num:0,station})));
+ const messages=[],p=panel({rows});p.context.message=text=>messages.push(text);await p.load();p.choose('ASD');p.$('ends-location').value='COLUMN_BASE';
+ await p.$('ends-json').onclick();await p.$('ends-csv').onclick();
+ const [name,data]=p.files[0];assert.equal(name,'sap2000-forces-ASD-column-base-I.json');assert.equal(data.location,'COLUMN_BASE');
+ assert.deepEqual(Array.from(data.rows,r=>[r.frame,r.station,r.end].join()),['F1,0,I','F2,0.3,I']);
+ const sent=p.calls.find(([url])=>url==='/connection-export')[1].dataset.rows;assert.deepEqual(Array.from(sent,r=>r.record_id),['F10','F20.3']);assert.ok(!('end' in sent[0]));
+ assert.match(messages.at(-1),/Frame F2 has an End Length Offset/);
 });

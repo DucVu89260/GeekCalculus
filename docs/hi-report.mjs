@@ -1,7 +1,8 @@
 import {typeset, glossary} from './hi-report-math.mjs'
 const metadata = {}
 
-export function showReport(aisc, method, changes = []) {
+// Legacy Excel 360-05 comparison only. AISC 360-10 uses hi-aisc-report-view.mjs.
+export function showLegacyReport(method) {
   const vi = document.documentElement.lang === 'vi'
   const t = (en, vn) => vi ? vn : en
   const dialog = document.createElement('dialog')
@@ -76,7 +77,7 @@ export function showReport(aisc, method, changes = []) {
   const get = selector => doc.querySelector(selector)
   const main = get('main')
   const pages = []
-  const mode = aisc ? 'AISC 360-10' : t('Legacy Excel 360-05 · comparison only','Excel 360-05 · chỉ đối chiếu')
+  const mode = t('Legacy Excel 360-05 · comparison only','Excel 360-05 · chỉ đối chiếu')
   const status = document.querySelector('#status').textContent
   const fields = ['Project','No.','Subject','Ref.','Company','Designer','Date']
   const labels = vi ? ['Dự án','Số','Hạng mục','Tham chiếu','Công ty','Thiết kế','Ngày'] : fields
@@ -120,8 +121,6 @@ export function showReport(aisc, method, changes = []) {
   function inputs(title,keys) {
     grid(title,keys.map(pair=>{
       const [key,label] = pair
-      const change=aisc && changes.find(a=>a.key===key)
-      if(change)return [label,change.design.toFixed(3)]
       return [label,document.querySelector(`[data-key="${key}"]`).value]
     }))
   }
@@ -131,7 +130,7 @@ export function showReport(aisc, method, changes = []) {
   inputs(t('Section dimensions','Kích thước tiết diện'),[['h_mm','h (mm)'],['bf_mm','bf (mm)'],['tw_mm','tw (mm)'],['tf_mm','tf (mm)']])
   sheet.append(document.querySelector('.diagram svg').cloneNode(true))
   inputs(t('Design loads','Tải trọng thiết kế'),[['axial_kN','N (kN)'],['moment_x_kNm','Mx (kN·m)'],['moment_y_kNm','My (kN·m)'],['shear_x_kN','Vx (kN)'],['shear_y_kN','Vy (kN)'],['torsion_kNm','T (kN·m)']])
-  if(!aisc)inputs(t('Member lengths','Chiều dài cấu kiện'),['lx_mm','ly_mm','lz_mm','lb_mm'].map(key=>[key,key.split('_')[0]+' (mm)']))
+  inputs(t('Member lengths','Chiều dài cấu kiện'),['lx_mm','ly_mm','lz_mm','lb_mm'].map(key=>[key,key.split('_')[0]+' (mm)']))
   const full = ()=>sheet.getBoundingClientRect().height > 276*96/25.4
   function details(title,source,formula=false) {
     let body
@@ -175,7 +174,7 @@ export function showReport(aisc, method, changes = []) {
   page()
   add('p',document.querySelector('#overview').textContent)
   details(t('02 · Design Summary','02 · Tổng hợp kết quả thiết kế'),document.querySelector('#checkrows').closest('table'))
-  for(const warning of document.querySelectorAll(aisc?'#member-compliance-blockers > *,#warnings > *':'#warnings > *')){
+  for(const warning of document.querySelectorAll('#warnings > *')){
     const line = add('p',Array.from(warning.childNodes,n=>n.textContent).join(' · '))
     if(full()){line.remove();page();sheet.append(line)}
   }
@@ -184,39 +183,12 @@ export function showReport(aisc, method, changes = []) {
     const [symbol,value,unit] = el.children
     return [symbol.textContent+' ('+unit.textContent+')',value.textContent]
   }))
-  if(aisc)formulaGroups('.shared-table')
   page()
   add('h2',t('04 · Calculations and member stability','04 · Thuyết minh tính toán và ổn định cấu kiện'))
-  if(aisc){
-    function step(id,label){
-      const table=document.querySelector('#'+id+' table')
-      if(table)details(label,table)
-    }
-    step('resolved-lengths',t('Unbraced lengths','Chiều dài không giằng'))
-    add('p',document.querySelector('#aisc-review-class').innerText)
-    step('flow-classification',t('Section classification · B4','Phân loại tiết diện · B4'))
-    function inputsElastic(){
-      grid(t('Elastic model','Mô hình đàn hồi'),[['dg25-hi','hI'],['dg25-hj','hJ'],['dg25-L','L']].map(([id,k])=>[k+' (mm)',document.getElementById(id).value]))
-    }
-    const elastic=document.querySelector('#elastic-result-summary')
-    if(elastic?.children.length){
-      add('h2',t('Elastic buckling · independent review','Ổn định đàn hồi · kiểm tra độc lập'))
-      inputsElastic()
-      add('p',Array.from(elastic.children,c=>Array.from(c.children,v=>v.textContent).join(' = ')).join(' · '))
-      const stations=document.querySelector('#elastic-stations')
-      if(stations?.tHead && stations.tBodies.length && !stations.hidden)details(t('Stations','Tiết diện khảo sát'),stations)
-    }
-    step('flow-axial',t('Axial strength · D / E','Kéo và nén · D / E'))
-    const ltb=t('Lateral-torsional buckling resistance · LTB','Sức kháng mất ổn định uốn xoắn · LTB')
-    step('flow-limits',ltb)
-    const cb=document.querySelector('#cb-calculation-table')
-    if(cb)details(t('Cb calculation · AISC 360-10 F1-1','Tính toán Cb · AISC 360-10 F1-1'),cb)
-    step('flow-ltb',t('LTB resistance','Sức kháng LTB'))
-    step('flow-strength',t('Flexure, shear and interaction · F / G / H','Uốn, cắt và tương tác · F / G / H'))
-  }else formulaGroups('.step-table')
+  formulaGroups('.step-table')
   page()
   const symbolsPage=pages.length
-  const index=glossary(doc,aisc,t)
+  const index=glossary(doc,false,t)
   index.className='glossary'
   details(t('05 · Symbols and units','05 · Tổng hợp chú thích ký hiệu'),index)
   pages.forEach((article,i)=>article.querySelector('header span').textContent = t('Sheet ','Trang ')+(i+1)+' / '+pages.length)

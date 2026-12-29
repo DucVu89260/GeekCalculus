@@ -2,6 +2,7 @@
 import {computed,ref} from 'vue'
 import {deckPositionDcMap,buildDeckStageSummary,buildDeckOverallSummary} from '../deckslab/deckDesignReport.js'
 import {deckText,deckCheckLabel} from '../deckslab/deckI18n.js'
+import DeckPositionBeamStrip from './DeckPositionBeamStrip.vue'
 const props=defineProps({
  locale:{type:String,default:'en'},
  results:{type:Object,required:true},
@@ -68,6 +69,7 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
       <span>Left / Mid / Right · 1–6 spans · LRFD</span>
     </div>
     <p>{{t('noCapacity')}} → —; D/C chỉ là kết quả kiểm tra có điều kiện khi sức kháng đã được xác minh.</p>
+    <DeckPositionBeamStrip v-if="map.spans.length" :spans="map.spans" :locale="locale"/>
     <div v-if="map.spans.length" class="position-scroll">
       <table class="position-table">
         <thead>

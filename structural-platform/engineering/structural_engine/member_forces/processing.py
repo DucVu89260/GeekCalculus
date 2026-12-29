@@ -102,6 +102,8 @@ def connection_export(request: ExportRequest):
     if any(r.concurrency != 'concurrent' or r.step_type.lower() in ('max', 'min', 'envelope', 'mode') for r in rows):
         raise ValueError('Envelope rows cannot represent concurrent connection actions; select constituent cases/steps')
     metadata = request.dataset.model_dump(exclude={'rows'})
+    if request.design_method:
+        metadata['design_method'] = request.design_method
     warning = 'Local section-cut forces, not joint actions. Map local axes, end-face signs, units and offsets for the target software. No vendor-specific import format is implied.'
     if request.format == 'json':
         return {**metadata, 'purpose': 'connection_interchange', 'warning': warning, 'rows': [r.model_dump() for r in rows]}

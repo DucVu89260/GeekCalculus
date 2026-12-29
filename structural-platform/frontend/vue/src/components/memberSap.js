@@ -21,6 +21,15 @@ function sapMarks(member){
  return [['End-I',0],['Offset-start',f?.i],['1/4L',L/4],['1/2L',L/2],['3/4L',3*L/4],['Offset-end',f?.end],['End-J',L]]
   .filter(([,x])=>Number.isFinite(x)&&L>0)
 }
+// Method the panel recognised or the user confirmed for this combination; undefined without that information.
+function sapRowMethod(review,row){
+ const methods=(review.originalReview||review).combinationMethods
+ return row?.case_kind==='combination'&&methods&&Object.hasOwn(methods,row.output_case)?methods[row.output_case]??'UNCONFIRMED':undefined
+}
+function sapMethodConflict(review,row,method){
+ const known=sapRowMethod(review,row)
+ return known&&known!=='UNCONFIRMED'&&known!==method?row.output_case+' · '+known+' ≠ '+method:''
+}
 function sapStationTag(x,member){
  const tags=sapMarks(member).filter(([,v])=>Math.abs(v-x)<=1e-6).map(([name])=>name)
  return (tags.join(' / ')||'Station')+' ('+stationMetres(x)+' m)'
@@ -81,7 +90,7 @@ function sapReviewDataset(data){
  checkSapData({...data,dataset})
  return dataset
 }
-export { acceptsPanelMessage, sapStationTag, sapSeriesKey, sapOrderedPair }
+export { acceptsPanelMessage, sapRowMethod, sapStationTag, sapSeriesKey, sapOrderedPair }
 export const shapes = { shs_rhs: 'tube', chs: 'pipe', angle: 'angle', circle: 'circular' }
 export const axes = { n:'P', mx:'M3', my:'M2', vy:'V2', vx:'V3', torque:'T' }
 const positive = n => Number.isFinite(n) && n > 0
@@ -108,7 +117,7 @@ export function memberReview(data, profile, prepareDesignJob) {
   }
   job.cases = job.cases.filter(r=>members.has(r.frame))
   if (!job.cases.length) throw Error('SAP2000 · No matching Frame / Không có Frame phù hợp · '+shapes[profile])
-  return {model:job.model,pid:job.pid,times:job.source_times,members,originals:new Map(dataset.rows.map(r=>[r.record_id,r])),
+  return {model:job.model,pid:job.pid,combinationMethods:data.combinationMethods,times:job.source_times,members,originals:new Map(dataset.rows.map(r=>[r.record_id,r])),
     rows:sapStationChoices(job,dataset),excluded:job.members.length-members.size}
 }
 export function canUse(r) {
@@ -118,6 +127,8 @@ export function memberInput(review,profile,index,method) {
   const row=review.rows[index], m=review.members.get(row?.frame)
   if (!canUse(row) || m?.section_type?.key!==shapes[profile] || !['LRFD','ASD'].includes(method))
     throw Error('SAP2000 · Invalid record / section / method')
+  const conflict=sapMethodConflict(review,row,method)
+  if (conflict) throw Error('SAP2000 · Combination / design method mismatch · Tổ hợp không khớp phương pháp · '+conflict)
   const {t3_mm:h,t2_mm:b,tf_mm:tf,tw_mm:tw}=m.dimensions
   const equal=positive(tf)&&positive(tw)&&Math.abs(tf-tw)<1e-6
   if (['angle','shs_rhs'].includes(profile)&&positive(tf)&&positive(tw)&&!equal)

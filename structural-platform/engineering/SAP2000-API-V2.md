@@ -8,6 +8,19 @@ Hỗ trợ ánh xạ station trong nhiều đoạn relative hoặc absolute củ
 
 Trong cửa sổ Steel Design, **Đọc định nghĩa Combo / Read Combo definitions → Tải chẩn đoán JSON / Download diagnostics** lấy đúng loại Combo, cây case/hệ số, output options và gán/đoạn section bằng các getter chỉ đọc. File `sap-steel-source-diagnostics.json` phục vụ xác định vì sao forces bị phân loại nonconcurrent. Không thay output settings, không đổi Combo, không chạy analysis/design và không tự coi Max/Min là một vector đồng thời. Cần cập nhật kit local để đọc thêm ba output-option getter mới; UI/profile group selection giữ nguyên.
 
+## Tự nhận diện LRFD / ASD và nội lực hai đầu — LRFD / ASD recognition and end forces
+
+Ở mục 2, chọn **LRFD** hoặc **ASD** trong **Tự chọn tổ hợp theo phương pháp**. Connector đọc hệ số tải thực của từng tổ hợp (kể cả tổ hợp lồng nhau và case phi tuyến) rồi so trọn bộ với ASCE 7-10 mục 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2. Tên, ghi chú và danh sách tổ hợp thiết kế trong SAP chỉ là bằng chứng phụ.
+
+- Tổ hợp mơ hồ (ví dụ D + L) hoặc không khớp nằm trong **Tổ hợp cần xác nhận** và không tự được chọn. Xác nhận được lưu trên trình duyệt theo từng model, tự hết hiệu lực khi định nghĩa tổ hợp đổi.
+- Envelope được nhận diện nhưng không tự chọn vì lực không đồng thời.
+- Tổ hợp bằng 1.6 × ASD (phân tích bậc hai, AISC 360-10 C2.1(4)) không được gán ASD: lực phải chia 1.6 trước khi dùng.
+- **Tải hai đầu I/J · JSON / CSV** đọc cấu kiện đang chọn trong SAP, giữ nguyên dấu và trục local. I/J là station đầu/cuối SAP xuất ra; có End Length Offset thì đó là mặt offset, không phải nút.
+- Nếu tổ hợp bị sửa trong SAP sau khi kết nối, panel từ chối nội lực và yêu cầu kết nối lại.
+- Nhận diện không chứng minh model đã đủ các tổ hợp yêu cầu. Tiêu chuẩn khác ASCE 7-10 cần xác nhận thủ công.
+
+Choose LRFD or ASD in section 2 to preselect matching combinations; confirm ambiguous ones. The I/J downloads keep signed SAP2000 local forces at the first and last exported stations. Requires a connector with `GET /load-combinations`; kits packaged before this feature keep manual selection only.
+
 ## In / Lưu PDF — Print / Save PDF
 
 Trong **Quick check from Summary** hoặc kiểm tra đầy đủ, bấm **In / Lưu PDF** ở đầu cửa sổ, rồi chọn **Save as PDF / Lưu dưới dạng PDF** trong hộp thoại trình duyệt. Có thể in cả khi chưa tính được: báo cáo giữ lựa chọn hiện tại, thông số thiếu, lý do D/C trống, build và nguồn station. Không cần nhập giá trị giả để in; dấu — không phải zero. Token không nằm trong báo cáo. Các dòng station giới hạn5000 với thông báo số lượng rõ ràng; chọn ít Frame/Combo hơn nếu cần in hết.

@@ -44,9 +44,10 @@ for key, method in {'load_point':'GetLoadPoint','load_distributed':'GetLoadDistr
 for key, path in {
     'output_nl_static':'Results.Setup.GetOptionNLStatic','output_multistep_static':'Results.Setup.GetOptionMultiStepStatic',
     'output_multivalued_combo':'Results.Setup.GetOptionMultiValuedCombo',
-    'combo_type':'RespCombo.GetTypeOAPI','combo_components':'RespCombo.GetCaseList',
+    'combo_type':'RespCombo.GetTypeOAPI','combo_components':'RespCombo.GetCaseList','combo_note':'RespCombo.GetNote',
     'case_type':'LoadCases.GetTypeOAPI','nonlinear_geometry':'LoadCases.StaticNonlinear.GetGeometricNonlinearity',
     'linear_loads':'LoadCases.StaticLinear.GetLoads','nonlinear_loads':'LoadCases.StaticNonlinear.GetLoads',
+    'nonlinear_initial':'LoadCases.StaticNonlinear.GetInitialCase',
     'load_patterns':'LoadPatterns.GetNameList','pattern_type':'LoadPatterns.GetLoadType',
     'pattern_self_weight':'LoadPatterns.GetSelfWTMultiplier',
 }.items(): add(key,path,'loads')
@@ -71,6 +72,7 @@ for key, path in {
     'design_code':'DesignSteel.GetCode','design_available':'DesignSteel.GetResultsAvailable',
     'design_section':'DesignSteel.GetDesignSection','design_summary':'DesignSteel.GetSummaryResults',
     'strength_combos':'DesignSteel.GetComboStrength','deflection_combos':'DesignSteel.GetComboDeflection',
+    'combo_auto_generate':'DesignSteel.GetComboAutoGenerate',
     'preference':'DesignSteel.AISC360_10.GetPreference','overwrite':'DesignSteel.AISC360_10.GetOverwrite',
 }.items(): add(key,path,'design_setup' if key not in ('design_summary','design_section','overwrite') else
              ('design_overwrites' if key=='overwrite' else 'design_results'),

@@ -1,5 +1,34 @@
 # Repository implementation plan
 
+## CSI-04 — SAP2000 V2 · LRFD/ASD recognition and force extraction · 2026-12-29
+
+Status: steps 1-4 implemented on feat/sap2000-lrfd-asd-recognition. Step 5 passed on SAP2000 26.2.0 with a synthetic model; review on a real project model by the engineer is still open. Part 1 of two; Part 2 (IDEA StatiCa) consumes its member-end output.
+
+Scope: the user picks LRFD or ASD; the connector classifies every SAP2000 combination, preselects the matching ones and extracts their forces. Read-only: no analysis, design run or model edits. Out of scope: creating combinations, IDEA StatiCa transfer, resistance rules.
+
+Existing surface: V2 already reads combo type/components, load-case loads, `DesignSteel.GetComboStrength`/`GetComboDeflection`, AISC 360-10 provision (item 3: 1=LRFD, 2=ASD) and full signed P/V2/V3/T/M2/M3 rows. Missing: classification, load pattern types in the catalog, nonlinear initial cases, combo notes, a method filter. The design dialog takes its method from the SAP preference without checking the extracted combinations.
+
+Recognition contract:
+- Resolve effective factors per load pattern: multiply factors through nested combos and through linear/nonlinear static case loads, and follow nonlinear initial cases. A Direct Analysis case at combo factor 1.0 must not read as ASD.
+- Match the whole factor set, by load pattern type, against ASCE 7-10 2.3.2 (LRFD, printed p. 7) or 2.4.1 (ASD, p. 8). Source: PDF SHA-256 ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248, physical pages 50-51. Account for SDS, rho and Omega0 (section 12.4) before judging seismic sets.
+- Names, notes, SAP design-combo lists and the design provision are supporting evidence, never sole proof.
+- Result: `LRFD`, `ASD`, `SERVICE` or `REVIEW`, always with evidence. D, D+L and similar sets fit both ASD and service: need naming/list evidence or user confirmation. Conflicts, unknown pattern types and unresolved cases are `REVIEW`; never guessed or auto-selected.
+- A user override wins, is stored per model and is dropped when the combo definition changes.
+
+| Step | Outcome | Surface | Acceptance |
+| --- | --- | --- | --- |
+| 1 | Pure classifier | new `sap2000_v2/combo_classifier.py` + tests | Every 2.3.2 and 2.4.1 set, seismic variants, nested and nonlinear cases, ambiguous and conflicting sets, cycles |
+| 2 | Definition reader and endpoint | `registry.py`, `reader.py`, `worker.py`, `connector.py` | New read-only getters checked against the installed 26.2.0 DLL; model, units and output selection unchanged |
+| 3 | LRFD/ASD selector | `panel.html` and hosted copy | Counts per group, evidence shown, REVIEW confirmation, design method follows the choice and warns if it differs from SAP |
+| 4 | Extraction by method | `member_forces/sap2000.py`, panel | All stations or I/J ends only (separate JSON/CSV download); 100000-row limit on returned rows; signed simultaneous vectors; envelopes flagged nonconcurrent; method carried outside the frozen V1 row schema |
+| 5 | Live check | SAP2000 26.2.0 on Windows, copy of a real model | Classification reviewed by the engineer; sample forces equal SAP tables; state restored |
+
+Dependencies: 1 → 2 → 3/4 → 5. Distribution to other machines also needs the V2 kit repackaged (deferred by the user); step 5 can run from source.
+
+Forces are refused when a selected combination changed after recognition. The method reaches the I/H page and the other member modules, which block a mismatch.
+
+Open decisions: combo naming in the user's models; ASCE edition if not 7-10; whether service combos are ever extracted under ASD.
+
 ## SAP I/H · stability inputs and offset stations
 Read existing V2 releases and offsets. Keep signed station records separate from interpolation, identify support faces, and provide P and M33 traces. Default advanced elastic solvers off, require actual restraints and compatible reference profiles. Check shared boundaries, partial releases, offset gaps, state reset and prismatic/tapered regression.
 

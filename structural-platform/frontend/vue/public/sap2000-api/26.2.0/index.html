@@ -15,7 +15,7 @@ main{max-width:1680px;margin:22px auto;padding:0 24px}header{margin-bottom:16px}
 .card h2{background:var(--accent);color:#fff;margin:0 -20px 18px;padding:16px 20px;font-size:21px;font-weight:600;border-bottom:2px solid var(--edge)}
 .connection{grid-area:connection}.outputs{grid-area:outputs}.selected{grid-area:selected}.forces{grid-area:forces;min-height:430px}.extreme{grid-area:extreme}.help{margin-top:16px;padding:16px 20px;background:transparent;box-shadow:none}
 .connection-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}.connection-settings>p{margin-top:0}.connection .info{grid-template-columns:100px minmax(0,1fr);align-content:start;padding:14px 18px;background:#f2f7fa;border-radius:10px}.connection .info>div:last-child{grid-column:1/-1}.connection .info strong{margin:5px 0}.connection .actions{margin:8px 0}.connection details{margin-top:12px}.connection #instance-summary{font-size:15px;margin:8px 0}.connection #instance-errors:empty{display:none}
-.selection-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,.8fr);gap:24px;align-items:center}.selection-grid p:first-child{margin-top:0}.selection-grid small{font-size:14px}.frames{margin-bottom:0}.cases{max-height:760px;min-height:240px}.outputs .actions{flex-direction:column}.outputs .actions button{text-align:left}.case{padding:12px 0;font-size:15px}.case input{accent-color:var(--accent);flex-shrink:0}
+.selection-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,.8fr);gap:24px;align-items:center}.selection-grid p:first-child{margin-top:0}.selection-grid small{font-size:14px}.frames{margin-bottom:0}.cases{max-height:760px;min-height:240px}.outputs .actions{flex-direction:column}.outputs .actions button{text-align:left}.case{padding:12px 0;font-size:15px}.case input{accent-color:var(--accent);flex-shrink:0}#combo-review-list{max-height:420px;overflow:auto}.combo-review-row{border-top:1px solid #d6dfe9;padding:10px 0;font-size:14px;overflow-wrap:anywhere}.combo-review-row select{margin-top:6px}#combo-basis-status.warning{color:#9b2c1f}
 button{border-color:#a6bac5;color:var(--edge);background:white}button.primary,button:hover{background:var(--accent);border-color:var(--accent);color:white}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #55a8d4;outline-offset:3px}button:disabled:hover{background:inherit;color:inherit}button.primary:disabled:hover{background:var(--accent);color:white}input[type=text]{font:inherit}input[type=password],input[type=search],select{background:#fff;border-color:#b9cbd4}.status{border-left:4px solid var(--accent);background:#e4eff4}.status.error{border-color:#ae3636;background:#ffeded}.table-wrap{border:1px solid #e0e9ee;border-radius:8px;max-height:480px;min-height:100px}th{background:#e7f0f5;color:#244b60}th,td{padding:10px 12px}tbody tr:nth-child(even){background:#f7fafb}.result-note{font-size:14px}.forces .actions{align-items:center}.help summary{cursor:pointer;color:var(--accent);font-weight:600}.extreme select{max-width:420px}
 @media(min-width:1100px){.connection-settings{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center}.connection-settings>p,.connection-settings>#token-entry,.connection-settings>label,.connection-settings>#instance-summary,.connection-settings>#instance-errors,.connection-settings>details{grid-column:1/-1}.connection-settings>#instance{margin:0}.connection-settings>.actions:last-child{grid-column:1/-1}.connection-settings>label{margin-bottom:5px}}
 @media(max-width:850px){main{padding:0 12px;margin:14px auto}.layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"connection" "outputs" "selected" "forces"}.connection-grid,.selection-grid{grid-template-columns:minmax(0,1fr);gap:18px}.connection .info{grid-template-columns:minmax(0,1fr)}.connection .info>div:last-child{grid-column:auto}.cases{min-height:0;max-height:300px}.outputs .actions{flex-direction:row}.forces{min-height:0}.card{border-radius:12px}.card h2{font-size:19px;padding:14px 20px}.table-wrap{max-height:360px}h1{font-size:24px}}
@@ -192,7 +192,7 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <div class="actions"><button id="connect" class="primary">Kết nối / Làm mới model</button></div>
 </div><div class="info"><div><small>PID đã kết nối</small><strong id="detected-pid">Chưa xác định</strong></div><div><small>File đang hoạt động</small><strong id="filename">Chưa kết nối</strong><small id="modelpath"></small></div><div><small>Trạng thái</small><strong id="modelstate">—</strong></div></div></div></section>
 
-<section class="card outputs" id="outputs-panel"><h2>2. Output Cases &amp; Combos</h2><label for="search">Tìm case / combination</label><input type="search" id="search" placeholder="Nhập tên…"><label for="case-kind">Loại output</label><select id="case-kind"><option value="">Case &amp; Combo</option><option value="case">Chỉ Load Cases</option><option value="combination">Chỉ Load Combinations</option></select><div class="actions"><button id="select-all">Chọn các mục đang hiển thị</button><button id="select-none">Bỏ chọn tất cả</button></div><p id="case-count" class="muted">0 mục được chọn</p><p class="result-note muted">Chọn mục đầu, giữ Shift rồi bấm mục cuối để chọn cả dải đang hiển thị. Giữ Shift và bỏ chọn để bỏ cả dải.</p><div id="cases" class="cases" tabindex="0" aria-label="Danh sách Case và Combo, có thể cuộn ngang"></div><div id="case-preview" role="status" aria-live="polite"></div>
+<section class="card outputs" id="outputs-panel"><h2>2. Output Cases &amp; Combos</h2><label for="search">Tìm case / combination</label><input type="search" id="search" placeholder="Nhập tên…"><label for="case-kind">Loại output</label><select id="case-kind"><option value="">Case &amp; Combo</option><option value="case">Chỉ Load Cases</option><option value="combination">Chỉ Load Combinations</option></select><div id="combo-basis"><label for="design-basis">Tự chọn tổ hợp theo phương pháp</label><select id="design-basis" disabled><option value="">Chọn thủ công</option><option value="LRFD">LRFD</option><option value="ASD">ASD</option></select><p id="combo-basis-status" class="muted" role="status"></p><details id="combo-review" hidden><summary id="combo-review-title"></summary><button type="button" id="combo-accept"></button><div id="combo-review-list"></div></details></div><div class="actions"><button id="select-all">Chọn các mục đang hiển thị</button><button id="select-none">Bỏ chọn tất cả</button></div><p id="case-count" class="muted">0 mục được chọn</p><p class="result-note muted">Chọn mục đầu, giữ Shift rồi bấm mục cuối để chọn cả dải đang hiển thị. Giữ Shift và bỏ chọn để bỏ cả dải.</p><div id="cases" class="cases" tabindex="0" aria-label="Danh sách Case và Combo, có thể cuộn ngang"></div><div id="case-preview" role="status" aria-live="polite"></div>
 <div class="sap-handoff" id="workflow-model-handoff" aria-live="polite">
 <strong data-vi="Bước 1 → 2 · Chuẩn bị dữ liệu từ SAP2000" data-en="Step 1 → 2 · Prepare SAP2000 data">Bước 1 → 2 · Chuẩn bị dữ liệu từ SAP2000</strong>
 <p id="workflow-model-state">Chọn Case/Combo để đưa sang Internal Forces và Steel Member Design.</p>
@@ -206,7 +206,7 @@ input[type=password],input[type=search],select{background:#fffdfa;border-color:#
 <strong data-vi="Bước 2 → 3 · Dữ liệu thiết kế" data-en="Step 2 → 3 · Design data">Bước 2 → 3 · Dữ liệu thiết kế</strong>
 <p id="workflow-force-state">Chưa có dữ liệu đồng bộ.</p>
 <div class="actions"><button id="workflow-force-prepare" type="button" class="primary">Đồng bộ hồ sơ &amp; nội lực</button><button id="workflow-force-cases" type="button">Chọn Case/Combo ở bước 1</button><button id="workflow-force-design" type="button">Tiếp tục → Steel Member Design</button></div>
-</div><div class="selection-grid"><div><p class="muted">Quay sang SAP2000 và chọn một hoặc nhiều frame objects.</p><button id="selection">Đọc lựa chọn hiện tại</button><p id="frames" class="frames">Chưa đọc lựa chọn.</p></div><div><button id="extract" class="primary">Lấy nội lực cấu kiện đang chọn</button><p id="force-readiness" class="muted" role="status"></p><p><small>Lệnh xuất đọc lại lựa chọn SAP2000 tại thời điểm bấm. Không thao tác model khi đang xuất.</small></p></div></div><h3 id="force-filter-title">4.1. Lọc nội lực</h3><p id="snapshot" class="result-note">Chưa có dữ liệu xuất.</p><div class="actions"><button id="json">Tải dữ liệu JSON</button><button id="csv">Xuất liên kết CSV</button><button id="position-json">Tải vị trí / nội suy JSON</button></div><p class="muted result-note">Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.</p>
+</div><div class="selection-grid"><div><p class="muted">Quay sang SAP2000 và chọn một hoặc nhiều frame objects.</p><button id="selection">Đọc lựa chọn hiện tại</button><p id="frames" class="frames">Chưa đọc lựa chọn.</p></div><div><button id="extract" class="primary">Lấy nội lực cấu kiện đang chọn</button><p id="force-readiness" class="muted" role="status"></p><div class="actions"><button id="ends-json" type="button">Tải hai đầu I/J · JSON</button><button id="ends-csv" type="button">Tải hai đầu I/J · CSV</button></div><p><small>Lệnh xuất đọc lại lựa chọn SAP2000 tại thời điểm bấm. Không thao tác model khi đang xuất.</small></p></div></div><h3 id="force-filter-title">4.1. Lọc nội lực</h3><p id="snapshot" class="result-note">Chưa có dữ liệu xuất.</p><div class="actions"><button id="json">Tải dữ liệu JSON</button><button id="csv">Xuất liên kết CSV</button><button id="position-json">Tải vị trí / nội suy JSON</button></div><p class="muted result-note">Envelope vẫn hiển thị trong bảng và tải được bằng JSON. CSV liên kết chỉ nhận bộ lực đồng thời; các dòng envelope/modal hoặc Max/Min không dùng làm bộ lực thiết kế liên kết.</p>
 <div class="result-filters" aria-label="Bộ lọc bảng nội lực">
 <label>Cấu kiện<select id="filter-frame" aria-label="Lọc cấu kiện"><option value="">Tất cả</option></select></label>
 <label>Section<select id="filter-section" aria-label="Lọc section"><option value="">Tất cả</option></select></label>
@@ -318,7 +318,8 @@ function applyPanelLanguage(lang=panelLanguage){
  const labels=lang==='en'?words:{'2. Output Cases & Combos':'2. Load Cases & Tổ hợp tải','5. Extreme Cases & Combos':'5. Cực trị Case & Combo','Frame':'Cấu kiện','Element':'Phần tử'};
  Object.assign(words,reportWords);
  Object.assign(words,{'Kiểm tra Steel Design':'Check Steel Design','Kiểm tra nhanh từ Summary':'Quick check from Summary','Frame':'Member','Element':'Element','Summary cực trị theo Section':'Extreme summary by Section','Tạo Summary theo Section':'Build Section summary','Tải Summary JSON':'Download Summary JSON','Summary xét cả 6 thành phần tại vị trí đã chọn, độc lập với bộ lọc thành phần ở bảng chi tiết. Mỗi hàng giữ bộ lực tại đúng dòng chi phối; envelope/modal không phải bộ lực đồng thời để thiết kế liên kết.':'Summary evaluates all six components at the selected position, independently of the detailed component filter. Each row retains its governing force vector; envelope/modal rows are not concurrent connection design vectors.','V2 · Dữ liệu cấu kiện thép':'V2 · Steel member data','Đọc hồ sơ từ các frame đang chọn trong SAP2000. V2 chỉ đọc dữ liệu, không chạy analysis/design và không gán hoặc sửa model.':'Read the currently selected SAP2000 frames. V2 reads data only; it does not run analysis/design or modify the model.',
- 'Nhóm cơ bản':'Basic groups','Chọn đủ các nhóm':'Select all groups','Đọc hồ sơ cấu kiện':'Read member snapshot','Tải hồ sơ JSON':'Download snapshot JSON','Kiểm tra getter trong DLL':'Inspect installed DLL getters','Tải khả năng DLL JSON':'Download DLL capabilities JSON',
+ 'Tự chọn tổ hợp theo phương pháp':'Select combinations by method','Chọn thủ công':'Manual selection','Tải hai đầu I/J · JSON':'Download I/J ends · JSON','Tải hai đầu I/J · CSV':'Download I/J ends · CSV',
+  'Nhóm cơ bản':'Basic groups','Chọn đủ các nhóm':'Select all groups','Đọc hồ sơ cấu kiện':'Read member snapshot','Tải hồ sơ JSON':'Download snapshot JSON','Kiểm tra getter trong DLL':'Inspect installed DLL getters','Tải khả năng DLL JSON':'Download DLL capabilities JSON',
  'Overwrites và kết quả theo nhiều case có thể đọc lâu. Chọn tối đa 200 frame cho mỗi hồ sơ. Nội lực lấy riêng ở mục 4; hồ sơ V2 không đọc lặp tải, nội lực hay chuyển vị.':'Overwrites and multi-case results can take time. Select up to 200 frames per snapshot. Forces / Displacements use cases selected in section 2; no implicit output selection.',
  'Đối tượng dữ liệu':'Data target','Nhóm / Thuộc tính':'Group / Property','Database Tables · Đọc bảng SAP':'Database Tables · Read SAP tables','Bảng dùng lựa chọn hiển thị hiện tại của SAP, độc lập checkbox Case/Combo của panel. Đọc raw table không đồng nghĩa dữ liệu đã phù hợp để thiết kế.':'Tables use SAP current display selections, independently of panel case checkboxes. Raw table data is not automatically design-ready.',
  'Quét bảng có sẵn':'Scan available tables','Bảng SAP':'SAP table','Số record tối đa':'Maximum records','Đọc bảng':'Read table','Tải bảng JSON':'Download table JSON','Chọn cấu kiện':'Choose members','Xong':'Done','Cấu kiện được chọn':'Selected members','Tìm Frame / Section':'Find Frame / Section','Tìm cực trị riêng cho từng cấu kiện được chọn trong dữ liệu đã xuất.':'Find extremes separately for each selected member in the exported dataset.','Đóng':'Close','Bộ lực tại dòng chi phối':'Governing force vectors','Đồng thời':'Concurrency',
@@ -383,6 +384,7 @@ function syncButtons(){
  // its current state before extraction; a cached model.locked must not freeze this button.
  $('force-readiness').textContent=!model?ui('Kết nối model trước khi lấy nội lực.','Connect a model before extracting forces.'):!chosen.size?ui('Chọn ít nhất một Case/Combo ở mục 2 để bật nút lấy nội lực. Đọc hồ sơ cấu kiện không tự chọn tổ hợp.','Select at least one Case/Combo in section 2 to enable extraction. Reading member profiles does not select output combinations.'):ui('Đã chọn '+chosen.size+' Case/Combo. Connector sẽ kiểm tra trạng thái analysis hiện tại khi lấy nội lực.','Selected '+chosen.size+' Case/Combo. The connector checks the current analysis state when extracting forces.');
  $('position-json').disabled=!positionData;
+ for(const id of ['ends-json','ends-csv'])$(id).disabled=!model||!chosen.size||oldConnector;
  $('json').disabled=!dataset;for(const id of ['csv','extremes'])$(id).disabled=!dataset||!dataset.rows.length;
  $('extreme-json').disabled=!extremeData;
  const noMembers=!dataset||!dataset.rows.length||($('scope').value==='selected'&&!extremeFrames.size);
@@ -411,7 +413,7 @@ function visibleCases(){const q=$('search').value.toLowerCase();return cases.fil
 function renderCases(){const box=$('cases');box.replaceChildren();$('case-preview').textContent='';for(const c of visibleCases()){
  const key=caseKey(c),label=document.createElement('label');const missing=c.results_available===false||dataset?.missing_results?.some(r=>r.output_case===c.name&&r.case_kind===c.kind);label.className='case'+(missing?' unavailable':'');label.title=c.name;label.dataset.caseKey=key;label.classList.toggle('checked',chosen.has(key));
  const input=document.createElement('input');input.type='checkbox';input.checked=chosen.has(key);input.setAttribute('aria-label',(c.kind==='case'?'Case: ':'Combo: ')+c.name);
- const span=document.createElement('span');span.textContent=c.name+' · '+(c.kind==='case'?'Case':'Combination')+(missing?ui(' · Không có kết quả (none)',' · No results (none)'):'');
+ const span=document.createElement('span');span.textContent=c.name+' · '+(c.kind==='case'?'Case':'Combination')+(missing?ui(' · Không có kết quả (none)',' · No results (none)'):'')+(c.kind==='combination'?comboTag(c.name):'');
  input.addEventListener('click',event=>{const visible=visibleCases(),index=visible.findIndex(item=>caseKey(item)===key),anchor=visible.findIndex(item=>caseKey(item)===caseAnchor),checked=input.checked;
  const range=event.shiftKey&&anchor>=0?visible.slice(Math.min(anchor,index),Math.max(anchor,index)+1):[c];
  for(const item of range)checked?chosen.add(caseKey(item)):chosen.delete(caseKey(item));
@@ -423,6 +425,113 @@ function renderCases(){const box=$('cases');box.replaceChildren();$('case-previe
  label.addEventListener('focusout',event=>{if(!label.contains(event.relatedTarget))$('case-preview').textContent=''});
  label.append(input,span);box.append(label)}updateCaseCount();}
 function updateCaseCount(){$('case-count').textContent=chosen.size+' / '+cases.length+ui(' mục được chọn · ',' selected · ')+visibleCases().length+ui(' mục hiển thị',' visible');syncButtons()}
+/* Design method of SAP combinations. The connector classifies; the user confirms every ambiguous one.
+   A confirmation is kept per model and expires when that combination definition changes. */
+let comboInfo=null,comboError='',oldConnector=false;
+const comboStoreKey=path=>'sap2000-combo-method:'+path;
+function comboOverrides(path){try{return JSON.parse(localStorage.getItem(comboStoreKey(path))||'{}')||{}}catch{return {}}}
+function comboConfirmed(item){return comboInfo.overrides[item.name]?.fingerprint===item.fingerprint}
+function comboMethod(name){
+ const item=comboInfo?.byName.get(name);if(!item)return null;
+ return comboConfirmed(item)?comboInfo.overrides[name].method:item.method==='REVIEW'?null:item.method;
+}
+const comboLabel=method=>({SERVICE:ui('Sử dụng','Service'),SKIP:ui('Bỏ qua','Skip')}[method]||method);
+function comboTag(name){const item=comboInfo?.byName.get(name);if(!item)return '';
+ const method=comboMethod(name);return ' · '+(method?comboLabel(method):ui('Cần xác nhận','Needs review'))+(item.envelope?' · Envelope':'')}
+const comboFactors=item=>item.factors.slice(0,3).map(f=>Object.entries(f).map(([k,v])=>v+k).join(' + ')).join(' | ')+(item.factors.length>3?' | …':'');
+function applyDesignBasis(){
+ const method=$('design-basis').value;caseAnchor=null;
+ // Envelopes hold non-simultaneous forces: they are counted but never preselected.
+ if(method&&comboInfo){chosen.clear();for(const i of comboInfo.byName.values())if(comboMethod(i.name)===method&&!i.envelope)chosen.add(caseKey({kind:'combination',name:i.name}))}
+ renderCases();renderComboBasis();
+}
+function saveComboMethod(names,methodFor){
+ const basis=$('design-basis').value;
+ for(const name of names){const item=comboInfo.byName.get(name),method=methodFor(item);
+  if(method)comboInfo.overrides[name]={method,fingerprint:item.fingerprint};else delete comboInfo.overrides[name];
+  // Only the confirmed combinations follow the selected method; other manual picks stay.
+  if(basis){const key=caseKey({kind:'combination',name});comboMethod(name)===basis&&!item.envelope?chosen.add(key):chosen.delete(key)}}
+ // A definition that was not fully read cannot be watched for changes: its confirmation lasts for this connection only.
+ try{localStorage.setItem(comboStoreKey(model.model),JSON.stringify(Object.fromEntries(Object.entries(comboInfo.overrides).filter(([name])=>comboInfo.byName.get(name)?.complete!==false))))}catch{}
+ renderCases();renderComboBasis();
+}
+function renderComboBasis(){
+ const status=$('combo-basis-status'),box=$('combo-review-list'),basis=$('design-basis').value;box.replaceChildren();status.classList.remove('warning');
+ $('design-basis').disabled=!comboInfo;$('combo-review').hidden=true;
+ if(!comboInfo){status.textContent=model?ui('Không nhận diện được tổ hợp: ','Combinations not recognised: ')+comboError:'';return}
+ const items=[...comboInfo.byName.values()],count=m=>items.filter(i=>comboMethod(i.name)===m).length;
+ const listed=items.filter(i=>i.method==='REVIEW'||comboConfirmed(i)),open=listed.filter(i=>!comboMethod(i.name));
+ const envelopes=basis?items.filter(i=>i.envelope&&comboMethod(i.name)===basis).length:0;
+ const mismatch=Boolean(basis&&comboInfo.sapMethod&&comboInfo.sapMethod!==basis);
+ status.textContent='LRFD '+count('LRFD')+' · ASD '+count('ASD')+ui(' · Sử dụng ',' · Service ')+count('SERVICE')+ui(' · Cần xác nhận ',' · Needs review ')+open.length+'. '+comboInfo.basis+'.'+
+  (envelopes?ui(' Không tự chọn '+envelopes+' Envelope vì lực không đồng thời.',' '+envelopes+' envelopes not preselected: forces are not simultaneous.'):'')+
+  (mismatch?ui(' Lưu ý: Steel Design trong SAP đang đặt ',' Note: SAP Steel Design is set to ')+comboInfo.sapMethod+'.':'');
+ status.classList.toggle('warning',mismatch);
+ $('combo-review').hidden=!listed.length;$('combo-review-title').textContent=ui('Tổ hợp cần xác nhận: ','Combinations to confirm: ')+open.length+' / '+listed.length;
+ const suggested=open.filter(i=>i.suggested);$('combo-accept').hidden=!suggested.length;$('combo-accept').textContent=ui('Dùng gợi ý cho '+suggested.length+' tổ hợp','Accept '+suggested.length+' suggestions');
+ for(const item of listed){
+  const row=document.createElement('div'),title=document.createElement('strong'),info=document.createElement('div'),select=document.createElement('select');row.className='combo-review-row';
+  title.textContent=item.name+(item.envelope?' · Envelope':'');
+  info.textContent=[comboFactors(item),...item.reasons.map(r=>ui(r.vi,r.en)),item.suggested?ui('Gợi ý: ','Suggested: ')+comboLabel(item.suggested):''].filter(Boolean).join(' · ');
+  for(const value of ['','LRFD','ASD','SERVICE','SKIP']){
+   const option=document.createElement('option');option.value=value;option.textContent=value?comboLabel(value):ui('Chưa xác nhận','Not confirmed');
+   // 1.6-amplified ASD forces are not usable demands until divided by 1.6, which this panel does not do.
+   option.disabled=item.amplified_asd&&['LRFD','ASD'].includes(value);select.append(option)}
+  select.value=comboMethod(item.name)||'';select.setAttribute('aria-label',ui('Phương pháp của ','Method of ')+item.name);
+  select.onchange=()=>saveComboMethod([item.name],()=>select.value);
+  row.append(title,info,select);box.append(row);
+ }
+}
+async function loadComboInfo(info){
+ comboInfo=null;comboError='';oldConnector=false;$('design-basis').value='';
+ try{
+  const result=await api('/load-combinations');
+  if(result.model!==info.model||result.pid!==info.pid)throw Error(ui('model đã đổi','model changed'));
+  comboInfo={byName:new Map(result.data.map(i=>[i.name,i])),basis:result.basis,sapMethod:result.design_method,overrides:comboOverrides(info.model)};
+  for(const i of result.data)if(i.complete===false)delete comboInfo.overrides[i.name];
+ }catch(error){oldConnector=/not found/i.test(error.message);comboError=oldConnector?ui('cần cập nhật connector trên máy này','update the connector on this computer'):error.message}
+}
+// Forces are read later than the definitions. Accept them only if the selected combinations are still the ones recognised.
+async function checkCombos(outputs){
+ const names=outputs.filter(c=>c.kind==='combination').map(c=>c.name);if(!comboInfo||!names.length)return;
+ const now=await api('/load-combinations'),current=new Map(now.data.map(i=>[i.name,i]));
+ const changed=names.filter(name=>{const a=comboInfo.byName.get(name),b=current.get(name);return !a||!b||a.fingerprint!==b.fingerprint||a.method!==b.method});
+ if(now.model!==model.model||now.pid!==model.pid||changed.length)throw Error(ui('Định nghĩa tổ hợp đã đổi trong SAP2000','Combination definitions changed in SAP2000')+(changed.length?': '+changed.slice(0,5).join(', '):'')+ui('. Kết nối lại model rồi lấy nội lực.','. Reconnect the model and extract again.'));
+}
+// Method per selected combination; null = not confirmed. No map when the connector cannot recognise combinations.
+function comboMethodMap(outputs){return comboInfo?Object.fromEntries(outputs.filter(c=>c.kind==='combination').map(c=>[c.name,comboMethod(c.name)])):null}
+// Methods of extracted combinations, null included: a design check must not mix, contradict or hide them.
+function forceMethods(rows){return comboInfo?[...new Set((rows||[]).filter(r=>r.case_kind==='combination').map(r=>comboMethod(r.output_case)))]:[]}
+function checkForceMethods(rows,method){
+ const wrong=[...new Set(comboInfo?rows.filter(r=>r.case_kind==='combination'&&comboMethod(r.output_case)!==method).map(r=>r.output_case):[])];
+ if(wrong.length)throw Error(ui('Tổ hợp không được xác nhận là ','Combinations not confirmed as ')+method+': '+wrong.slice(0,5).map(n=>n+' ('+(comboMethod(n)?comboLabel(comboMethod(n)):ui('Cần xác nhận','Needs review'))+')').join(', ')+(wrong.length>5?' +'+(wrong.length-5):'')+ui('. Xác nhận ở mục 2 hoặc bỏ khỏi nội lực đã xuất.','. Confirm them in section 2 or remove them from the extracted forces.'));
+}
+function uniformMethod(outputs){const methods=[...new Set(outputs.map(c=>c.kind==='combination'?comboMethod(c.name):null))];return methods.length===1&&['LRFD','ASD'].includes(methods[0])?methods[0]:null}
+// I/J = lowest/highest exported station per frame, output and step. With end offsets these are the offset faces, not the joints.
+function endDataset(data,outputs){
+ const key=r=>JSON.stringify([r.frame,r.case_kind,r.output_case,r.step_type,r.step_num]),first=new Map();
+ for(const r of data.rows)first.set(key(r),Math.min(first.get(key(r))??Infinity,r.station));
+ return {...data,schema_version:'gc-sap-member-ends-1',design_method:uniformMethod(outputs),pid:model.pid,basis:comboInfo?.basis||null,
+  combinations:outputs.map(c=>{const i=c.kind==='combination'?comboInfo?.byName.get(c.name):null;
+   return {...c,method:i?comboMethod(c.name):null,confirmed_by:!i?null:comboConfirmed(i)?'user':i.method==='REVIEW'?null:'classifier',factors:i?.factors??null,clauses:i?.clauses??null}}),
+  note:'Signed SAP2000 local-123 section forces at the first/last exported station; each row is one vector. Nonconcurrent rows are not design vectors. No axis/sign mapping to other software is applied.',
+  rows:data.rows.map(r=>({...r,end:r.station===first.get(key(r))?'I':'J'}))};
+}
+async function exportEnds(format){
+ const outputs=cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
+ message(ui('Đang đọc nội lực hai đầu…','Reading end forces…'));
+ const data=await api('/frame-forces',{output_cases:outputs,expected_model:model.model,stations:'ends'});
+ await checkCombos(outputs);
+ if(!data.rows.length)throw Error(ui('Không có nội lực cho lựa chọn này. Kiểm tra analysis và Case/Combo.','No forces for this selection. Check analysis and Case/Combo.'));
+ const method=uniformMethod(outputs),suffix=(method?'-'+method:'')+'-ends.';
+ if(format==='json')download(endDataset(data,outputs),'sap2000-forces'+suffix+'json');
+ else download(await api('/connection-export',{dataset:data,format:'csv',...(method?{design_method:method}:{})},true),'sap2000-connection-forces'+suffix+'csv','text/csv');
+ const missing=data.missing_results?.length||0;
+ message(ui('Đã xuất '+data.rows.length+' dòng nội lực hai đầu','Exported '+data.rows.length+' end-force rows')+(method?' · '+method:'')+(missing?ui(' · '+missing+' mục không có kết quả',' · '+missing+' outputs without results'):'')+'.');
+}
+$('design-basis').onchange=applyDesignBasis;
+$('combo-accept').onclick=()=>saveComboMethod([...comboInfo.byName.values()].filter(i=>!comboMethod(i.name)&&i.suggested).map(i=>i.name),i=>i.suggested);
+$('ends-json').onclick=()=>run(()=>exportEnds('json'));$('ends-csv').onclick=()=>run(()=>exportEnds('csv'));
 function tableRow(body,values){const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}body.append(tr)}
 const resultFilterIds=['filter-frame','filter-section','filter-position','filter-case','filter-kind','filter-step'];
 function memberLookup(){return new Map((dataset?.members||[]).map(m=>[m.frame,m]))}
@@ -511,7 +620,7 @@ function renderResults(){renderPositionNotice();$('results').replaceChildren();$
 function clearResults(){window.renderDesignDashboard?.(null,null);if($('extreme-member-picker').open)$('extreme-member-picker').close();dataset=null;positionData=null;page=0;clearExtremes();populateFilters();renderMemberInfo([]);renderResults();renderCases()}
 function download(content,name,type='application/json'){const blob=content instanceof Blob?content:new Blob([JSON.stringify(content,null,2)],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function selectedInstance(){return instances.find(item=>String(item.pid)===$('instance').value&&item.available)}
-function resetModel(){clearV2Snapshot();caseAnchor=null;model=null;cases=[];chosen.clear();clearResults();$('detected-pid').textContent='Chưa xác định';$('filename').textContent='Chưa kết nối';$('modelpath').textContent='';$('modelstate').textContent='—';$('frames').textContent='Chưa đọc lựa chọn.';renderCases()}
+function resetModel(){comboInfo=null;comboError='';oldConnector=false;$('design-basis').value='';clearV2Snapshot();caseAnchor=null;model=null;cases=[];chosen.clear();clearResults();$('detected-pid').textContent='Chưa xác định';$('filename').textContent='Chưa kết nối';$('modelpath').textContent='';$('modelstate').textContent='—';$('frames').textContent='Chưa đọc lựa chọn.';renderCases();renderComboBasis()}
 function readToken(){token=$('token').value.trim()||token;if(!token)throw new Error('Hãy chạy launcher để mở panel có mã kết nối, hoặc nhập token local.');sessionStorage.setItem('sap2000-v2-connector-token',token)}
 async function scanInstances(preferredPid=null){
  readToken();const previous=preferredPid||$('instance').value;resetModel();instances=[];$('instance-summary').textContent='Chưa nhận được danh sách model mới.';$('instance').replaceChildren();$('instance-errors').replaceChildren();syncButtons();
@@ -537,7 +646,7 @@ $('connect').onclick=()=>run(async()=>{
  if(!active||active.pid!==selected.pid||active.expected_model!==selected.model||(active.dll_path||'')!==dll)
   await api('/connection',{pid:selected.pid,expected_model:selected.model,dll_path:dll},false,'PUT');
  message('Đang kết nối '+selected.filename+' — PID '+selected.pid+'…');const info=await api('/model');if(info.model!==selected.model||info.pid!==selected.pid)throw new Error('Phiên hoặc file SAP2000 đã đổi. Quét lại danh sách rồi chọn đúng model.');
- const output=await api('/output-cases');model=info;cases=output.data;
+ const output=await api('/output-cases');await loadComboInfo(info);model=info;cases=output.data;renderComboBasis();
  $('detected-pid').textContent=info.pid;$('filename').textContent=info.filename||'Model chưa lưu';$('modelpath').textContent=info.model;$('modelstate').textContent='SAP2000 '+info.sap2000_version+' · '+(info.locked?'Model đang khóa':'Model chưa khóa — cần chạy analysis');renderCases();message(ui('Đã kết nối đúng file và PID đã chọn. Chọn Output Cases để tiếp tục.','Connected to the selected file and PID. Select Output Cases to continue.'));
 });
 function caseFilterChanged(){caseAnchor=null;$('cases').scrollLeft=0;renderCases()}
@@ -549,7 +658,7 @@ $('selection').onclick=()=>run(async()=>{const result=await api('/selection');if
 $('extract').onclick=()=>run(async()=>{
  clearResults();message(ui('Đang trích xuất nội lực… Giữ nguyên model cho đến khi hoàn tất.','Extracting forces… Keep the model unchanged until completion.'));
  const output_cases=cases.filter(c=>chosen.has(caseKey(c))).map(c=>({name:c.name,kind:c.kind}));
- dataset=await api('/frame-forces',{output_cases,expected_model:model.model});page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});window.noteSapWorkflowExtraction?.(output_cases,dataset);renderResults();window.activateWorkspace?.('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
+ const forces=await api('/frame-forces',{output_cases,expected_model:model.model});await checkCombos(output_cases);dataset=forces;page=0;populateFilters();renderMemberInfo(dataset.members);renderResults();renderCases();positionData=await api('/position-samples',{dataset});window.noteSapWorkflowExtraction?.(output_cases,dataset);renderResults();window.activateWorkspace?.('forces');const frames=[...new Set(dataset.rows.map(r=>r.frame))];$('frames').textContent=frames.length+ui(' frame đã xuất: ',' exported frames: ')+frames.join(', ');message('Đã xuất '+dataset.rows.length+' dòng nội lực từ '+frames.length+' cấu kiện; '+(dataset.missing_results?.length||0)+' mục không có kết quả (none).');
 });
 $('position-json').onclick=()=>download(positionData,'sap2000-position-samples.json');
 $('json').onclick=()=>download(dataset,'sap2000-forces.json');
@@ -781,7 +890,7 @@ $('profile-table-json').onclick=()=>download(v2Table,'sap2000-v2-table.json');
 for(const language of ['vi','en'])$('lang-'+language).onclick=()=>{
  const url=new URL(location.href);url.searchParams.set('lang',language);history.replaceState(null,'',url.pathname+url.search);applyPanelLanguage(language);
  for(const id of ['filter-frame','filter-section','filter-case','filter-step']){const select=$(id);if(select.options[0]?.value==='')select.options[0].textContent=ui('Tất cả','All')}
- renderExtremeMembers();if(cases.length)renderCases();if(dataset){renderMemberInfo(dataset.members);renderResults();}if(extremeData)renderExtremes();renderSectionSummary();renderV2Groups();renderV2Targets();if(activeExtreme)renderExtremeDialog();
+ renderComboBasis();renderExtremeMembers();if(cases.length)renderCases();if(dataset){renderMemberInfo(dataset.members);renderResults();}if(extremeData)renderExtremes();renderSectionSummary();renderV2Groups();renderV2Targets();if(activeExtreme)renderExtremeDialog();
 };
 renderV2Groups();applyPanelLanguage();
 renderSectionSummary();syncButtons();if(token){let ready=false;run(async()=>{const cfg=await api('/connection');$('dll').value=cfg.dll_path;await scanInstances(cfg.pid);ready=Boolean(selectedInstance())}).then(()=>{if(ready)$('connect').click()})}
@@ -864,7 +973,7 @@ function openReview(mode,{frames=null}={}){
  if(inIH){activateWorkspace('design');return}
  activeComponentFrameScope=Array.isArray(frames)?new Set(frames):null;
  const source=JSON.stringify([v2Snapshot?.model,v2Snapshot?.pid]);if(source!==manualSource){for(const key of Object.keys(manualLengths))delete manualLengths[key];for(const key of Object.keys(frameSettings))delete frameSettings[key];manualSource=source}
- $('steel-mode').value=mode;$('steel-method').value=v2Snapshot?.model_data?.steel_design?.design_method||'';
+ $('steel-mode').value=mode;const known=forceMethods(dataset?.rows);$('steel-method').value=known.length?(known.length===1&&['LRFD','ASD'].includes(known[0])?known[0]:''):v2Snapshot?.model_data?.steel_design?.design_method||'';
  const selector=$('steel-frame');selector.replaceChildren();for(const [value,label] of [['','All exported members'],...([...new Set((dataset?.rows||[]).map(r=>r.frame))].map(frame=>[frame,'Frame '+frame+' · '+(v2Snapshot?.members.find(m=>m.frame===frame)?.analysis_section||'—')]))]){const o=document.createElement('option');o.value=value;o.textContent=label;selector.append(o)}
  selector.value='';
  reviewInputs();$('steel-review').showModal();if(v2Snapshot&&dataset&&dataset.rows.some(r=>!Array.isArray(v2Snapshot.members.find(m=>m.frame===r.frame)?.data?.design_overwrites)))$('steel-read-lengths').click();
@@ -953,6 +1062,7 @@ $('steel-run-report').onclick=async()=>{
   if(!['LRFD','ASD'].includes(preparedJob?.method))throw Error('Chọn ASD hoặc LRFD phù hợp với tổ hợp nội lực.');
   if(!preparedJob||!jobRefs||jobRefs.snapshot!==v2Snapshot||jobRefs.dataset!==dataset||jobRefs.positions!==positionData||jobRefs.summary!==sectionSummaryData)throw Error('Đọc lại hồ sơ/nội lực cùng model.');
   const selectedCase=$('steel-report-case').value,reportJob={...preparedJob,cases:preparedJob.cases.filter(r=>!selectedCase||JSON.stringify([r.case_kind,r.output_case])===selectedCase)};
+  checkForceMethods(reportJob.cases,reportJob.method);
   const optionsByIndex=reportJob.cases.map(row=>structuredClone(reportOptions(reportJob.members.find(m=>m.frame===row.frame),row)));
   const optionsByRow=new Map(reportJob.cases.map((row,i)=>[row,optionsByIndex[i]]));
   const results=await calculateReport(reportJob,dataset,(member,row)=>optionsByRow.get(row),window.Aisc36010Resistance,(done,total)=>{if(generation===reportGeneration)$('steel-report-status').textContent=ui('Đang kiểm tra ','Calculating ')+done+' / '+total});
@@ -1206,6 +1316,7 @@ async function prepareWorkflowData(target='forces'){
   const positions=await api('/position-samples',{dataset:forces});
   if(positions.model!==expected.model)throw Error(ui('Dữ liệu station không thuộc model đang kết nối.','Station data belongs to a different model.'));
   if(model?.model!==expected.model||model?.pid!==expected.pid||workflowSignature()!==signature)throw Error(ui('Model hoặc Case/Combo đã đổi khi đang xuất.','Model or Case/Combo selection changed while exporting.'));
+  await checkCombos(outputCases);
   if(inIH){
    // Only inspect load definitions for review-only results. Older connectors may lack this getter.
    let loadReview=null
@@ -1242,7 +1353,7 @@ async function prepareWorkflowData(target='forces'){
       ||workflowSignature()!==signature||forces.pid!=null&&forces.pid!==expected.pid)
     throw Error(ui('Phiên, Frame hoặc Case/Combo đã đổi. Vui lòng lấy lại dữ liệu.','Session, frame or case changed. Read again.'))
    if(target==='design'){
-    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,...reduceIHEnvelopes(forces,positions),loadReview,pid:expected.pid,model:expected.model},location.origin)
+    window.parent.postMessage({type:'gc-ih-v2-data',nonce:ihSession,snapshot,...reduceIHEnvelopes(forces,positions),loadReview,combinationMethods:comboMethodMap(outputCases),pid:expected.pid,model:expected.model},location.origin)
     return
    }
   }

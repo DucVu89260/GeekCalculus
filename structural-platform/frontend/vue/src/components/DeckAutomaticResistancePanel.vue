@@ -14,6 +14,7 @@ import DeckRebarIllustration from './DeckRebarIllustration.vue'
 import {deckText} from '../deckslab/deckI18n.js'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {compositeServiceFlexureSummary} from '../deckslab/compositeServiceDesign.js'
+import {trialPositiveFlexure} from '../deckslab/sdiLowStrengthTrial.js'
 import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,concreteFromTcvn,mainTopRebar} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
@@ -175,6 +176,14 @@ const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexure
  anchorageBySupport:form.supportAnchorage,
  topCoverMm:form.topCoverMm,rebarFyMPa:topRebar.value.fyMPa
 }))
+const positiveTrial=computed(()=>construction.value?null:trialPositiveFlexure({
+ geometry:props.geometry,profile:props.profile,fcMPa:form.fcMPa,
+ FyMPa:steelFy.value,K:form.K,
+ demandKnMPerM:props.envelope?.governing?.Mmax?.value,
+ confirmedConcrete:form.confirmedCylinderFcMPa!==null,
+ qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
+ sourceReference:form.positiveSource
+}))
 function useKReference(row){
  // Published K is NOT proof that today's H50W1000 or edited profile has
  // the identical embossments and flange/web details. Reset verification.
@@ -207,7 +216,7 @@ const report=computed(()=>{
  const negativeBySupport=Object.fromEntries((design?.negatives?.supports||[])
    .filter(x=>x.status==='SECTION_SCREEN'&&Number.isFinite(x.phiMnKnMPerM)&&x.phiMnKnMPerM>0)
    .map(x=>[String(x.support),x.phiMnKnMPerM]));
- return {composite:design,oneWay:serviceShear.value,
+ return {composite:design,positiveTrial:positiveTrial.value,oneWay:serviceShear.value,
    punching:punching.value,deflection:serviceDeflection.value,
    phiMplus:design?.positiveStrength?.phiMomentKnMPerM??null,
    phiMminus:null,phiV:serviceShear.value?.availableKnPerM??null,
@@ -291,7 +300,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <summary>{{t('useConfirmed')}}</summary>
       <p>{{t('confirmedNote')}}</p>
     </details>
-    <p class="caution">Concrete B class denotes a cube-based TCVN classification. f'<sub>c</sub> = 0.8 × B is a preliminary approximation, <strong>not an automatically certified ACI cylinder strength</strong>. {{concreteSelection.status}}. B20/B22.5 estimates are below the SDI 21 MPa minimum and cannot qualify positive composite flexure.</p>
+    <p class="caution">Concrete B class denotes a cube-based TCVN classification. f'<sub>c</sub> = 0.8 × B is a preliminary approximation, <strong>not an automatically certified ACI cylinder strength</strong>. {{concreteSelection.status}}. B20/B22.5 are below the SDI C-2017 21 MPa minimum; an isolated non-code trial calculation is available below, never a final PASS.</p>
     <p class="intro">Only the primary top layer in the deck span direction is entered here for negative moments over internal supports. Transverse distribution, shrinkage/temperature steel, bottom supplemental steel, cover, development and detailing need separate verification.</p>
   </section>
   <DeckQualifiedKReferenceTable v-if="!construction" :current-profile="profile"
@@ -408,6 +417,18 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       </tbody>
     </table>
     <p class="caution">{{serviceDesign.positiveStrength?.status||'REVIEW_REQUIRED'}} · {{serviceDesign.positiveStrength?.reason||serviceDesign.positiveStrength?.warning||'Profile-specific qualification required.'}}</p>
+    <section class="low-strength-trial">
+      <h5>06.2.1T · Positive Flexure Trial / Tính thử Moment dương (B20 / B22.5)</h5>
+      <p class="intro">Independent numerical preview using entered f'<sub>c</sub> (including 16 or 18 MPa), selected K and original LRFD M<sub>u,+</sub>. This NEVER changes concrete to 21 MPa and NEVER bypasses ANSI/SDI C-2017 §2.1.D.2. K must be entered explicitly; an unverified K is not an approved strength.</p>
+      <table><tbody>
+        <tr><td>Concrete trial f'<sub>c</sub> (MPa)</td><td>{{fmt(positiveTrial?.fcMPa)}}</td></tr>
+        <tr><td>Trial K (entered, not necessarily qualified)</td><td>{{fmt(positiveTrial?.K)}}</td></tr>
+        <tr><td>Factored positive moment M<sub>u,+</sub> (kN·m/m)</td><td>{{fmt(positiveTrial?.demandKnMPerM)}}</td></tr>
+        <tr><td>Trial φK M<sub>y</sub> (kN·m/m)</td><td>{{fmt(positiveTrial?.trialPhiMnKnMPerM)}}</td></tr>
+        <tr><td><strong>Trial D/C — NON-CODE PREVIEW</strong></td><td><strong>{{fmt(positiveTrial?.trialRatio)}}</strong> · {{positiveTrial?.status||'INPUT_REQUIRED'}}</td></tr>
+      </tbody></table>
+      <p class="caution">{{positiveTrial?.reason}} The value is excluded from certified Strength D/C, Final Summary PASS and qualified position D/C map.</p>
+    </section>
     <h5>06.2.2 · Negative Moment — Top Reinforcement at Each Interior Support</h5>
     <p class="intro">Governing negative moments are found separately for every support from all service LRFD patterns. No reinforcement continuity or anchorage is assumed.</p>
     <p v-if="interiorSupportIds.length" class="intro">Single upper reinforcing schedule <strong>{{mainDesignation}}</strong> applies to all internal supports; verify continuity and development separately at each support.</p>
@@ -514,4 +535,8 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 @media(max-width:540px){.service-material-fields .inputs{grid-template-columns:1fr}}
 .k-guidance{border:1px solid #cfdee9;background:#f0f6fa;border-radius:8px;padding:12px 14px;color:#213e53;font-size:13px;line-height:1.65}
 .k-guidance p{margin:7px 0}
+.low-strength-trial{border:1px solid #deca95;background:#fffbf1;border-radius:9px;padding:14px;margin:20px 0;color:#1f3040}
+.low-strength-trial h5{color:#57401f}
+.low-strength-trial table{width:100%}
+.low-strength-trial .caution{font-weight:600;color:#875715}
 </style>

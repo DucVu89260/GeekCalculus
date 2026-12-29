@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, writeLibrary } from '../cfs/beam-form.js'
+import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, toggleCase, weakAxisOpen, writeLibrary } from '../cfs/beam-form.js'
+import CfsBeamImport from './CfsBeamImport.vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
@@ -57,6 +58,12 @@ function apply() {
   if (s.laps.length) form.laps = s.laps.map(({ left, right }) => ({ left: Math.round(left), right: Math.round(right) }))
 }
 
+function applyImport(imported) {
+  if (imported.library !== library.value) persist(imported.library, '')
+  if (imported.form) { Object.assign(form, imported.form); method.value = imported.method }
+}
+const caseNames = computed(() => ({ D: m('Tĩnh tải D', 'Dead load D'), L: m('Hoạt tải L', 'Live load L'), Lr: m('Hoạt tải mái Lr', 'Roof live load Lr'), S: m('Tuyết S', 'Snow S'), W: m('Gió W, âm là bốc', 'Wind W, negative is uplift'), E: m('Động đất E', 'Earthquake E') }))
+
 const inputProblem = computed(() => {
   const p = formProblem(form, library.value)
   if (!p) return ''
@@ -101,12 +108,13 @@ const problems = computed(() => {
   if (result.value.status !== 'COMPUTED') return [result.value.reason]
   const out = []
   for (const g of [group.value, result.value.deflection]) { if (g.status !== 'COMPUTED') out.push(g.reason); else for (const c of g.notComputed) out.push(`${checkNames.value[c.check]}: ${c.reason}`) }
+  if (weakAxisOpen(form)) out.push(m('Chưa tính uốn quanh trục yếu do tải ngang bản bụng (xem mục 4).', 'Bending about the weak axis from loads across the web is not computed (see 4).'))
   return out
 })
 const verdict = computed(() => {
   if (!result.value) return null
   const list = [group.value?.verdict, result.value.deflection?.verdict]
-  return list.includes('FAIL') ? 'FAIL' : list.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
+  return list.includes('FAIL') ? 'FAIL' : list.every(v => v === 'PASS') && !weakAxisOpen(form) ? 'PASS' : 'INCOMPLETE'
 })
 const f = (v, digits = 2) => Number.isFinite(v) ? v.toLocaleString(props.locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—'
 const amount = (check, v) => {
@@ -138,6 +146,8 @@ const diagram = computed(() => {
   <div class="cfs-beam">
     <p class="scope">{{ m('AISI S100-16 kèm S1-18 (Hoa Kỳ). Uốn quanh trục vuông góc bản bụng; chưa có lực dọc, uốn xiên, xoắn và lỗ khoét. Đang phát triển: kỹ sư cần tự kiểm tra kết quả trước khi dùng.', 'AISI S100-16 with S1-18 (US). Bending about the axis perpendicular to the web; axial force, biaxial bending, torsion and holes are not covered. In development: an engineer must verify results before use.') }}</p>
 
+    <CfsBeamImport :locale="locale" :library="library" @imported="applyImport" />
+
     <section class="panel"><h3>1. {{ m('Tiết diện', 'Section') }}</h3>
       <div class="section-layout">
         <div>
@@ -168,7 +178,7 @@ const diagram = computed(() => {
 
     <section class="panel"><h3>3. {{ m('Sơ đồ tính', 'Beam scheme') }}</h3>
       <div class="choices"><button v-for="[code, label] in schemes" :key="code" type="button" :class="{ active: form.scheme === code }" :aria-pressed="form.scheme === code" @click="changeScheme(code)">{{ label }}</button></div>
-      <div class="fields"><label v-if="form.scheme !== 'SIMPLE'">{{ m('Số nhịp', 'Number of spans') }}<input type="number" min="2" max="10" :value="form.spans.length" @change="resizeSpans(form, Number($event.target.value))"></label></div>
+      <div class="fields"><label v-if="form.scheme !== 'SIMPLE'">{{ m('Số nhịp', 'Number of spans') }}<input type="number" min="2" max="15" :value="form.spans.length" @change="resizeSpans(form, Number($event.target.value))"></label></div>
       <svg v-if="layout" class="layout" viewBox="0 0 1000 110" role="img" :aria-label="m('Sơ đồ dầm: gối, đoạn nối và điểm giằng', 'Beam layout: supports, laps and brace points')">
         <g v-for="(s, i) in layout.spans" :key="`p${i}`" class="pick" @click="focusField(`cfs-brace-${i}`)"><rect :x="s.x1" y="28" :width="s.x2 - s.x1" height="52" fill="transparent" /><path :d="`M${s.x1} 54H${s.x2}`" stroke="#355e86" stroke-width="7" /><text :x="(s.x1 + s.x2) / 2" y="20" text-anchor="middle">{{ i + 1 }}<title>{{ s.label }}</title></text></g>
         <rect v-for="(l, i) in layout.laps" :key="`l${i}`" class="pick" :x="l.x1" y="44" :width="Math.max(4, l.x2 - l.x1)" height="20" fill="#dea23b" fill-opacity=".65" @click="focusField(`cfs-lap-${i}`)" />
@@ -201,14 +211,16 @@ const diagram = computed(() => {
     </section>
 
     <section class="panel"><h3>4. {{ m('Tải trọng và tổ hợp', 'Loads and combinations') }}</h3>
-      <div class="fields"><label v-for="[key, label] in [['D', m('Tĩnh tải D', 'Dead load D')], ['L', m('Hoạt tải mái L', 'Roof live load L')], ['W', m('Gió W, âm là bốc', 'Wind W, negative is uplift')]]" :key="key">{{ label }} (kN/m)<input v-model.number="form.loads[key]" type="number" step="any"></label></div>
+      <div class="cases"><span>{{ m('Loại tải dùng', 'Load cases in use') }}</span><label v-for="k in CASES" :key="k" class="check"><input type="checkbox" :checked="form.cases.includes(k)" :disabled="k === 'D'" @change="toggleCase(form, k)">{{ k }}</label></div>
+      <div class="fields"><label v-for="key in form.cases" :key="key">{{ caseNames[key] }} (kN/m)<input v-model.number="form.loads[key]" type="number" step="any"></label></div>
+      <div v-if="form.weakAxisLoads.length" class="alert"><p>{{ m('Có thành phần tải ngang bản bụng, gây uốn quanh trục yếu. Phần mềm chưa tính thành phần này:', 'Some load acts across the web and bends the section about its weak axis. This is not computed here:') }} {{ form.weakAxisLoads.map(l => `${l.case} ${f(l.w, 3)} kN/m`).join('; ') }}.</p><label class="check"><input v-model="form.weakAxisChecked" type="checkbox">{{ m('Tôi đã kiểm tra riêng thành phần này', 'I have checked this component separately') }}</label></div>
       <label class="check"><input v-model="form.selfWeight" type="checkbox">{{ m('Tự cộng trọng lượng bản thân vào D', 'Add self weight to D') }}</label>
-      <div v-if="form.segmentLoads.length" class="table-wrap"><table><thead><tr><th>{{ m('Tải theo đoạn', 'Segment load') }}</th><th>kN/m</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th></th></tr></thead><tbody><tr v-for="(l, i) in form.segmentLoads" :key="i"><td><select v-model="l.case" :aria-label="m('Loại tải', 'Load case')"><option v-for="k in CASES" :key="k">{{ k }}</option></select></td><td v-for="k in ['w', 'x1', 'x2']" :key="k"><input v-model.number="l[k]" type="number" step="any" :aria-label="`${m('Tải theo đoạn', 'Segment load')} ${i + 1}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.segmentLoads.splice(i, 1)">×</button></td></tr></tbody></table></div>
+      <div v-if="form.segmentLoads.length" class="table-wrap"><table><thead><tr><th>{{ m('Tải theo đoạn', 'Segment load') }}</th><th>kN/m</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th></th></tr></thead><tbody><tr v-for="(l, i) in form.segmentLoads" :key="i"><td><select v-model="l.case" :aria-label="m('Loại tải', 'Load case')"><option v-for="k in form.cases" :key="k">{{ k }}</option></select></td><td v-for="k in ['w', 'x1', 'x2']" :key="k"><input v-model.number="l[k]" type="number" step="any" :aria-label="`${m('Tải theo đoạn', 'Segment load')} ${i + 1}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.segmentLoads.splice(i, 1)">×</button></td></tr></tbody></table></div>
       <button type="button" @click="form.segmentLoads.push({ case: 'W', w: -0.5, x1: 0, x2: Number(form.spans[0]) })">{{ m('Thêm tải theo đoạn', 'Add a segment load') }}</button>
       <p class="hint">{{ m('Tải theo đoạn cộng thêm vào tải toàn dầm, tính từ đầu trái dầm.', 'Segment loads add to the full-length loads, measured from the left end of the beam.') }}</p>
-      <div class="table-wrap"><table><thead><tr><th>{{ m('Nhóm', 'Group') }}</th><th v-for="k in CASES" :key="k">{{ k }}</th><th></th></tr></thead><tbody><tr v-for="(c, i) in form.combinations" :key="i">
-        <td><select v-model="c.method" :aria-label="m('Nhóm tổ hợp', 'Combination group')"><option>LRFD</option><option>ASD</option><option value="deflection">{{ m('Độ võng', 'Deflection') }}</option></select></td><td v-for="k in CASES" :key="k"><input v-model.number="c[k]" type="number" step="any" :aria-label="`${combinationName(c)}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tổ hợp', 'Delete combination')" @click="form.combinations.splice(i, 1)">×</button></td></tr></tbody></table></div>
-      <button type="button" @click="form.combinations.push({ method: 'LRFD', D: 1, L: 0, W: 0 })">{{ m('Thêm tổ hợp', 'Add combination') }}</button>
+      <div class="table-wrap"><table><thead><tr><th>{{ m('Nhóm', 'Group') }}</th><th v-for="k in form.cases" :key="k">{{ k }}</th><th></th></tr></thead><tbody><tr v-for="(c, i) in form.combinations" :key="i">
+        <td><select v-model="c.method" :aria-label="m('Nhóm tổ hợp', 'Combination group')"><option>LRFD</option><option>ASD</option><option value="deflection">{{ m('Độ võng', 'Deflection') }}</option></select></td><td v-for="k in form.cases" :key="k"><input v-model.number="c[k]" type="number" step="any" :aria-label="`${combinationName(c)}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tổ hợp', 'Delete combination')" @click="form.combinations.splice(i, 1)">×</button></td></tr></tbody></table></div>
+      <button type="button" @click="form.combinations.push({ method: 'LRFD', ...Object.fromEntries(form.cases.map(k => [k, k === 'D' ? 1 : 0])) })">{{ m('Thêm tổ hợp', 'Add combination') }}</button>
       <p class="hint">{{ m('Tổ hợp có sẵn chỉ là giá trị khởi đầu, W ở mức cường độ. Hãy sửa theo tiêu chuẩn tải trọng của dự án.', 'The preset combinations are a starting set with strength-level W. Edit them to the project loading code.') }}</p>
       <div class="fields"><label>{{ m('Giới hạn võng L /', 'Deflection limit L /') }}<input v-model.number="form.deflectionLimit" type="number" min="1" step="any"></label></div>
     </section>
@@ -252,6 +264,6 @@ const diagram = computed(() => {
 .table-wrap{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--surface-border);text-align:left;vertical-align:middle}th{color:var(--muted-ink)}td input{min-width:70px}td select{min-width:100px}td .wide{width:100%;min-width:190px}.save-row .short{flex:0 1 200px}.layout{width:100%;margin-top:10px;font-size:14px}.layout text{fill:#23395d}.pick{cursor:pointer}.results td{font-variant-numeric:tabular-nums}.results small{display:block;color:var(--muted-ink)}.over strong{color:#b3261e}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.search{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding:8px 14px;border:1px solid var(--surface-border);border-radius:7px}.search p{margin:0}
 .verdict{display:inline-block;margin:16px 0 4px;padding:7px 14px;border-radius:7px;font-weight:700}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.incomplete{background:#f6ead0;color:#6b4b07}
-.run{max-width:360px;margin-top:14px}.diagram{width:100%;margin-top:8px;font-size:12px}.diagram text{fill:#23395d}
+.cases{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-bottom:10px}.cases .check{margin:0}.run{max-width:360px;margin-top:14px}.diagram{width:100%;margin-top:8px;font-size:12px}.diagram text{fill:#23395d}
 @media(max-width:900px){.section-layout{grid-template-columns:1fr 1fr}.section-layout>div:first-child{grid-column:1/-1}}@media(max-width:600px){.panel{padding:14px 12px}}
 </style>

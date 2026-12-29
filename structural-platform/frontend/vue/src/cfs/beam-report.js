@@ -5,7 +5,7 @@
  */
 import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
-import { CASES, combinationName, spanBraces, toCheckInput } from './beam-form.js'
+import { combinationName, spanBraces, toCheckInput, weakAxisOpen } from './beam-form.js'
 
 export function buildReport({ form, library = [], result, method, locale = 'vi', title = '', author = '', date = '' }) {
   if (result?.status !== 'COMPUTED' || result[method]?.status !== 'COMPUTED') return null
@@ -68,12 +68,13 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       + (form.scheme === 'CONTINUOUS_LAPPED' ? ` ${form.lapsBraced ? m('Đoạn nối được coi là đã giằng.', 'Laps are treated as braced.') : m('Đoạn nối không được coi là đã giằng.', 'Laps are not treated as braced.')}` : '')
       + (form.inflectionPointAsBrace ? ` ${m('Điểm uốn được coi là điểm giằng; đây là giả thiết của kỹ sư.', 'Inflection points are treated as braces; this is an engineering assumption.')}` : '')),
     text(form.support.webBolted ? m('Phản lực truyền qua bu lông bản bụng nên không kiểm tra bẹp bụng.', 'Reactions enter through web bolts, so web crippling is not checked.') : m(`Cánh tựa lên gối, bề rộng gối N = ${n(form.support.bearingLength, 0)} mm, ${form.support.fastened ? 'có' : 'không'} bắt vào gối.`, `Flange bears on the support, N = ${n(form.support.bearingLength, 0)} mm, ${form.support.fastened ? 'fastened' : 'not fastened'}.`)))
-  const names = { D: m('Tĩnh tải D', 'Dead load D'), L: m('Hoạt tải mái L', 'Roof live load L'), W: m('Gió W', 'Wind W') }
+  const names = { D: m('Tĩnh tải D', 'Dead load D'), L: m('Hoạt tải L', 'Live load L'), Lr: m('Hoạt tải mái Lr', 'Roof live load Lr'), S: m('Tuyết S', 'Snow S'), W: m('Gió W', 'Wind W'), E: m('Động đất E', 'Earthquake E') }
   const methods = [method, 'deflection']
   add(m('Tải trọng và tổ hợp', 'Loads and combinations'),
     text(m('Tải dương hướng xuống.', 'Positive loads act downwards.') + (form.selfWeight ? ` ${m('D gồm cả trọng lượng bản thân.', 'D includes self weight.')}` : '')),
-    table([m('Loại tải', 'Load case'), 'kN/m', m('Phạm vi (mm)', 'Extent (mm)')], [...CASES.map(k => [names[k], n(Number(form.loads[k]) || 0, 3), m('toàn dầm', 'full length')]), ...form.segmentLoads.map(l => [names[l.case], n(l.w, 3), `${n(l.x1, 0)} – ${n(l.x2, 0)}`])]),
-    table([m('Nhóm', 'Group'), m('Tổ hợp', 'Combination')], methods.flatMap(k => form.combinations.filter(c => c.method === k).map((c, i) => [k === 'deflection' ? m('Độ võng', 'Deflection') : k, `${i + 1}: ${combinationName(c)}`]))))
+    table([m('Loại tải', 'Load case'), 'kN/m', m('Phạm vi (mm)', 'Extent (mm)')], [...form.cases.map(k => [names[k], n(Number(form.loads[k]) || 0, 3), m('toàn dầm', 'full length')]), ...form.segmentLoads.map(l => [names[l.case], n(l.w, 3), `${n(l.x1, 0)} – ${n(l.x2, 0)}`])]),
+    table([m('Nhóm', 'Group'), m('Tổ hợp', 'Combination')], methods.flatMap(k => form.combinations.filter(c => c.method === k).map((c, i) => [k === 'deflection' ? m('Độ võng', 'Deflection') : k, `${i + 1}: ${combinationName(c)}`]))),
+    form.weakAxisLoads.length && text(m(`Còn thành phần tải vuông góc bản bụng, không tính trong thuyết minh này: ${form.weakAxisLoads.map(l => `${l.case} ${n(l.w, 3)} kN/m`).join('; ')}.`, `Load components across the web are not included in this report: ${form.weakAxisLoads.map(l => `${l.case} ${n(l.w, 3)} kN/m`).join('; ')}.`)))
 
   // ---- forces ----
   add(m('Nội lực', 'Internal forces'),
@@ -159,7 +160,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const labels = { flexure: m('Uốn', 'Flexure'), shear: m('Cắt', 'Shear'), bendingShear: m('Uốn và cắt', 'Bending and shear'), webCrippling: m('Bẹp bụng', 'Web crippling'), bendingCrippling: m('Uốn và bẹp bụng', 'Bending and web crippling'), deflection: m('Độ võng', 'Deflection') }
   const open = [...group.notComputed, ...(result.deflection.notComputed ?? [])]
   const verdicts = [group.verdict, result.deflection.verdict]
-  const overall = verdicts.includes('FAIL') ? 'FAIL' : verdicts.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
+  const overall = verdicts.includes('FAIL') ? 'FAIL' : verdicts.every(v => v === 'PASS') && !weakAxisOpen(form) ? 'PASS' : 'INCOMPLETE'
   add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? `${m('nhịp', 'span')} ${c.zone + 1}` : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
     text({ PASS: m('Kết luận: đạt mọi kiểm tra nêu trên.', 'Conclusion: every check above is satisfied.'), FAIL: m('Kết luận: không đạt.', 'Conclusion: not satisfied.'), INCOMPLETE: m('Kết luận: chưa đủ kiểm tra nên chưa thể kết luận đạt.', 'Conclusion: some checks are missing, so the beam cannot be reported as satisfactory.') }[overall]),
     open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${c.reason}`)),

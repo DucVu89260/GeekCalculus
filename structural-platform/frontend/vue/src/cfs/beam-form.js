@@ -4,7 +4,7 @@ import { MATERIAL_PRESETS, designMaterial } from '../../../../cold-formed/streng
 import { checkBeam, selectLightest } from '../../../../cold-formed/beam-check.mjs'
 
 export const UNIT_WEIGHT = 7.7e-5 // N/mm3, 7850 kg/m3
-export const CASES = ['D', 'L', 'W']
+export const CASES = ['D', 'L', 'Lr', 'S', 'W', 'E']
 
 export const defaultSection = type => type === 'BOX'
   ? { type, depth: 150, width: 75, thickness: 2, insideRadius: 3 }
@@ -29,10 +29,15 @@ export const defaultForm = () => ({
   nestedZConfirmed: false,
   boxAsSingleWebs: false,
   selfWeight: true,
+  // Load cases in use, from CASES.
+  cases: ['D', 'L', 'W'],
   loads: { D: 0.3, L: 0.6, W: -1 },
+  // Load components across the web, {case, w} in kN/m, met by a file import. The core bends about one axis only.
+  weakAxisLoads: [],
+  weakAxisChecked: false,
   // Added to the full-length loads; x1 and x2 in mm from the left end of the beam.
   segmentLoads: [],
-  // Starting set only; the project's loading code decides. L is roof live load, W is strength-level wind.
+  // Starting set only; the project's loading code decides. W is strength-level wind.
   combinations: [
     { method: 'LRFD', D: 1.4, L: 0, W: 0 }, { method: 'LRFD', D: 1.2, L: 1.6, W: 0 }, { method: 'LRFD', D: 1.2, L: 0.5, W: 1 }, { method: 'LRFD', D: 0.9, L: 0, W: 1 },
     { method: 'ASD', D: 1, L: 1, W: 0 }, { method: 'ASD', D: 1, L: 0.75, W: 0.45 }, { method: 'ASD', D: 0.6, L: 0, W: 0.6 },
@@ -78,7 +83,7 @@ const brace = (mode, form) => mode === 'POINTS' ? { positions: bracePositions(fo
 export function toCheckInput(form, library = []) {
   const sections = spanSectionInputs(form, library).map(input => buildSection(input ?? form.section))
   const area = sections.every(s => s.status === 'COMPUTED') ? sections.map(s => grossProperties(s).A) : undefined
-  const group = method => form.combinations.filter(c => c.method === method).map((c, i) => ({ id: `${i + 1}: ${combinationName(c)}`, factors: Object.fromEntries(CASES.map(k => [k, Number(c[k]) || 0])) }))
+  const group = method => form.combinations.filter(c => c.method === method).map((c, i) => ({ id: `${i + 1}: ${combinationName(c)}`, factors: Object.fromEntries(form.cases.map(k => [k, Number(c[k]) || 0])) }))
   const lapped = form.scheme === 'CONTINUOUS_LAPPED'
   return {
     beam: {
@@ -87,7 +92,7 @@ export function toCheckInput(form, library = []) {
       ...(lapped && { laps: form.laps.map((l, i) => ({ support: i + 1, left: l.left, right: l.right })) }),
       ...(form.selfWeight && area && { selfWeight: { area, unitWeight: UNIT_WEIGHT } }),
       // kN/m equals N/mm.
-      loadCases: Object.fromEntries(CASES.map(k => [k, { selfWeight: k === 'D' && form.selfWeight, loads: [...(Number(form.loads[k]) ? [{ type: 'uniform', w: Number(form.loads[k]) }] : []), ...form.segmentLoads.filter(l => l.case === k).map(({ w, x1, x2 }) => ({ type: 'uniform', w, x1, x2 }))] }])),
+      loadCases: Object.fromEntries(form.cases.map(k => [k, { selfWeight: k === 'D' && form.selfWeight, loads: [...(Number(form.loads[k]) ? [{ type: 'uniform', w: Number(form.loads[k]) }] : []), ...form.segmentLoads.filter(l => l.case === k).map(({ w, x1, x2 }) => ({ type: 'uniform', w, x1, x2 }))] }])),
       combinations: { LRFD: group('LRFD'), ASD: group('ASD'), deflection: group('deflection') },
     },
     members: sections.map(section => ({ section })),
@@ -105,9 +110,25 @@ export const calculate = (form, library) => checkBeam(toCheckInput(form, library
 export const findLightest = (form, library, method, lapRatios = [0.05, 0.075, 0.1, 0.125, 0.15, 0.2]) =>
   selectLightest(toCheckInput(form), { candidates: library.map(r => ({ id: r.name, section: buildSection(r.section) })), lapRatios, method, unitWeight: UNIT_WEIGHT })
 
+/** Switches a load case on or off; switching off also clears its loads and factors. */
+export function toggleCase(form, id) {
+  if (form.cases.includes(id)) {
+    form.cases = form.cases.filter(k => k !== id)
+    delete form.loads[id]
+    form.segmentLoads = form.segmentLoads.filter(l => l.case !== id)
+    for (const c of form.combinations) delete c[id]
+  } else {
+    form.cases = CASES.filter(k => k === id || form.cases.includes(k))
+    form.loads[id] = 0
+    for (const c of form.combinations) c[id] = 0
+  }
+}
+/** True while a load component across the web is neither computed here nor declared as checked elsewhere. */
+export const weakAxisOpen = form => form.weakAxisLoads.length > 0 && !form.weakAxisChecked
+
 /** Keep spans and laps consistent when the scheme or span count changes. */
 export function resizeSpans(form, count) {
-  const n = form.scheme === 'SIMPLE' ? 1 : Math.max(2, Math.min(10, Math.round(count) || 2))
+  const n = form.scheme === 'SIMPLE' ? 1 : Math.max(2, Math.min(15, Math.round(count) || 2))
   form.spans = Array.from({ length: n }, (_, i) => form.spans[i] ?? form.spans.at(-1))
   form.laps = Array.from({ length: n - 1 }, (_, i) => form.laps[i] ?? { left: 600, right: 600 })
   form.spanSections = form.spans.map((_, i) => form.spanSections[i] ?? '')

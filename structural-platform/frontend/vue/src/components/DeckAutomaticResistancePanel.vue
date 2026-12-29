@@ -88,7 +88,7 @@ function updateConfirmedFc(value){form.confirmedCylinderFcMPa=value;form.fcMPa=c
 const mainBar=computed(()=>parseRebarDesignation(mainDesignation.value))
 const rebarCheck=computed(()=>aciSlabReinforcement({designation:mainDesignation.value,
  slabDepthMm:Number(props.profile.slabTotalDepthMm),coverMm:form.topCoverMm,
- barFyMPa:form.rebarFyMPa}))
+ barFyMPa:topRebar.value.fyMPa}))
 const negative=computed(()=>sdiNegativeMomentTopRebar(props.profile,{
  fcMPa:form.fcMPa,rebarFyMPa:topRebar.value.fyMPa,
  barDiameterMm:mainBar.value.status==='PARSED'?mainBar.value.diameterMm:null,
@@ -206,7 +206,7 @@ const report=computed(()=>{
    phiMminus:null,phiV:serviceShear.value?.availableKnPerM??null,
    positiveQualified:design?.positiveStrength?.status==='RESISTANCE_AVAILABLE',
    negativeQualified:Object.keys(negativeBySupport).length>0,negativeBySupport,
-   flexureQualified:false,shearQualified:serviceShear.value?.status==='SECTION_VERIFIED_SCREEN',
+   flexureQualified:false,shearQualified:serviceShear.value?.status==='GEOMETRY_VERIFIED_SCREEN',
    toppingMm:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm),
    toppingVerified:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm)>=50}
 })

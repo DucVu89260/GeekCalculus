@@ -150,8 +150,8 @@ export function deckPositionDcMap(envelope,capacity={}){
     };
     return {key,xM:x,
      plus:toCell('M_PLUS',limit.phiMplus,limit.flexureQualified===true||limit.positiveQualified===true),
-     minus:toCell('M_MINUS',key==='MID'?null:limit.phiMminus,
-       key==='MID'?false:limit.flexureQualified===true||limit.negativeQualified===true),
+     minus:toCell('M_MINUS',key==='MID'&&envelope.stage==='service'?null:limit.phiMminus,
+       key==='MID'&&envelope.stage==='service'?false:limit.flexureQualified===true||limit.negativeQualified===true),
      shear:toCell('SHEAR',limit.phiV,limit.shearQualified)};
    })};
  });

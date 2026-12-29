@@ -135,16 +135,23 @@ export function deckPositionDcMap(envelope,capacity={}){
      const vals=records.map(r=>({...r,demand:type==='M_PLUS'?Math.max(0,r.m):
       type==='M_MINUS'?Math.max(0,-r.m):Math.abs(r.v)}));
      const worst=vals.reduce((a,b)=>!a||b.demand>a.demand?b:a,null);
+     const support=(key==='LEFT'?i+1:key==='RIGHT'?i+2:null);
+     // Service negative moment is resisted by individually verified top steel
+     // at each interior support, not a universal midspan/bottom-steel capacity.
+     const supportCapacity=type==='M_MINUS'&&support!==null?limit.negativeBySupport?.[String(support)]:null;
+     const actualCap=positive(supportCapacity)?supportCapacity:capacityValue;
+     const available=positive(actualCap)&&qualified===true;
      return {type,location:'L'+(i+1)+' '+key,span:i+1,at:key,
-      demand:worst?.demand??null,resistance:positive(capacityValue)&&qualified===true?capacityValue:null,
-      ratio:positive(capacityValue)&&qualified===true?worst.demand/capacityValue:null,
-      status:positive(capacityValue)&&qualified===true?'SCREENING_ONLY':'REVIEW_REQUIRED',
+      demand:worst?.demand??null,resistance:available?actualCap:null,
+      ratio:available?worst.demand/actualCap:null,
+      status:available?'SCREENING_ONLY':'REVIEW_REQUIRED',
       comboId:worst?.comboId||'—',caseId:worst?.caseId||'—',globalXM:worst?.globalXM,
       forceMoment:worst?.m,forceShear:worst?.v};
     };
     return {key,xM:x,
-     plus:toCell('M_PLUS',limit.phiMplus,limit.flexureQualified),
-     minus:toCell('M_MINUS',limit.phiMminus,limit.flexureQualified),
+     plus:toCell('M_PLUS',limit.phiMplus,limit.flexureQualified===true||limit.positiveQualified===true),
+     minus:toCell('M_MINUS',key==='MID'?null:limit.phiMminus,
+       key==='MID'?false:limit.flexureQualified===true||limit.negativeQualified===true),
      shear:toCell('SHEAR',limit.phiV,limit.shearQualified)};
    })};
  });

@@ -117,6 +117,8 @@ function checkInput(input) {
   const bad = list.find((m) => m?.section?.status !== 'COMPUTED');
   if (bad !== undefined || list.some((m) => !m)) return bad?.section?.reason ?? 'every member needs a valid section';
   if (!validRule(bracing?.top) || !validRule(bracing?.bottom)) return "bracing.top and bracing.bottom must be 'CONTINUOUS', 'SUPPORTS', a spacing in mm or {positions}";
+  const total = [beam.overhangLeft, beam.overhangRight, ...beam.spans].reduce((a, b) => a + (Number(b) || 0), 0);
+  if ([bracing.top, bracing.bottom].some((r) => r?.positions?.some((x) => x < 0 || x > total + TOL))) return `brace positions must lie between 0 and the beam length ${total} mm`;
   if (bracing.Cb !== undefined && bracing.Cb !== 'AUTO' && !(bracing.Cb > 0)) return "bracing.Cb must be positive or 'AUTO'";
   if (!supports) return 'support details are required for web crippling';
   if (perItem(supports, beam.spans.length + 1).length !== beam.spans.length + 1) return `supports needs one entry per support (${beam.spans.length + 1})`;

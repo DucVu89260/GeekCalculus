@@ -16,8 +16,9 @@ export const defaultForm = () => ({
   scheme: 'CONTINUOUS_LAPPED',
   spans: [6000, 6000, 6000],
   laps: [{ left: 600, right: 600 }, { left: 600, right: 600 }],
-  topBrace: { mode: 'CONTINUOUS', spacing: 1500 },
-  bottomBrace: { mode: 'SPACING', spacing: 2000 },
+  topBrace: { mode: 'CONTINUOUS', spacing: 1500, positions: '' },
+  bottomBrace: { mode: 'SPACING', spacing: 2000, positions: '' },
+  lapsBraced: true,
   inflectionPointAsBrace: false,
   cbAuto: false,
   support: { webBolted: false, bearingLength: 100, fastened: true },
@@ -44,7 +45,10 @@ export function resolveMaterial({ Fy, Fu, ductilityTests }) {
   return designMaterial({ Fy, Fu, ductilityPath: short ? (ductilityTests ? 'A3.2.1' : 'A3.1.2') : 'A3.1.1' })
 }
 
-const brace = b => b.mode === 'SPACING' ? b.spacing : b.mode
+/** "2230, 4460; 6690" to numbers in mm from the left end; an unreadable entry becomes NaN, which the check rejects. */
+export const parsePositions = text => String(text ?? '').split(/[\s,;]+/).filter(Boolean).map(Number)
+export const positionsValid = (b, length) => b.mode !== 'POSITIONS' || parsePositions(b.positions).every(x => x >= 0 && x <= length)
+const brace = b => b.mode === 'SPACING' ? b.spacing : b.mode === 'POSITIONS' ? { positions: parsePositions(b.positions) } : b.mode
 
 export function toCheckInput(form) {
   const section = buildSection(form.section)
@@ -63,7 +67,7 @@ export function toCheckInput(form) {
     },
     members: { section },
     material: resolveMaterial(form.material),
-    bracing: { top: brace(form.topBrace), bottom: brace(form.bottomBrace), inflectionPointAsBrace: form.inflectionPointAsBrace, Cb: form.cbAuto ? 'AUTO' : 1 },
+    bracing: { top: brace(form.topBrace), bottom: brace(form.bottomBrace), lapsBraced: form.lapsBraced, inflectionPointAsBrace: form.inflectionPointAsBrace, Cb: form.cbAuto ? 'AUTO' : 1 },
     supports: form.support.webBolted ? { webBolted: true } : { bearingLength: form.support.bearingLength, fastened: form.support.fastened },
     nestedZConfirmed: form.nestedZConfirmed,
     boxAsSingleWebs: form.boxAsSingleWebs,

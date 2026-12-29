@@ -32,3 +32,10 @@ test('lightest search works on library rows', () => {
   const r = F.findLightest(form, rows, 'ASD')
   assert.equal(r.status, 'COMPUTED', JSON.stringify(r.tried)); assert.ok(r.selected.lapRatio > 0)
 })
+test('brace positions: text list in mm, checked against the beam length', () => {
+  assert.deepEqual(F.parsePositions(' 2000, 4000;8000 10000 '), [2000, 4000, 8000, 10000])
+  const form = F.defaultForm(); form.lapsBraced = false
+  const lengths = positions => { form.bottomBrace = { mode: 'POSITIONS', positions }; const r = F.calculate(form); return r.status === 'COMPUTED' ? [...new Set(r.ASD.checks.filter(c => c.check === 'flexure' && c.demand < 0).map(c => Math.round(c.Lb)))] : r.status }
+  assert.ok(lengths('2500, 4000, 8000, 10000, 14000').every(L => [2500, 1500, 2000, 4000].includes(L)))
+  assert.equal(lengths('2500, abc'), 'INPUT_REQUIRED'); assert.equal(lengths('2500, 19000'), 'INPUT_REQUIRED')
+})

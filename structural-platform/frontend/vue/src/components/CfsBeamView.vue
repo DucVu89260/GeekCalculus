@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, grossProperties, readLibrary, resizeSpans, resolveMaterial, saveSection, suggestedName, writeLibrary } from '../cfs/beam-form.js'
+import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, grossProperties, positionsValid, readLibrary, resizeSpans, resolveMaterial, saveSection, suggestedName, writeLibrary } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
@@ -66,6 +66,8 @@ const rows = computed(() => {
 })
 const problems = computed(() => {
   if (!result.value) return []
+  const length = form.spans.reduce((a, b) => a + Number(b), 0)
+  if (![form.topBrace, form.bottomBrace].every(b => positionsValid(b, length))) return [m(`Vị trí giằng phải là các số từ 0 đến ${length} mm, cách nhau bằng dấu phẩy.`, `Brace positions must be numbers from 0 to ${length} mm, separated by commas.`)]
   if (result.value.status !== 'COMPUTED') return [result.value.reason]
   const out = []
   for (const g of [group.value, result.value.deflection]) { if (g.status !== 'COMPUTED') out.push(g.reason); else for (const c of g.notComputed) out.push(`${checkNames.value[c.check]}: ${c.reason}`) }
@@ -141,13 +143,15 @@ const diagram = computed(() => {
       <div v-if="form.scheme === 'CONTINUOUS_LAPPED'" class="fields"><template v-for="(lap, i) in form.laps" :key="i"><label>{{ m('Nối trái gối', 'Lap left of support') }} {{ i + 2 }} (mm)<input v-model.number="lap.left" type="number" min="0" step="any"></label><label>{{ m('Nối phải gối', 'Lap right of support') }} {{ i + 2 }} (mm)<input v-model.number="lap.right" type="number" min="0" step="any"></label></template></div>
       <h4>{{ m('Giằng và gối', 'Bracing and supports') }}</h4>
       <div class="fields"><template v-for="[key, label] in [['topBrace', m('Giằng cánh trên', 'Top flange bracing')], ['bottomBrace', m('Giằng cánh dưới', 'Bottom flange bracing')]]" :key="key">
-        <label>{{ label }}<select v-model="form[key].mode"><option value="CONTINUOUS">{{ m('Liên tục', 'Continuous') }}</option><option value="SPACING">{{ m('Theo khoảng cách', 'At a spacing') }}</option><option value="SUPPORTS">{{ m('Chỉ tại gối', 'At supports only') }}</option></select></label>
-        <label v-if="form[key].mode === 'SPACING'">{{ m('Khoảng cách (mm)', 'Spacing (mm)') }}<input v-model.number="form[key].spacing" type="number" min="1" step="any"></label></template>
+        <label>{{ label }}<select v-model="form[key].mode"><option value="CONTINUOUS">{{ m('Liên tục', 'Continuous') }}</option><option value="SPACING">{{ m('Theo khoảng cách', 'At a spacing') }}</option><option value="POSITIONS">{{ m('Tại các vị trí', 'At given positions') }}</option><option value="SUPPORTS">{{ m('Chỉ tại gối', 'At supports only') }}</option></select></label>
+        <label v-if="form[key].mode === 'SPACING'">{{ m('Khoảng cách (mm)', 'Spacing (mm)') }}<input v-model.number="form[key].spacing" type="number" min="1" step="any"></label>
+        <label v-if="form[key].mode === 'POSITIONS'" style="grid-column: span 2">{{ m('Cách đầu trái dầm (mm)', 'From the left beam end (mm)') }}<input v-model="form[key].positions" type="text" placeholder="2000, 4000, 8000"></label></template>
         <label>{{ m('Liên kết tại gối', 'Support detail') }}<select v-model="form.support.webBolted"><option :value="false">{{ m('Cánh tựa lên gối', 'Flange bears on support') }}</option><option :value="true">{{ m('Bu lông bản bụng vào bản mã', 'Web bolted to a cleat') }}</option></select></label>
         <template v-if="!form.support.webBolted"><label>{{ m('Bề rộng gối N (mm)', 'Bearing length N (mm)') }}<input v-model.number="form.support.bearingLength" type="number" min="19" step="any"></label></template></div>
       <label v-if="!form.support.webBolted" class="check"><input v-model="form.support.fastened" type="checkbox">{{ m('Cánh được bắt vào gối', 'Flange fastened to the support') }}</label>
       <label v-if="form.section.type === 'BOX' && !form.support.webBolted" class="check"><input v-model="form.boxAsSingleWebs" type="checkbox">{{ m('Chấp nhận tính bẹp bụng hộp như hai bụng C đơn, hệ số A1.2(c); AISI không có bảng cho hộp', 'Accept box webs as two single C webs with A1.2(c) factors; AISI has no table for boxes') }}</label>
       <label v-if="form.section.type === 'Z' && form.scheme === 'CONTINUOUS_LAPPED' && !form.support.webBolted" class="check"><input v-model="form.nestedZConfirmed" type="checkbox">{{ m('Đoạn nối Z đủ bu lông và tiếp xúc theo H3-3', 'Nested Z laps meet the H3-3 bolting and contact conditions') }}</label>
+      <label v-if="form.scheme === 'CONTINUOUS_LAPPED'" class="check"><input v-model="form.lapsBraced" type="checkbox">{{ m('Coi đoạn nối chồng là được giằng; CFS không coi như vậy', 'Treat laps as braced; CFS does not') }}</label>
       <label class="check"><input v-model="form.inflectionPointAsBrace" type="checkbox">{{ m('Coi điểm uốn là điểm giằng (AISI không quy định)', 'Treat inflection points as braces (not addressed by AISI)') }}</label>
       <label class="check"><input v-model="form.cbAuto" type="checkbox">{{ m('Tính Cb theo biểu đồ mô men; nếu không chọn, Cb = 1', 'Compute Cb from the moment diagram; otherwise Cb = 1') }}</label>
     </section>

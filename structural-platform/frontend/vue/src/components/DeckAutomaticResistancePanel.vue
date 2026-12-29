@@ -196,11 +196,17 @@ const report=computed(()=>{
    shearQualified:form.shearVerified && (form.shearAvailable>0 || shearG2.value.status==='QUALIFIED_G2_SCREEN'),
    phiV:shearAvailable,crippling:crippling.value,h2:interaction.value,h3:webMomentInteraction.value}
  }
- return {composite:serviceDesign.value,oneWay:serviceShear.value,
+ const design=serviceDesign.value;
+ const negativeBySupport=Object.fromEntries((design?.negatives?.supports||[])
+   .filter(x=>x.status==='SECTION_SCREEN'&&Number.isFinite(x.phiMnKnMPerM)&&x.phiMnKnMPerM>0)
+   .map(x=>[String(x.support),x.phiMnKnMPerM]));
+ return {composite:design,oneWay:serviceShear.value,
    punching:punching.value,deflection:serviceDeflection.value,
-   // Top-reinforcement negative moment results remain flagged as SECTION_SCREEN.
-   phiMplus:serviceDesign.value?.positiveStrength?.phiMomentKnMPerM??null,
-   phiMminus:null,phiV:null,flexureQualified:false,shearQualified:false,
+   phiMplus:design?.positiveStrength?.phiMomentKnMPerM??null,
+   phiMminus:null,phiV:serviceShear.value?.availableKnPerM??null,
+   positiveQualified:design?.positiveStrength?.status==='RESISTANCE_AVAILABLE',
+   negativeQualified:Object.keys(negativeBySupport).length>0,negativeBySupport,
+   flexureQualified:false,shearQualified:serviceShear.value?.status==='SECTION_VERIFIED_SCREEN',
    toppingMm:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm),
    toppingVerified:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm)>=50}
 })
@@ -264,6 +270,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
         :spacing="form.topBarSpacingMm" :cover="form.topCoverMm"
         :depth="Number(profile.slabTotalDepthMm)" :rib-depth="Number(profile.deckDepthMm)" />
     </div>
+    <p class="service-rebar-scope">{{t('topNotice')}}</p>
     <details class="cylinder-explanation">
       <summary>{{t('useConfirmed')}}</summary>
       <p>{{t('confirmedNote')}}</p>

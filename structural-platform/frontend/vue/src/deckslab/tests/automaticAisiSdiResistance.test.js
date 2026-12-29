@@ -82,3 +82,20 @@ test('Negative bending top rebar on ribbed concrete: equilibrium and tension-con
  assert.ok(p.aMm<profile.slabTotalDepthMm)
  assert.equal(sdiNegativeMomentTopRebar(profile,{fcMPa:30}).status,'REVIEW_REQUIRED')
 })
+test('Table G5-5 R/t limit covers end and interior rows of each loading group',()=>{
+ const base={tMm:1,FyMPa:300,webFlatMm:50,bearingMm:100,webAngleDeg:70,pitchMm:250,
+  fastenerSpacingMm:300,connectionVerified:true}
+ for(const [fastened,loadCase,limit] of [[false,'EOF',20],[false,'IOF',20],[false,'ETF',5],[false,'ITF',5],
+  [true,'EOF',20],[true,'IOF',20],[true,'ETF',10],[true,'ITF',10]]){
+  assert.equal(aisiDeckWebCrippling({...base,fastened,loadCase,insideRadiusMm:limit}).status,'GEOMETRIC_G5_SCREEN')
+  assert.equal(aisiDeckWebCrippling({...base,fastened,loadCase,insideRadiusMm:limit+.1}).status,'NOT_APPLICABLE')
+ }
+})
+test('AISI 1.1.2(a) deep web (ho/bo > 4) uses b2 = be/(1+psi) - b1',()=>{
+ const p={...profile,topFlatMm:12,bottomFlatMm:60,pitchMm:200,deckDepthMm:100,slabTotalDepthMm:200}
+ const s=aisiDeckEffectivePair(deckProfileGeometry(p),p,{FyMPa:350,EMPa:203000}).positive
+ const w=s.webs[0],be=w.rho*Math.hypot(64,100)
+ assert.ok(w.rho<1)
+ close(w.b1Mm,be/(3+w.psi),1e-6)
+ close(w.b2Mm,Math.min(be/(1+w.psi)-w.b1Mm,w.compressedLengthMm-w.b1Mm),1e-6)
+})

@@ -105,7 +105,7 @@ const ratios=computed(()=>({
 const shearG2=computed(()=>construction.value&&props.geometry?aisiG2UnstiffenedWebShear({
  webFlatMm:props.geometry.segments[1].length,tMm:props.geometry.designThicknessMm,
  FyMPa:steelFy.value,EMPa:Number(props.profile.steelModulusMpa)||203000,
- nu:steelNu.value,pitchMm:Number(props.profile.pitchMm),
+ nu:steelNu.value,pitchMm:Number(props.profile.pitchMm),webAngleDeg:webAngle.value,
  aisib4Verified:form.aisiB4Verified
 }):{status:'REVIEW_REQUIRED'})
 const strengthCandidates=computed(()=>constructionResistanceCandidates(props.profile,section.value,shearG2.value))
@@ -336,7 +336,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       </tr></tbody></table>
     <p v-if="crippling.status!=='COMPUTED'" class="caution">{{crippling.reason}}</p>
     <h5>AISI G2 · Unstiffened web shear buckling</h5>
-    <label class="check"><input type="checkbox" v-model="form.aisiB4Verified"/> Verify AISI B4 applicability for this exact unperforated deck profile and φv=0.95</label>
+    <label class="check"><input type="checkbox" v-model="form.aisiB4Verified"/> Verify AISI B4 applicability for this exact unperforated deck profile and φv=0.90</label>
     <table><tbody><tr><td>Shear slenderness λv</td><td>{{fmt(shearG2.lambdaV)}}</td></tr>
       <tr><td>G2 φVn (kN/m)</td><td>{{fmt(shearG2.availableKnPerM)}}</td></tr>
       <tr><td>G2 demand |Vu|/φVn</td><td>{{fmt(shearG2.availableKnPerM>0?Math.abs(g.Vabs?.value||0)/shearG2.availableKnPerM:null)}}</td></tr>

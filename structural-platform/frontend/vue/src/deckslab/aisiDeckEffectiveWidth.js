@@ -67,7 +67,10 @@ export function aisiDeckEffectiveSection(geometry,profile,options={}){
     const k=4+2*(1+psi)**3+2*(1+psi);
     const eff=aisiEffectiveWidth({widthMm:wl,tMm:t,fMPa:Fy,EMPa:E,nu,k});
     let b1=Math.min(eff.effectiveWidthMm/(3+psi),cLength);
-    let b2=psi>.236?eff.effectiveWidthMm/2:eff.effectiveWidthMm-b1;
+    // 1.1.2(a)(1): b2 depends on web depth / compression-flange width (4.0 limit).
+    const deepWeb=h/(pos?topFull:botFull)>4;
+    let b2=deepWeb?eff.effectiveWidthMm/(1+psi)-b1:
+      psi>.236?eff.effectiveWidthMm/2:eff.effectiveWidthMm-b1;
     b2=clip(b2,0,cLength-b1);
     const nearTop=s.y1>s.y2;
     // 1.1.2: compression web strips at high-stress edge and at zero stress,

@@ -9,15 +9,15 @@
 const coefficients=Object.freeze({
  fastened:{
   EOF:{C:4,CR:.04,CN:.25,Ch:.025,phi:.90,maxR:20},
-  IOF:{C:8,CR:.10,CN:.17,Ch:.004,phi:.85,maxR:Infinity},
+  IOF:{C:8,CR:.10,CN:.17,Ch:.004,phi:.85,maxR:20},
   ETF:{C:9,CR:.12,CN:.14,Ch:.040,phi:.85,maxR:10},
-  ITF:{C:10,CR:.11,CN:.21,Ch:.020,phi:.85,maxR:Infinity},
+  ITF:{C:10,CR:.11,CN:.21,Ch:.020,phi:.85,maxR:10},
  },
  unfastened:{
   EOF:{C:3,CR:.04,CN:.29,Ch:.028,phi:.60,maxR:20},
-  IOF:{C:8,CR:.10,CN:.17,Ch:.004,phi:.85,maxR:Infinity},
+  IOF:{C:8,CR:.10,CN:.17,Ch:.004,phi:.85,maxR:20},
   ETF:{C:6,CR:.16,CN:.15,Ch:.050,phi:.90,maxR:5},
-  ITF:{C:17,CR:.10,CN:.10,Ch:.046,phi:.90,maxR:Infinity},
+  ITF:{C:17,CR:.10,CN:.10,Ch:.046,phi:.90,maxR:5},
  }
 });
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;

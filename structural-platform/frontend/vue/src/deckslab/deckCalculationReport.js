@@ -1,0 +1,242 @@
+/**
+ * Printable calculation report in one language at a time.
+ * buildDeckReport() -> locale-specific blocks; deckReportHtml() -> standalone
+ * HTML page. Every number is read from deckCompleteChecks(), not recomputed.
+ */
+import {aisiEffectiveWidth} from './aisiDeckEffectiveWidth.js'
+import {SERVICE_DEFAULTS} from './deckCompleteChecks.js'
+import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeExclusion,completeWarning} from './deckReportText.js'
+
+const finite=x=>typeof x==='number'&&Number.isFinite(x)
+const f=(x,d=2)=>finite(x)?x.toFixed(d):'—'
+const big=x=>finite(x)?x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,'\\,'):'—'
+const plain=x=>finite(x)?x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,' '):'—'
+export const DECK_STANDARDS=Object.freeze([
+ 'ANSI/SDI C-2017','AISI S100-16 (2020) w/S3-22','ACI 318-19','ASCE/SEI 7-16 §2.3.1',
+])
+export function locationText(r,locale){
+ const vi=locale==='vi',out=[]
+ if(r.support)out.push((vi?'Gối S':'Support S')+r.support)
+ if(r.span)out.push((vi?'Nhịp L':'Span L')+r.span)
+ if(finite(r.xM))out.push('X = '+f(r.xM)+' m')
+ return out.join(', ')||'—'
+}
+/** Formula, substitution and result lines for one check. */
+export function checkEquations(r,input,locale){
+ const L=(vi,en)=>locale==='vi'?vi:en,d=r.data,p=input.profile,eq=[],add=(tex,note='')=>eq.push({tex,note})
+ if(!d)return eq
+ const dc=(sym,cap)=>finite(r.ratio)&&add(`D/C=\\frac{${sym}}{${cap}}=\\frac{${f(r.demand)}}{${f(r.capacity)}}=${f(r.ratio,3)}`)
+ if(r.id==='C1'||r.id==='C2'){
+  const sgn=r.id==='C1'?'+':'-'
+  if(d.entered)add(`\\phi_b M_n^{${sgn}}=${f(r.capacity)}\\ \\text{kN·m/m}`,L('Sức kháng do kỹ sư nhập.','Strength entered by the engineer.'))
+  else{
+   const s=d.section,t=input.geometry.designThicknessMm,w=r.id==='C1'?p.topFlatMm:p.bottomFlatMm
+   const e=aisiEffectiveWidth({widthMm:w,tMm:t,fMPa:d.Fy,EMPa:p.steelModulusMpa,nu:p.steelPoissonRatio,k:4})
+   add(`F_{cr}=k\\frac{\\pi^2E}{12(1-\\mu^2)}\\left(\\frac{t}{w}\\right)^2=4\\cdot\\frac{\\pi^2\\cdot${f(p.steelModulusMpa,0)}}{12(1-${p.steelPoissonRatio}^2)}\\left(\\frac{${f(t)}}{${f(w,1)}}\\right)^2=${f(e.FcrMPa,1)}\\ \\text{MPa}`,L('Cánh chịu nén, k = 4','Compression flange, k = 4'))
+   add(`\\lambda=\\sqrt{\\frac{F_y}{F_{cr}}}=${f(e.lambda,3)};\\quad \\rho=${e.lambda<=.673?'1':`\\frac{1-0.22/\\lambda}{\\lambda}=${f(e.rho,3)}`};\\quad b_e=\\rho w=${f(e.effectiveWidthMm,1)}\\ \\text{mm}`)
+   add(`I_e=${big(s.inertiaMm4M)}\\ \\text{mm}^4/\\text{m};\\quad S_e=${big(s.effectiveSectionModulusMm3M)}\\ \\text{mm}^3/\\text{m}`,L('Lặp trục trung hòa, có xét phần bụng nén theo §1.1.2.','Neutral axis iterated, web compression per §1.1.2.'))
+   add(`\\phi_bM_n=\\phi_bS_eF_y=${f(d.phi)}\\cdot${big(s.effectiveSectionModulusMm3M)}\\cdot${f(d.Fy,0)}\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+  }
+  dc('M_u','\\phi_bM_n')
+ }
+ if(r.id==='C3'){
+  if(d.entered)add(`\\phi_vV_n=${f(r.capacity)}\\ \\text{kN/m}`,L('Sức kháng do kỹ sư nhập.','Strength entered by the engineer.'))
+  else{
+   add(`V_y=0.6\\,h\\,t\\,F_y=0.6\\cdot${f(d.webMm,1)}\\cdot${f(d.tMm)}\\cdot${f(d.Fy,0)}\\cdot10^{-3}=${f(d.VyPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web'))
+   add(`V_{cr}=\\frac{\\pi^2Ek_v}{12(1-\\mu^2)(h/t)^2}\\,h\\,t=${f(d.VcrPerWebN/1000)}\\ \\text{kN},\\ k_v=5.34;\\quad \\lambda_v=\\sqrt{V_y/V_{cr}}=${f(d.lambdaV,3)}`)
+   add(d.lambdaV<=.587?`\\lambda_v\\le0.587:\\ V_n=V_y=${f(d.VnPerWebN/1000)}\\ \\text{kN}`:`V_n=\\left[1-0.25\\left(\\tfrac{V_{cr}}{V_y}\\right)^{0.65}\\right]\\left(\\tfrac{V_{cr}}{V_y}\\right)^{0.65}V_y=${f(d.VnPerWebN/1000)}\\ \\text{kN}`)
+   add(`\\phi_vV_n=\\phi_v\\,V_n\\sin\\theta\\,n_w=${f(d.phi)}\\cdot${f(d.VnPerWebN/1000)}\\cdot\\sin${f(d.webAngleDeg,1)}^\\circ\\cdot${f(2000/p.pitchMm,1)}=${f(r.capacity)}\\ \\text{kN/m}`,L('n_w là số bụng trên 1 m','n_w is the number of webs per metre'))
+  }
+  dc('V_u','\\phi_vV_n')
+ }
+ if(r.id==='C4'||r.id==='C5'){
+  const c=d.coefficientSet
+  add(`P_n=Ct^2F_y\\sin\\theta\\left(1-C_R\\sqrt{\\tfrac Rt}\\right)\\left(1+C_N\\sqrt{\\tfrac Nt}\\right)\\left(1-C_h\\sqrt{\\tfrac ht}\\right)`,
+   L(`Trường hợp ${d.loadCase}, ${d.fastened?'có':'không'} liên kết: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`,`Case ${d.loadCase}, ${d.fastened?'fastened':'unfastened'}: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`))
+  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web'))
+  add(`\\phi_wP_n=${f(c.phi)}\\cdot${f(d.PnPerWebN/1000)}\\cdot${f(d.websPerM,1)}=${f(r.capacity)}\\ \\text{kN/m}`)
+  dc('R_u','\\phi_wP_n')
+ }
+ if(r.id==='C6')add(`\\sqrt{\\left(\\frac{M_u}{\\phi_bM_n}\\right)^2+\\left(\\frac{V_u}{\\phi_vV_n}\\right)^2}=\\sqrt{\\left(\\frac{${f(d.M)}}{${f(d.Ma)}}\\right)^2+\\left(\\frac{${f(d.V)}}{${f(d.Va)}}\\right)^2}=${f(r.ratio,3)}\\ ${r.ratio>1?'>':'\\le'}\\ 1`,L('M và V lấy cùng tiết diện, cùng tổ hợp.','M and V from the same section and combination.'))
+ if(r.id==='C7'){
+  add(`\\frac{P_u}{\\phi_wP_n}=\\frac{${f(d.PuPerWebKn,3)}}{${f(d.phiW)}\\cdot${f(d.Pn,3)}}=${f(d.individualP,3)};\\quad\\frac{M_u}{\\phi_bM_{n\\ell o}}=\\frac{${f(d.MuPerWebKnM,3)}}{${f(d.phiB)}\\cdot${f(d.Mnlo,3)}}=${f(d.individualM,3)}`,L('Giá trị cho một bụng tôn','Values for one web'))
+  if(d.exemptFromH3)add(`D/C=\\max(${f(d.individualP,3)},${f(d.individualM,3)})=${f(r.ratio,3)}`,L('Gối giữa, cánh nén được giữ và khoảng cách bụng ≤ 254 mm: miễn kiểm tra tương tác.','Interior support with braced compression flange and web spacing ≤ 254 mm: interaction exempt.'))
+  else add(`\\frac{0.91\\,P_u/P_n+M_u/M_{n\\ell o}}{1.33\\,\\phi}=\\frac{0.91\\cdot${f(d.PuPerWebKn/d.Pn,3)}+${f(d.MuPerWebKnM/d.Mnlo,3)}}{1.33\\cdot0.90}=${f(d.interaction,3)};\\quad D/C=${f(r.ratio,3)}`)
+ }
+ if(r.id==='C8'){
+  add(`EI=${f(d.E,0)}\\cdot${big(d.I)}\\cdot10^{-9}=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`,d.entered?L('I do kỹ sư nhập.','I entered by the engineer.'):L('I là giá trị nhỏ hơn của I_e⁺ và I_e⁻.','I is the smaller of I_e⁺ and I_e⁻.'))
+  add(`q=D_{deck}+D_{concrete}+D_{steel}=${f(d.q,3)}\\ \\text{kN/m}^2`,L('Không nhân hệ số, đặt trên mọi nhịp, không kể hoạt tải thi công.','Unfactored, on all spans, no construction live load.'))
+  add(`\\Delta_{lim}=\\min\\left(\\frac{L_n}{180},19\\right)=\\min\\left(\\frac{${f(d.clearMm,0)}}{180},19\\right)=${f(r.capacity)}\\ \\text{mm}`)
+  dc('\\Delta','\\Delta_{lim}')
+ }
+ if(r.id==='S1'){
+  add(`E_c=4700\\sqrt{f'_c}=${f(d.Ec,0)}\\ \\text{MPa};\\quad n=\\frac{E_s}{E_c}=${f(d.modularRatio)}`,L(`f'c dùng để tính = ${f(d.fcDesignMPa,1)} MPa (tối đa 42 MPa)`,`f'c used = ${f(d.fcDesignMPa,1)} MPa (42 MPa maximum)`))
+  add(`y_{cc}=${f(d.crackedNeutralAxisFromTopMm,1)}\\ \\text{mm};\\quad I_{cr}=\\frac{b\\,y_{cc}^3}{3n}+I_s+A_s(d-y_{cc})^2=${big(d.IcrMm4M)}\\ \\text{mm}^4/\\text{m}`)
+  add(`M_y=\\frac{F_yI_{cr}}{h-y_{cc}}=\\frac{${f(p.steelFyMPa,0)}\\cdot${big(d.IcrMm4M)}}{${f(d.steelDistanceMm,1)}}\\cdot10^{-6}=${f(d.MyKnMPerM)}\\ \\text{kN·m/m}`)
+  if(finite(r.ratio)){
+   add(d.tested?`\\phi_sM_n=\\phi_sM_y=0.85\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`:`\\phi_sM_n=\\phi_sKM_y=${f(d.phi)}\\cdot${f(d.K,3)}\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+   dc('M_u','\\phi_sM_n')
+  }
+ }
+ if(r.id==='S2'){add(`\\phi_vV_t=0.75\\cdot${f(d.Vt)}=${f(r.capacity)}\\ \\text{kN/m}`);dc('V_u','\\phi_vV_t')}
+ if(r.id==='S3'){
+  add(`A_s=${f(d.AsMm2M,0)}\\ \\text{mm}^2/\\text{m};\\quad d=${f(d.dMm,1)}\\ \\text{mm};\\quad A_sf_y=0.85f'_c\\int_0^a b(y)\\,dy\\Rightarrow a=${f(d.aMm)}\\ \\text{mm}`,L(`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) là bề rộng bê tông trong sóng.`,`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) is the concrete width in the ribs.`))
+  add(`c=\\frac{a}{\\beta_1}=${f(d.cMm)}\\ \\text{mm};\\quad\\varepsilon_t=0.003\\frac{d-c}{c}=${f(d.epsilonT,5)}\\ ${d.epsilonT<d.epsY+.003?'<':'\\ge'}\\ \\varepsilon_y+0.003=${f(d.epsY+.003,5)}`)
+  if(finite(r.ratio)){
+   add(`\\phi M_n=\\phi A_sf_y(d-y_c)=0.90\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+   dc('M_u','\\phi M_n')
+  }
+ }
+ if(r.id==='S4'){
+  add(d.autoAc?`A_c=\\frac{1000}{s_r}\\,b_{min}\\,h=\\frac{1000}{${f(d.pitch,1)}}\\cdot${f(d.ribMm,1)}\\cdot${f(d.H,0)}=${big(d.Ac)}\\ \\text{mm}^2/\\text{m}`:`A_c=${big(d.Ac)}\\ \\text{mm}^2/\\text{m}`,
+   d.autoAc?L('Giả thiết thiên về an toàn: chỉ lấy dải thẳng đứng hẹp nhất của sóng.','Conservative assumption: only the narrowest vertical strip of each rib.'):L('Ac do kỹ sư nhập.','Ac entered by the engineer.'))
+  add(`V_c=0.166\\lambda\\sqrt{f'_c}A_c=0.166\\cdot${f(d.lambda)}\\sqrt{${f(d.fc,1)}}\\cdot${big(d.Ac)}\\cdot10^{-3}=${f(d.Vc)}\\ \\text{kN/m};\\quad V_D=${f(d.VD)}\\ \\text{kN/m}`,L('V_D là sức kháng cắt danh nghĩa của tôn theo AISI G2.','V_D is the nominal deck shear strength per AISI G2.'))
+  add(`\\phi V_n=\\phi_cV_c+\\phi_sV_D=${f(d.phiC)}\\cdot${f(d.Vc)}+${f(d.phiS)}\\cdot${f(d.VD)}=${f(d.sum)}\\ \\text{kN/m}`)
+  add(`\\phi V_n\\le\\phi_c\\,0.332\\sqrt{f'_c}A_c=${f(d.cap)}\\ \\text{kN/m}\\Rightarrow\\phi V_n=${f(r.capacity)}\\ \\text{kN/m}`)
+  dc('V_u','\\phi V_n')
+ }
+ if(r.id==='S5'||r.id==='S6'){
+  const s=d.stiffness
+  add(d.entered?`EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`:`I_d=\\frac{I_u+I_{cr}}2=\\frac{${big(s.IuMm4M)}+${big(s.IcrMm4M)}}2=${big(s.IdMm4M)}\\ \\text{mm}^4/\\text{m};\\quad EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`,d.entered?L('EI do kỹ sư nhập.','EI entered by the engineer.'):L('Quy đổi về thép.','Transformed to steel.'))
+  if(r.id==='S5')add(`\\Delta_L=${f(d.live)}\\ \\text{mm};\\quad\\Delta_{lim}=\\frac L{${f(d.liveRatio,0)}}=${f(r.capacity)}\\ \\text{mm}`,L(`q = ${f(d.qLive)} kN/m², cách đặt hoạt tải bất lợi nhất.`,`q = ${f(d.qLive)} kN/m², worst live-load pattern.`))
+  else{
+   add(`\\Delta=\\Delta_L(1+\\xi\\psi)+\\Delta_{sus}(1+\\xi)=${f(d.live,3)}(1+${d.xi}\\cdot${f(d.psi)})+${f(d.sustained,3)}(1+${d.xi})=${f(d.total,3)}\\ \\text{mm}`,L(`Tải dài hạn ${f(d.qSus)} kN/m², ρ' = 0 nên λΔ = ξ = ${d.xi}.`,`Sustained load ${f(d.qSus)} kN/m², ρ' = 0 so λΔ = ξ = ${d.xi}.`))
+   add(`\\Delta_{lim}=\\frac L{${f(d.totalRatio,0)}}=${f(r.capacity)}\\ \\text{mm}`)
+  }
+  dc('\\Delta','\\Delta_{lim}')
+ }
+ if(r.id==='S7'){
+  add(`A_{s,min}=\\max(0.00075\\cdot1000\\,h_c,\\ 59.3)=\\max(0.75\\cdot${f(d.topping,0)},\\ 59.3)=${f(r.demand,1)}\\ \\text{mm}^2/\\text{m}`)
+  add(`A_s=${f(r.capacity,1)}\\ \\text{mm}^2/\\text{m}`,`${d.designation}`);dc('A_{s,min}','A_s')
+ }
+ if(r.id==='S8'){
+  add(`\\frac{A_{s,min}}{A_s}=\\frac{0.0018\\cdot1000\\cdot${f(d.H,0)}}{${f(d.As,0)}}=${f(d.area,3)};\\quad\\frac s{\\min(3h,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.spacing,3)}`,d.designation)
+  add(`D/C=${f(r.ratio,3)}`)
+ }
+ if(r.id==='S9')add(`h_c=${f(d.topping,0)}\\ \\text{mm}\\ (\\ge50)${finite(d.cover)?`;\\quad c=${f(d.cover,0)}\\ \\text{mm}\\ (\\ge20)`:''};\\quad D/C=${f(r.ratio,3)}`)
+ return eq
+}
+function sectionSvg(p,locale){
+ const W=700,H=210,k=Math.min(620/(3*p.pitchMm),130/p.slabTotalDepthMm),x0=(W-3*p.pitchMm*k)/2,y0=165
+ const X=x=>(x0+x*k).toFixed(1),Y=y=>(y0-y*k).toFixed(1),off=(p.pitchMm-p.topFlatMm-p.bottomFlatMm)/2,pts=[]
+ for(let i=0;i<3;i++){const s=i*p.pitchMm
+  pts.push([s,p.deckDepthMm],[s+p.topFlatMm/2,p.deckDepthMm],[s+p.topFlatMm/2+off,0],[s+p.topFlatMm/2+off+p.bottomFlatMm,0],[s+p.pitchMm-p.topFlatMm/2,p.deckDepthMm],[s+p.pitchMm,p.deckDepthMm])}
+ const line=pts.map(([x,y],i)=>(i?'L':'M')+X(x)+' '+Y(y)).join(' ')
+ const label=locale==='vi'?'Mặt cắt ngang, đơn vị mm':'Cross-section, mm'
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><path d="${line} L${X(3*p.pitchMm)} ${Y(p.slabTotalDepthMm)} L${X(0)} ${Y(p.slabTotalDepthMm)} Z" fill="#e3e6e9"/><path d="${line}" fill="none" stroke="#17466b" stroke-width="2.5"/>`+
+  `<path d="M${X(0)} 180H${X(p.pitchMm)} M${X(0)} 175v10 M${X(p.pitchMm)} 175v10" stroke="#333" fill="none"/><text x="${X(p.pitchMm/2)}" y="200" text-anchor="middle">s = ${f(p.pitchMm,1)}</text>`+
+  `<text x="${X(1.5*p.pitchMm)}" y="${Y(p.slabTotalDepthMm)-6}" text-anchor="middle">h = ${f(p.slabTotalDepthMm,0)}; h<tspan dy="3" font-size="9">r</tspan><tspan dy="-3"> = ${f(p.deckDepthMm,0)}</tspan>; t = ${f(p.nominalThicknessMm-p.coatingDeductionMm)}</text></svg>`
+}
+function envelopeSvg(envelope,locale){
+ const W=700,x0=40,x1=690,total=envelope.spansM.reduce((a,b)=>a+b,0),X=x=>x0+(x1-x0)*x/total
+ const spans=[];let o=0
+ for(const s of envelope.spansM){spans.push(Array.from({length:33},(_,j)=>({x:o+s*j/32,v:inspectEnvelopeAtX(envelope,o+s*j/32,j?'left':'right')})));o+=s}
+ const flat=spans.flat(),mMax=Math.max(1e-9,...flat.flatMap(q=>[Math.abs(q.v.Mmax.M),Math.abs(q.v.Mmin.M)])),vMax=Math.max(1e-9,...flat.flatMap(q=>[Math.abs(q.v.Vmax.V),Math.abs(q.v.Vmin.V)]))
+ const curve=(get,base,scale,color)=>spans.map(s=>`<path d="${s.map((q,i)=>(i?'L':'M')+X(q.x).toFixed(1)+' '+(base+scale*get(q.v)).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="1.8"/>`).join('')
+ let sx=0;const supports=[0,...envelope.spansM.map(s=>sx+=s)].map((x,i)=>`<path d="M${X(x)} 10V275" stroke="#bbb" stroke-dasharray="3 4"/><text x="${X(x)}" y="290" text-anchor="middle">S${i+1}</text>`).join('')
+ return `<svg viewBox="0 0 ${W} 298" role="img" aria-label="${locale==='vi'?'Biểu đồ bao M và V':'M and V envelope'}">${supports}<path d="M${x0} 75H${x1} M${x0} 210H${x1}" stroke="#555"/>`+
+  `<text x="2" y="14">M (kN·m/m)</text><text x="2" y="149">V (kN/m)</text>`+
+  curve(v=>v.Mmax.M,75,52/mMax,'#17659b')+curve(v=>v.Mmin.M,75,52/mMax,'#9b5686')+curve(v=>v.Vmax.V,210,-52/vMax,'#b36b27')+curve(v=>v.Vmin.V,210,-52/vMax,'#4c7a62')+'</svg>'
+}
+export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
+ const L=(vi,en)=>locale==='vi'?vi:en,p=input.profile,g=input.geometry,sections=[]
+ const sec=(title,...blocks)=>sections.push({title:`${sections.length+1}. ${title}`,blocks:blocks.filter(Boolean)})
+ const table=(head,rows,numeric=true)=>({type:'table',head,rows,numeric}),para=text=>({type:'p',text}),list=items=>({type:'list',items})
+ const status=r=>completeStatusLabel(locale,r.status)
+ sec(L('Tiêu chuẩn và phạm vi','Standards and scope'),
+  para(L('Phương pháp LRFD. Tính cho dải sàn rộng 1 m. Tiêu chuẩn áp dụng:','LRFD method. A 1 m wide strip is designed. Standards used:')),list(DECK_STANDARDS),
+  para(L('Phạm vi: tôn làm cốp pha khi đổ bê tông, sau đó sàn liên hợp khi sử dụng (uốn, cắt, độ võng, cốt thép tối thiểu). Chưa kiểm tra:','Scope: deck as formwork during concrete placement, then the composite slab in service (flexure, shear, deflection, minimum reinforcement). Not checked:')),
+  list(checks.exclusions.map(c=>completeExclusion(locale,c))))
+ const s={...SERVICE_DEFAULTS,...input.forms.service}
+ sec(L('Số liệu đầu vào','Input data'),{type:'svg',svg:sectionSvg(p,locale)},
+  table([L('Thông số','Parameter'),L('Giá trị','Value'),L('Đơn vị','Unit')],[
+   [L('Loại tôn','Deck profile'),p.name||'—',''],[L('Bước sóng s','Rib pitch s'),f(p.pitchMm,1),'mm'],
+   [L('Cánh trên / cánh dưới','Top / bottom flat'),`${f(p.topFlatMm,1)} / ${f(p.bottomFlatMm,1)}`,'mm'],
+   [L('Chiều cao sóng / chiều dày sàn','Deck depth / slab depth'),`${f(p.deckDepthMm,0)} / ${f(p.slabTotalDepthMm,0)}`,'mm'],
+   [L('Chiều dày tôn thiết kế t','Design thickness t'),f(g.designThicknessMm,3),'mm'],[L('Giới hạn chảy của tôn Fy','Deck yield strength Fy'),f(p.steelFyMPa,0),'MPa'],
+   [L('Mô đun đàn hồi thép','Steel modulus'),f(p.steelModulusMpa,0),'MPa'],[L('Diện tích tôn As','Deck area As'),f(g.gross.areaMm2M,0),'mm²/m'],
+   [L('Trọng tâm / mô men quán tính nguyên','Centroid / gross inertia'),`${f(g.gross.centroidYmm,1)} mm / ${plain(g.gross.inertiaMm4M)}`,'mm⁴/m'],
+   [L("Bê tông f'c","Concrete f'c"),f(s.fcMPa,1)+(s.confirmedCylinderFcMPa?'':L(` (quy đổi từ ${s.concreteClass||'cấp B'})`,` (converted from ${s.concreteClass||'class B'})`)),'MPa'],
+   [L('Thép lớp trên','Top bars'),`D${s.topBarDiameterMm}a${s.topBarSpacingMm}, fy ${f(s.rebarFyMPa,0)} MPa`,''],
+   [L('Thép phân bố','Distribution bars'),`D${s.tempBarDiameterMm}a${s.tempBarSpacingMm}`,''],[L('Lớp bảo vệ trên','Top cover'),f(s.topCoverMm,0),'mm'],
+   s.compositeMethod==='testedShearBond'?[L('Vt thí nghiệm / nguồn','Tested Vt / source'),`${f(s.testedVtKnPerM)} kN/m / ${s.testSource||'—'}`,'']:[L('Hệ số K / nguồn','K factor / source'),`${f(s.K,3)} / ${s.positiveSource||'—'}`,''],
+   [L('Các nhịp','Spans'),input.spansM.map(x=>f(x)).join(' / '),'m'],[L('Bề rộng gối','Support width'),f(input.supportWidthMm,0),'mm'],
+   [L('Chống tạm khi thi công','Temporary shoring'),input.shored?L('Có','Yes'):L('Không','No'),''],
+  ],false))
+ const c=input.loads.construction,v=input.loads.service,F=input.factors
+ sec(L('Tải trọng và tổ hợp','Loads and combinations'),
+  table([L('Tải trọng tiêu chuẩn','Characteristic load'),'kN/m²',L('Hệ số thi công','Construction factor'),L('Hệ số sử dụng','Service factor')],[
+   [L('Tôn','Steel deck'),f(input.dead.steel,3),f(F.construction.deck,1),f(F.service.dead,1)],
+   [L('Bê tông','Concrete'),f(input.dead.concrete,3),f(F.construction.concrete,1),f(F.service.dead,1)],
+   [L('Cốt thép và phụ kiện','Reinforcement and allowance'),f(input.dead.reinforcement,3),f(F.construction.mesh,1),f(F.service.dead,1)],
+   [L('Hoạt tải khi đổ bê tông','Live load with wet concrete'),f(c.constructionLive),f(F.construction.constructionLive,1),'—'],
+   [L('Hoạt tải trên tôn trần','Live load on bare deck'),f(c.prePourLive),f(F.construction.prePourLive,1),'—'],
+   [L('Thiết bị thi công','Construction equipment'),f(c.equipment),f(F.construction.equipment,1),'—'],
+   [L('Tĩnh tải thi công khác','Other construction dead load'),f(c.otherDead),f(F.construction.otherDead,1),'—'],
+   [L('Tải treo','Suspended dead load'),f(v.col),'—',f(F.service.col,1)],[L('Tĩnh tải hoàn thiện','Superimposed dead load'),f(v.otherDead),'—',f(F.service.otherDead,1)],
+   [L('Hoạt tải sử dụng','Service live load'),f(v.mell),'—',f(F.service.live,1)]]),
+  list([
+   L('C-WET: tôn + bê tông ướt + hoạt tải khi đổ bê tông (SDI C-2017 §2.4.A).','C-WET: deck + wet concrete + live load during placement (SDI C-2017 §2.4.A).'),
+   L('C-BARE: tôn + hoạt tải trên tôn trần (SDI C-2017 §2.4.A).','C-BARE: deck + live load on bare deck (SDI C-2017 §2.4.A).'),
+   L('S-D: 1.4D (ASCE 7-16 §2.3.1).','S-D: 1.4D (ASCE 7-16 §2.3.1).'),L('S-DL: tĩnh tải + hoạt tải với hệ số trong bảng (ASCE 7-16 §2.3.1).','S-DL: dead + live with the tabulated factors (ASCE 7-16 §2.3.1).')]),
+  checks.warnings.length?list(checks.warnings.map(w=>completeWarning(locale,w))):null)
+ const forces=[]
+ for(const [stage,name] of [['construction',L('Thi công','Construction')],['service',L('Sử dụng','Service')]]){
+  const e=input.envelopes[stage];if(e?.status!=='ENVELOPE_ANALYSIS')continue
+  const q=k=>e.governing[k]
+  forces.push({type:'h',text:name},table([L('Nội lực','Action'),L('Giá trị','Value'),L('Vị trí','Location'),L('Tổ hợp','Combination')],
+   [['M+ (kN·m/m)','Mmax'],['M− (kN·m/m)','Mmin'],['|V| (kN/m)','Vabs']].map(([label,k])=>[label,f(k==='Vabs'?Math.abs(q(k).value):q(k).value),locationText({span:q(k).span,xM:q(k).globalXM},locale),q(k).caseId])),
+   {type:'svg',svg:envelopeSvg(e,locale)})
+ }
+ sec(L('Nội lực','Internal forces'),para(L('Dầm liên tục EI không đổi, tải phân bố đều. Hoạt tải và bê tông ướt được đặt bất lợi theo từng nhịp. M dương vẽ xuống dưới.','Continuous beam with constant EI and uniform loads. Live load and wet concrete are patterned span by span. Positive M is drawn downward.')),...forces)
+ for(const [stage,title] of [['construction',L('Kiểm tra giai đoạn thi công','Construction stage checks')],['service',L('Kiểm tra giai đoạn sử dụng','Service stage checks')]]){
+  const blocks=[]
+  for(const r of checks[stage].rows){
+   blocks.push({type:'check',id:r.id,title:`${r.id}. ${completeCheckLabel(locale,r.id)}`,clause:r.clause,
+    where:finite(r.ratio)?[locationText(r,locale),r.caseId].filter(x=>x&&x!=='—').join('; '):'',
+    equations:checkEquations(r,input,locale),reason:r.reasonCode?completeReason(locale,r.reasonCode):'',status:r.status,statusText:status(r)})
+  }
+  sec(title,...blocks)
+ }
+ sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Nhu cầu','Demand'),L('Khả năng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
+  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
+ const o=checks.overall,used=o.conditions.map(x=>completeCondition(locale,x))
+ const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))
+ const failed=checks.rows.filter(r=>r.status==='NG')
+ sec(L('Kết luận','Conclusion'),
+  para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Kết quả: ${completeStatusLabel(locale,o.status)}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Result: ${completeStatusLabel(locale,o.status)}.`):completeStatusLabel(locale,o.status)),
+  failed.length?para(L('Kiểm tra không đạt: ','Checks not satisfied: ')+failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)})`).join(', ')+'.'):null,
+  blocked.length?para(L('Kiểm tra chưa có kết quả:','Checks without a result:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
+  used.length?para(L('Điều kiện cần xác nhận trước khi nộp:','Confirmations needed before submission:')):null,used.length?list(used):null,
+  para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
+ return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
+  meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),
+  verdict:{status:o.status,text:completeStatusLabel(locale,o.status),ratio:f(o.maxRatio,3)},sections}
+}
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const CSS=`@page{size:A4;margin:18mm 16mm}*{box-sizing:border-box}body{font:11pt/1.5 "Times New Roman",Cambria,serif;color:#111;max-width:180mm;margin:0 auto;padding:8mm 0;background:#fff}
+h1{font-size:18pt;line-height:1.25;margin:0 0 5mm;text-align:center}h2{font-size:13.5pt;margin:7mm 0 2.5mm;border-bottom:1px solid #333;padding-bottom:1mm;break-after:avoid}h3{font-size:11.5pt;margin:4mm 0 1mm;break-after:avoid}
+p{margin:1.5mm 0}ul{margin:1mm 0 2mm;padding-left:6mm}table{width:100%;border-collapse:collapse;margin:2mm 0 3mm;font-size:10pt}th,td{border:1px solid #888;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{background:#eef1f4}tr{break-inside:avoid}thead{display:table-header-group}
+table.n td:not(:first-child){font-variant-numeric:tabular-nums}.meta td:first-child{width:32%;font-weight:bold}.verdict{border:1.5px solid #333;padding:2.5mm 4mm;margin:4mm 0;font-weight:bold}
+.check{margin:0 0 4mm;break-inside:avoid}.clause{font-size:9.5pt;color:#444}.eq{margin:1.2mm 0 1.2mm 5mm;overflow-x:auto}.eq math{font-size:11pt;width:fit-content;margin:0}.note{display:block;font-size:9.5pt;color:#444}
+.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
+@media screen and (max-width:760px){body{padding:4mm}}`
+/** renderMath(tex) must return trusted HTML/MathML (KaTeX in the app). */
+const sub=s=>s.replace(/\b([A-Za-z])_([A-Za-z]+)/g,'$1<sub>$2</sub>')
+export function deckReportHtml(doc,renderMath){
+ const block=b=>{
+  if(b.type==='p')return `<p>${esc(b.text)}</p>`
+  if(b.type==='h')return `<h3>${esc(b.text)}</h3>`
+  if(b.type==='list')return `<ul>${b.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
+  if(b.type==='svg')return b.svg
+  if(b.type==='table')return `<table class="${b.numeric?'n':''}"><thead><tr>${b.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  return `<div class="check"><h3>${esc(b.title)}</h3><div class="clause">${esc(b.clause)}${b.where?' · '+esc(b.where):''}</div>`+
+   b.equations.map(e=>`<div class="eq">${renderMath(e.tex)}${e.note?`<span class="note">${sub(esc(e.note))}</span>`:''}</div>`).join('')+
+   (b.reason?`<p>${esc(b.reason)}</p>`:'')+`<p class="result ${esc(b.status)}">${esc(b.statusText)}</p></div>`
+ }
+ return `<!DOCTYPE html><html lang="${doc.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(doc.title)}</title><style>${CSS}</style></head><body><h1>${esc(doc.title)}</h1>`+
+  `<table class="meta"><tbody>${doc.meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`+
+  `<div class="verdict ${esc(doc.verdict.status)}">${esc(doc.verdict.text)} · D/C max = ${esc(doc.verdict.ratio)}</div>`+
+  doc.sections.map(s=>`<section><h2>${esc(s.title)}</h2>${s.blocks.map(block).join('')}</section>`).join('')+'</body></html>'
+}

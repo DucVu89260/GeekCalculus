@@ -32,10 +32,38 @@ test('lightest search works on library rows', () => {
   const r = F.findLightest(form, rows, 'ASD')
   assert.equal(r.status, 'COMPUTED', JSON.stringify(r.tried)); assert.ok(r.selected.lapRatio > 0)
 })
-test('brace positions: text list in mm, checked against the beam length', () => {
+test('brace points: even spacing per span, own positions, and the lengths that follow', () => {
   assert.deepEqual(F.parsePositions(' 2000, 4000;8000 10000 '), [2000, 4000, 8000, 10000])
   const form = F.defaultForm(); form.lapsBraced = false
-  const lengths = positions => { form.bottomBrace = { mode: 'POSITIONS', positions }; const r = F.calculate(form); return r.status === 'COMPUTED' ? [...new Set(r.ASD.checks.filter(c => c.check === 'flexure' && c.demand < 0).map(c => Math.round(c.Lb)))] : r.status }
-  assert.ok(lengths('2500, 4000, 8000, 10000, 14000').every(L => [2500, 1500, 2000, 4000].includes(L)))
-  assert.equal(lengths('2500, abc'), 'INPUT_REQUIRED'); assert.equal(lengths('2500, 19000'), 'INPUT_REQUIRED')
+  assert.deepEqual(F.bracePositions(form), [2000, 4000, 8000, 10000, 14000, 16000])
+  form.braces[0] = { count: 5, positions: '1500, 4500' }; form.braces[2].count = 0
+  assert.deepEqual(F.bracePositions(form), [1500, 4500, 8000, 10000])
+  const lengths = [...new Set(F.calculate(form).ASD.checks.filter(c => c.check === 'flexure' && c.demand < 0).map(c => Math.round(c.Lb)))]
+  assert.ok(lengths.includes(6000) && lengths.every(L => [1500, 3000, 2000, 6000].includes(L)), lengths.join())
+  form.braces[1].positions = '7000'; assert.deepEqual(F.formProblem(form), { code: 'braces', span: 1 })
+  form.braces[1].positions = 'abc'; assert.deepEqual(F.formProblem(form), { code: 'braces', span: 1 })
+  form.braces[1] = { count: 13, positions: '' }; assert.deepEqual(F.formProblem(form), { code: 'braces', span: 1 })
+})
+test('a library section per span reaches its member; missing or unlike lapped sections are refused', () => {
+  const form = F.defaultForm(); const heavy = { ...F.defaultSection('Z'), thickness: 3 }
+  const library = [{ name: 'heavy', section: heavy }, { name: 'C', section: F.defaultSection('C') }]
+  form.spanSections = ['heavy', '', 'heavy']
+  const input = F.toCheckInput(form, library)
+  assert.deepEqual(input.members.map(x => x.section.input.thickness), [3, 2, 3]); assert.ok(input.beam.selfWeight.area[0] > input.beam.selfWeight.area[1])
+  assert.equal(F.formProblem(form, library), null); assert.equal(F.calculate(form, library).status, 'COMPUTED')
+  assert.deepEqual(F.formProblem(form, []), { code: 'section', span: 0 })
+  form.spanSections = ['', 'C', '']; assert.deepEqual(F.formProblem(form, library), { code: 'lapSections', span: 1 })
+})
+test('segment loads add to the full-length load', () => {
+  const form = F.defaultForm(); form.scheme = 'SIMPLE'; F.resizeSpans(form, 1); form.selfWeight = false; form.loads = { D: 1, L: 0, W: 0 }
+  form.combinations = [{ method: 'ASD', D: 1, L: 0, W: 0 }]
+  form.segmentLoads = [{ case: 'D', w: 0.5, x1: 0, x2: 3000 }]
+  const [left, right] = F.calculate(form).analysis.ASD.combinations[0].reactions.map(r => r.R)
+  assert.ok(Math.abs(left - 4125) < 1e-6 && Math.abs(right - 3375) < 1e-6)
+  form.segmentLoads[0].x2 = 7000; assert.deepEqual(F.formProblem(form), { code: 'segment', row: 0 })
+})
+test('changing the number of spans keeps every per-span list in step', () => {
+  const form = F.defaultForm(); F.resizeSpans(form, 5)
+  assert.deepEqual([form.spans, form.laps, form.spanSections, form.braces].map(x => x.length), [5, 4, 5, 5])
+  form.braces[4].count = 7; assert.equal(form.braces[3].count, 2)
 })

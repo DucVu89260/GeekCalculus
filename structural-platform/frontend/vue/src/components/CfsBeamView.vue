@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, grossProperties, positionsValid, readLibrary, resizeSpans, resolveMaterial, saveSection, suggestedName, writeLibrary } from '../cfs/beam-form.js'
+import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, writeLibrary } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
@@ -30,7 +30,7 @@ const schemes = computed(() => [['SIMPLE', m('Dầm đơn giản', 'Simple beam'
 
 // Any edit makes earlier results stale, so they are removed rather than left on screen.
 watch(form, () => { result.value = null; search.value = null }, { deep: true })
-watch(library, () => { search.value = null })
+watch(library, () => { result.value = null; search.value = null })
 
 function changeType(type) { form.section = defaultSection(type) }
 function changeGrade(grade) { form.material = { grade, ...gradeValues(grade), ductilityTests: false } }
@@ -46,13 +46,42 @@ function persist(rows, text) {
 }
 function load(row) { form.section = { ...row.section }; message.value = m(`Đang dùng ${row.name}.`, `Using ${row.name}.`) }
 function remove(row) { if (window.confirm(m(`Xóa ${row.name} khỏi thư viện?`, `Delete ${row.name} from the library?`))) persist(library.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
-function run() { chosen.value = 0; result.value = calculate(form) }
+function run() { chosen.value = 0; result.value = inputProblem.value ? { status: 'INPUT_REQUIRED' } : calculate(form, library.value) }
 function optimise() { search.value = findLightest(form, library.value, method.value) }
 function apply() {
   const s = search.value.selected
   form.section = { ...library.value.find(r => r.name === s.id).section }
+  form.spanSections = form.spans.map(() => '')
   if (s.laps.length) form.laps = s.laps.map(({ left, right }) => ({ left: Math.round(left), right: Math.round(right) }))
 }
+
+const inputProblem = computed(() => {
+  const p = formProblem(form, library.value)
+  if (!p) return ''
+  const n = (p.span ?? p.row) + 1
+  return {
+    braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
+    section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
+    lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng loại và cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same type and depth.`),
+    segment: m(`Tải theo đoạn, dòng ${n}: cần giá trị tải và 0 ≤ từ < đến ≤ chiều dài dầm.`, `Segment load ${n}: enter a load and 0 ≤ from < to ≤ beam length.`),
+  }[p.code]
+})
+const spanCount = ref(2)
+function braceAllSpans() { form.braces = form.spans.map(() => ({ count: spanCount.value, positions: '' })) }
+function lapAllSupports() { form.laps = form.laps.map(() => ({ ...form.laps[0] })) }
+const layout = computed(() => {
+  const total = form.spans.reduce((a, b) => a + Number(b), 0)
+  if (!(total > 0)) return null
+  const x = v => 30 + 940 * v / total
+  const at = form.spans.reduce((list, L) => [...list, list.at(-1) + Number(L)], [0])
+  return {
+    supports: at.map(x),
+    spans: form.spans.map((_, i) => ({ x1: x(at[i]), x2: x(at[i + 1]), label: form.spanSections[i] || (library.value.length ? m('đang nhập', 'current') : '') })),
+    laps: form.scheme === 'CONTINUOUS_LAPPED' ? form.laps.map((l, i) => ({ x1: x(at[i + 1] - (Number(l.left) || 0)), x2: x(at[i + 1] + (Number(l.right) || 0)) })) : [],
+    braces: [form.topBrace, form.bottomBrace].includes('POINTS') ? bracePositions(form).filter(Number.isFinite).map(x) : [],
+  }
+})
+const focusField = id => document.getElementById(id)?.focus()
 
 const group = computed(() => result.value?.status === 'COMPUTED' ? result.value[method.value] : null)
 const checkNames = computed(() => ({ flexure: m('Uốn', 'Flexure'), shear: m('Cắt', 'Shear'), bendingShear: m('Uốn và cắt', 'Bending and shear'), webCrippling: m('Bẹp bụng tại gối', 'Web crippling'), bendingCrippling: m('Uốn và bẹp bụng', 'Bending and web crippling'), deflection: m('Độ võng', 'Deflection') }))
@@ -66,8 +95,7 @@ const rows = computed(() => {
 })
 const problems = computed(() => {
   if (!result.value) return []
-  const length = form.spans.reduce((a, b) => a + Number(b), 0)
-  if (![form.topBrace, form.bottomBrace].every(b => positionsValid(b, length))) return [m(`Vị trí giằng phải là các số từ 0 đến ${length} mm, cách nhau bằng dấu phẩy.`, `Brace positions must be numbers from 0 to ${length} mm, separated by commas.`)]
+  if (inputProblem.value) return [inputProblem.value]
   if (result.value.status !== 'COMPUTED') return [result.value.reason]
   const out = []
   for (const g of [group.value, result.value.deflection]) { if (g.status !== 'COMPUTED') out.push(g.reason); else for (const c of g.notComputed) out.push(`${checkNames.value[c.check]}: ${c.reason}`) }
@@ -138,14 +166,28 @@ const diagram = computed(() => {
 
     <section class="panel"><h3>3. {{ m('Sơ đồ tính', 'Beam scheme') }}</h3>
       <div class="choices"><button v-for="[code, label] in schemes" :key="code" type="button" :class="{ active: form.scheme === code }" :aria-pressed="form.scheme === code" @click="changeScheme(code)">{{ label }}</button></div>
-      <div class="fields"><label v-if="form.scheme !== 'SIMPLE'">{{ m('Số nhịp', 'Number of spans') }}<input type="number" min="2" max="10" :value="form.spans.length" @change="resizeSpans(form, Number($event.target.value))"></label>
-        <label v-for="(_, i) in form.spans" :key="i">{{ m('Nhịp', 'Span') }} {{ i + 1 }} (mm)<input v-model.number="form.spans[i]" type="number" min="1" step="any"></label></div>
-      <div v-if="form.scheme === 'CONTINUOUS_LAPPED'" class="fields"><template v-for="(lap, i) in form.laps" :key="i"><label>{{ m('Nối trái gối', 'Lap left of support') }} {{ i + 2 }} (mm)<input v-model.number="lap.left" type="number" min="0" step="any"></label><label>{{ m('Nối phải gối', 'Lap right of support') }} {{ i + 2 }} (mm)<input v-model.number="lap.right" type="number" min="0" step="any"></label></template></div>
+      <div class="fields"><label v-if="form.scheme !== 'SIMPLE'">{{ m('Số nhịp', 'Number of spans') }}<input type="number" min="2" max="10" :value="form.spans.length" @change="resizeSpans(form, Number($event.target.value))"></label></div>
+      <svg v-if="layout" class="layout" viewBox="0 0 1000 110" role="img" :aria-label="m('Sơ đồ dầm: gối, đoạn nối và điểm giằng', 'Beam layout: supports, laps and brace points')">
+        <g v-for="(s, i) in layout.spans" :key="`p${i}`" class="pick" @click="focusField(`cfs-brace-${i}`)"><rect :x="s.x1" y="28" :width="s.x2 - s.x1" height="52" fill="transparent" /><path :d="`M${s.x1} 54H${s.x2}`" stroke="#355e86" stroke-width="7" /><text :x="(s.x1 + s.x2) / 2" y="20" text-anchor="middle">{{ i + 1 }}<title>{{ s.label }}</title></text></g>
+        <rect v-for="(l, i) in layout.laps" :key="`l${i}`" class="pick" :x="l.x1" y="44" :width="Math.max(4, l.x2 - l.x1)" height="20" fill="#dea23b" fill-opacity=".65" @click="focusField(`cfs-lap-${i}`)" />
+        <g v-for="(x, i) in layout.braces" :key="`b${i}`"><path :d="`M${x} 38V70`" stroke="#14816f" stroke-dasharray="3 3" /><circle :cx="x" cy="38" r="4" fill="#14816f" /></g>
+        <g v-for="(x, i) in layout.supports" :key="`s${i}`"><path :d="`M${x} 66l-8 14h16z`" fill="#23395d" /><text :x="x" y="98" text-anchor="middle">{{ i + 1 }}</text></g>
+      </svg>
+      <p class="hint">{{ m('Vàng: đoạn nối. Xanh lá: điểm giằng ngoài mặt phẳng. Bấm vào nhịp hoặc đoạn nối để tới ô nhập.', 'Yellow: laps. Green: out-of-plane brace points. Click a span or a lap to reach its input.') }}</p>
+      <div class="table-wrap"><table><thead><tr><th>{{ m('Nhịp', 'Span') }}</th><th>{{ m('Chiều dài (mm)', 'Length (mm)') }}</th><th>{{ m('Tiết diện', 'Section') }}</th><th>{{ m('Số điểm giằng', 'Brace points') }}</th><th>{{ m('Cách gối trái của nhịp (mm)', 'From the left support of the span (mm)') }}</th></tr></thead>
+        <tbody><tr v-for="(_, i) in form.spans" :key="i"><td>{{ i + 1 }}</td>
+          <td><input v-model.number="form.spans[i]" type="number" min="1" step="any" :aria-label="`${m('Chiều dài nhịp', 'Length of span')} ${i + 1}`"></td>
+          <td><select v-model="form.spanSections[i]" :aria-label="`${m('Tiết diện nhịp', 'Section of span')} ${i + 1}`"><option value="">{{ m('Đang nhập ở mục 1', 'As entered in 1') }}</option><option v-if="form.spanSections[i] && !library.some(r => r.name === form.spanSections[i])" :value="form.spanSections[i]">{{ form.spanSections[i] }} ({{ m('đã xóa', 'deleted') }})</option><option v-for="r in library" :key="r.name" :value="r.name">{{ r.name }}</option></select></td>
+          <td><input :id="`cfs-brace-${i}`" :value="form.braces[i].positions.trim() ? spanBraces(form.braces[i], form.spans[i]).length : form.braces[i].count" type="number" min="0" :max="MAX_BRACES" step="1" :disabled="!!form.braces[i].positions.trim()" @input="form.braces[i].count = $event.target.value === '' ? null : Number($event.target.value)" :aria-label="`${m('Số điểm giằng nhịp', 'Brace points in span')} ${i + 1}`"></td>
+          <td><input v-model="form.braces[i].positions" type="text" class="wide" :placeholder="evenPositions(form.braces[i].count, form.spans[i]).join(', ') || '—'" :aria-label="`${m('Vị trí giằng nhịp', 'Brace positions in span')} ${i + 1}`"></td></tr></tbody></table></div>
+      <div class="save-row"><label class="short">{{ m('Số điểm giằng mỗi nhịp', 'Brace points in every span') }}<input v-model.number="spanCount" type="number" min="0" :max="MAX_BRACES" step="1"></label><button type="button" @click="braceAllSpans">{{ m('Chia đều cho mọi nhịp', 'Space evenly in every span') }}</button></div>
+      <p class="hint">{{ m('Để trống vị trí thì các điểm giằng chia đều nhịp. Nhập vị trí, cách nhau bằng dấu phẩy, thì số điểm lấy theo vị trí.', 'Leave the positions empty to space the points evenly. Entered positions, separated by commas, replace the count.') }}</p>
+      <template v-if="form.scheme === 'CONTINUOUS_LAPPED'"><h4>{{ m('Nối chồng', 'Laps') }}</h4>
+        <div class="table-wrap"><table><thead><tr><th>{{ m('Gối', 'Support') }}</th><th>{{ m('Nối trái (mm)', 'Lap left (mm)') }}</th><th>{{ m('Nối phải (mm)', 'Lap right (mm)') }}</th><th>{{ m('Tổng (mm)', 'Total (mm)') }}</th></tr></thead>
+          <tbody><tr v-for="(lap, i) in form.laps" :key="i"><td>{{ i + 2 }}</td><td><input :id="`cfs-lap-${i}`" v-model.number="lap.left" type="number" min="0" step="any" :aria-label="`${m('Nối trái gối', 'Lap left of support')} ${i + 2}`"></td><td><input v-model.number="lap.right" type="number" min="0" step="any" :aria-label="`${m('Nối phải gối', 'Lap right of support')} ${i + 2}`"></td><td>{{ f((Number(lap.left) || 0) + (Number(lap.right) || 0), 0) }}</td></tr></tbody></table></div>
+        <button v-if="form.laps.length > 1" type="button" @click="lapAllSupports">{{ m('Dùng giá trị dòng đầu cho mọi gối', 'Use the first row at every support') }}</button></template>
       <h4>{{ m('Giằng và gối', 'Bracing and supports') }}</h4>
-      <div class="fields"><template v-for="[key, label] in [['topBrace', m('Giằng cánh trên', 'Top flange bracing')], ['bottomBrace', m('Giằng cánh dưới', 'Bottom flange bracing')]]" :key="key">
-        <label>{{ label }}<select v-model="form[key].mode"><option value="CONTINUOUS">{{ m('Liên tục', 'Continuous') }}</option><option value="SPACING">{{ m('Theo khoảng cách', 'At a spacing') }}</option><option value="POSITIONS">{{ m('Tại các vị trí', 'At given positions') }}</option><option value="SUPPORTS">{{ m('Chỉ tại gối', 'At supports only') }}</option></select></label>
-        <label v-if="form[key].mode === 'SPACING'">{{ m('Khoảng cách (mm)', 'Spacing (mm)') }}<input v-model.number="form[key].spacing" type="number" min="1" step="any"></label>
-        <label v-if="form[key].mode === 'POSITIONS'" style="grid-column: span 2">{{ m('Cách đầu trái dầm (mm)', 'From the left beam end (mm)') }}<input v-model="form[key].positions" type="text" placeholder="2000, 4000, 8000"></label></template>
+      <div class="fields"><label v-for="[key, label] in [['topBrace', m('Giằng cánh trên', 'Top flange bracing')], ['bottomBrace', m('Giằng cánh dưới', 'Bottom flange bracing')]]" :key="key">{{ label }}<select v-model="form[key]"><option value="CONTINUOUS">{{ m('Liên tục (tôn)', 'Continuous (sheeting)') }}</option><option value="POINTS">{{ m('Tại các điểm giằng', 'At the brace points') }}</option><option value="SUPPORTS">{{ m('Chỉ tại gối', 'At supports only') }}</option></select></label>
         <label>{{ m('Liên kết tại gối', 'Support detail') }}<select v-model="form.support.webBolted"><option :value="false">{{ m('Cánh tựa lên gối', 'Flange bears on support') }}</option><option :value="true">{{ m('Bu lông bản bụng vào bản mã', 'Web bolted to a cleat') }}</option></select></label>
         <template v-if="!form.support.webBolted"><label>{{ m('Bề rộng gối N (mm)', 'Bearing length N (mm)') }}<input v-model.number="form.support.bearingLength" type="number" min="19" step="any"></label></template></div>
       <label v-if="!form.support.webBolted" class="check"><input v-model="form.support.fastened" type="checkbox">{{ m('Cánh được bắt vào gối', 'Flange fastened to the support') }}</label>
@@ -159,6 +201,9 @@ const diagram = computed(() => {
     <section class="panel"><h3>4. {{ m('Tải trọng và tổ hợp', 'Loads and combinations') }}</h3>
       <div class="fields"><label v-for="[key, label] in [['D', m('Tĩnh tải D', 'Dead load D')], ['L', m('Hoạt tải mái L', 'Roof live load L')], ['W', m('Gió W, âm là bốc', 'Wind W, negative is uplift')]]" :key="key">{{ label }} (kN/m)<input v-model.number="form.loads[key]" type="number" step="any"></label></div>
       <label class="check"><input v-model="form.selfWeight" type="checkbox">{{ m('Tự cộng trọng lượng bản thân vào D', 'Add self weight to D') }}</label>
+      <div v-if="form.segmentLoads.length" class="table-wrap"><table><thead><tr><th>{{ m('Tải theo đoạn', 'Segment load') }}</th><th>kN/m</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th></th></tr></thead><tbody><tr v-for="(l, i) in form.segmentLoads" :key="i"><td><select v-model="l.case" :aria-label="m('Loại tải', 'Load case')"><option v-for="k in CASES" :key="k">{{ k }}</option></select></td><td v-for="k in ['w', 'x1', 'x2']" :key="k"><input v-model.number="l[k]" type="number" step="any" :aria-label="`${m('Tải theo đoạn', 'Segment load')} ${i + 1}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.segmentLoads.splice(i, 1)">×</button></td></tr></tbody></table></div>
+      <button type="button" @click="form.segmentLoads.push({ case: 'W', w: -0.5, x1: 0, x2: Number(form.spans[0]) })">{{ m('Thêm tải theo đoạn', 'Add a segment load') }}</button>
+      <p class="hint">{{ m('Tải theo đoạn cộng thêm vào tải toàn dầm, tính từ đầu trái dầm.', 'Segment loads add to the full-length loads, measured from the left end of the beam.') }}</p>
       <div class="table-wrap"><table><thead><tr><th>{{ m('Nhóm', 'Group') }}</th><th v-for="k in CASES" :key="k">{{ k }}</th><th></th></tr></thead><tbody><tr v-for="(c, i) in form.combinations" :key="i">
         <td><select v-model="c.method" :aria-label="m('Nhóm tổ hợp', 'Combination group')"><option>LRFD</option><option>ASD</option><option value="deflection">{{ m('Độ võng', 'Deflection') }}</option></select></td><td v-for="k in CASES" :key="k"><input v-model.number="c[k]" type="number" step="any" :aria-label="`${combinationName(c)}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tổ hợp', 'Delete combination')" @click="form.combinations.splice(i, 1)">×</button></td></tr></tbody></table></div>
       <button type="button" @click="form.combinations.push({ method: 'LRFD', D: 1, L: 0, W: 0 })">{{ m('Thêm tổ hợp', 'Add combination') }}</button>
@@ -200,7 +245,7 @@ const diagram = computed(() => {
 .hint{margin:8px 0;color:var(--muted-ink);font-size:14px;line-height:1.6}ul.hint{padding-left:18px}.alert{margin:10px 0;padding:10px 14px 10px 28px;border:1px solid #d9a48a;border-radius:7px;background:#fbefe8;color:#7a3414;font-size:15px;line-height:1.6}p.alert{padding-left:14px}
 .choices{display:flex;flex-wrap:wrap;gap:6px}button{padding:8px 14px;border:1px solid #9cb0c6;border-radius:7px;background:var(--field-bg);color:#23395d;font-size:15px;cursor:pointer}button.active,button.primary{background:#23395d;color:#fff}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible{outline:3px solid #8bb6df;outline-offset:2px}
 .save-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}.save-row label{flex:1 1 200px;max-width:320px}.library{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}.library li{display:flex}.library li button:first-child{border-radius:7px 0 0 7px}.library .remove{border-left:0;border-radius:0 7px 7px 0}.remove{padding:8px 11px}
-.table-wrap{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--surface-border);text-align:left;vertical-align:middle}th{color:var(--muted-ink)}td input{min-width:70px}td select{min-width:100px}.results td{font-variant-numeric:tabular-nums}.results small{display:block;color:var(--muted-ink)}.over strong{color:#b3261e}
+.table-wrap{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--surface-border);text-align:left;vertical-align:middle}th{color:var(--muted-ink)}td input{min-width:70px}td select{min-width:100px}td .wide{width:100%;min-width:190px}.save-row .short{flex:0 1 200px}.layout{width:100%;margin-top:10px;font-size:14px}.layout text{fill:#23395d}.pick{cursor:pointer}.results td{font-variant-numeric:tabular-nums}.results small{display:block;color:var(--muted-ink)}.over strong{color:#b3261e}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.search{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding:8px 14px;border:1px solid var(--surface-border);border-radius:7px}.search p{margin:0}
 .verdict{display:inline-block;margin:16px 0 4px;padding:7px 14px;border-radius:7px;font-weight:700}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.incomplete{background:#f6ead0;color:#6b4b07}
 .run{max-width:360px;margin-top:14px}.diagram{width:100%;margin-top:8px;font-size:12px}.diagram text{fill:#23395d}

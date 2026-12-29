@@ -16,8 +16,12 @@ export const defaultForm = () => ({
   scheme: 'CONTINUOUS_LAPPED',
   spans: [6000, 6000, 6000],
   laps: [{ left: 600, right: 600 }, { left: 600, right: 600 }],
-  topBrace: { mode: 'CONTINUOUS', spacing: 1500, positions: '' },
-  bottomBrace: { mode: 'SPACING', spacing: 2000, positions: '' },
+  // Library section name per span; '' is the section being edited.
+  spanSections: ['', '', ''],
+  // Out-of-plane brace points per span: a count spaced evenly, or positions in mm from the left support of the span.
+  braces: [{ count: 2, positions: '' }, { count: 2, positions: '' }, { count: 2, positions: '' }],
+  topBrace: 'CONTINUOUS',
+  bottomBrace: 'POINTS',
   lapsBraced: true,
   inflectionPointAsBrace: false,
   cbAuto: false,
@@ -26,6 +30,8 @@ export const defaultForm = () => ({
   boxAsSingleWebs: false,
   selfWeight: true,
   loads: { D: 0.3, L: 0.6, W: -1 },
+  // Added to the full-length loads; x1 and x2 in mm from the left end of the beam.
+  segmentLoads: [],
   // Starting set only; the project's loading code decides. L is roof live load, W is strength-level wind.
   combinations: [
     { method: 'LRFD', D: 1.4, L: 0, W: 0 }, { method: 'LRFD', D: 1.2, L: 1.6, W: 0 }, { method: 'LRFD', D: 1.2, L: 0.5, W: 1 }, { method: 'LRFD', D: 0.9, L: 0, W: 1 },
@@ -45,14 +51,33 @@ export function resolveMaterial({ Fy, Fu, ductilityTests }) {
   return designMaterial({ Fy, Fu, ductilityPath: short ? (ductilityTests ? 'A3.2.1' : 'A3.1.2') : 'A3.1.1' })
 }
 
-/** "2230, 4460; 6690" to numbers in mm from the left end; an unreadable entry becomes NaN, which the check rejects. */
+export const MAX_BRACES = 12
+/** "2000, 4000; 5000" to numbers; an unreadable entry becomes NaN. */
 export const parsePositions = text => String(text ?? '').split(/[\s,;]+/).filter(Boolean).map(Number)
-export const positionsValid = (b, length) => b.mode !== 'POSITIONS' || parsePositions(b.positions).every(x => x >= 0 && x <= length)
-const brace = b => b.mode === 'SPACING' ? b.spacing : b.mode === 'POSITIONS' ? { positions: parsePositions(b.positions) } : b.mode
+export const evenPositions = (count, span) => Array.from({ length: Math.max(0, Math.min(MAX_BRACES, Math.floor(count) || 0)) }, (_, i) => Math.round((i + 1) * span / (count + 1) * 100) / 100)
+export const spanBraces = (row, span) => { const own = parsePositions(row.positions); return own.length ? own : evenPositions(row.count, span) }
+/** Brace points of the whole beam in mm from its left end. */
+export const bracePositions = form => { let x = 0; return form.spans.flatMap((span, i) => { const at = spanBraces(form.braces[i], span).map(v => x + v); x += Number(span); return at }) }
+/** First input problem that the core cannot describe in the user's terms: {code, span or row}, or null. */
+export function formProblem(form, library = []) {
+  const total = form.spans.reduce((a, b) => a + Number(b), 0)
+  if ([form.topBrace, form.bottomBrace].includes('POINTS')) {
+    const bad = form.spans.findIndex((span, i) => { const n = form.braces[i].count; const own = parsePositions(form.braces[i].positions); return own.length ? !own.every(v => v > 0 && v < span) : !(Number.isInteger(n) && n >= 0 && n <= MAX_BRACES) })
+    if (bad >= 0) return { code: 'braces', span: bad }
+  }
+  const sections = spanSectionInputs(form, library)
+  const missing = sections.findIndex(s => !s)
+  if (missing >= 0) return { code: 'section', span: missing }
+  if (form.scheme === 'CONTINUOUS_LAPPED') { const i = sections.findIndex((s, k) => k && (s.type !== sections[k - 1].type || s.depth !== sections[k - 1].depth)); if (i > 0) return { code: 'lapSections', span: i } }
+  const row = form.segmentLoads.findIndex(l => !(Number.isFinite(l.w) && l.x1 >= 0 && l.x2 > l.x1 && l.x2 <= total))
+  return row >= 0 ? { code: 'segment', row } : null
+}
+const spanSectionInputs = (form, library) => form.spans.map((_, i) => form.spanSections[i] ? library.find(r => r.name === form.spanSections[i])?.section : form.section)
+const brace = (mode, form) => mode === 'POINTS' ? { positions: bracePositions(form) } : mode
 
-export function toCheckInput(form) {
-  const section = buildSection(form.section)
-  const area = section.status === 'COMPUTED' ? grossProperties(section).A : undefined
+export function toCheckInput(form, library = []) {
+  const sections = spanSectionInputs(form, library).map(input => buildSection(input ?? form.section))
+  const area = sections.every(s => s.status === 'COMPUTED') ? sections.map(s => grossProperties(s).A) : undefined
   const group = method => form.combinations.filter(c => c.method === method).map((c, i) => ({ id: `${i + 1}: ${combinationName(c)}`, factors: Object.fromEntries(CASES.map(k => [k, Number(c[k]) || 0])) }))
   const lapped = form.scheme === 'CONTINUOUS_LAPPED'
   return {
@@ -62,12 +87,12 @@ export function toCheckInput(form) {
       ...(lapped && { laps: form.laps.map((l, i) => ({ support: i + 1, left: l.left, right: l.right })) }),
       ...(form.selfWeight && area && { selfWeight: { area, unitWeight: UNIT_WEIGHT } }),
       // kN/m equals N/mm.
-      loadCases: Object.fromEntries(CASES.map(k => [k, { selfWeight: k === 'D' && form.selfWeight, loads: Number(form.loads[k]) ? [{ type: 'uniform', w: Number(form.loads[k]) }] : [] }])),
+      loadCases: Object.fromEntries(CASES.map(k => [k, { selfWeight: k === 'D' && form.selfWeight, loads: [...(Number(form.loads[k]) ? [{ type: 'uniform', w: Number(form.loads[k]) }] : []), ...form.segmentLoads.filter(l => l.case === k).map(({ w, x1, x2 }) => ({ type: 'uniform', w, x1, x2 }))] }])),
       combinations: { LRFD: group('LRFD'), ASD: group('ASD'), deflection: group('deflection') },
     },
-    members: { section },
+    members: sections.map(section => ({ section })),
     material: resolveMaterial(form.material),
-    bracing: { top: brace(form.topBrace), bottom: brace(form.bottomBrace), lapsBraced: form.lapsBraced, inflectionPointAsBrace: form.inflectionPointAsBrace, Cb: form.cbAuto ? 'AUTO' : 1 },
+    bracing: { top: brace(form.topBrace, form), bottom: brace(form.bottomBrace, form), lapsBraced: form.lapsBraced, inflectionPointAsBrace: form.inflectionPointAsBrace, Cb: form.cbAuto ? 'AUTO' : 1 },
     supports: form.support.webBolted ? { webBolted: true } : { bearingLength: form.support.bearingLength, fastened: form.support.fastened },
     nestedZConfirmed: form.nestedZConfirmed,
     boxAsSingleWebs: form.boxAsSingleWebs,
@@ -75,7 +100,8 @@ export function toCheckInput(form) {
   }
 }
 
-export const calculate = form => checkBeam(toCheckInput(form))
+export const calculate = (form, library) => checkBeam(toCheckInput(form, library))
+/** One library section for the whole beam. */
 export const findLightest = (form, library, method, lapRatios = [0.05, 0.075, 0.1, 0.125, 0.15, 0.2]) =>
   selectLightest(toCheckInput(form), { candidates: library.map(r => ({ id: r.name, section: buildSection(r.section) })), lapRatios, method, unitWeight: UNIT_WEIGHT })
 
@@ -84,6 +110,8 @@ export function resizeSpans(form, count) {
   const n = form.scheme === 'SIMPLE' ? 1 : Math.max(2, Math.min(10, Math.round(count) || 2))
   form.spans = Array.from({ length: n }, (_, i) => form.spans[i] ?? form.spans.at(-1))
   form.laps = Array.from({ length: n - 1 }, (_, i) => form.laps[i] ?? { left: 600, right: 600 })
+  form.spanSections = form.spans.map((_, i) => form.spanSections[i] ?? '')
+  form.braces = form.spans.map((_, i) => form.braces[i] ?? { ...form.braces.at(-1) })
 }
 
 // ---- section library, kept per account in this browser ----

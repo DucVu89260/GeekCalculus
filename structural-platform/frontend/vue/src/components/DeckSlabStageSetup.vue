@@ -8,6 +8,8 @@ import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 import DeckLoadEnvelopeDiagrams from './DeckLoadEnvelopeDiagrams.vue'
 import DeckStageStrengthChecks from './DeckStageStrengthChecks.vue'
 import DeckAutomaticResistancePanel from './DeckAutomaticResistancePanel.vue'
+import DeckFinalDesignSummary from './DeckFinalDesignSummary.vue'
+import {deckText} from '../deckslab/deckI18n.js'
 import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
 import {screenDeckResistance} from '../deckslab/deckResistanceScreen.js'
 import {namedDeckLoadCases,designDeckComboEnvelope} from '../deckslab/namedLoadCombos.js'
@@ -27,6 +29,10 @@ const selectedNamedCase=reactive({construction:'D',service:'D'})
 // Do not navigate (hash routing) or rely on scrollIntoView.
 const diagramPreviewStage=ref(null)
 const designStage=ref('construction')
+const resistanceReports=reactive({construction:null,service:null})
+function captureResistance(stage,data){resistanceReports[stage]=data}
+function selectDesignStage(stage){if(['construction','service'].includes(stage))designStage.value=stage}
+defineExpose({selectDesignStage})
 const showQualifiedManual=ref(false)
 function showStageDiagram(stageKey) {
   if(stageKey!=='construction' && stageKey!=='service') return
@@ -265,7 +271,7 @@ async function copyInput() {
 </script>
 <template>
   <section class="deck-stage-setup">
-    <section class="stage-panel">
+    <section id="deckslab-spans" class="stage-panel">
       <div class="header-line"><h3>{{ t('title') }}</h3><span class="muted">1–6 SPANS · ELASTIC PREVIEW</span></div>
       <div class="span-fields">
         <label>{{ t('count') }}
@@ -292,7 +298,7 @@ async function copyInput() {
       </div>
       <p class="notice">{{t('noSolver')}}</p>
     </section>
-    <section class="stage-panel">
+    <section id="deckslab-loads" class="stage-panel">
       <div class="header-line"><h3>{{t('loadTitle')}}</h3><span class="muted">kN/m² · kN · kN/m</span></div>
 
       <h4>{{t('dead')}}</h4>
@@ -359,7 +365,7 @@ async function copyInput() {
       </details>
       <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
     </section>
-    <section class="stage-panel" aria-label="Deck internal forces">
+    <section id="deckslab-actions" class="stage-panel" aria-label="Deck internal forces">
       <div class="header-line"><h3>{{t('analysis')}}</h3><span class="muted">1 m STRIP · PRELIMINARY</span></div>
       <div class="analysis-controls">
         <span class="solver-name">{{t('solver')}}</span>
@@ -555,7 +561,7 @@ async function copyInput() {
         <p class="notice">{{t('noAxial')}}</p>
       </template>
     </section>
-    <section class="stage-panel design-verification" aria-label="DeckSlab strength and serviceability design checks">
+    <section id="deckslab-design" class="stage-panel design-verification" aria-label="DeckSlab strength and serviceability design checks">
       <div class="header-line">
         <h3>06 · Strength &amp; Serviceability Checks</h3>
         <span class="design-review-tag">DESIGN REVIEW REQUIRED</span>
@@ -601,6 +607,7 @@ async function copyInput() {
             </div>
           </div>
           <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
+            :locale="locale" @report-update="captureResistance"
             :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
             :spans-m="visibleSpans"
             :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
@@ -618,6 +625,7 @@ async function copyInput() {
         </div>
       </div>
     </section>
+    <DeckFinalDesignSummary :locale="locale" :results="stageResults" :reports="resistanceReports" />
   </section>
 </template>
 <style scoped>

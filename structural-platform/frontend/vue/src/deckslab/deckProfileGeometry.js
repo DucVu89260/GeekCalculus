@@ -14,7 +14,7 @@ export const deckProfileDefaults = Object.freeze({
   insideRadiusMm:2, fastenerSpacingMm:500,
   deckFastenedToSupport:false, fasteningConnectionVerified:false,
   shearStudDiameterMm:19, shearStudHeightMm:120, shearStudSpacingMm:500,
-  shearStudMaterialCode:'AWS_TYPE_B',
+  shearStudMaterialCode:'ISO_5_6',
 });
 const finite = v => typeof v === 'number' && Number.isFinite(v);
 export function designBaseThicknessMm(profile) {

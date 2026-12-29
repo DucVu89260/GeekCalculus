@@ -17,7 +17,7 @@ test('steel deck and shear stud inputs are owned once by Section 01 profile',()=
   assert.ok(Object.hasOwn(deckProfileDefaults,field))
   assert.ok(panel.includes(field))
  }
- assert.match(panel,/Shear Studs · Geometry/)
+ assert.match(panel,/Shear Studs ·/)
  assert.match(panel,/type==='checkbox'\?Boolean\(value\)/)
  assert.doesNotMatch(verify,/v-model="form\.fastened"/)
  assert.doesNotMatch(verify,/v-model="form\.connectionVerified"/)

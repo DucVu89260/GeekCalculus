@@ -16,7 +16,7 @@ test('G350, 1.150 mm coated, 1.110 mm design, D19/H120 stud class 5.6 preset sta
  const p=deckProfileDefaults
  assert.equal(p.steelFyMPa,350)
  assert.equal(p.nominalThicknessMm,1.15)
- assert.equal(deckProfileGeometry(p).designThicknessMm,1.11)
+ assert.ok(Math.abs(deckProfileGeometry(p).designThicknessMm-1.11)<1e-10)
  assert.equal(p.shearStudDiameterMm,19)
  assert.equal(p.shearStudHeightMm,120)
  assert.equal(p.shearStudMaterialCode,'5.6')

@@ -31,6 +31,6 @@ test('design strength check UI is no longer nested in section 05 and notes are n
  const section6=component.indexOf('06 · Strength &amp; Serviceability Checks')
  const section5=component.indexOf('aria-label="Deck internal forces"')
  assert.ok(section5>=0 && section6>section5 && first>section6)
- assert.match(page,/<h3>07 · Engineering notes & references<\/h3>/)
+ assert.match(page,/<h3>08 · \{\{t\('notes'\)\}\}<\/h3>/)
  assert.doesNotMatch(component,/href="#deckslab/)
 })

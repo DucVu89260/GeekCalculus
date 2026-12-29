@@ -58,15 +58,15 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
   demandRow('C01',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'AISI S100 Chapter F');
   demandRow('C02',g.Mmin,Math.max(0,-(g.Mmin?.value??NaN)),'AISI S100 Chapter F');
   demandRow('C03',g.Vabs,Math.abs(g.Vabs?.value??NaN),'AISI S100 G2/B4');
-  demandRow('C06',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'AISI S100 H2; simultaneous M,V required');
-  demandRow('C07',g.Mmin,Math.max(0,-(g.Mmin?.value??NaN)),'AISI S100 H3; support moment and bearing reaction required');
-  demandRow('C08',g.Mmax,Math.max(0,g.Mmax?.value??NaN),'AISI S100 F2/F3/F4');
   const ready=cap.flexureQualified===true;
   for(const [id,action,available] of [['C01',g.Mmax,cap.phiMplus],['C02',g.Mmin,cap.phiMminus]]){
    const demand=action?Math.max(0,id==='C02'?-action.value:action.value):null;
    if(ready&&positive(available)&&finite(demand))set(id,{demand,resistance:available,ratio:demand/available,
     ...meta(action),reference:'AISI S100 Chapter F',note:'Qualified full-member flexural strength; LRFD envelope demand'});
   }
+  const controlling=bestValue(rows.slice(0,2))
+  if(controlling)set('C08',{...controlling,reference:'AISI S100 F2/F3/F4',
+   note:'Governing sign · '+controlling.id+' · '+(cap.member?.[controlling.id==='C01'?'plus':'minus']?.mode||'verified manual strength')})
   if(cap.shearQualified===true&&positive(cap.phiV)&&g.Vabs){
    const demand=Math.abs(g.Vabs.value);
    set('C03',{demand,resistance:cap.phiV,ratio:demand/cap.phiV,
@@ -97,19 +97,21 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
   demandRow('S04',g.Vabs,Math.abs(g.Vabs?.value??NaN),'ACI 318 §22.5');
   const comp=cap.composite?.comparisons||[];
   const pos=comp.find(x=>x.id==='POSITIVE_FLEXURE');
-  if(pos&&finite(pos.ratio))set('S01',{...pos,location:meta(g.Mmax).location,
+  if(pos&&finite(pos.ratio))set('S01',{...pos,resistance:pos.available,location:meta(g.Mmax).location,
    combo:g.Mmax?.comboId,caseId:g.Mmax?.caseId,reference:'SDI C-2017 Appendix 2/3',
    status:'SCREENING_ONLY'});
   const bond=comp.find(x=>x.id==='SHEAR_BOND');
   if(bond?.status==='NOT_APPLICABLE_ALTERNATE_PREQUALIFIED')set('S02',{status:'NOT_APPLICABLE',
    note:'Alternative prequalified K design route selected; Appendix 3 tested bond check not active.'});
-  else if(bond&&finite(bond.ratio))set('S02',{...bond,
+  else if(bond&&finite(bond.ratio))set('S02',{...bond,resistance:bond.available,caseId:g.Vabs?.caseId,
    location:meta(g.Vabs).location,combo:g.Vabs?.comboId,reference:'SDI C-2017 Appendix 3',
    status:'SCREENING_ONLY'});
   const negatives=comp.filter(x=>x.id?.startsWith('NEGATIVE_S')&&finite(x.ratio));
   const negative=bestValue(negatives);
-  if(negative)set('S03',{...negative,location:'S'+negative.id.split('S').at(-1),
-   reference:'ACI 318 / SDI negative moment',status:'SCREENING_ONLY'});
+  if(negative)set('S03',{...negative,resistance:negative.available,combo:negative.comboId,caseId:negative.caseId,location:'S'+negative.id.split('S').at(-1),
+   reference:'ACI 318 / SDI negative moment',
+   status:cap.composite.negatives?.allSupportsChecked?'SCREENING_ONLY':'REVIEW_REQUIRED',
+   note:cap.composite.negatives?.allSupportsChecked?'Governing support':'Partial coverage. Check remaining supports.'});
   if(cap.oneWay?.status==='GEOMETRY_VERIFIED_SCREEN'&&finite(cap.oneWay.ratio))
    set('S04',{demand:Math.abs(g.Vabs?.value??NaN),
     resistance:cap.oneWay.availableKnPerM,ratio:cap.oneWay.ratio,
@@ -124,10 +126,22 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
     ratio:cap.deflection.governing.ratio,location:'L'+cap.deflection.governing.span,
     reference:'SDI/ACI serviceability',status:'SCREENING_ONLY',
     note:'Immediate linear elastic total nominal uniform load; not a full long-term deflection check.'});
-  if(cap.toppingVerified===true)set('S12',{demand:50,
+  if(envelope.spansM?.length===1)set('S03',{status:'NOT_APPLICABLE',note:'No interior support.'})
+  if(cap.positiveQualified)set('S13',{status:'SCREENING_ONLY',note:cap.composite?.positiveStrength?.sourceReference})
+  if(positive(cap.toppingMm))set('S12',{demand:50,
    resistance:cap.toppingMm,ratio:50/cap.toppingMm,
    reference:'SDI C-2017 topping thickness',status:'SCREENING_ONLY',
    note:'Geometric thickness screen; not complete structural or fire-rating verification.'});
+ }
+ const labels={C09:'Wet concrete',C10:'Level pour + ponding',S06:'Live',S07:'Immediate total',S08:'Total incl. sustained increment'}
+ for(const [id,result] of Object.entries(cap.sag||{})){
+  const x=result?.governing
+  if(!labels[id]||!rows.some(r=>r.id===id))continue
+  if(!x){set(id,{status:'REVIEW_REQUIRED',note:result?.reason});continue}
+  set(id,{demand:x.peakMm,resistance:x.allowableMm,ratio:x.ratio,
+   location:'L'+x.span+' / x='+x.xM.toFixed(3)+' m (local)',combo:labels[id],caseId:x.caseId,
+   reference:stage==='construction'?'SDI C-2017 form deflection':'Project SLS limits / ACI 318 §24.2',
+   note:'mm · nominal load screen · '+(cap.sagNote||'verify stiffness and load history')})
  }
  return {stage,rows,...governingStatuses(rows),envelopeStatus:envelope.status};
 }
@@ -145,7 +159,7 @@ export function deckPositionDcMap(envelope,capacity={}){
  const limit=capacity;
  const points=envelope.spansM.map((L,i)=>{
   const sample=[{key:'LEFT',x:0},{key:'MID',x:L/2},{key:'RIGHT',x:L}];
-  return {span:i+1,L,points:sample.map(({key,x})=>{
+  const stations=sample.map(({key,x})=>{
     const records=envelope.cases.map(c=>{
      const s=c.solution.spans[i],m=s.MstartKnM+s.VstartKn*x-s.uniformLoadKnM*x*x/2;
      const v=s.VstartKn-s.uniformLoadKnM*x;
@@ -174,8 +188,30 @@ export function deckPositionDcMap(envelope,capacity={}){
      minus:toCell('M_MINUS',key==='MID'&&envelope.stage==='service'?null:limit.phiMminus,
        key==='MID'&&envelope.stage==='service'?false:limit.flexureQualified===true||limit.negativeQualified===true),
      shear:toCell('SHEAR',limit.phiV,limit.shearQualified)};
-   })};
+   })
+  // A UDL has one possible internal moment extremum, at V=0.
+  // For support-specific steel select the largest ratio, not just largest Mu.
+  const peak={}
+  for(const kind of ['plus','minus','shear']){
+   const cells=[stations[0][kind],stations[2][kind]]
+   if(kind==='plus'){
+    for(const c of envelope.cases){
+     const s=c.solution.spans[i],x=s.VstartKn/s.uniformLoadKnM
+     if(!(x>0&&x<L))continue
+     const m=s.MstartKnM+s.VstartKn*x/2,demand=Math.max(0,m)
+     const base=stations[1].plus
+     cells.push({...base,demand,ratio:base.resistance?demand/base.resistance:null,
+      forceMoment:m,forceShear:0,caseId:c.caseId,comboId:c.comboId,
+      globalXM:base.globalXM-L/2+x})
+    }
+   }
+   const missing=cells.filter(c=>c.demand>1e-9&&!finite(c.ratio))
+   const maxDemand=list=>list.reduce((a,b)=>a.demand>b.demand?a:b)
+   const selected=missing.length?maxDemand(missing):bestValue(cells)||maxDemand(cells)
+   peak[kind]={...selected,at:'PEAK',location:'L'+(i+1)+' peak'}
+  }
+  return {span:i+1,L,points:stations,peak}
  });
  return {status:'SCREENING_ONLY',spans:points,
-  caution:'Values are station-specific demand/capacity screens (L/Mid/R), NOT global in-span peak checks; review governing extrema and outstanding code checks in the summary.'};
+  caution:'Left/Mid/Right are samples. PEAK checks all patterns, ends and internal V=0 for M+. Missing support resistance blocks peak D/C.'};
 }

@@ -3,10 +3,9 @@ import {computed,reactive,watch} from 'vue'
 import {aisiDeckEffectivePair} from '../deckslab/aisiDeckEffectiveWidth.js'
 import {aisiDeckWebCrippling,deckSupportReactionEnvelope} from '../deckslab/aisiDeckWebCrippling.js'
 import {aisiG2UnstiffenedWebShear} from '../deckslab/aisiDeckShear.js'
-import {sdiPrequalifiedPositiveMoment,sdiNegativeMomentTopRebar} from '../deckslab/sdiCompositeMoment.js'
 import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../deckslab/aisiConstructionInteractions.js'
-import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../deckslab/sdiServiceLimitStates.js'
-import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
+import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear} from '../deckslab/sdiServiceLimitStates.js'
+import {memberBending,slabStiffness,wetSag,serviceSag} from '../deckslab/deckStageChecks.js'
 import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '../deckslab/constructionResistanceCandidates.js'
 import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
@@ -21,6 +20,7 @@ const props=defineProps({
  profile:{type:Object,required:true},envelope:{type:Object,required:true},
  bearingWidthMm:{type:Number,default:150},
  spansM:{type:Array,default:()=>[2.5]},
+ steelLoad:Number,wetLoad:Number,liveLoad:Number,
  nominalServiceLoadKnM2:{type:Number,default:0},
  locale:{type:String,default:'en'},
 })
@@ -40,9 +40,12 @@ const form=reactive({
  shearBondCapacity:null,shearBondSource:'',shearBondQualified:false,
  solidConcreteShearWidthMm:1000,solidConcreteWidthVerified:false,
  tensionSteelAtShearSectionVerified:false,lightweightLambda:1,
- effectiveDepthMm:null,verifiedEIknM2:null,deflectionRatio:360,
+ effectiveDepthMm:null,verifiedEIknM2:null,deflectionRatio:240,
  punchingVuKn:null,punchingPerimeterMm:null,punchingBeta:1,punchingAlphaS:40,
  punchingPerimeterVerified:false,punchingLocationVerified:false,
+ manualMember:false,memberSource:'',plus:{braced:false,f4Exempt:false,Fcre:null,Mcrd:null},
+ minus:{braced:false,f4Exempt:false,Fcre:null,Mcrd:null},
+ liveLimit:360,longLimit:240,sustained:0,xi:2,eiChoice:'cracked',
  flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
  independentUnreinforcedWebsVerified:false,
  interiorCompressionFlangeBraced:false,
@@ -76,11 +79,6 @@ const crippling=computed(()=>{
     Math.max(0,s.reactionKn)/result.availableKnPerM:null}
  })};
 })
-const positive=computed(()=>props.geometry?sdiPrequalifiedPositiveMoment(props.geometry,props.profile,{
- K:form.K,qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
- FyMPa:steelFy.value,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
- sourceReference:form.positiveSource
-}):{status:'REVIEW_REQUIRED'})
 const concreteSelection=computed(()=>concreteFromTcvn(form.concreteClass,{confirmedFcMPa:form.confirmedCylinderFcMPa}))
 const topRebar=computed(()=>mainTopRebar({diameterMm:form.topBarDiameterMm,spacingMm:form.topBarSpacingMm,grade:form.rebarGrade}))
 const mainDesignation=computed(()=>topRebar.value.designation||'')
@@ -90,18 +88,7 @@ const mainBar=computed(()=>parseRebarDesignation(mainDesignation.value))
 const rebarCheck=computed(()=>aciSlabReinforcement({designation:mainDesignation.value,
  slabDepthMm:Number(props.profile.slabTotalDepthMm),coverMm:form.topCoverMm,
  barFyMPa:topRebar.value.fyMPa}))
-const negative=computed(()=>sdiNegativeMomentTopRebar(props.profile,{
- fcMPa:form.fcMPa,rebarFyMPa:topRebar.value.fyMPa,
- barDiameterMm:mainBar.value.status==='PARSED'?mainBar.value.diameterMm:null,
- barSpacingMm:mainBar.value.status==='PARSED'?mainBar.value.spacingMm:null,
- topCoverMm:form.topCoverMm,continuityVerified:form.continuityVerified,
- developmentVerified:form.developmentVerified
-}))
 const g=computed(()=>props.envelope.governing||{})
-const ratios=computed(()=>({
- positive:positive.value.availableKnMPerM>0?Math.max(0,g.value.Mmax?.value||0)/positive.value.availableKnMPerM:null,
- negative:negative.value.availableKnMPerM>0?Math.max(0,-(g.value.Mmin?.value||0))/negative.value.availableKnMPerM:null,
-}))
 const shearG2=computed(()=>construction.value&&props.geometry?aisiG2UnstiffenedWebShear({
  webFlatMm:props.geometry.segments[1].length,tMm:props.geometry.designThicknessMm,
  FyMPa:steelFy.value,EMPa:Number(props.profile.steelModulusMpa)||203000,
@@ -110,10 +97,33 @@ const shearG2=computed(()=>construction.value&&props.geometry?aisiG2UnstiffenedW
 }):{status:'REVIEW_REQUIRED'})
 const strengthCandidates=computed(()=>constructionResistanceCandidates(props.profile,section.value,shearG2.value))
 const qualifiedLocalMoment=computed(()=>form.localFlexureVerified?strengthCandidates.value.nominalMinusKnMPerM:null)
+watch(()=>JSON.stringify([props.spansM,props.profile,form.topBarDiameterMm,form.topBarSpacingMm,form.topCoverMm,form.rebarGrade]),()=>{
+ form.supportContinuity={}
+ form.supportAnchorage={}
+},{flush:'sync'})
+const member=computed(()=>{
+ const plus=memberBending(props.geometry,props.profile,'positive',form.plus)
+ const minus=memberBending(props.geometry,props.profile,'negative',form.minus)
+ const phiMplus=form.manualMember?form.flexureAvailablePositive:plus.available
+ const phiMminus=form.manualMember?form.flexureAvailableNegative:minus.available
+ const ready=form.globalFlexureVerified&&form.localFlexureVerified&&form.distortionalVerified&&
+  !!form.memberSource.trim()&&[phiMplus,phiMminus].every(v=>Number.isFinite(v)&&v>0)
+ return {plus,minus,ready,phiMplus:ready?phiMplus:null,phiMminus:ready?phiMminus:null}
+})
+watch(()=>JSON.stringify([props.profile,props.spansM,props.bearingWidthMm,form.plus,form.minus,
+ form.manualMember,form.memberSource,form.flexureAvailablePositive,form.flexureAvailableNegative]),()=>{
+ form.globalFlexureVerified=form.localFlexureVerified=form.distortionalVerified=false
+ form.shearVerified=form.aisiB4Verified=false
+},{flush:'sync'})
+watch(()=>JSON.stringify([props.profile,props.spansM,props.bearingWidthMm,form.concreteClass,
+ form.confirmedCylinderFcMPa,form.EcMPa,form.K,form.positiveSource,form.compositeMethod,form.testSource,form.testedVtKnPerM]),()=>{
+ form.qualifiedProfile=form.qualifiedK=form.testedQualified=false
+ form.testedGeometryMatch=form.testedMaterialMatch=form.testedSpanMatch=form.testedAnchorageMatch=false
+},{flush:'sync'})
 const interaction=computed(()=>construction.value?aisiConstructionInteraction({
  envelope:props.envelope,
- momentPlusAvailable:form.flexureAvailablePositive,
- momentMinusAvailable:form.flexureAvailableNegative,
+ momentPlusAvailable:member.value.phiMplus,
+ momentMinusAvailable:member.value.phiMminus,
  shearAvailable:form.shearAvailable||shearG2.value.availableKnPerM,
  globalFlexureVerified:form.globalFlexureVerified,localFlexureVerified:form.localFlexureVerified,
  distortionalVerified:form.distortionalVerified,shearVerified:form.shearVerified
@@ -149,18 +159,26 @@ const punching=computed(()=>construction.value?null:aciPunchingShear({
  loadLocationVerified:form.punchingLocationVerified,
  lightweightLambda:form.lightweightLambda
 }))
-const serviceDeflection=computed(()=>{
- if(construction.value||!Number.isFinite(props.nominalServiceLoadKnM2)||
-    props.nominalServiceLoadKnM2<0)return {status:'REVIEW_REQUIRED'};
- const a=solveDeckBeam({spansM:props.spansM,
-  loadsKnM:props.spansM.map(()=>props.nominalServiceLoadKnM2)})
- return deckElasticDeflection({analysis:a,EIknM2:form.verifiedEIknM2,allowableRatio:form.deflectionRatio})
+const stiffness=computed(()=>slabStiffness(props.geometry,props.profile,form.fcMPa,form.EcMPa??undefined))
+const sag=computed(()=>{
+ const spans=props.spansM
+ if(construction.value){
+  const I=Math.min(section.value.positive?.inertiaMm4M,section.value.negative?.inertiaMm4M)
+  return wetSag({spans,EI:I*Number(props.profile.steelModulusMpa)/1e9,bearing:props.bearingWidthMm,
+   fixed:props.steelLoad,wetLoad:props.wetLoad,gamma:Number(props.profile.concreteUnitWeightKnM3)})
+ }
+ const EI=form.eiChoice==='manual'?form.verifiedEIknM2:
+  form.eiChoice==='mean'?stiffness.value.meanEI:stiffness.value.crackedEI
+ return serviceSag({spans,EI,dead:props.nominalServiceLoadKnM2-props.liveLoad,live:props.liveLoad,
+  liveLimit:form.liveLimit,totalLimit:form.deflectionRatio,longLimit:form.longLimit,
+  sustained:form.sustained,xi:form.xi})
 })
 const interiorSupportIds=computed(()=>Array.from({length:Math.max(0,props.spansM.length-1)},(_,i)=>String(i+2)))
 const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexureSummary({
  envelope:props.envelope,geometry:props.geometry,profile:props.profile,
  method:form.compositeMethod,
  input:{
+  confirmedConcrete:form.confirmedCylinderFcMPa>0&&form.confirmedCylinderFcMPa===form.fcMPa,
   fcMPa:form.fcMPa,FyMPa:steelFy.value,
   EcMPa:form.EcMPa||undefined,K:form.K,
   qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
@@ -181,7 +199,7 @@ const positiveTrial=computed(()=>construction.value?null:trialPositiveFlexure({
  FyMPa:steelFy.value,K:form.K,
  demandKnMPerM:props.envelope?.governing?.Mmax?.value,
  confirmedConcrete:form.confirmedCylinderFcMPa!==null,
- qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
+ qualifiedK:serviceDesign.value?.positiveStrength?.method==='prequalified',qualifiedProfile:form.qualifiedProfile,
  sourceReference:form.positiveSource
 }))
 function useKReference(row){
@@ -199,9 +217,9 @@ function useKReference(row){
 const report=computed(()=>{
  if(construction.value){
   const shearAvailable=form.shearAvailable||shearG2.value.availableKnPerM
-  const qualified=form.globalFlexureVerified&&form.localFlexureVerified&&form.distortionalVerified
-  return {flexureQualified:qualified,phiMplus:form.flexureAvailablePositive,
-   phiMminus:form.flexureAvailableNegative,
+  const m=member.value
+  return {flexureQualified:m.ready,phiMplus:m.phiMplus,phiMminus:m.phiMminus,
+   member:form.manualMember?null:m,sag:sag.value,sagNote:'Minimum EWM I at Fy. Review pour sequence and temporary support.',
    shearQualified:form.shearVerified && (form.shearAvailable>0 || shearG2.value.status==='QUALIFIED_G2_SCREEN'),
    phiV:shearAvailable,crippling:crippling.value,h2:interaction.value,h3:webMomentInteraction.value,
    reviewInputs:{steelFyMPa:steelFy.value,aisiB4Verified:form.aisiB4Verified,
@@ -217,7 +235,7 @@ const report=computed(()=>{
    .filter(x=>x.status==='SECTION_SCREEN'&&Number.isFinite(x.phiMnKnMPerM)&&x.phiMnKnMPerM>0)
    .map(x=>[String(x.support),x.phiMnKnMPerM]));
  return {composite:design,positiveTrial:positiveTrial.value,oneWay:serviceShear.value,
-   punching:punching.value,deflection:serviceDeflection.value,
+   punching:punching.value,sag:sag.value,sagNote:form.eiChoice+' EI · composite action and load history require verification',
    phiMplus:design?.positiveStrength?.phiMomentKnMPerM??null,
    phiMminus:null,phiV:serviceShear.value?.availableKnPerM??null,
    positiveQualified:design?.positiveStrength?.status==='RESISTANCE_AVAILABLE',
@@ -341,6 +359,24 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <tr><td>G2 φVn (kN/m)</td><td>{{fmt(shearG2.availableKnPerM)}}</td></tr>
       <tr><td>G2 demand |Vu|/φVn</td><td>{{fmt(shearG2.availableKnPerM>0?Math.abs(g.Vabs?.value||0)/shearG2.availableKnPerM:null)}}</td></tr>
       <tr><td>Qualification</td><td>{{shearG2.status}}</td></tr></tbody></table>
+    <h5>F2 / F3 / F4 · Member flexure / Sức kháng uốn</h5>
+    <label class="check"><input type="checkbox" v-model="form.manualMember"/> Use independently verified manual strengths below</label>
+    <div v-if="!form.manualMember" class="inputs">
+      <div v-for="sign in ['plus','minus']" :key="sign">
+       <strong>{{sign==='plus'?'M+':'M−'}} · 1 m strip</strong>
+       <label class="check"><input type="checkbox" v-model="form[sign].braced"/> Continuous restraint verified (Fn = Fy)</label>
+       <label v-if="!form[sign].braced">Fcre (MPa)<DeckDecimalInput :model-value="form[sign].Fcre" field-label="Fcre" :min="1e-9" @update:model-value="form[sign].Fcre=$event"/></label>
+       <label class="check"><input type="checkbox" v-model="form[sign].f4Exempt"/> F4 exclusion documented</label>
+       <label v-if="!form[sign].f4Exempt">Mcrd (kN·m/m)<DeckDecimalInput :model-value="form[sign].Mcrd" field-label="Mcrd" :min="1e-9" @update:model-value="form[sign].Mcrd=$event"/></label>
+       <p>Mn F2 / F3 / F4 (kN·m/m) · {{fmt(member[sign].F2)}} / {{fmt(member[sign].F3)}} / {{fmt(member[sign].F4)}}</p>
+       <strong>φMn = {{fmt(member[sign].available)}} · {{member[sign].mode||member[sign].reason}}</strong>
+      </div>
+    </div>
+    <label>Restraint and buckling evidence / Hồ sơ kiểm chứng<input type="text" v-model="form.memberSource"/></label>
+    <h5>C09–C10 · Wet placement / Võng thi công</h5>
+    <p>EI = {{fmt(sag.C09?.EI)}} kN·m² · min(Ieff+, Ieff−) at Fy · min(clear L/180, 19 mm)</p>
+    <p>Wet Δ = {{fmt(sag.C09?.governing?.peakMm)}} mm · Level pour Δ = {{fmt(sag.C10?.governing?.peakMm)}} mm · additional concrete = {{fmt(sag.C10?.extra)}} kN/m²</p>
+    <p class="caution">All spans loaded with deck and wet concrete. Peak depth applied uniformly for ponding sensitivity only. Check actual pouring sequence and shoring. {{sag.C10?.reason}}</p>
     <h5>AISI H2 · Concurrent bending and shear, global stability gate</h5>
     <p class="intro">Local F3 estimates and AISI G2 shear are computed above. H2 stays REVIEW_REQUIRED until full-member F2/F3/F4/G2 strengths are qualified.</p>
     <div class="inputs">
@@ -351,8 +387,8 @@ function num(key,value){form[key]=value===''?null:Number(value)}
         <summary>Advanced · Verified full-member LRFD strengths for H2</summary>
         <p class="caution">These are <strong>capacities</strong> established independently for F2/F3/F4, NOT Mu/Vu demands from the section 05 envelope.</p>
         <div class="inputs">
-          <label>Qualified φMn+ (kN·m/m)<DeckDecimalInput :model-value="form.flexureAvailablePositive" field-label="flexureAvailablePositive" :min="1e-9" @update:model-value="form.flexureAvailablePositive=$event" /></label>
-          <label>Qualified φMn− (kN·m/m)<DeckDecimalInput :model-value="form.flexureAvailableNegative" field-label="flexureAvailableNegative" :min="1e-9" @update:model-value="form.flexureAvailableNegative=$event" /></label>
+          <label v-if="form.manualMember">Qualified φMn+ (kN·m/m)<DeckDecimalInput :model-value="form.flexureAvailablePositive" field-label="flexureAvailablePositive" :min="1e-9" @update:model-value="form.flexureAvailablePositive=$event" /></label>
+          <label v-if="form.manualMember">Qualified φMn− (kN·m/m)<DeckDecimalInput :model-value="form.flexureAvailableNegative" field-label="flexureAvailableNegative" :min="1e-9" @update:model-value="form.flexureAvailableNegative=$event" /></label>
           <label>Qualified φVn override (kN/m)<DeckDecimalInput :model-value="form.shearAvailable" field-label="shearAvailable" :min="1e-9" @update:model-value="form.shearAvailable=$event" /></label>
         </div>
       </details>
@@ -482,13 +518,17 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <label class="check"><input type="checkbox" v-model="form.punchingPerimeterVerified"/> Ribbed critical perimeter verified</label>
     </div>
     <p class="intro">Punching φVc = {{fmt(punching.availableKn)}} kN · D/C = {{fmt(punching.ratio)}} · {{punching.status}}</p>
-    <h5>Service elastic deflection · Nominal full-span loading</h5>
+    <h5>S06–S08 · Service deflection / Võng sử dụng</h5>
+    <p>Icr = {{fmt(stiffness.Icr)}} · Iu = {{fmt(stiffness.Iu)}} mm⁴/m · EI = {{fmt(sag.S07?.EI)}} kN·m²</p>
     <div class="inputs">
-      <label>Verified E·I (kN·m²)<DeckDecimalInput :model-value="form.verifiedEIknM2" field-label="verifiedEIknM2" :min="1e-9" @update:model-value="form.verifiedEIknM2=$event" /></label>
-      <label>Deflection limit L / ...<DeckDecimalInput :model-value="form.deflectionRatio" field-label="deflectionRatio" :min="1" :required="true" @update:model-value="form.deflectionRatio=$event" /></label>
+      <label>Stiffness<select v-model="form.eiChoice"><option value="cracked">Cracked</option><option value="mean">Mean of cracked and uncracked</option><option value="manual">Verified EI</option></select></label>
+      <label v-if="form.eiChoice==='manual'">Verified EI (kN·m²)<DeckDecimalInput :model-value="form.verifiedEIknM2" field-label="verifiedEIknM2" :min="1e-9" @update:model-value="form.verifiedEIknM2=$event"/></label>
+      <label v-for="[key,label] in [['liveLimit','Live L/'],['deflectionRatio','Immediate total L/'],['longLimit','Long-term total L/'],['sustained','Sustained MELL fraction (0–1)'],['xi','Duration ξ (0–2)']]" :key="key">{{label}}
+       <DeckDecimalInput :model-value="form[key]" :field-label="key" :min="0" @update:model-value="form[key]=$event"/>
+      </label>
     </div>
-    <p class="intro">Governing Δ = {{fmt(serviceDeflection.governing?.peakMm)}} mm · Δ/allowable = {{fmt(serviceDeflection.governing?.ratio)}} · {{serviceDeflection.status}}</p>
-    <p class="caution">Elastic all-loaded nominal loads only; cracked-section stiffness, shrinkage, creep, variable stiffness, load staging and long-term displacement require independent verification.</p>
+    <p v-for="id in ['S06','S07','S08']" :key="id">{{id}} · Δ = {{fmt(sag[id]?.governing?.peakMm)}} mm · D/C = {{fmt(sag[id]?.governing?.ratio)}} · {{sag[id]?.governing?.caseId||'REVIEW_REQUIRED'}}</p>
+    <p class="caution">Project limits. All occupancy patterns, constant EI, topping only. Long-term total adds ξ × sustained deflection with no compression steel credit. Full nominal dead load applied to composite EI as a screen. Verify composite action, load history and support cracking separately.</p>
   </template>
   <p class="caution"><strong>Final code compliance: REVIEW_REQUIRED.</strong> The full SDI construction concentrated-load case, construction chronology, support stability, code-qualified web crippling H3 interaction, composite bond qualification, effective concrete shear width, punching footprint and long-term serviceability must still be checked.</p>
  </section>

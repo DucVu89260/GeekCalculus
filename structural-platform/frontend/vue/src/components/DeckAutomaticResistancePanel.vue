@@ -1,5 +1,5 @@
 <script setup>
-import {computed,reactive} from 'vue'
+import {computed,reactive,watch} from 'vue'
 import {aisiDeckEffectivePair} from '../deckslab/aisiDeckEffectiveWidth.js'
 import {aisiDeckWebCrippling,deckSupportReactionEnvelope} from '../deckslab/aisiDeckWebCrippling.js'
 import {aisiG2UnstiffenedWebShear} from '../deckslab/aisiDeckShear.js'
@@ -10,6 +10,8 @@ import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
 import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '../deckslab/constructionResistanceCandidates.js'
 import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
+import DeckRebarIllustration from './DeckRebarIllustration.vue'
+import {deckText} from '../deckslab/deckI18n.js'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {compositeServiceFlexureSummary} from '../deckslab/compositeServiceDesign.js'
 import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,concreteFromTcvn,mainTopRebar} from '../deckslab/serviceMaterialPresets.js'
@@ -19,7 +21,10 @@ const props=defineProps({
  bearingWidthMm:{type:Number,default:150},
  spansM:{type:Array,default:()=>[2.5]},
  nominalServiceLoadKnM2:{type:Number,default:0},
+ locale:{type:String,default:'en'},
 })
+const emit=defineEmits(['report-update'])
+const t=key=>deckText(props.locale,key)
 const form=reactive({
  // All deck material / fastening inputs are now owned by Section 01.
  concreteClass:'B30',fcMPa:24,confirmedCylinderFcMPa:null,EcMPa:null,K:null,selectedReferenceId:'',qualifiedK:false,qualifiedProfile:false,
@@ -182,6 +187,24 @@ function useKReference(row){
 }
 // The single upper reinforcement schedule applies to every internal support.
  // Each support still has independent continuity and anchorage confirmation.
+const report=computed(()=>{
+ if(construction.value){
+  const shearAvailable=form.shearAvailable||shearG2.value.availableKnPerM
+  const qualified=form.globalFlexureVerified&&form.localFlexureVerified&&form.distortionalVerified
+  return {flexureQualified:qualified,phiMplus:form.flexureAvailablePositive,
+   phiMminus:form.flexureAvailableNegative,
+   shearQualified:form.shearVerified && (form.shearAvailable>0 || shearG2.value.status==='QUALIFIED_G2_SCREEN'),
+   phiV:shearAvailable,crippling:crippling.value,h2:interaction.value,h3:webMomentInteraction.value}
+ }
+ return {composite:serviceDesign.value,oneWay:serviceShear.value,
+   punching:punching.value,deflection:serviceDeflection.value,
+   // Top-reinforcement negative moment results remain flagged as SECTION_SCREEN.
+   phiMplus:serviceDesign.value?.positiveStrength?.phiMomentKnMPerM??null,
+   phiMminus:null,phiV:null,flexureQualified:false,shearQualified:false,
+   toppingMm:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm),
+   toppingVerified:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm)>=50}
+})
+watch(report,value=>emit('report-update',props.stage,value),{immediate:true,deep:true})
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(3):'—'
 function num(key,value){form[key]=value===''?null:Number(value)}
 </script>
@@ -193,8 +216,11 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <template v-else>SDI prequalified positive flexure φs = {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}; ACI tension-controlled flexure φ = {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}; ACI shear/punching φ = {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
   </p>
   <p class="intro">Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</p>
-  <section v-if="!construction" class="service-material-card">
-    <h5>06.2.0 · Service Materials &amp; Primary Top Reinforcement</h5>
+  <section v-if="!construction" id="deckslab-service-materials" class="service-material-card">
+    <h5>06.2.0 · {{t('mat')}} &amp; {{t('upper')}}</h5>
+    <div class="service-material-layout">
+      <div class="service-material-fields">
+    <h6>A · {{t('mat')}}</h6>
     <div class="inputs">
       <label>TCVN concrete strength class
         <select :value="form.concreteClass" @change="updateConcreteGrade($event.target.value)">
@@ -208,6 +234,9 @@ function num(key,value){form[key]=value===''?null:Number(value)}
         <DeckDecimalInput :model-value="form.confirmedCylinderFcMPa" field-label="Project confirmed cylinder strength"
           :min="1e-9" @update:model-value="updateConfirmedFc" placeholder="Unconfirmed" />
       </label>
+    </div>
+    <h6>B · {{t('rebars')}}</h6>
+    <div class="inputs">
       <label>Main upper rebar grade
         <select v-model="form.rebarGrade">
           <option v-for="r in REBAR_TCVN_OPTIONS" :key="r.code" :value="r.code">{{r.code}} — Fy {{r.fyMPa}} MPa</option>
@@ -230,6 +259,15 @@ function num(key,value){form[key]=value===''?null:Number(value)}
         <strong>{{mainDesignation||'—'}} · A<sub>s</sub> = {{fmt(topRebar.AsMm2M)}} mm²/m</strong>
       </div>
     </div>
+      </div>
+      <DeckRebarIllustration :locale="locale" :diameter="form.topBarDiameterMm"
+        :spacing="form.topBarSpacingMm" :cover="form.topCoverMm"
+        :depth="Number(profile.slabTotalDepthMm)" :rib-depth="Number(profile.deckDepthMm)" />
+    </div>
+    <details class="cylinder-explanation">
+      <summary>{{t('useConfirmed')}}</summary>
+      <p>{{t('confirmedNote')}}</p>
+    </details>
     <p class="caution">Concrete B class denotes a cube-based TCVN classification. f'<sub>c</sub> = 0.8 × B is a preliminary approximation, <strong>not an automatically certified ACI cylinder strength</strong>. {{concreteSelection.status}}. B20/B22.5 estimates are below the SDI 21 MPa minimum and cannot qualify positive composite flexure.</p>
     <p class="intro">Only the primary top layer in the deck span direction is entered here for negative moments over internal supports. Transverse distribution, shrinkage/temperature steel, bottom supplemental steel, cover, development and detailing need separate verification.</p>
   </section>
@@ -439,4 +477,15 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 .service-material-card .inputs label,.service-material-card .inputs select,.service-material-card .inputs input{color:#111}
 .service-material-card .inputs input[readonly]{background:#e9eff3;cursor:default}
 .service-material-card .resistance-readout strong{font-size:16px;color:#111}
+.service-material-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);gap:17px;align-items:start}
+.service-material-fields{min-width:0}
+.service-material-fields h6{font-size:15px;color:#1b374b;margin:12px 0 9px;border-bottom:1px solid #d5e2eb;padding-bottom:6px}
+.service-material-fields .inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.service-material-fields label{min-width:0;font-size:13px;line-height:1.5}
+.service-material-fields .resistance-readout{grid-column:1/-1}
+.cylinder-explanation{margin:14px 0;padding:11px 13px;border-radius:8px;border:1px solid #c7d9e8;background:white}
+.cylinder-explanation summary{font-weight:700;font-size:13px;cursor:pointer;color:#234e71}
+.cylinder-explanation p{font-size:13px;line-height:1.7;color:#2e4c61}
+@media(max-width:950px){.service-material-layout{grid-template-columns:1fr}}
+@media(max-width:540px){.service-material-fields .inputs{grid-template-columns:1fr}}
 </style>

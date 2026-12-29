@@ -7,7 +7,7 @@ import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
 import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/weak-axis.mjs'
 import { bracePositions, combinationName, spanBraces, toCheckInput, uncheckedItems, uncheckedText } from './beam-form.js'
-import { diagramFigure, envelopePoints, loadFigure, netLoad, schemeFigure, stationPoints } from './beam-figures.js'
+import { diagramFigure, envelopePoints, loadFigure, netLoad, schemeFigure, sectionFigure, stationPoints } from './beam-figures.js'
 
 export function buildReport({ form, library = [], result, method, locale = 'vi', title = '', author = '', date = '' }) {
   if (result?.status !== 'COMPUTED' || result[method]?.status !== 'COMPUTED') return null
@@ -56,7 +56,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const distinct = [...new Map(sections.map((s, i) => [nameOf(i), s])).entries()]
   const props = distinct.map(([, s]) => ({ s: s.input, g: grossProperties(s) }))
   const row = (label, get, d = 1) => [label, ...props.map(p => { const v = get(p); return typeof v === 'string' ? v : n(v, d) })]
-  add(m('Tiết diện nguyên', 'Gross sections'), table([m('Đại lượng', 'Quantity'), ...distinct.map(([name]) => name)], [
+  add(m('Tiết diện nguyên', 'Gross sections'), sectionFigure({ items: distinct.map(([name, section]) => ({ name, section })), n, title: m('Kích thước ngoài, mm; trục x nằm ngang, trục y thẳng đứng', 'Out-to-out dimensions, mm; x axis horizontal, y axis vertical') }), table([m('Đại lượng', 'Quantity'), ...distinct.map(([name]) => name)], [
     row(m('Loại', 'Type'), p => p.s.type), row(m('Chiều cao (mm)', 'Depth (mm)'), p => p.s.depth),
     row(m('Cánh trên / dưới (mm)', 'Top / bottom flange (mm)'), p => (p.s.type === 'BOX' ? n(p.s.width, 1) : `${n(p.s.flangeTop, 1)} / ${n(p.s.flangeBottom, 1)}`)),
     row(m('Mép trên / dưới (mm)', 'Top / bottom lip (mm)'), p => (p.s.type === 'BOX' ? '—' : `${n(p.s.lipTop, 1)} / ${n(p.s.lipBottom, 1)}`)),
@@ -155,8 +155,8 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       text(m('Cánh và mép cùng xoay quanh góc nối với bụng; F_{crd} so độ cứng xoay với tác dụng gây mất ổn định của ứng suất nén.', 'The flange and lip rotate together about the web corner; F_{crd} compares the rotational stiffness with the destabilising effect of the compression stress.')))
     if (D.status === 'COMPUTED') lines.push(
       calc('L', m('min(L_{crd}, L_{m})', 'min(L_{crd}, L_{m})'), `${n(D.L, 0)} mm`, '2.3.3.3-4'),
-      calc('k_{φfe}; k_{φwe}', '', `${n(D.terms.kfe / 1e3, 3)}; ${n(D.terms.kwe / 1e3, 3)} kN`, '2.3.1.3-3; 2.3.3.3-5'), calc('k_{φfg}; k_{φwg}', '', `${n(D.terms.kfg, 1)}; ${n(D.terms.kwg, 1)} mm²`, '2.3.1.3-5; 2.3.3.3-6'),
-      calc('F_{crd}', 'β (k_{φfe} + k_{φwe} + k_{φ}) / (k_{φfg} + k_{φwg}); β = 1; k_{φ} = 0', MPa(D.Fcrd), '2.3.3.3-2'), calc('λ_{d}', '√(M_{y} / M_{crd}); M_{crd} = S_{f} F_{crd}', n(D.lambda, 3), 'F4.1', `√(${kNm(G.My)} / ${kNm(D.Mcrd ?? D.Fcrd * G.Sf)})`),
+      calc('k_{φfe}; k_{φwe}', m('độ cứng xoay đàn hồi của cánh và của bụng', 'elastic rotational stiffness of flange and web'), `${n(D.terms.kfe / 1e3, 3)}; ${n(D.terms.kwe / 1e3, 3)} kN`, '2.3.1.3-3; 2.3.3.3-5'), calc('k_{φfg}; k_{φwg}', m('độ cứng xoay hình học của cánh và của bụng', 'geometric rotational stiffness of flange and web'), `${n(D.terms.kfg, 1)}; ${n(D.terms.kwg, 1)} mm²`, '2.3.1.3-5; 2.3.3.3-6'),
+      calc('F_{crd}', 'β (k_{φfe} + k_{φwe} + k_{φ}) / (k_{φfg} + k_{φwg}); β = 1; k_{φ} = 0', MPa(D.Fcrd), '2.3.3.3-2', `(${n(D.terms.kfe, 1)} + ${n(D.terms.kwe, 1)}) / (${n(D.terms.kfg, 2)} + ${n(D.terms.kwg, 2)})`), calc('λ_{d}', '√(M_{y} / M_{crd}); M_{crd} = S_{f} F_{crd}', n(D.lambda, 3), 'F4.1', `√(${kNm(G.My)} / ${kNm(D.Mcrd ?? D.Fcrd * G.Sf)})`),
       calc('M_{nd}', D.lambda <= 0.673 ? 'M_{y}' : '[1 − 0.22 (M_{crd}/M_{y})^{0.5}] (M_{crd}/M_{y})^{0.5} M_{y}', kNm(D.Mnd), 'F4.1', D.lambda <= 0.673 ? '' : `[1 − ${n(0.22)} × ${n(1 / D.lambda, 3)}] × ${n(1 / D.lambda, 3)} × ${kNm(G.My)}`))
     else lines.push(text(box ? m('Không áp dụng cho tiết diện kín.', 'Not applicable to a closed section.') : m('Không áp dụng cho cánh không có mép.', 'Not applicable to a flange without a lip.')))
     lines.push(sub(m('Kết luận', 'Conclusion')), calc('M_{n}', 'min(M_{ne}, M_{nl}, M_{nd})', kNm(s.Mn), 'F1', `min(${[G.Mne, L.Mnl, ...(D.status === 'COMPUTED' ? [D.Mnd] : [])].map(v => n(v / 1e6, 3)).join('; ')})`), design('M', s.Mn, FACTORS.flexure, kNm), calc(m('Mô men yêu cầu', 'Required moment'), m('từ phân tích nội lực', 'from the analysis'), kNm(c.demand)), share(c.demand, c.capacity, kNm, 'F1'))
@@ -167,13 +167,13 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     const s = shearStrength(sections[c.member], material)
     recomputed.shear = s.Vn
     const branch = s.lambda <= 0.815 ? ['V_{y}', 'G2.1-1'] : s.lambda <= 1.227 ? ['0.815 √(V_{cr} V_{y})', 'G2.1-2'] : ['V_{cr}', 'G2.1-3']
-    add(m('Kiểm tra cắt', 'Shear'), at(c), calc('V_{y}', '0.6 A_{w} F_{y}; A_{w} = h t', kN(s.Vy), 'G2.1-5', `${n(0.6, 1)} × ${n(s.h, 1)} × ${n(sections[c.member].input.thickness)} × ${n(material.Fy, 0)}`), calc('V_{cr}', `π^{2} E k_{v} A_{w} / [12 (1 − μ^{2}) (h/t)^{2}]; k_{v} = 5.34; h = ${n(s.h, 1)} mm`, kN(s.Vcr), 'G2.3'),
+    add(m('Kiểm tra cắt', 'Shear'), at(c), calc('V_{y}', '0.6 A_{w} F_{y}; A_{w} = h t', kN(s.Vy), 'G2.1-5', `${n(0.6, 1)} × ${n(s.h, 1)} × ${n(sections[c.member].input.thickness)} × ${n(material.Fy, 0)}`), calc('V_{cr}', `π^{2} E k_{v} A_{w} / [12 (1 − μ^{2}) (h/t)^{2}]; k_{v} = 5.34; h = ${n(s.h, 1)} mm`, kN(s.Vcr), 'G2.3', `π² × ${n(material.E, 0)} × ${n(5.34)} × ${n(s.h * sections[c.member].input.thickness, 1)} / [12 × (1 − ${n(material.nu, 1)}²) × ${n(s.h / sections[c.member].input.thickness, 1)}²]`),
       calc('λ_{v}', '√(V_{y} / V_{cr})', n(s.lambda, 3), 'G2.1-4', `√(${n(s.Vy / 1e3, 3)} / ${n(s.Vcr / 1e3, 3)})`), calc('V_{n}', branch[0] + (s.webs > 1 ? m('; hai bụng', '; two webs') : ''), kN(s.Vn), branch[1]), design('V', s.Vn, FACTORS.shear, kN), calc(m('Lực cắt yêu cầu', 'Required shear'), m('từ phân tích nội lực', 'from the analysis'), kN(c.demand)), share(c.demand, c.capacity, kN, 'G2.1'))
   }
   if (g.bendingShear) {
     const c = g.bendingShear
     recomputed.bendingShear = Math.hypot(c.demand.M / c.capacity.M, c.demand.V / c.capacity.V)
-    add(m('Uốn và cắt đồng thời', 'Combined bending and shear'), at(c), calc('M; V', '', `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', m('M_{a,o} lấy tại F_{n} = F_{y}', 'M_{a,o} at F_{n} = F_{y}'), `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), calc(m('Tỉ số', 'Ratio'), '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', verdict(c.ratio), 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
+    add(m('Uốn và cắt đồng thời', 'Combined bending and shear'), at(c), calc('M; V', m('từ phân tích nội lực', 'from the analysis'), `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', m('M_{a,o} lấy tại F_{n} = F_{y}', 'M_{a,o} at F_{n} = F_{y}'), `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), calc(m('Tỉ số', 'Ratio'), '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', verdict(c.ratio), 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
   }
   if (g.webCrippling) {
     const c = g.webCrippling
@@ -222,7 +222,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   if (g.bendingShearY) {
     const c = g.bendingShearY
     recomputed.bendingShearY = Math.hypot(c.demand.M / c.capacity.M, c.demand.V / c.capacity.V)
-    add(m('Uốn và cắt, trục y', 'Bending and shear, y axis'), at(c), calc('M; V', '', `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', '', `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), calc(m('Tỉ số', 'Ratio'), '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', verdict(c.ratio), 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
+    add(m('Uốn và cắt, trục y', 'Bending and shear, y axis'), at(c), calc('M; V', m('từ phân tích nội lực', 'from the analysis'), `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', '', `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), calc(m('Tỉ số', 'Ratio'), '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', verdict(c.ratio), 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
   }
   if (g.biaxial) {
     const c = g.biaxial
@@ -240,7 +240,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       calc(m('Tỉ số', 'Ratio'), 'M_{x}/M_{ax} + M_{y}/M_{ay}', verdict(c.ratio), 'H1.2-1', `${n(Math.abs(c.demand.Mx) / Max, 3)} + ${n(Math.abs(c.demand.My) / May, 3)}`))
   }
   const d = result.deflection.worst
-  if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${m('nhịp', 'span')} ${d.zone + 1}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', '', `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''))
+  if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${m('nhịp', 'span')} ${d.zone + 1}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', m('lớn nhất trong nhịp, từ phân tích với I trên', 'largest in the span, from the analysis with I above'), `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''))
 
   const open = [...group.notComputed, ...(result.deflection.notComputed ?? [])]
   const verdicts = [group.verdict, result.deflection.verdict]

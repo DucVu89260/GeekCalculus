@@ -172,6 +172,7 @@ phi_b = 0.90, Omega_b = 1.67 ([S100] p. 107, CONFIRMED).
 | Eq. | Content | Source | Status |
 | --- | --- | --- | --- |
 | F3.1-1 | EWM: Mnl = Se Fn <= Set Fy; Se at compression stress Fn, Set at extreme tension stress Fy | [S100] p. 107 | CONFIRMED |
+| F3.1, unequal flanges | Fn is also kept at or below My/Sf, so that Sf Fn never exceeds My. Where the larger flange is compressed this can lower Mnl; in 400 random sections Mn changed in 4, by at most 4.7 %, always to the safe side | engineering choice | conservative |
 | F3.2.1-1..-3 | DSM: lambda_l = sqrt(Mne/Mcrl). <= 0.776: Mnl = Mne. Otherwise [1 - 0.15 (Mcrl/Mne)^0.4](Mcrl/Mne)^0.4 Mne | [S100] p. 108 | CONFIRMED |
 | F3.2.3-1 | Reserve, lambda_l <= 0.776 and Mne >= My: Mnl = My + (1 - 1/Cyl^2)(Mp - My); Cyl = sqrt(0.776/lambda_l) <= 3; here lambda_l = sqrt(My/Mcrl) | [S100] p. 109 | CONFIRMED |
 | F3.2.3-2, -5 | First yield in tension: Mnl = Myc + (1 - 1/Cyl^2)(Mp - My) <= Myt3; Myt3 = My + (1 - 1/9)(Mp - My). As printed; F4.3-2 has (Mp - Myc) in the same place | [S100] p. 109, 111 | CONFIRMED |
@@ -211,7 +212,7 @@ Table 2.3.1.3-1 flange properties ([S100] p. 217, CONFIRMED). b, d = **mid-line*
 
 Transcription checked against the rendered page. x is positive away from the web and y positive down, from the flange centroid.
 
-Checked against direct line integration for b = 60, d = 20, t = 2 mm: at theta = 90 deg all terms agree (Ixf differs only by the plate's own thickness term). **At theta = 50 deg the printed Ixyf is 8372 mm4 against 9028 mm4 integrated.** The difference equals the lip's own product of inertia, t d^3 s c/12, which the printed formula omits. The other terms agree. The table permits more refined values, so for sloping lips either compute Ixyf directly or use the printed formula and say so in the report.
+Checked against direct line integration for b = 60, d = 20, t = 2 mm: at theta = 90 deg all terms agree (Ixf differs only by the plate's own thickness term). **At theta = 50 deg the printed Ixyf is 8372 mm4 against 9028 mm4 integrated.** The difference equals the lip's own product of inertia, t d^3 s c/12, which the printed formula omits. The other terms agree. The table permits more refined values, so the code uses the integrated value, Ixyf = t d^2 s (3b^2 + 4bdc + d^2 c)/[12(b+d)], equal to the printed one at 90 deg. It lowers Mnd by 0.9 to 1.6 % for the 45-degree-lip Z sections compared and brings them within 0.2 % of CFS 11; with the printed value they were 0.8 to 1.6 % above.
 
 ## 8. Shear, G2 (S100-16 w/S1-18)
 
@@ -356,7 +357,7 @@ S100 has no separate procedure for some elements in this direction. The choices 
 | Z with unequal flanges | lower strength of both directions, for either sign | conservative assumption |
 | Shear along the flanges | both flange flats, kv = 5.34 | G2.1 |
 
-Compared with CFS 11: equal-flange C, Z and box within 0.7 % in most cases, C200 down to -1.9 %; flange shear identical. Unequal-flange Z with 45-degree lips: 4 to 9.5 % below CFS, cause not confirmed. In a lapped wall girt line (about 66 places, 0.9D + W) both moments agree within rounding and the largest interaction is 1.038 against 1.039. Deflection across the web and the torsion of loads off the shear centre are not checked.
+Compared with CFS 11: equal-flange C, Z and box within 0.7 % in most cases, C200 down to -1.9 %; flange shear identical. Unequal-flange Z with 45-degree lips: 4 to 9.5 % below CFS, partly because the lower of both directions is used. In a lapped wall girt line (about 66 places, 0.9D + W) both moments agree within rounding and the largest interaction is 1.040 against 1.039. Deflection across the web and the torsion of loads off the shear centre are not checked.
 
 ## 11. Uplift with through-fastened panel, I6.2.1
 
@@ -500,5 +501,5 @@ t = 0.059 in, Fy = 55 ksi; A = 0.822 in2, Ix = 7.763, Iy = 1.076, Ixy = 2.082, I
 3. BOX web crippling: no table in G5.
 4. Standalone S1-18 text not found; scope taken from the S3-22 preface.
 5. D111 and CF06 values were read by extraction. Check them on the original pages before promoting them to release-gating fixtures.
-6. Printed Ixyf in Table 2.3.1.3-1 omits the lip's own term for sloping lips (section 7): choose printed or integrated value.
+6. (closed) Ixyf of a sloping lip: the integrated value is used (section 7).
 7. The lap rows from D111 rest on a design guide written for S100-2007, not on S100-16.

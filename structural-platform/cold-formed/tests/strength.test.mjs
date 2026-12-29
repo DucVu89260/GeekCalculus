@@ -158,3 +158,10 @@ test('elastic solution reduces to F2.1.1-1 for an equal-flange C', () => {
   const c = metric('C'); const g = grossProperties(c); const M = S.elasticLateralTorsionalMoment(c, G350, { Ly: 5000 });
   within(M, S.globalFlexure(c, G350, { Lb: 5000 }).Fcre * g.SxTop, 1e-9);
 });
+
+test('F4: Mcrd of a sloping lip uses the integrated product of inertia', () => {
+  // 45-degree lips: the printed Ixyf would give a moment 1 to 2 % higher. Value from a separate line integration.
+  const sec = buildSection({ type: 'Z', depth: 200, flangeTop: 62, flangeBottom: 68, lipTop: 20, lipBottom: 20, thickness: 1.8, insideRadius: 1.8, lipAngleDeg: 45 });
+  const r = S.distortionalFlexure(sec, S.designMaterial({ Fy: 441.3, Fu: 517 }), { sign: 'positive', Lm: 6096 });
+  assert.ok(Math.abs(r.Mnd / 1e6 - 11.054) < 0.005, `${r.Mnd}`);
+});

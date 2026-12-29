@@ -314,7 +314,8 @@ export function distortionalFlexure(section, material, { sign = 'positive', Lm =
     const Jf = ((b + d) * t ** 3) / 3;
     const Ixf = (t * (t * t * b * b + 4 * b * d ** 3 * s * s + t * t * b * d + d ** 4 * s * s)) / n;
     const Iyf = (t * (b ** 4 + 4 * d * b ** 3 + 6 * d * d * b * b * c + 4 * d ** 3 * b * c * c + d ** 4 * c * c)) / n;
-    const Ixyf = (t * b * d * d * s * (b + d * c)) / (4 * (b + d));
+    // Full line integral; the printed Ixyf omits the lip's own product of inertia for a sloping lip (CLAUSES.md, section 7).
+    const Ixyf = (t * d * d * s * (3 * b * b + 4 * b * d * c + d * d * c)) / (12 * (b + d));
     const xo = (b * b - d * d * c) / (2 * (b + d));
     const hx = -(b * b + 2 * d * b + d * d * c) / (2 * (b + d));
     const yo = (-d * d * s) / (2 * (b + d));

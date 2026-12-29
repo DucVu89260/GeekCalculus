@@ -144,3 +144,25 @@ export function envelopePoints(combinations, key) {
   }
   return { max, min }
 }
+
+/** Outlines of the sections side by side with their main dimensions; items: [{name, section}], section from buildSection. */
+export function sectionFigure({ items, title, n }) {
+  const cell = (RIGHT - LEFT) / items.length
+  const shapes = []
+  const tall = Math.max(...items.map(i => i.section.bounds.height))
+  const wide = Math.max(...items.map(i => i.section.bounds.width))
+  const k = Math.min(130 / tall, (cell - 86) / wide)
+  items.forEach(({ name, section }, i) => {
+    const { bounds, elements, input } = section
+    const [x0, y0] = [LEFT + cell * i + (cell - bounds.width * k) / 2, 34 + (130 + bounds.height * k) / 2]
+    const [X, Y] = [x => px(x0 + x * k), y => px(y0 - y * k)]
+    const d = elements.map((e, j) => `${j ? '' : `M${X(e.x1)} ${Y(e.y1)}`}${e.kind === 'arc' ? `A${px(e.radius * k)} ${px(e.radius * k)} 0 0 ${e.sweepDeg > 0 ? 0 : 1} ${X(e.x2)} ${Y(e.y2)}` : `L${X(e.x2)} ${Y(e.y2)}`}`).join('')
+    shapes.push(['path', { d, fill: 'none', stroke: BLUE, 'stroke-width': Math.max(1.6, px(input.thickness * k)) }], label(LEFT + cell * (i + 0.5), 12, name, { weight: 700, size: 11 }))
+    const side = x0 - 14
+    shapes.push(line(side, Y(0), side, Y(bounds.height), MUTED, 0.8), line(side - 4, Y(0), side + 4, Y(0), MUTED, 0.8), line(side - 4, Y(bounds.height), side + 4, Y(bounds.height), MUTED, 0.8), label(side - 6, (Y(0) + Y(bounds.height)) / 2 + 4, n(input.depth, 0), { size: 10, anchor: 'end' }))
+    const flanges = input.type === 'BOX' ? [input.width, input.width] : [input.flangeTop, input.flangeBottom]
+    const middle = id => { const e = elements.find(q => q.id === id); return e ? X((e.x1 + e.x2) / 2) : X(bounds.width / 2) }
+    shapes.push(label(middle('flange-top'), Y(bounds.height) - 6, n(flanges[0], 0), { size: 10 }), label(middle('flange-bottom'), Y(0) + 13, n(flanges[1], 0), { size: 10 }), label(LEFT + cell * (i + 0.5), 196, `t = ${n(input.thickness, 2)}`, { size: 10, fill: MUTED }))
+  })
+  return figure(title, 204, shapes)
+}

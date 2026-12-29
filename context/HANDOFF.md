@@ -1,5 +1,8 @@
 # Repository handoff
 
+## CFS beam design · branch claude/project-thread-m5z28o, no PR yet
+`structural-platform/cold-formed/` computes C, Z and box beams to AISI S100-16 with S1-18 (LRFD, ASD): geometry, finite strip, beam analysis with laps, strengths, `beam-check.mjs` (all checks, I6.2.1 uplift, deflection, lightest search). Page `steel/cfs/beam`: `CfsBeamView.vue`, `src/cfs/beam-form.js`; the section library is localStorage per account, not Laravel. `npm test` 555 pass, typecheck clean, demo build opened in Chromium. Compared with CFS 11 in ASD only, three sections: gross, shear, crippling and interaction within 0.1 %; member moment C -0.23 %, box -0.01 %, Z -7.8 % (F2.1.3-1 against an unidentified CFS elastic solution; ours is lower). Not compared: LRFD, continuous and lapped beams, DSM, EOF and fastened crippling. No independent review of the formulas yet. This core has its own section geometry instead of `section-properties`; decide whether to merge them. Open engineering inputs: CLAUSES.md section 16. Next: comparison of continuous beams, VI/EN report, `.cfsa` import, saved projects; engine messages are English only.
+
 ## I/H restraint UI · PR #81
 
 ui/ih-compact-lengths tested 21459f1. Both I/H pages and hi-sap-popup.test.js. One unit mode, restore SAP lengths, explicit full-clear confirmation for matching absolute segments at zero origin. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 114 tests. Next verify Pages and check actual SAP property assignment on Frame 116. No connector changes.

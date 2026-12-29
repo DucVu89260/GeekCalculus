@@ -1,19 +1,22 @@
 <script setup>
 import { moduleHref } from '../modules'
 import CfsAddInView from './CfsAddInView.vue'
+import CfsBeamView from './CfsBeamView.vue'
 
-const props = defineProps({ locale: { type: String, required: true }, showAddIn: Boolean, user: { type: Object, required: true } })
+const props = defineProps({ locale: { type: String, required: true }, showAddIn: Boolean, showBeam: Boolean, user: { type: Object, required: true } })
 const emit = defineEmits(['update-locale'])
 const words = {
   vi: {
     title: 'Chọn module CFS', description: 'Các công cụ thiết kế thép tạo hình nguội.',
     addIn: 'CFS Lapping and Node Add-in', detail: 'Nối chồng xà gồ Z và nút liên kết',
+    beam: 'Thiết kế dầm C, Z, hộp', beamDetail: 'Dầm đơn giản, liên tục, nối chồng theo AISI LRFD và ASD', beamReady: 'Đang phát triển · Thư viện tiết diện', beamIllustration: 'Minh họa dầm liên tục trên các gối',
     ready: 'Mở bản web · Xuất bản sao thử nghiệm', back: 'Quay lại CFS Design',
     illustration: 'Minh họa hai tiết diện Z nối chồng bằng bu lông',
   },
   en: {
     title: 'Choose a CFS module', description: 'Cold-formed steel design tools.',
     addIn: 'CFS Lapping and Node Add-in', detail: 'Z-purlin lapping and connection nodes',
+    beam: 'C, Z and box beam design', beamDetail: 'Simple, continuous and lapped beams to AISI LRFD and ASD', beamReady: 'In development · Section library', beamIllustration: 'Illustration of a continuous beam on supports',
     ready: 'Open web add-in · Experimental copy export', back: 'Back to CFS Design',
     illustration: 'Illustration of two Z sections joined by a bolted lap',
   },
@@ -22,10 +25,20 @@ const t = key => words[props.locale]?.[key] ?? words.en[key] ?? key
 </script>
 
 <template>
-  <section class="cfs-design" :aria-label="showAddIn ? t('addIn') : 'CFS Design'">
-    <template v-if="!showAddIn">
+  <section class="cfs-design" :aria-label="showBeam ? t('beam') : showAddIn ? t('addIn') : 'CFS Design'">
+    <template v-if="!showAddIn && !showBeam">
       <header class="cfs-heading"><h2>{{ t('title') }}</h2><p>{{ t('description') }}</p></header>
       <div class="cfs-grid">
+        <a class="cfs-card" :href="moduleHref('steel/cfs/beam')">
+          <svg class="cfs-illustration" viewBox="0 0 180 130" role="img" :aria-label="t('beamIllustration')">
+            <rect width="180" height="130" rx="10" fill="#f1ede6" />
+            <path d="M16 62H164" stroke="#355e86" stroke-width="7" /><path d="M70 55H110" stroke="#80a4bd" stroke-width="7" />
+            <path d="M22 68l-8 14h16zM90 68l-8 14h16zM158 68l-8 14h16z" fill="#23395d" />
+            <path d="M22 100Q50 124 74 100Q90 84 106 100Q130 124 158 100" fill="none" stroke="#b0673a" stroke-width="3" />
+          </svg>
+          <span class="cfs-card-copy"><strong>{{ t('beam') }}</strong><span>{{ t('beamDetail') }}</span><small>{{ t('beamReady') }}</small></span>
+          <span class="cfs-arrow" aria-hidden="true">→</span>
+        </a>
         <a class="cfs-card" :href="moduleHref('steel/cfs/lapping-node')">
           <svg class="cfs-illustration" viewBox="0 0 180 130" role="img" :aria-label="t('illustration')">
             <rect width="180" height="130" rx="10" fill="#f1ede6" />
@@ -41,6 +54,11 @@ const t = key => words[props.locale]?.[key] ?? words.en[key] ?? key
         </a>
       </div>
     </template>
+    <section v-else-if="showBeam" class="cfs-add-in" aria-labelledby="cfs-beam-title">
+      <a class="cfs-back" :href="moduleHref('steel/cfs')">← {{ t('back') }}</a>
+      <h2 id="cfs-beam-title">{{ t('beam') }}</h2>
+      <CfsBeamView :locale="locale" :user="user" />
+    </section>
     <section v-else class="cfs-add-in" aria-labelledby="cfs-add-in-title">
       <a class="cfs-back" :href="moduleHref('steel/cfs')">← {{ t('back') }}</a>
       <h2 id="cfs-add-in-title">{{ t('addIn') }}</h2>

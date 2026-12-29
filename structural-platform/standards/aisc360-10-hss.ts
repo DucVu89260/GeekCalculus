@@ -309,7 +309,7 @@ export async function calculateHss(raw: HssInput) {
     } else if (Number.isFinite(torsion) && !(mx && my) && (round || !(i.vx && i.vy))) {
       // H3-6 uses scalar moment and shear terms. Do not invent a biaxial rule.
       const shearRatio = rows.filter((r) => r.id.startsWith('V')).reduce((sum, r) => sum + (r.ratio ?? 0), 0)
-      interaction = { clause: 'H3-6', ratio: (p + mx + my) ** 2 + (shearRatio + torsion) ** 2 }
+      interaction = { clause: 'H3-6', ratio: p + mx + my + (shearRatio + torsion) ** 2 }
     }
   }
   const trace = {
@@ -431,7 +431,7 @@ export function hssEquations(r: Awaited<ReturnType<typeof calculateHss>>) {
   if (r.interaction?.clause === 'H3-6')
     equations.push([
       'H3-6',
-      m`\left(\frac{P_r}{P_c}+\frac{M_r}{M_c}\right)^2+\left(\frac{V_r}{V_c}+\frac{T_r}{T_c}\right)^2\le1`,
+      m`\left(\frac{P_r}{P_c}+\frac{M_r}{M_c}\right)+\left(\frac{V_r}{V_c}+\frac{T_r}{T_c}\right)^2\le1`,
     ])
   else if (r.interaction)
     equations.push([

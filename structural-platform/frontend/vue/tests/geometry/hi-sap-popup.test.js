@@ -62,11 +62,13 @@ test('Component requires one process and checks both model and PID',()=>{
 test('embedded extraction sends synchronized source data only and skips design',async()=>{
  const sent=[],model={model:'a',pid:12,available:true},selection={...model,frames:['F1']}
  const responses={'/instances':{data:[model]},'/selection':selection,'/snapshot':{...model,members:[{frame:'F1'}]},'/frame-forces':{model:'a',rows:[{frame:'F1'}]},'/position-samples':{model:'a'}}
- const ctx={model,dataset:responses['/frame-forces'],inIH:true,ihSession:'session',location:{origin},window:{parent:{postMessage:(data,to)=>sent.push({data,to})}},workflowState:()=>({connected:true,cases:1,ready:true}),busy:false,
+ const checked=[]
+ const ctx={model,checkCombos:async outputs=>{checked.push(outputs)},comboMethodMap:()=>({C1:'ASD'}),dataset:responses['/frame-forces'],inIH:true,ihSession:'session',location:{origin},window:{parent:{postMessage:(data,to)=>sent.push({data,to})}},workflowState:()=>({connected:true,cases:1,ready:true}),busy:false,
  workflowSelectedCases:()=>[{name:'C1'}],workflowSignature:()=>1,run:f=>f(),ui:(vi,en)=>en,message(){},$:()=>({}),v2SelectedGroups:[],api:async path=>responses[path],updateWorkflowHandoff(){}}
  vm.runInNewContext(panel.match(/function soleComponentSession[^]*?\n}/)[0]+'\n'+panel.match(/function reduceIHEnvelopes[^]*?\n}/)[0]+'\n'+panel.match(/async function prepareWorkflowData[^]*?\n}/)[0],ctx)
  await ctx.prepareWorkflowData('design')
  assert.equal(sent.length,1);assert.equal(sent[0].to,origin);assert.equal(sent[0].data.type,'gc-ih-v2-data')
+ assert.equal(checked.length,1);assert.equal(sent[0].data.combinationMethods.C1,'ASD')
  assert.equal(sent[0].data.dataset,responses['/frame-forces']);assert.equal(sent[0].data.packet,undefined)
  responses['/frame-forces'].pid=44
  await assert.rejects(ctx.prepareWorkflowData('design'))
@@ -144,6 +146,23 @@ function frame237(depths=[800,300]){
  const packet=()=>validateComponentPacket(context.stationPacket(review,0,values))
  return {context,find,review,L,lb,member,row,values,packet}
 }
+test('recognised method follows the selected combination and a mismatch cannot be applied',async()=>{
+ const {context,review,find,row}=frame237()
+ review.cbF11=cbF11;row.case_kind='combination'
+ find('sap-row').replaceChildren=()=>{}
+ context.latest.method='LRFD';context.prepareSapPacket=async({packet})=>({packet,input:packet.input})
+ let asked=[];context.confirm=text=>{asked.push(text);return false}
+ const show=method=>{context.renderReview({...review,combinationMethods:{[row.output_case]:method}});find('sap-reviewed').checked=true;find('sap-feedback').textContent=''}
+ show('ASD');assert.equal(find('sap-method').value,'ASD')
+ for(const [known,chosen] of [['ASD','LRFD'],['SERVICE','ASD'],['SKIP','LRFD']]){
+  show(known);find('sap-method').value=chosen;await find('sap-apply').onclick()
+  assert.match(find('sap-feedback').textContent,new RegExp(known+' ≠ '+chosen));assert.equal(asked.length,0)
+ }
+ assert.equal(context.sapMethodConflict({combinationMethods:{[row.output_case]:null}},row,'LRFD'),'')
+ assert.equal(context.sapRowMethod({combinationMethods:{[row.output_case]:null}},row),'UNCONFIRMED')
+ assert.equal(context.sapRowMethod({},row),undefined)
+ assert.equal(context.sapRowMethod({originalReview:{combinationMethods:{[row.output_case]:'ASD'}}},row),'ASD')
+})
 test('237 at I · linked lengths, same-combo M3, station-only status and elastic geometry',()=>{
  const {context,L,lb,packet}=frame237()
  const p=packet(),profile=p.source.profile

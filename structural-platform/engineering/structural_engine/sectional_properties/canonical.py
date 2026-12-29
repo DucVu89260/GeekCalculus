@@ -35,7 +35,7 @@ def calculate_canonical(payload: dict) -> dict:
     try:
         completed = subprocess.run(
             [os.environ.get("SECTION_PROPERTIES_NODE", "node"), str(core)],
-            input=encoded, capture_output=True, text=True,
+            input=encoded, capture_output=True, text=True, encoding="utf-8",
             timeout=30, check=False,
         )
         result = json.loads(completed.stdout)

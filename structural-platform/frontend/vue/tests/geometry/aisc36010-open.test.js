@@ -114,6 +114,34 @@ test('Single angle E5 equivalent length, E7, restraint and G4', async () => {
   )
   assert.equal((await calc({ ...a, mx: 2 })).interaction, null)
 })
+test('Single angle F10.3 checks the leg compressed by a reversed moment', async () => {
+  // Hand section 200x200x6: two rectangles 200x6 and 6x194, moments about the centroid.
+  const A = 1200 + 1164,
+    c = (1200 * 3 + 1164 * 103) / A
+  const I = (200 * 6 ** 3 + 6 * 194 ** 3) / 12 + 1200 * (c - 3) ** 2 + 1164 * (103 - c) ** 2
+  // b/t = 33.3 > 0.91√(E/Fy) = 21.9: F10-9 Fcr = 0.71E/(b/t)², F10-8 Mn = Fcr Sc at the heel fibre.
+  const mn = (((0.71 * 200000) / (200 / 6) ** 2) * (I / c)) / 1e6
+  const thin = { profile: 'angle', fy: 345, depth: 200, width: 200, thickness: 6, n: 0 }
+  near(Math.round(mn * 100) / 100, 23.4)
+  const x = await calc({ ...thin, mx: -25 })
+  near(row(x, 'Mx').nominal, mn)
+  assert.match(row(x, 'Mx').clause, /F10\.3/)
+  assert.equal(x.status, 'FAIL')
+  near(row(await calc({ ...thin, mx: 0, my: -25 }), 'My').nominal, mn)
+  // Without lateral-torsional restraint F10.3 uses 0.80 of the geometric-axis modulus.
+  near(row(await calc({ ...thin, mx: -5, braced: false, lb: 500 }), 'Mx').nominal, 0.8 * mn)
+  // Unequal legs: the slenderness belongs to the compressed leg (200/6), not to the 120 mm leg.
+  const a2 = 1200 + 684,
+    c2 = (1200 * 3 + 684 * 63) / a2
+  const i2 = (200 * 6 ** 3 + 6 * 114 ** 3) / 12 + 1200 * (c2 - 3) ** 2 + 684 * (63 - c2) ** 2
+  const expected = Math.min(1.5 * 345 * (i2 / (120 - c2)), (127.8 * i2) / c2) / 1e6
+  near(row(await calc({ ...thin, depth: 120, mx: -5 }), 'Mx').nominal, expected)
+  near(row(await calc({ ...thin, width: 120, mx: 0, my: -5 }), 'My').nominal, expected)
+  // A compact compressed leg keeps the F10-1 yield limit.
+  const compact = await calc({ profile: 'angle', depth: 80, n: 0, mx: -2 })
+  near(row(compact, 'Mx').nominal, (1.5 * 320 * compact.trace['Sx (mm³)']) / 1e6)
+  assert.equal(row(compact, 'Mx').clause, 'F10-1')
+})
 test('Back-to-back pair E6 connector modification, pitch limit and F9 sign', async () => {
   const p = { profile: 'double_angle', depth: 80 }
   const r = await calc(p)

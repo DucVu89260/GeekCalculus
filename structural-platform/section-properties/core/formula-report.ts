@@ -51,6 +51,12 @@ export async function buildFormulaReport(result: Result, selectedProfileId?: str
     const value = propertyValue(result, descriptor.key)
     if (typeof value === 'number') numericSymbols[descriptor.symbol] = value
   }
+  // H and B are overall dimensions only in these two expressions. Elsewhere H is the flexural coupling factor.
+  const { x_max: overallWidth, y_max: overallHeight } = result.diagnostics.bounding_box
+  const expressionSymbols: Record<string, Record<string, number>> = {
+    'elastic.sx_positive': { H: overallHeight },
+    'elastic.sy_positive': { B: overallWidth },
+  }
   const properties = registry.properties.map(descriptor => {
     const advanced = descriptor.key.startsWith('advanced.')
     const mechanics = descriptor.key.startsWith('mechanics.')
@@ -73,7 +79,7 @@ export async function buildFormulaReport(result: Result, selectedProfileId?: str
       key: descriptor.key, symbol: descriptor.symbol, unit: descriptor.unit,
       status, value, method, expression,
       substitution: {
-        expression: substitute(expression, numericSymbols, descriptor.symbol),
+        expression: substitute(expression, { ...numericSymbols, ...expressionSymbols[descriptor.key] }, descriptor.symbol),
         dimensions: dimensionSymbols,
         context_ref: 'inputs',
         result: `${descriptor.symbol} = ${printable(value)} ${descriptor.unit}`,

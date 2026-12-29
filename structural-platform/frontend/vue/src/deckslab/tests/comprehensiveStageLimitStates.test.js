@@ -94,3 +94,11 @@ test('AISI S100-16 w/S3-22 G2.1 unreinforced flat-web shear, web inclination and
  assert.equal(aisiG2UnstiffenedWebShear(args).status,'REVIEW_REQUIRED')
  assert.equal(aisiG2UnstiffenedWebShear({...args,hasWebHoles:true}).status,'NOT_APPLICABLE')
 })
+test('ACI 318-19 shear limits: 0.42 lambda sqrt(fc) bw d and sqrt(fc) <= 8.3 MPa',()=>{
+ const base={sectionWidthMm:1000,depthMm:100,VuKnPerM:1,solidConcreteWidthVerified:true}
+ // rho = 0.30 -> 0.66*0.30^(1/3) = 0.4418 > 0.42
+ near(aciOneWayShear({...base,fcMPa:25,AsMm2M:30000}).availableKnPerM,.75*.42*5*100)
+ near(aciOneWayShear({...base,fcMPa:100,AsMm2M:1000}).availableKnPerM,.75*.66*Math.cbrt(.01)*8.3*100)
+ const p={depthMm:100,perimeterMm:1000,vuKn:1,criticalPerimeterVerified:true,loadLocationVerified:true}
+ near(aciPunchingShear({...p,fcMPa:100}).availableKn,.75*.33*8.3*100)
+})

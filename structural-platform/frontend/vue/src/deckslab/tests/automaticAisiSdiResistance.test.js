@@ -99,3 +99,20 @@ test('AISI 1.1.2(a) deep web (ho/bo > 4) uses b2 = be/(1+psi) - b1',()=>{
  close(w.b1Mm,be/(3+w.psi),1e-6)
  close(w.b2Mm,Math.min(be/(1+w.psi)-w.b1Mm,w.compressedLengthMm-w.b1Mm),1e-6)
 })
+test('Negative moment compression block uses real rib width (wb to pitch - wt), not full width at the crest',()=>{
+ const input={fcMPa:30,rebarFyMPa:400,barDiameterMm:12,barSpacingMm:100,topCoverMm:25,
+  continuityVerified:true,developmentVerified:true}
+ const r=sdiNegativeMomentTopRebar(profile,input)
+ // Independent quadratic: rib 405 mm/m at soffit to 595 mm/m at y = 50 mm.
+ const T=Math.PI*144/4*10*400,target=T/(.85*30),slope=(595-405)/50
+ const a=(-405+Math.sqrt(405**2+2*slope*target))/slope
+ assert.ok(a<50)
+ close(r.aMm,a,1e-6)
+ const yc=(405*a*a/2+slope*a**3/3)/target
+ close(r.availableKnMPerM,.9*T*(160-25-6-yc)/1e6,1e-6)
+ // Block reaching the topping: rib area (405+595)/2*50 = 25000 mm2/m, then 1000 mm/m.
+ const deep=sdiNegativeMomentTopRebar({...profile,slabTotalDepthMm:220},{...input,barDiameterMm:16,barSpacingMm:120})
+ const area=Math.PI*256/4*1000/120*400/(.85*30)
+ assert.ok(area>25000)
+ close(deep.aMm,50+(area-25000)/1000,1e-6)
+})

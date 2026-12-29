@@ -29,6 +29,8 @@ export function sdiServiceShearBond({source,qualifiedCapacityKnPerM,qualified=fa
  return {status:'SCREENING_ONLY',availableKnPerM:qualifiedCapacityKnPerM,demandKnPerM:VuKnPerM,
   ratio:VuKnPerM/qualifiedCapacityKnPerM,source,finalApproval:false};
 }
+/** ACI 318-19 22.5.3.1 / 22.6.3.1: sqrt(fc) used in Vc is limited to 8.3 MPa. */
+const shearRootFc=fcMPa=>Math.min(8.3,Math.sqrt(fcMPa));
 /** ACI 318-19 22.5.5.1(c) one-way concrete shear, only for confirmed
  * solid effective concrete width; steel deck alone is not transverse reinforcing.
  */
@@ -40,11 +42,12 @@ export function aciOneWayShear({fcMPa,sectionWidthMm=1000,depthMm,AsMm2M,
  const rho=AsMm2M/(sectionWidthMm*depthMm);
  const lambdaS=Math.min(1,Math.sqrt(2/(1+.004*depthMm)));
  const phi=DECK_PHI.aciConcreteShear;
- const nominalN=.66*lambdaS*lightweightLambda*Math.cbrt(rho)*Math.sqrt(fcMPa)*sectionWidthMm*depthMm;
+ // 22.5.5.1.1: Vc shall not exceed 0.42 lambda sqrt(fc) bw d.
+ const nominalN=Math.min(.66*lambdaS*Math.cbrt(rho),.42)*lightweightLambda*shearRootFc(fcMPa)*sectionWidthMm*depthMm;
  const availableKnPerM=phi*nominalN/1000;
  return {status:'GEOMETRY_VERIFIED_SCREEN',phi,lambdaS,rho,availableKnPerM,demandKnPerM:VuKnPerM,
   ratio:VuKnPerM/availableKnPerM,
-  clauses:['ACI 318-19 Table 22.5.5.1(c)'],
+  clauses:['ACI 318-19 Table 22.5.5.1(c)','22.5.5.1.1','22.5.3.1'],
   finalApproval:false};
 }
 /** Punching must be checked at d/2 from an actual localized support/load
@@ -57,11 +60,11 @@ export function aciPunchingShear({fcMPa,depthMm,perimeterMm,vuKn,beta=1,alphaS=4
  if(!criticalPerimeterVerified||!loadLocationVerified)return {status:'REVIEW_REQUIRED',reason:'ACI 318-19 §22.6 punching requires verified d/2 critical perimeter and load position/rib effects.'};
  const lambdaS=Math.min(1,Math.sqrt(2/(1+.004*depthMm)));
  const vc=Math.min(.33,.17*(1+2/beta),.083*(2+alphaS*depthMm/perimeterMm))*
-   lambdaS*lightweightLambda*Math.sqrt(fcMPa);
+   lambdaS*lightweightLambda*shearRootFc(fcMPa);
  const availableKn=DECK_PHI.aciConcreteShear*vc*perimeterMm*depthMm/1000;
  return {status:'GEOMETRY_VERIFIED_SCREEN',phi:DECK_PHI.aciConcreteShear,nominalStressMPa:vc,
   availableKn,demandKn:vuKn,ratio:vuKn/availableKn,finalApproval:false,
-  clauses:['ACI 318-19 Table 22.6.5.2']};
+  clauses:['ACI 318-19 Table 22.6.5.2','22.6.3.1']};
 }
 /** Uniform load elastic deflection for each continuous span with moment
  * boundary values from stiffness method. No creep, shrinkage or cracked-stage

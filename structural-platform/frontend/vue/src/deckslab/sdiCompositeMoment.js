@@ -48,8 +48,10 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  * ACI 318 rectangular Whitney compression stress 0.85fc applied to
  * actual ribbed concrete width at the BOTTOM compression surface.
  * Negative moment: upper reinforcing bars in tension, concrete at bottom.
- * Uses an ideal triangular ramp of concrete width from bottom-flat wb
- * to full 1000 mm at steel deck crest. This is geometrical, not a
+ * Rib width grows linearly from bottom-flat wb at the slab soffit to
+ * (pitch - wt) just below the deck crest; the topping above the crest is
+ * full width. The top flat of the deck is never counted as concrete.
+ * This is geometrical, not a
  * fully qualified ACI concrete design: shear/development/minimum reinforcement
  * must be checked separately. Refuse non-tension-controlled sections.
  */
@@ -68,7 +70,8 @@ export function sdiNegativeMomentTopRebar(profile,input={}){
  const As=Math.PI*input.barDiameterMm**2/4*1000/input.barSpacingMm;
  const T=As*input.rebarFyMPa;
  const widthBottom=1000*wb/p;
- const gradient=(1000-widthBottom)/h;
+ const widthRibTop=1000*(p-wt)/p;
+ const gradient=(widthRibTop-widthBottom)/h;
  // concrete compression block geometry b(y): reduced width in ribs until h,
  // then full deck strip above the crest.
  const intArea=a=>{

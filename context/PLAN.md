@@ -197,6 +197,8 @@ Steel MVP is a source-traceable **limited reference calculation**, not whole-mem
 | WIND-02 | Stabilize case/report eligibility and source tracing | Wind kernel/UI + ASCE library/corpus | Whole internal-pressure sign applied consistently; roof alternatives not mixed as simultaneous patches; minimum projected loads reported for review rather than clipping every local pressure; retain unsupported/review gates |
 | WIND-03 | Extend one explicit currently rejected geometry/direction branch | Same kernel, audit and UI | Select one source-backed roof/direction case; formula/table/limits independently checked; unsupported remainder still rejected; depends on WIND-01/02 |
 
+`WIND-SPEED-01` (implemented / locally verified, feat/wind-speed-conversion, 2026-12-29): wind speed conversion between gust durations and return periods from ASCE 7-10 C26.5, written independently and compared with MecaWind Conversion Tool v1002. No pressure-engine change. See [audit](../structural-platform/standards/ASCE7-10-WIND-SPEED-AUDIT.md). Open: typhoon-region return-period basis; original QCVN Tables 5.2 and 5.3; original documents for BS CP3, CICIND and the secondary-source presets.
+
 Wind MVP remains a validated pressure-case report. A complete simultaneous load set, torsion, C&C and SAP2000 object loads are later milestones.
 
 ### SAP2000 / Excel / file interchange

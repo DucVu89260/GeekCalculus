@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Wind speed conversion · 2026-12-29 · feat/wind-speed-conversion from main c600f53
+
+New standards/asce7-10-wind-speed.mjs, ASCE7-10-WIND-SPEED-AUDIT.md, WindSpeedConversionView.vue, WindSpeedLocationPicker.vue, asce710-wind-speed.test.js and the MecaWind v1002 comparison fixture. Route loads/wind/speed-conversion added in modules.js, ModuleHub.vue and WindLoadView.vue. Existing pressure engines unchanged. 28 presets with source status, 334 QCVN 02:2022 wind scopes and QCVN return-period factors loaded. In frontend/vue, npm test 488 passed on this branch alone, typecheck and demo-mode production build passed; page checked in a local demo browser. Browser smokes and Laravel tests not run locally. Next: compare QCVN Tables 5.2 and 5.3 with the original PDF, confirm CP3 and CICIND, engineer review of using C26.5-2 in Vietnamese typhoon regions.
+
 ## I/H restraint UI · PR #81
 
 ui/ih-compact-lengths tested 21459f1. Both I/H pages and hi-sap-popup.test.js. One unit mode, restore SAP lengths, explicit full-clear confirmation for matching absolute segments at zero origin. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 114 tests. Next verify Pages and check actual SAP property assignment on Frame 116. No connector changes.

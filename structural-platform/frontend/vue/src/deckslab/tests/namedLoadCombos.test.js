@@ -21,11 +21,11 @@ test('Service names D/COL/SDL/MELL and does not include construction temporary l
  nearly(cases[1].qKnM2,1)
  nearly(cases[3].qKnM2,3)
 })
-test('Construction LRFD combo envelope includes wet AND bare construction alternatives',()=>{
+test('Construction LRFD combo envelope includes wet, bare and concentrated-load alternatives',()=>{
  const e=designDeckComboEnvelope({stage:'construction',dead,loads:C,spansM:[2.5,2.5,2.5],factors:F.construction})
  assert.equal(e.status,'ENVELOPE_ANALYSIS')
- assert.deepEqual(e.combinations.map(c=>c.id),['C-WET','C-BARE'])
- assert.equal(e.caseCount,16)
+ assert.deepEqual(e.combinations.map(c=>c.id),['C-WET','C-BARE','C-POINT'])
+ assert.equal(e.caseCount,8+8+8*3*21) // C-POINT: 8 patterns, 21 positions in each of 3 spans
  nearly(e.combinations[0].designKnM2,1.2*.082+1.6*2.52+1.2*.052+1.4*.96)
  nearly(e.combinations[1].designKnM2,1.2*.082+1.4*2.4)
  assert.ok(e.cases.some(c=>c.comboId==='C-WET'))
@@ -61,7 +61,7 @@ test('Global and per-span extremes retain source combination, pattern and locati
   for(const p of e.perSpan)assert.ok(['S-D','S-DL'].includes(p.Mmax.comboId))
  }
 })
-test('Construction with no shoring still excludes concentrated load and unsupported service lines',()=>{
+test('Service concentrated load stays unsupported',()=>{
  const bad=designDeckComboEnvelope({stage:'service',dead,loads:{...S,point:1},spansM:[2.5],factors:F.service})
  assert.equal(bad.status,'NOT_APPLICABLE')
 })

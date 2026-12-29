@@ -76,7 +76,7 @@ export function aciPunchingShear({fcMPa,depthMm,perimeterMm,vuKn,beta=1,alphaS=4
  * redistribution. EI input is separately verified effective EI (kN·m²).
  */
 export function deckElasticDeflection({analysis,EIknM2,allowableRatio=360}={}){
- if(analysis?.status!=='PRELIMINARY_ANALYSIS'||!p(EIknM2)||!p(allowableRatio))
+ if(analysis?.status!=='PRELIMINARY_ANALYSIS'||!p(EIknM2)||!p(allowableRatio)||analysis.spans.some(s=>s.pointLoad))
   return {status:'REVIEW_REQUIRED',reason:'Require unfactored load-pattern solution, verified effective EI and service deflection limit.'};
  const spans=analysis.spans.map(s=>{
   const L=s.lengthM,w=s.uniformLoadKnM,M0=s.MstartKnM,V0=s.VstartKn;

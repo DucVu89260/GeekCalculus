@@ -172,6 +172,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [L('Cốt thép và phụ kiện','Reinforcement and allowance'),f(input.dead.reinforcement,3),f(F.construction.mesh,1),f(F.service.dead,1)],
    [L('Hoạt tải khi đổ bê tông','Live load with wet concrete'),f(c.constructionLive),f(F.construction.constructionLive,1),'—'],
    [L('Hoạt tải trên tôn trần','Live load on bare deck'),f(c.prePourLive),f(F.construction.prePourLive,1),'—'],
+   [L('Tải tập trung khi thi công P (kN trên 1 m bề rộng)','Concentrated construction load P (kN per 1 m width)'),f(c.point),f(F.construction.point,1),'—'],
    [L('Thiết bị thi công','Construction equipment'),f(c.equipment),f(F.construction.equipment,1),'—'],
    [L('Tĩnh tải thi công khác','Other construction dead load'),f(c.otherDead),f(F.construction.otherDead,1),'—'],
    [L('Tải treo','Suspended dead load'),f(v.col),'—',f(F.service.col,1)],[L('Tĩnh tải hoàn thiện','Superimposed dead load'),f(v.otherDead),'—',f(F.service.otherDead,1)],
@@ -179,7 +180,10 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   list([
    L('C-WET: tôn + bê tông ướt + hoạt tải khi đổ bê tông (SDI C-2017 §2.4.A).','C-WET: deck + wet concrete + live load during placement (SDI C-2017 §2.4.A).'),
    L('C-BARE: tôn + hoạt tải trên tôn trần (SDI C-2017 §2.4.A).','C-BARE: deck + live load on bare deck (SDI C-2017 §2.4.A).'),
+   ...(c.point>0?[L('C-POINT: tôn + bê tông ướt + tải tập trung P, không cộng hoạt tải phân bố khi đổ bê tông (SDI C-2017 §2.4.A, nguồn gián tiếp).','C-POINT: deck + wet concrete + concentrated load P, without the uniform live load during placement (SDI C-2017 §2.4.A, indirect source).')]:[]),
    L('S-D: 1.4D (ASCE 7-16 §2.3.1).','S-D: 1.4D (ASCE 7-16 §2.3.1).'),L('S-DL: tĩnh tải + hoạt tải với hệ số trong bảng (ASCE 7-16 §2.3.1).','S-DL: dead + live with the tabulated factors (ASCE 7-16 §2.3.1).')]),
+  c.point>0?para(L('Vị trí P được xét tại mỗi 1/20 chiều dài của từng nhịp, kể cả sát hai mép gối. Ký hiệu C-POINT:P06@L3:0.55 là cách chất tải 6, P đặt tại 0.55L của nhịp 3.','P is placed at every 1/20 of each span, including just beside both supports. C-POINT:P06@L3:0.55 means load pattern 6 with P at 0.55L of span 3.')):null,
+  c.point>0?para(L('Lưu ý: giá trị P = 2.19 kN trên 1 m (150 lb/ft), hệ số 1.4 và số điều khoản của C-POINT lấy từ nguồn gián tiếp, chưa đối chiếu với bản gốc SDI C-2017.','Note: the value P = 2.19 kN per 1 m (150 lb/ft), the factor 1.4 and the clause number of C-POINT come from an indirect source and have not been checked against the SDI C-2017 text.')):para(L('Tải tập trung khi thi công được nhập bằng 0 nên tổ hợp C-POINT không được tính.','The concentrated construction load was entered as zero, so combination C-POINT is not calculated.')),
   checks.warnings.length?list(checks.warnings.map(w=>completeWarning(locale,w))):null)
  const forces=[]
  for(const [stage,name] of [['construction',L('Thi công','Construction')],['service',L('Sử dụng','Service')]]){
@@ -189,7 +193,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [['M+ (kN·m/m)','Mmax'],['M− (kN·m/m)','Mmin'],['|V| (kN/m)','Vabs']].map(([label,k])=>[label,f(k==='Vabs'?Math.abs(q(k).value):q(k).value),locationText({span:q(k).span,xM:q(k).globalXM},locale),q(k).caseId])),
    {type:'svg',svg:envelopeSvg(e,locale)})
  }
- sec(L('Nội lực','Internal forces'),para(L('Dầm liên tục EI không đổi, tải phân bố đều. Hoạt tải và bê tông ướt được đặt bất lợi theo từng nhịp. M dương vẽ xuống dưới.','Continuous beam with constant EI and uniform loads. Live load and wet concrete are patterned span by span. Positive M is drawn downward.')),...forces)
+ sec(L('Nội lực','Internal forces'),para(L('Dầm liên tục EI không đổi, tải phân bố đều và một tải tập trung khi thi công. Hoạt tải và bê tông ướt được đặt bất lợi theo từng nhịp. M dương vẽ xuống dưới.','Continuous beam with constant EI, uniform loads and one concentrated construction load. Live load and wet concrete are patterned span by span. Positive M is drawn downward.')),...forces)
  for(const [stage,title] of [['construction',L('Kiểm tra giai đoạn thi công','Construction stage checks')],['service',L('Kiểm tra giai đoạn sử dụng','Service stage checks')]]){
   const blocks=[]
   for(const r of checks[stage].rows){

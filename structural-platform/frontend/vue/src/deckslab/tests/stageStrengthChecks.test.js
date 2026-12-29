@@ -24,7 +24,10 @@ test('No automatic construction pass if effective properties not independently v
  const r=checkDeckStageStrength({stage:'construction',envelope:env('construction'),bareSteel:{}})
  assert.equal(r.status,'REVIEW_REQUIRED')
  assert.equal(r.canApproveDesign,false)
- assert.ok(r.checks.every(c=>c.status==='REVIEW_REQUIRED'))
+ // The point load is part of the demands (C-POINT); it carries no ratio and approves nothing.
+ const point=r.checks.find(c=>c.key==='POINT_LOAD')
+ assert.equal(point.status,'INCLUDED');assert.equal(point.ratio,undefined)
+ assert.ok(r.checks.filter(c=>c!==point).every(c=>c.status==='REVIEW_REQUIRED'))
 })
 test('Construction flexure screening uses separate Sp/Sn, shear and support crippling remain independently gated',()=>{
  const r=checkDeckStageStrength({stage:'construction',envelope:env('construction'),

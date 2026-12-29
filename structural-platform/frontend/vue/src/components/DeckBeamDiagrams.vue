@@ -36,6 +36,7 @@ function keyboardMove(e){
  if(e.key==='Home'){cursorX.value=0;e.preventDefault()}
  if(e.key==='End'){cursorX.value=total;e.preventDefault()}
 }
+const hasPoint=computed(()=>props.analysis.spans.some(s=>s.pointLoad))
 const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
 const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
@@ -58,8 +59,15 @@ const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
           stroke="#a5b8c9" stroke-width=".8" stroke-dasharray="3 5"/>
         <text :x="xSvg(x)" y="472" font-size="11" fill="#71899f" text-anchor="middle">{{fmt(x)}} m</text>
       </g>
+      <template v-for="(span,i) in analysis.spans" :key="'point-'+i">
+        <g v-if="span.pointLoad" fill="#b3362b" stroke="#b3362b">
+          <path :d="`M${xSvg(positions[i]+span.pointLoad.aM)} 60 l-5,-9 h10 Z`"/>
+          <line :x1="xSvg(positions[i]+span.pointLoad.aM)" :x2="xSvg(positions[i]+span.pointLoad.aM)" y1="32" y2="52" stroke-width="2"/>
+          <text :x="xSvg(positions[i]+span.pointLoad.aM)+(i===analysis.spans.length-1?-9:9)" y="46" font-size="12" stroke="none" :text-anchor="i===analysis.spans.length-1?'end':'start'">P = {{fmt(span.pointLoad.PKn)}} kN</text>
+        </g>
+      </template>
       <text v-for="(span,i) in analysis.spans" :key="'span-'+i"
-        :x="xSvg((positions[i]+positions[i+1])/2)" y="45"
+        :x="xSvg((positions[i]+positions[i+1])/2)" :y="hasPoint?82:45"
         font-size="12" fill="#3b6281" text-anchor="middle">L{{i+1}} = {{fmt(span.lengthM)}} m</text>
       <text x="52" y="126" font-size="14" fill="#2b628b" font-weight="700">M (kN·m/m)</text>
       <line x1="52" x2="854" y1="200" y2="200" stroke="#8ca5b9" stroke-width="1.2"/>

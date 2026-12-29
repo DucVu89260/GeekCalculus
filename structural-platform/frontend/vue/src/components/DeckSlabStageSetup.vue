@@ -40,7 +40,7 @@ function showStageDiagram(stageKey) {
   analysisEnabled.value=true
   diagramPreviewStage.value=stageKey
 }
-const patternLabel=c=>`${c.comboId} · P${String(c.patternId).padStart(2,'0')} · ${deckMessage(props.locale,c.patternName)} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m)`
+const patternLabel=c=>`${c.comboId} · P${String(c.patternId).padStart(2,'0')} · ${deckMessage(props.locale,c.patternName)} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m${c.pointLoad?`, P = ${c.pointLoad.PKn.toFixed(3)} kN`:''})`
 const comboName=e=>deckMessage(props.locale,e?.comboName)||'—'
 const stageStrengthInputs=reactive({
  construction:{
@@ -77,11 +77,11 @@ const labels = {
    dead: 'D — Tĩnh tải tự tính (chỉ đọc)', steel: 'Tôn',
    concrete: 'Bê tông', reinforcement: 'Lưới thép / phụ tải theo %',
    col: 'COL — Tải treo sàn', mell: 'MELL — Hoạt tải sàn',
-   constructionLive: 'L_CONST — Khi đổ BT (20 psf tối thiểu)', prePourLive: 'L_PREPOUR — Chưa đổ BT (50 psf tối thiểu)', equipment: 'E_CONST — Tải thiết bị thi công',
+   constructionLive: 'L_CONST — Khi đổ BT (20 psf tối thiểu)', constructionPoint: 'P_CONST — Tải tập trung thi công trên 1 m bề rộng (150 lb/ft tối thiểu)', prePourLive: 'L_PREPOUR — Chưa đổ BT (50 psf tối thiểu)', equipment: 'E_CONST — Tải thiết bị thi công',
    otherDead: 'D_EXTRA — Tĩnh tải bổ sung', point: 'CONCEN — Tải tập trung điểm',
    line: 'CONCEN — Tải đường', loading: 'Tải trọng phân bố đều',
-   deferred: 'Tải tập trung và tải đường chưa được tính.',
-   noSolver: 'Nội lực đàn hồi cho 1–6 nhịp, tải phân bố đều. Nhịp và gối dùng cho cả hai giai đoạn.',
+   deferred: 'Tải tập trung khi sử dụng và tải đường chưa được tính.',
+   noSolver: 'Nội lực đàn hồi cho 1–6 nhịp, tải phân bố đều và tải tập trung khi thi công. Nhịp và gối dùng cho cả hai giai đoạn.',
    invalid: 'Kiểm tra chiều dài các nhịp (> 0) và bề rộng gối.',
    notes: 'Lưu ý: tải trọng hai giai đoạn độc lập. Không tự cộng hoạt tải thi công vào hoạt tải sử dụng.',
    copy: 'Sao chép JSON đầu vào', copied: 'Đã sao chép JSON', copyFail: 'Không thể sao chép — kiểm tra trình duyệt.',
@@ -93,8 +93,8 @@ const labels = {
    forceNote: 'Quy ước: M dương võng xuống (sagging), V lấy dấu tại đầu trái nhịp, R hướng lên. Đơn vị nội lực tính cho dải sàn rộng 1 m.',
    notComputed: 'Chưa có kết quả nội lực; cần bật phân tích và cung cấp dữ liệu hợp lệ.',
    standardDefaults: 'Mặc định SDI: bê tông ướt + 20 psf (0.960 kN/m²), tôn trần + 50 psf (2.400 kN/m²), hoặc 150 lb/ft (2.190 kN trên dải 1 m). Ba trường hợp là phương án thay thế, không cộng đồng thời.',
-   prePour: 'Tôn chưa đổ bê tông + 50 psf (dùng riêng)', pointCase: 'Tải tập trung 150 lb/ft (chưa tính)',
-   noPoint: 'Tải tập trung 2.190 kN được khai báo làm trường hợp thay thế, chưa đưa vào phân tích tải đều.',
+   prePour: 'Tôn chưa đổ bê tông + 50 psf (dùng riêng)', pointCase: 'Bê tông ướt + tải tập trung 150 lb/ft (dùng riêng)',
+   noPoint: 'Tải tập trung P_CONST thay cho hoạt tải phân bố khi đổ bê tông (tổ hợp C-POINT), không cộng.',
  },
  en: {
    title: '03 · Structural span model', loadTitle: '04 · Stage-specific loads',
@@ -103,11 +103,11 @@ const labels = {
    dead: 'D — Calculated dead load (read only)', steel: 'Steel deck',
    concrete: 'Concrete', reinforcement: 'Mesh / percentage allowance',
    col: 'COL — Suspended dead load', mell: 'MELL — Floor live load',
-   constructionLive: 'L_CONST — With wet concrete (20 psf minimum)', prePourLive: 'L_PREPOUR — Bare deck (50 psf minimum)', equipment: 'E_CONST — Construction equipment load',
+   constructionLive: 'L_CONST — With wet concrete (20 psf minimum)', constructionPoint: 'P_CONST — Concentrated construction load per 1 m width (150 lb/ft minimum)', prePourLive: 'L_PREPOUR — Bare deck (50 psf minimum)', equipment: 'E_CONST — Construction equipment load',
    otherDead: 'D_EXTRA — Additional dead load', point: 'CONCEN — Point load',
    line: 'CONCEN — Line load', loading: 'Uniform loading',
-   deferred: 'Point/line loads are recorded only; no distribution or analysis yet.',
-   noSolver: 'Elastic analysis of 1–6 spans under uniform load. Spans and supports apply to both stages.',
+   deferred: 'Service point loads and line loads are recorded only and not analyzed.',
+   noSolver: 'Elastic analysis of 1–6 spans under uniform load and the concentrated construction load. Spans and supports apply to both stages.',
    invalid: 'Provide positive span lengths and nonnegative support width.',
    notes: 'Construction and service loads remain separate; do not carry construction live loads into service automatically.',
    copy: 'Copy input JSON', copied: 'Input JSON copied', copyFail: 'Clipboard unavailable.',
@@ -119,8 +119,8 @@ const labels = {
    forceNote: 'Positive M is sagging; V uses left-end span sign; reactions are upward. Values are for a 1 m slab strip.',
    notComputed: 'No internal actions until analysis is enabled with valid inputs.',
    standardDefaults: 'SDI defaults: wet concrete + 20 psf (0.960 kN/m²), bare deck + 50 psf (2.400 kN/m²), OR 150 lb/ft (2.190 kN on a 1 m strip). Alternative cases; never sum all three.',
-   prePour: 'Bare deck + 50 psf (separate case)', pointCase: '150 lb/ft point alternative (solver pending)',
-   noPoint: 'The 2.190 kN concentrated load is an independent alternative, excluded from the UDL solver.',
+   prePour: 'Bare deck + 50 psf (separate case)', pointCase: 'Wet concrete + 150 lb/ft point load (separate case)',
+   noPoint: 'P_CONST replaces the uniform placement live load (combination C-POINT); the two are not added.',
  },
 }
 const vi=computed(()=>props.locale==='vi')
@@ -129,14 +129,14 @@ const reasonOf=r=>r.reason?deckMessage(props.locale,r.reason):deckStatus(props.l
 const loadedSpans=c=>c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||L('không nhịp nào','none')
 const t = key => labels[props.locale]?.[key] || labels.en[key] || key
 // Each phase has its own data schema; no duplicated service loads in construction.
-// CONCEN input fields remain in the data schema but are deliberately hidden/disabled.
+// Construction point load is active (C-POINT). Service point and line fields stay hidden.
 const fieldGroups = {
  construction:[
   {key:'constructionLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1; Appendix 1 Figure 1 · w_lc ≥ 20 psf (0.960 kN/m²), wet concrete'},
   {key:'prePourLive',unit:'kN/m²',source:'ANSI/SDI C-2017 §2.4; FDDM2 §2.1 · w_cdl ≥ 50 psf (2.400 kN/m²), bare deck'},
   {key:'equipment',unit:'kN/m²',source:'Project-specific equipment loading; not included in the SDI 20 psf minimum'},
   {key:'otherDead',unit:'kN/m²',source:'Construction-only additional dead load; must not duplicate deck, concrete, or mesh in D'},
-  {key:'point',unit:'kN',source:'ANSI/SDI C-2017 §2.4; Appendix 1 Figure 1 · P_lc = 150 lb/ft width ≈ 2.190 kN / 1 m strip; alternate'},
+  {key:'point',unit:'kN',source:'ANSI/SDI C-2017 §2.4; Appendix 1 Figure 1 · P_lc = 150 lb/ft width ≈ 2.190 kN / 1 m strip, replaces w_lc'},
   {key:'line',unit:'kN/m',source:'Project-specific line load; location/distribution solver pending'},
  ],
  service:[
@@ -148,7 +148,7 @@ const fieldGroups = {
  ],
 }
 const factorRows=computed(()=>vi.value?{
-  construction:[['deck','γD,deck · Tôn'],['concrete','γD,wet · Bê tông ướt'],['mesh','γD,mesh · Lưới thép, phụ kiện'],['constructionLive','γL,const · Hoạt tải khi đổ bê tông'],['prePourLive','γL,prepour · Hoạt tải trên tôn trần'],['equipment','γL,equip · Thiết bị'],['otherDead','γD,const · Tĩnh tải thi công khác']].map(([key,label])=>({key,label})),
+  construction:[['deck','γD,deck · Tôn'],['concrete','γD,wet · Bê tông ướt'],['mesh','γD,mesh · Lưới thép, phụ kiện'],['constructionLive','γL,const · Hoạt tải khi đổ bê tông'],['point','γP,const · Tải tập trung thi công'],['prePourLive','γL,prepour · Hoạt tải trên tôn trần'],['equipment','γL,equip · Thiết bị'],['otherDead','γD,const · Tĩnh tải thi công khác']].map(([key,label])=>({key,label})),
   service:[['dead','γD · Tôn + bê tông + lưới thép'],['col','γCOL · Tải treo'],['otherDead','γSDL · Tĩnh tải hoàn thiện'],['live','γL · Hoạt tải sử dụng']].map(([key,label])=>({key,label})),
 }:{
   construction:[
@@ -156,6 +156,7 @@ const factorRows=computed(()=>vi.value?{
     {key:'concrete',label:'γD,wet · Wet concrete'},
     {key:'mesh',label:'γD,mesh · Mesh / allowance'},
     {key:'constructionLive',label:'γL,const · Wet placement live'},
+    {key:'point',label:'γP,const · Concentrated construction load'},
     {key:'prePourLive',label:'γL,prepour · Bare-deck live'},
     {key:'equipment',label:'γL,equip · Equipment (provisional)'},
     {key:'otherDead',label:'γD,const · Additional construction dead'},
@@ -168,10 +169,10 @@ const factorRows=computed(()=>vi.value?{
   ],
 })
 const factorReference=computed(()=>vi.value?{
- construction:'ANSI/SDI C-2017 §2.4.A: 1.6 bê tông ướt + 1.2 tôn + 1.4 hoạt tải thi công; 1.2 tôn + 1.4 hoạt tải trên tôn trần.',
+ construction:'ANSI/SDI C-2017 §2.4.A: 1.6 bê tông ướt + 1.2 tôn + 1.4 hoạt tải thi công (phân bố hoặc tập trung P); 1.2 tôn + 1.4 hoạt tải trên tôn trần.',
  service:'ASCE 7-16 §2.3.1: 1.4D và 1.2D + 1.6L. Tải treo và hoàn thiện thuộc D.',
 }:{
- construction:'ANSI/SDI C-2017 §2.4: 1.6 wet concrete + 1.2 steel deck + 1.4 construction live; 1.2 deck + 1.4 bare-deck live. Additional dead/mesh/equipment require project review.',
+ construction:'ANSI/SDI C-2017 §2.4: 1.6 wet concrete + 1.2 steel deck + 1.4 construction live (uniform, or concentrated P); 1.2 deck + 1.4 bare-deck live. Additional dead/mesh/equipment require project review.',
  service:'ASCE 7-16 §2.3.1 gravity template: 1.2D + 1.6L. COL and SDL are classified as D. This is not the full load-combination envelope.',
 })
 function setFactor(stageKey,key,raw) {
@@ -206,11 +207,12 @@ const pointBetween = i => (xPositions.value[i] + xPositions.value[i+1]) / 2
 const dTotal = computed(() => Number(props.dead.steel || 0) + Number(props.dead.concrete || 0) + Number(props.dead.reinforcement || 0))
 function setSpan(index, raw) { spans[index] = raw === '' ? NaN : Number(raw) }
 function setLoad(stageKey, key, raw) { stages[stageKey][key] = raw === '' ? 0 : Number(raw) }
-const visibleFields = key => fieldGroups[key].filter(row => row.key !== 'point' && row.key !== 'line')
+const visibleFields = key => fieldGroups[key].filter(row => row.key !== 'line' && !(key === 'service' && row.key === 'point'))
 const loadLabel = (stageKey,fieldKey) => {
  if(fieldKey==='otherDead') return stageKey==='construction'
    ? L('D_CONST — Tĩnh tải thi công bổ sung','D_CONST — Additional construction dead load')
    : L('SDL — Tĩnh tải hoàn thiện','SDL — Superimposed dead load (finishes / miscellaneous)')
+ if(fieldKey==='point') return t('constructionPoint')
  return t(fieldKey)
 }
 const loadsValid = computed(() => Object.values(stages).every(data => Object.values(data).every(v => Number.isFinite(v) && v >= 0)))
@@ -238,7 +240,7 @@ const analysisFor = stageKey => {
     const governing=envelope.governing[criticalSelect[stageKey]]
     const selected=envelope.cases.find(c=>c.caseId===governing.caseId)||envelope.cases[0]
     const screening=screenDeckResistance(envelope,capacities[stageKey])
-    const selectedPattern=envelope.cases.find(c=>c.caseId===selectedPatternId[stageKey])||envelope.cases.at(-1)
+    const selectedPattern=envelope.listedCases.find(c=>c.caseId===selectedPatternId[stageKey])||selected
     return {...factored,extrema:envelope.governing,envelope,screening,namedCases,namedCase,
       criticalPattern:selected,selectedPattern,criticalCriterion:criticalSelect[stageKey],
       design,characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
@@ -278,10 +280,13 @@ async function copyInput() {
     resistanceInputs:JSON.parse(JSON.stringify(capacities)),
     qualifiedStrengthInputs:JSON.parse(JSON.stringify(stageStrengthInputs)),
     factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
-    concentratedLoadStatus: 'RESERVED_NOT_ACTIVE',
+    concentratedLoadStatus: {construction:'ACTIVE_C_POINT',service:'RESERVED_NOT_ACTIVE'},
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
-    analysisResult: Object.fromEntries(['construction','service'].map(k=>[k,
-      stageResults.value[k].status==='PRELIMINARY_ANALYSIS'?stageResults.value[k]:null])),
+    // Point-load placements are numerous: export the listed cases, not every placement.
+    analysisResult: Object.fromEntries(['construction','service'].map(k=>{
+      const r=stageResults.value[k]
+      return [k,r.status==='PRELIMINARY_ANALYSIS'?{...r,envelope:{...r.envelope,cases:r.envelope.listedCases,listedCases:undefined}}:null]
+    })),
   }
   if (!validSpans.value || !loadsValid.value || !props.validDead) { copyStatus.value = t('invalid'); return }
   try {
@@ -343,22 +348,31 @@ async function copyInput() {
               <input :value="stages[stageKey][row.key]" type="number" min="0" step="0.001"
                 :aria-label="loadLabel(stageKey,row.key)"
                 @input="setLoad(stageKey,row.key,$event.target.value)" />
-              <small v-if="stageKey==='construction' && ['constructionLive','prePourLive'].includes(row.key)"
+              <small v-if="stageKey==='construction' && ['constructionLive','prePourLive','point'].includes(row.key)"
                 class="load-reference">{{row.source}}
                 <a :href="stageSourceUrl" target="_blank" rel="noopener noreferrer"><template v-if="vi">Tài liệu SDI FDDM2</template><template v-else>SDI FDDM2 reference</template></a>
               </small>
             </label>
           </div>
           <p class="stage-hint" v-if="stageKey==='construction'">
-            <template v-if="vi">Hoạt tải 20 psf khi đổ bê tông và 50 psf trên tôn trần là hai trường hợp riêng, không cộng.</template><template v-else>Wet-concrete 20 psf and pre-pour 50 psf are alternative construction cases, not additive loads.</template>
+            <template v-if="vi">20 psf khi đổ bê tông, 50 psf trên tôn trần và tải tập trung 150 lb/ft là ba trường hợp riêng, không cộng. Giá trị 150 lb/ft lấy từ nguồn gián tiếp, cần đối chiếu với SDI C-2017.</template><template v-else>Wet-concrete 20 psf, pre-pour 50 psf and the 150 lb/ft concentrated load are alternative cases, not additive loads. The 150 lb/ft value comes from an indirect source; check it against SDI C-2017.</template>
           </p>
           <p class="stage-hint" v-else>
             <template v-if="vi">COL là tải treo cố định, SDL là hoàn thiện và tĩnh tải khác. Không tính trùng.</template><template v-else>COL applies to permanent suspended systems; SDL covers floor finishes and other permanent loads. Do not double-count.</template>
           </p>
+          <div class="factors">
+            <div class="factor-heading"><strong><template v-if="vi">LRFD · Hệ số tải trọng (có thể sửa)</template><template v-else>LRFD · Load factors (editable)</template></strong><small>{{factorReference[stageKey]}}</small></div>
+            <div class="factor-input-grid">
+              <label v-for="item in factorRows[stageKey]" :key="stageKey+'-'+item.key">
+                <span>{{item.label}}</span>
+                <input type="number" min="0" step="0.001" :value="designFactors[stageKey][item.key]"
+                  :aria-label="item.label" @input="setFactor(stageKey,item.key,$event.target.value)"/>
+              </label>
+            </div>
+          </div>
         </section>
       </div>
-      <p class="pending-concen"><template v-if="vi"><strong>Tải tập trung và tải đường:</strong> chưa tính trong phiên bản này, kể cả tải thi công 150 lb/ft của SDI.</template><template v-else><strong>CONCEN — Point / Line:</strong> Reserved for a future update; no active input or analysis in this version.
-        The SDI 150 lb/ft construction concentrated alternative is also pending.</template></p>
+      <p class="pending-concen"><template v-if="vi"><strong>Tải tập trung khi sử dụng và tải đường:</strong> chưa tính trong phiên bản này.</template><template v-else><strong>Service point loads and line loads:</strong> not analyzed in this version.</template></p>
       <p v-if="!validDead" class="danger" role="alert"><template v-if="vi">Hình học tôn không hợp lệ, chưa tính được tĩnh tải.</template><template v-else>Invalid deck profile — calculated dead load unavailable.</template></p>
       <p v-if="!loadsValid" class="danger" role="alert"><template v-if="vi">Tải trọng phải là số không âm.</template><template v-else>Load inputs must be nonnegative finite numbers.</template></p>
       <details class="load-explanations">
@@ -371,7 +385,7 @@ async function copyInput() {
             <p><template v-if="vi"><strong>L_PREPOUR — Hoạt tải trên tôn trần:</strong> tối thiểu 50 psf (2.400 kN/m²), trường hợp riêng, không cộng với lúc đổ bê tông.</template><template v-else><strong>L_PREPOUR — Bare deck construction live load:</strong> Minimum 50 psf (approximately 2.400 kN/m²), for construction use before concrete is placed. This is an alternative to the wet-concrete scenario, not an additional simultaneous load.</template></p>
             <p><template v-if="vi"><strong>E_CONST — Thiết bị:</strong> tải thực tế theo biện pháp thi công, tránh tính trùng với hoạt tải thi công.</template><template v-else><strong>E_CONST — Construction equipment:</strong> Actual equipment action from the construction method; verify footprint, distribution and whether it already replaces or overlaps the standard construction live load.</template></p>
             <p><template v-if="vi"><strong>D_CONST — Tĩnh tải thi công bổ sung:</strong> phần chưa có trong D.</template><template v-else><strong>D_CONST — Additional construction dead:</strong> Fixed temporary construction items not included in the calculated D. Do not count the same steel, concrete or reinforcement twice.</template></p>
-            <p><template v-if="vi"><strong>Tải tập trung (chưa tính):</strong> phương án 150 lb/ft của SDI, tương đương 2.190 kN trên dải 1 m, là trường hợp riêng.</template><template v-else><strong>CONCEN (future):</strong> SDI's concentrated construction alternative is 150 lb per foot of deck width, approximately 2.190 kN for a 1 m design strip. It is a separate design case; placement, footprint and load distribution must be specified before analysis.</template></p>
+            <p><template v-if="vi"><strong>P_CONST — Tải tập trung thi công:</strong> 150 lb/ft bề rộng tôn, tương đương 2.190 kN trên dải 1 m. Thay cho 20 psf, không cộng. P được đặt tại mỗi 1/20 chiều dài nhịp để tìm vị trí bất lợi. Giá trị lấy từ nguồn gián tiếp.</template><template v-else><strong>P_CONST — Concentrated construction load:</strong> 150 lb per foot of deck width, or 2.190 kN on a 1 m strip. It replaces the 20 psf load and is not added to it. P is placed at every 1/20 of each span to find the adverse position. The value comes from an indirect source.</template></p>
           </section>
           <section>
             <template v-if="vi"><h4>Giai đoạn sử dụng</h4></template><template v-else><h4>Service Stage</h4></template>
@@ -419,10 +433,10 @@ async function copyInput() {
           <p class="pattern-meta">{{deckMessage(locale,stageResults[diagramPreviewStage].namedCase.description)}} · q = {{f(stageResults[diagramPreviewStage].namedCase.qKnM2)}} kN/m² <template v-if="vi">(không hệ số, mọi nhịp)</template><template v-else>(unfactored, all spans)</template></p>
           <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].namedCase.solution" :locale="locale" />
           <h5 class="diagram-subheading"><template v-if="vi">B · Biểu đồ bao tổ hợp LRFD</template><template v-else>B · Factored LRFD Combination Envelope</template></h5>
-          <p class="pattern-meta"><template v-if="vi">Thi công: bê tông ướt và tôn trần. Sử dụng: 1.4D và 1.2D + 1.6L. Chưa tính tải tập trung.</template><template v-else>Included Construction: wet and bare-deck uniform alternatives; Service: 1.4D and 1.2D + 1.6L. Other load combinations and SDI concentrated loading are not yet calculated.</template></p>
+          <p class="pattern-meta"><template v-if="vi">Thi công: bê tông ướt, tôn trần và tải tập trung P. Sử dụng: 1.4D và 1.2D + 1.6L. Chưa tính tải tập trung khi sử dụng.</template><template v-else>Construction: wet concrete, bare deck and concentrated load P. Service: 1.4D and 1.2D + 1.6L. Service concentrated loads and other combinations are not calculated.</template></p>
           <div class="table-scroll"><table class="combo-summary"><thead><tr><template v-if="vi"><th>Tổ hợp</th></template><template v-else><th>Combination</th></template><th><template v-if="vi">q trên nhịp (kN/m²)</template><template v-else>Full-span q (kN/m²)</template></th><template v-if="vi"><th>Số cách đặt tải</th></template><template v-else><th>Patterns</th></template></tr></thead>
             <tbody><tr v-for="combo in stageResults[diagramPreviewStage].envelope.combinations" :key="combo.id">
-              <td>{{deckMessage(locale,combo.label)}}</td><td>{{f(combo.designKnM2)}}</td><td>{{combo.patternCount}}</td>
+              <td>{{deckMessage(locale,combo.label)}}</td><td>{{f(combo.designKnM2)}}<template v-if="combo.pointLoad"> + P = {{f(combo.pointLoad.designKn)}} kN</template></td><td>{{combo.patternCount}}</td>
             </tr></tbody></table></div>
           <DeckLoadEnvelopeDiagrams :envelope="stageResults[diagramPreviewStage].envelope" :locale="locale" />
           <h5 class="diagram-subheading"><template v-if="vi">Giá trị khống chế và tổ hợp</template><template v-else>Governing extrema and LRFD combinations</template></h5>
@@ -437,7 +451,7 @@ async function copyInput() {
           <label class="pattern-picker"><template v-if="vi">Xem một tổ hợp và cách đặt tải</template><template v-else>View a particular LRFD combination / loaded-span pattern</template>
             <select :value="stageResults[diagramPreviewStage].selectedPattern.caseId"
               @change="selectedPatternId[diagramPreviewStage]=$event.target.value">
-              <option v-for="c in stageResults[diagramPreviewStage].envelope.cases" :key="c.caseId" :value="c.caseId">
+              <option v-for="c in stageResults[diagramPreviewStage].envelope.listedCases" :key="c.caseId" :value="c.caseId">
                 {{patternLabel(c)}}
               </option>
             </select>
@@ -454,7 +468,7 @@ async function copyInput() {
         <p class="notice">{{t('warningAnalysis')}}</p>
         <p class="notice"><template v-if="vi">Nội lực có hệ số và biểu đồ bao đã được tính. D/C xem ở mục 07.</template><template v-else>Factored actions and span-pattern envelopes are calculated. Capacity screening stays REVIEW_REQUIRED until qualified LRFD resistances are supplied.</template></p>
         <p class="notice">{{t('forceNote')}}</p>
-        <p class="notice"><template v-if="vi">Chưa tính tải tập trung và tải đường.</template><template v-else>CONCEN point and line load analysis remains inactive for both stages.</template></p>
+        <p class="notice"><template v-if="vi">Chưa tính tải đường và tải tập trung khi sử dụng.</template><template v-else>Line loads and service point loads are not analyzed.</template></p>
       </details>
       <template>
         <section v-for="key in ['construction','service']" :key="key" :id="'deckslab-stage-'+key" class="stage-analysis" :aria-label="t(key)">
@@ -475,7 +489,7 @@ async function copyInput() {
             <label class="pattern-picker"><template v-if="vi">Chọn tổ hợp và cách đặt tải</template><template v-else>Select LRFD combination / loaded-span pattern</template>
               <select :value="stageResults[key].selectedPattern.caseId"
                 @change="selectedPatternId[key]=$event.target.value">
-                <option v-for="c in stageResults[key].envelope.cases" :key="c.caseId" :value="c.caseId">
+                <option v-for="c in stageResults[key].envelope.listedCases" :key="c.caseId" :value="c.caseId">
                   {{patternLabel(c)}}
                 </option>
               </select>
@@ -488,18 +502,19 @@ async function copyInput() {
               <span v-for="(q,i) in stageResults[key].selectedPattern.loadsKnM" :key="i">
                 L{{i+1}} · q = {{f(q)}} kN/m
               </span>
+              <span v-if="stageResults[key].selectedPattern.pointLoad">P = {{f(stageResults[key].selectedPattern.pointLoad.PKn)}} kN · L{{stageResults[key].selectedPattern.pointLoad.span}} · x = {{f(stageResults[key].selectedPattern.pointLoad.aM)}} m</span>
             </div>
             <DeckBeamDiagrams :analysis="stageResults[key].selectedPattern.solution" :locale="locale"/>
             <details class="all-patterns">
-              <summary><template v-if="vi">Xem mọi cách đặt tải</template><template v-else>View all calculated patterns</template> ({{stageResults[key].envelope.caseCount}})</summary>
+              <summary><template v-if="vi">Xem các cách đặt tải (với P chỉ liệt kê vị trí khống chế)</template><template v-else>View calculated patterns (for P, governing positions only)</template> ({{stageResults[key].envelope.listedCases.length}})</summary>
               <div class="table-scroll">
                 <table>
                   <thead><tr><template v-if="vi"><th>Tổ hợp</th><th>Nhịp có hoạt tải</th><th>q từng nhịp (kN/m)</th><th>M+ max</th><th>M− min</th><th>|V| max</th></template><template v-else><th>Pattern</th><th>Loaded spans</th><th>q per span (kN/m)</th><th>M+ max</th><th>M− min</th><th>|V| max</th></template></tr></thead>
                   <tbody>
-                    <tr v-for="c in stageResults[key].envelope.cases" :key="c.caseId">
+                    <tr v-for="c in stageResults[key].envelope.listedCases" :key="c.caseId">
                       <td><button class="pattern-row-button" type="button" @click="selectedPatternId[key]=c.caseId">#{{c.caseId}}</button></td>
                       <td>{{loadedSpans(c)}}</td>
-                      <td>{{c.loadsKnM.map(q=>f(q)).join(' / ')}}</td>
+                      <td>{{c.loadsKnM.map(q=>f(q)).join(' / ')}}<template v-if="c.pointLoad"> + P = {{f(c.pointLoad.PKn)}} kN @ {{c.pointLoad.fraction.toFixed(2)}}·L{{c.pointLoad.span}}</template></td>
                       <td>{{f(c.extrema.Mmax.value)}}</td><td>{{f(c.extrema.Mmin.value)}}</td><td>{{f(c.extrema.Vabs.value)}}</td>
                     </tr>
                   </tbody>
@@ -513,16 +528,6 @@ async function copyInput() {
           </div>
           <div v-else class="pattern-error" role="status">
             {{analysisEnabled ? reasonOf(stageResults[key]) : t('notComputed')}}
-          </div>
-          <div class="factors">
-            <div class="factor-heading"><strong><template v-if="vi">LRFD · Hệ số tải trọng (có thể sửa)</template><template v-else>LRFD · Load factors (editable)</template></strong><small>{{factorReference[key]}}</small></div>
-            <div class="factor-input-grid">
-              <label v-for="item in factorRows[key]" :key="key+'-'+item.key">
-                <span>{{item.label}}</span>
-                <input type="number" min="0" step="0.001" :value="designFactors[key][item.key]"
-                  :aria-label="item.label" @input="setFactor(key,item.key,$event.target.value)"/>
-              </label>
-            </div>
           </div>
           <template v-if="stageResults[key].status==='PRELIMINARY_ANALYSIS'">
             <p class="case-summary">{{L('Đang chọn','Selected')}}: {{caseOptions[key].find(x=>x.value===analysisCases[key])?.label}} · q<sub>nom</sub> = {{f(stageResults[key].nominalLoadKnM2)}} kN/m² · <strong>q<sub>u</sub> = {{f(stageResults[key].uniformLoadKnM2)}} kN/m²</strong> <template v-if="vi">(dải 1 m)</template><template v-else>(1 m strip)</template></p>

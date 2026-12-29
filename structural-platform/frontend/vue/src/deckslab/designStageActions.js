@@ -2,6 +2,7 @@
  * DeckSlab design ACTIONS (not section resistance).
  * Construction factors: ANSI/SDI C-2017 §2.4, LRFD:
  *   wet concrete: 1.6 w_dc + 1.2 w_dd + 1.4 w_lc
+ *   point load:   1.6 w_dc + 1.2 w_dd + 1.4 P_lc (P_lc replaces w_lc)
  *   pre-pour:     1.2 w_dd + 1.4 w_cdl
  * Steel mesh and additional permanent construction actions are mapped to the
  * user-adjustable deck/permanent factor as a stated engineering assumption.
@@ -10,7 +11,7 @@
  */
 export const defaultDesignFactors = Object.freeze({
   construction:Object.freeze({
-    deck:1.2,concrete:1.6,mesh:1.2,constructionLive:1.4,
+    deck:1.2,concrete:1.6,mesh:1.2,constructionLive:1.4,point:1.4,
     prePourLive:1.4,equipment:1.4,otherDead:1.2,
   }),
   service:Object.freeze({
@@ -32,14 +33,14 @@ export function calculateFactoredStageLoad(stage,selected,dead,loads,factors){
     parts.push({key,nominalKnM2:nominal,factor,designKnM2:nominal*factor});
   }
   if(stage==='construction'){
-    if(loads.line>0||selected==='point')
+    if(loads.line>0)
       return {status:'NOT_APPLICABLE',reason:'Point/line loads are reserved; no factored design action available.'};
-    if(selected==='wet'||selected==='dead'){
+    if(['wet','point','dead'].includes(selected)){
       add('D_DECK',dead.steel,factors.deck);
       add('D_CONCRETE',dead.concrete,factors.concrete);
       add('D_MESH',dead.reinforcement,factors.mesh);
-      if(selected==='wet'){
-        add('L_CONST',loads.constructionLive,factors.constructionLive);
+      if(selected!=='dead'){
+        if(selected==='wet')add('L_CONST',loads.constructionLive,factors.constructionLive);
         add('E_CONST',loads.equipment,factors.equipment);
         add('D_CONST',loads.otherDead,factors.otherDead);
       }
@@ -66,7 +67,11 @@ export function calculateFactoredStageLoad(stage,selected,dead,loads,factors){
   }
   const nominalKnM2=parts.reduce((sum,p)=>sum+p.nominalKnM2,0);
   const designKnM2=parts.reduce((sum,p)=>sum+p.designKnM2,0);
-  return {status:'SUPPORTED',stage,selected,nominalKnM2,designKnM2,
+  // Concentrated construction load per 1 m strip; kept apart from the kN/m² parts.
+  const pointLoad=stage==='construction'&&selected==='point'
+    ?{key:'P_CONST',nominalKn:loads.point,factor:factors.point,designKn:loads.point*factors.point}:null;
+  if(pointLoad&&!isValid(pointLoad.designKn))throw Error('Missing or invalid factor for P_CONST');
+  return {status:'SUPPORTED',stage,selected,nominalKnM2,designKnM2,pointLoad,
     parts,method:'Editable LRFD gravity action template',
     warnings:[
       'Demand only: section resistance and D/C are not verified.',

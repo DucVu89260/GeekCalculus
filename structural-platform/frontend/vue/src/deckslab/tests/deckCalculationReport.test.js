@@ -33,7 +33,8 @@ test('every code emitted by the checks has wording',()=>{
 test('report states standards, exclusions, clauses and the D/C from the engine',()=>{
  const input=full(),c=deckCompleteChecks(input),out=html(input,'en')
  for(const s of DECK_STANDARDS)assert.ok(out.includes(s.replace('&','&amp;')))
- for(const s of ['Concentrated and line loads','150 lb/ft','Diaphragm action'])assert.ok(out.includes(s),s)
+ for(const s of ['Concentrated and line loads on the slab in service','150 lb/ft','indirect source','C-POINT','Diaphragm action'])assert.ok(out.includes(s),s)
+ for(const s of ['nguồn gián tiếp','C-POINT','2.19'])assert.ok(html(input,'vi').includes(s),s)
  for(const r of c.rows.filter(x=>Number.isFinite(x.ratio))){assert.ok(out.includes(r.clause));assert.ok(out.includes(r.ratio.toFixed(3)),r.id)}
  assert.match(out,/Confirmations needed before submission/)
 })

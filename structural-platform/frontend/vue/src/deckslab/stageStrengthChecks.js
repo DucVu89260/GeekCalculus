@@ -64,11 +64,11 @@ export function checkDeckStageStrength({stage,envelope,bareSteel,serviceResistan
     })
   }))
   const pending=STRENGTH_LIMITS[stage].filter(k=>!['M_PLUS','M_MINUS','V'].includes(k))
-    .map(key=>({key,status:'REVIEW_REQUIRED',reason:{
+    .map(key=>({key,status:key==='POINT_LOAD'&&envelope.combinations?.some(c=>c.pointLoad?.designKn>0)?'INCLUDED':'REVIEW_REQUIRED',reason:{
       WEB_CRIPPLING:'AISI support reaction check requires bearing length, web flat dimensions, edge/interior condition and material.',
       DEFLECTION:'Serviceability check requires stage-specific effective inertia, applicable unfactored loads and code limits.',
       PONDING:'Wet concrete ponding requires shoring/deflected deck load interaction and construction sequence.',
-      POINT_LOAD:'SDI construction concentrated load alternative (150 lb/ft) is not analyzed.',
+      POINT_LOAD:'Analyzed as combination C-POINT and included in the M+, M− and V demands above when P_CONST is greater than zero.',
       SHEAR_BOND:'Deck-concrete longitudinal shear transfer needs profile qualification/test K or bond method data.',
       PUNCHING:'Punched/concentrated service loading requires load location/footprint and transverse distribution.',
       TOP_REBAR:'Continuous service moment requires verified negative-moment top reinforcement, anchorage and ACI 318 check.'

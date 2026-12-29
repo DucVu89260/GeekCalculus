@@ -86,7 +86,7 @@ const dead = computed(() => {
     <h3>08 · {{t('notes')}}</h3>
     <p><template v-if="vi">Đặc trưng hình học là của tiết diện nguyên. Khi thi công, tôn làm cốp pha cho bê tông ướt. Khi sử dụng, sức kháng liên hợp cần số liệu liên kết tôn và bê tông đã được chứng nhận.</template><template v-else>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</template></p>
     <p><template v-if="vi">Tiêu chuẩn: ANSI/SDI C-2017; AISI S100-16 (2020) w/S3-22; ACI 318-19; ASCE 7-16 §2.3.1. Tham khảo: SDI FDDM2.</template><template v-else>Standards: ANSI/SDI C-2017; AISI S100-16 (2020) w/S3-22; ACI 318-19; ASCE 7-16 §2.3.1. Reference: SDI FDDM2.</template></p>
-    <p class="pending"><template v-if="vi">Chưa kiểm tra: tải tập trung, vách cứng ngang, chọc thủng, trình tự đổ bê tông, chịu lửa và rung động. Các điều kiện cần xác nhận được liệt kê trong mục 07.</template><template v-else>Not checked: concentrated loads, diaphragm action, punching, pour sequence, fire resistance and vibration. Confirmations still needed are listed in Section 07.</template></p>
+    <p class="pending"><template v-if="vi">Chưa kiểm tra: tải tập trung khi sử dụng, vách cứng ngang, chọc thủng, trình tự đổ bê tông, chịu lửa và rung động. Các điều kiện cần xác nhận được liệt kê trong mục 07.</template><template v-else>Not checked: service concentrated loads, diaphragm action, punching, pour sequence, fire resistance and vibration. Confirmations still needed are listed in Section 07.</template></p>
   </section>
     </main>
   </div>

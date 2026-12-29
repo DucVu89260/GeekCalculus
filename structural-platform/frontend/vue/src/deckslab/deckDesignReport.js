@@ -4,6 +4,7 @@
  * For each span use local x=0, L/2, L (left/right shear are independent sides).
  * Never combine unrelated M/V envelope maxima or use local-only capacity as PASS.
  */
+import {spanMoment,spanShear} from './beamSpanSegments.js'
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const positive=x=>finite(x)&&x>0;
 export const DECK_CHECKS=Object.freeze({
@@ -147,8 +148,9 @@ export function deckPositionDcMap(envelope,capacity={}){
   const sample=[{key:'LEFT',x:0},{key:'MID',x:L/2},{key:'RIGHT',x:L}];
   return {span:i+1,L,points:sample.map(({key,x})=>{
     const records=envelope.cases.map(c=>{
-     const s=c.solution.spans[i],m=s.MstartKnM+s.VstartKn*x-s.uniformLoadKnM*x*x/2;
-     const v=s.VstartKn-s.uniformLoadKnM*x;
+     const s=c.solution.spans[i],m=spanMoment(s,x);
+     // Under a point load the larger shear of the two sides counts.
+     const v=['left','right'].map(side=>spanShear(s,x,side)).reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a);
      return {span:i+1,at:key,xM:x,globalXM:envelope.spansM.slice(0,i).reduce((a,b)=>a+b,0)+x,
       comboId:c.comboId,caseId:c.caseId,m,v};
     });

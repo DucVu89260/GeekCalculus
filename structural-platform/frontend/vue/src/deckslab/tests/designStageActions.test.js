@@ -48,9 +48,10 @@ test('zero/nonuniform loads still work, zero factor is allowable for a disabled 
    {...F.construction,equipment:0})
  near(r.parts.find(p=>p.key==='E_CONST').designKnM2,0)
 })
-test('invalid factors and unimplemented concentrated/line actions fail closed',()=>{
+test('invalid factors and unimplemented line and service point actions fail closed',()=>{
  assert.throws(()=>calculateFactoredStageLoad('service','serviceTotal',D,S,{...F.service,live:NaN}))
  assert.throws(()=>calculateFactoredStageLoad('construction','wet',D,C,{...F.construction,concrete:-1}))
- assert.equal(calculateFactoredStageLoad('construction','point',D,C,F.construction).status,'NOT_APPLICABLE')
+ assert.throws(()=>calculateFactoredStageLoad('construction','point',D,C,{...F.construction,point:undefined}))
+ assert.equal(calculateFactoredStageLoad('construction','point',D,{...C,line:1},F.construction).status,'NOT_APPLICABLE')
  assert.equal(calculateFactoredStageLoad('service','serviceTotal',D,{...S,point:2},F.service).status,'NOT_APPLICABLE')
 })

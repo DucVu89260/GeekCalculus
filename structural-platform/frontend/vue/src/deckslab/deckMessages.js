@@ -3,7 +3,7 @@
  * their English text and stable status codes; only the display is translated.
  */
 const STATUS={
- PASS:['Đạt','Pass'],FAIL:['Không đạt','Fail'],REVIEW_REQUIRED:['Cần xem xét','Review required'],
+ PASS:['Đạt','Pass'],FAIL:['Không đạt','Fail'],REVIEW_REQUIRED:['Cần xem xét','Review required'],INCLUDED:['Đã tính','Included'],
  INPUT_REQUIRED:['Thiếu số liệu','Input required'],INVALID_INPUT:['Số liệu không hợp lệ','Invalid input'],
  NOT_APPLICABLE:['Không áp dụng','Not applicable'],NOT_AVAILABLE:['Chưa có','Not available'],NOT_ENABLED:['Chưa bật','Not enabled'],
  NOT_APPLICABLE_ALTERNATE_PREQUALIFIED:['Không áp dụng (đang dùng hệ số K)','Not applicable (K factor method used)'],
@@ -72,7 +72,7 @@ const VI={
  'AISI support reaction check requires bearing length, web flat dimensions, edge/interior condition and material.':'Cần bề rộng gối, kích thước bụng, loại gối và vật liệu.',
  'Serviceability check requires stage-specific effective inertia, applicable unfactored loads and code limits.':'Cần mô men quán tính hữu hiệu, tải không hệ số và giới hạn võng.',
  'Wet concrete ponding requires shoring/deflected deck load interaction and construction sequence.':'Cần điều kiện chống tạm, độ võng tôn và trình tự đổ bê tông.',
- 'SDI construction concentrated load alternative (150 lb/ft) is not analyzed.':'Chưa tính tải thi công tập trung 150 lb/ft của SDI.',
+ 'Analyzed as combination C-POINT and included in the M+, M− and V demands above when P_CONST is greater than zero.':'Đã tính trong tổ hợp C-POINT và gộp vào M+, M−, V ở trên khi P_CONST lớn hơn 0.',
  'Deck-concrete longitudinal shear transfer needs profile qualification/test K or bond method data.':'Cần hệ số K hoặc số liệu thí nghiệm liên kết trượt.',
  'Punched/concentrated service loading requires load location/footprint and transverse distribution.':'Cần vị trí, diện truyền tải và phân bố ngang của tải tập trung.',
  'Continuous service moment requires verified negative-moment top reinforcement, anchorage and ACI 318 check.':'Cần thép lớp trên, neo và kiểm tra theo ACI 318.',
@@ -125,6 +125,8 @@ export function deckMessage(locale,message){
  if(VI[s])return VI[s]
  const missing=/^(Missing qualified nominal G5 support capacity\/phi at support )(\d+)$/.exec(s)
  if(missing)return VI[missing[1]]+missing[2]
+ const placed=/^(.*); P at ([\d.]+)L of span (\d+)$/.exec(s)
+ if(placed)return `${deckMessage(locale,placed[1])}; P tại ${placed[2]}L của nhịp ${placed[3]}`
  if(/^Span \d+( \+ Span \d+)*$/.test(s))return s.replace(/Span /g,'Nhịp ')
  if(s.startsWith('Outside AISI S100-16 Table G5-5'))return 'Ngoài phạm vi Bảng G5-5: h/t ≤ 200, N/t ≤ 210, N/h ≤ 3, 45° đến 90°, N ≥ 19 mm và giới hạn R/t.'
  if(s.startsWith('Flexural preliminary capacity ONLY'))return 'Chỉ là sức kháng uốn. Thép tối thiểu, neo và cắt được kiểm tra riêng.'

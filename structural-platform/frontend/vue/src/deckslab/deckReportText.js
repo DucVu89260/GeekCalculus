@@ -61,15 +61,14 @@ const CONDITIONS={
  SHEAR_AREA:['Xác nhận diện tích cắt Ac theo Hình 2-1 của SDI C-2017.','Confirm the shear area Ac against SDI C-2017 Figure 2-1.'],
 }
 const EXCLUSIONS={
- CONCENTRATED:['Tải tập trung và tải đường trên sàn.','Concentrated and line loads on the slab.'],
- CONSTRUCTION_150LB:['Phương án tải thi công tập trung 2.19 kN trên 1 m bề rộng (150 lb/ft) của SDI. Tải này có thể khống chế uốn dương của tôn ở nhịp ngắn, cần kiểm tra riêng.','The SDI 2.19 kN per metre width (150 lb/ft) concentrated construction load. It can govern deck positive flexure in short spans and needs a separate check.'],
+ CONCENTRATED:['Tải tập trung và tải đường trên sàn ở giai đoạn sử dụng. Tải tập trung khi thi công có kiểm tra (tổ hợp C-POINT).','Concentrated and line loads on the slab in service. The concentrated construction load is checked (combination C-POINT).'],
  DIAPHRAGM:['Khả năng làm việc như vách cứng ngang.','Diaphragm action.'],
  PUNCHING:['Chọc thủng.','Punching shear.'],
  POUR_SEQUENCE:['Trình tự đổ bê tông, tích tụ bê tông khi võng và liên kết tôn chịu gió bốc.','Pour sequence, ponding and deck fastening against uplift.'],
  FIRE_VIBRATION:['Chịu lửa, rung động và bề rộng vết nứt.','Fire resistance, vibration and crack width.'],
 }
 const WARNINGS={
- CONSTRUCTION_LOAD_LOW:['Hoạt tải thi công nhập vào nhỏ hơn mức tối thiểu của SDI (0.96 kN/m² khi đổ bê tông, 2.40 kN/m² trên tôn trần).','The construction live load entered is below the SDI minimum (0.96 kN/m² with wet concrete, 2.40 kN/m² on bare deck).'],
+ CONSTRUCTION_LOAD_LOW:['Hoạt tải thi công nhập vào nhỏ hơn mức tối thiểu của SDI (0.96 kN/m² khi đổ bê tông, 2.40 kN/m² trên tôn trần, tải tập trung 2.19 kN trên 1 m bề rộng).','The construction live load entered is below the SDI minimum (0.96 kN/m² with wet concrete, 2.40 kN/m² on bare deck, 2.19 kN per metre width concentrated load).'],
  FACTOR_LOW:['Có hệ số tải trọng nhỏ hơn giá trị tiêu chuẩn.','At least one load factor is below the standard value.'],
 }
 export const DECK_LRFD_NOTE_VI='Nội lực tính toán Mu, Vu từ tổ hợp có hệ số được so với sức kháng thiết kế φMn, φVn. φ là hệ số giảm sức kháng, thay đổi theo trạng thái giới hạn, không phải hệ số tải trọng. Độ võng dùng tải tiêu chuẩn không nhân hệ số.'

@@ -391,7 +391,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <tbody><tr v-for="r in webMomentInteraction?.results||[]" :key="r.support">
       <td>S{{r.support}}</td><td>{{r.comboId}}</td><td>{{fmt(r.ratio)}}</td><td>{{r.exemptFromH3?L('Được miễn ở gối giữa','Verified interior exception'):L('Phải kiểm tra tương tác','Interaction required')}}</td>
       </tr></tbody></table>
-    <p class="caution"><template v-if="vi">Miễn trừ ở gối giữa chỉ áp dụng khi đã xác nhận. Chưa tính tải thi công tập trung.</template><template v-else>AISI H3-1 applies to the verified independent-web idealization. The deck interior-support exception is NOT automatic. Construction concentrated loading remains deferred.</template></p>
+    <p class="caution"><template v-if="vi">Miễn trừ ở gối giữa chỉ áp dụng khi đã xác nhận. Đã gồm tải tập trung thi công (C-POINT), P đặt sát mép gối vẫn tính theo trường hợp một cánh.</template><template v-else>AISI H3-1 applies to the verified independent-web idealization. The deck interior-support exception is NOT automatic. The concentrated construction load (C-POINT) is included; P just beside a support is still treated as one-flange loading.</template></p>
   </template>
   <template v-else>
     <h5><template v-if="vi">06.2.1 · Uốn dương liên hợp và liên kết trượt — SDI C-2017</template><template v-else>06.2.1 · Composite Positive Flexure &amp; Longitudinal Shear Bond — SDI C-2017</template></h5>
@@ -492,7 +492,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <tr><td>Vu (kN/m)</td><td>{{fmt(serviceShear.demandKnPerM)}}</td></tr>
       <tr><td>D/C</td><td>{{fmt(serviceShear.ratio)}} · {{deckStatus(locale,serviceShear.status)}}</td></tr></tbody></table>
     <h5><template v-if="vi">ACI 318 · Chọc thủng (tùy chọn, ngoài phạm vi thuyết minh)</template><template v-else>ACI 318 · Punching shear (service localized action only)</template></h5>
-    <p class="intro"><template v-if="vi">Chỉ dùng khi có tải tập trung. Cần lực, chu vi tới hạn tại d/2 và vị trí tải.</template><template v-else>Independent service punching inputs. Construction concentrated loading remains deferred. No punching capacity or D/C is returned unless actual local action, d/2 perimeter and location are verified.</template></p>
+    <p class="intro"><template v-if="vi">Chỉ dùng khi có tải tập trung. Cần lực, chu vi tới hạn tại d/2 và vị trí tải.</template><template v-else>Independent service punching inputs. No punching capacity or D/C is returned unless actual local action, d/2 perimeter and location are verified.</template></p>
     <div class="inputs">
       <label><template v-if="vi">Lực tập trung tính toán V (kN)</template><template v-else>Factored local V (kN)</template><DeckDecimalInput :model-value="form.punchingVuKn" field-label="punchingVuKn" :min="0" @update:model-value="form.punchingVuKn=$event" /></label>
       <label><template v-if="vi">Chu vi tới hạn b₀ (mm)</template><template v-else>Critical b₀ perimeter (mm)</template><DeckDecimalInput :model-value="form.punchingPerimeterMm" field-label="punchingPerimeterMm" :min="1e-9" @update:model-value="form.punchingPerimeterMm=$event" /></label>
@@ -513,7 +513,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <p class="intro">{{L('Độ võng khống chế','Governing deflection')}} Δ = {{fmt(serviceDeflection.governing?.peakMm)}} mm · Δ/{{L('giới hạn','allowable')}} = {{fmt(serviceDeflection.governing?.ratio)}} · {{serviceDeflection.status}}</p>
     <p class="caution"><template v-if="vi">Dòng trên chỉ hiện khi nhập EI. Mục 07 tự tính EI trung bình của tiết diện nứt và không nứt, hoạt tải bất lợi và từ biến.</template><template v-else>Elastic all-loaded nominal loads only; cracked-section stiffness, shrinkage, creep, variable stiffness, load staging and long-term displacement require independent verification.</template></p>
   </template>
-  <p class="caution"><template v-if="vi"><strong>Kết quả tổng hợp ở mục 07.</strong> Chưa tính tải thi công tập trung của SDI, trình tự đổ bê tông và chọc thủng.</template><template v-else><strong>Final code compliance: REVIEW_REQUIRED.</strong> The full SDI construction concentrated-load case, construction chronology, support stability, code-qualified web crippling H3 interaction, composite bond qualification, effective concrete shear width, punching footprint and long-term serviceability must still be checked.</template></p>
+  <p class="caution"><template v-if="vi"><strong>Kết quả tổng hợp ở mục 07.</strong> Chưa tính trình tự đổ bê tông và chọc thủng.</template><template v-else><strong>Final code compliance: REVIEW_REQUIRED.</strong> Construction chronology, support stability, code-qualified web crippling H3 interaction, composite bond qualification, effective concrete shear width, punching footprint and long-term serviceability must still be checked.</template></p>
  </section>
 </template>
 <style scoped>

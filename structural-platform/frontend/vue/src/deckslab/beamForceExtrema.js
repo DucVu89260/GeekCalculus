@@ -1,5 +1,6 @@
+import {spanSegments,segmentMoment,segmentShear,segmentZeroShear} from './beamSpanSegments.js'
 /**
- * Exact stationary points for uniform-load Euler-Bernoulli beam results.
+ * Exact stationary points for uniform-load (and single point-load) Euler-Bernoulli beam results.
  * Span endpoints are checked on both sides of a support; V may jump there.
  * M is sagging-positive; the Vietnamese plotting convention is a VIEW transform only.
  */
@@ -12,13 +13,12 @@ export function beamForceExtrema(analysis) {
     const L=s.lengthM, q=s.uniformLoadKnM
     if (![L,q,s.MstartKnM,s.VstartKn].every(Number.isFinite) || L<=0 || q<0) throw new Error('Invalid span data')
     const loc=x=>({span:i+1,localXM:x,globalXM:start+x})
-    const m=x=>s.MstartKnM+s.VstartKn*x-q*x*x/2
-    const v=x=>s.VstartKn-q*x
-    moments.push({...loc(0),value:m(0)},{...loc(L),value:m(L)})
-    shears.push({...loc(0),side:'right',value:v(0)},{...loc(L),side:'left',value:v(L)})
-    if (q>0 && s.VstartKn/q>0 && s.VstartKn/q<L){
-      const x=s.VstartKn/q
-      moments.push({...loc(x),value:m(x)})
+    for (const part of spanSegments(s)){
+      const zero=segmentZeroShear(part)
+      for (const x of zero===null?[part.from,part.to]:[part.from,part.to,zero])
+        moments.push({...loc(x),value:segmentMoment(part,x)})
+      shears.push({...loc(part.from),side:'right',value:segmentShear(part,part.from)},
+        {...loc(part.to),side:'left',value:segmentShear(part,part.to)})
     }
     start+=L
   }

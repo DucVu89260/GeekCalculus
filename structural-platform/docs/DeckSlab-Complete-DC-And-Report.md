@@ -1,6 +1,6 @@
 # Deck Slab: complete D/C table and calculation report
 
-Scope: LRFD, 1 m strip, 1 to 6 spans, uniform loads. Stages: deck as formwork during placement, then composite slab in service.
+Scope: LRFD, 1 m strip, 1 to 6 spans, uniform loads and the concentrated construction load. Stages: deck as formwork during placement, then composite slab in service.
 Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combinations ASCE/SEI 7-16 §2.3.1.
 
 ## Checks
@@ -23,9 +23,18 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 
 `OK_CONDITIONAL` means the D/C is at most 1 but named confirmations are still open. `INPUT_REQUIRED` never becomes a pass.
 
+## Concentrated construction load (C-POINT)
+
+- Combination: 1.6 wet concrete + 1.2 deck and mesh + 1.4 P. P replaces the uniform 0.96 kN/m² placement load and is not added to it. Default P = 2.19 kN per 1 m width (150 lb/ft). P and its factor are editable.
+- P is placed at every 1/20 of each span, including just beside both supports, and combined with every wet-concrete span pattern. The results enter C1 to C7. C8 uses the unfactored slab weight only and does not change.
+- P just beside a support adds its full value to that reaction. C4, C5 and C7 still use one-flange loading there.
+- P = 0 removes the combination and raises the low-load warning.
+- Case names such as `C-POINT:P06@L3:0.55` mean load pattern 6 with P at 0.55L of span 3.
+- Checked against closed-form beam results and an independent three-moment solution in `constructionPointLoad.test.js`.
+
 ## Assumptions to review
 
-- The SDI C-2017 text was not available during this work. Clause numbers and the shear area Ac (Figure 2-1) come from published secondary sources. Verify them against the standard before relying on S4, S7 and C8.
+- The SDI C-2017 text was not available during this work. Clause numbers and the shear area Ac (Figure 2-1) come from published secondary sources. The value 150 lb/ft, its factor 1.4 and its clause also come from an indirect source, and the report says so. Verify them against the standard before relying on S4, S7, C8 and C-POINT.
 - A blank Ac uses the narrowest vertical concrete strip of each rib, which is conservative.
 - AISI G2 follows supplement S3-22. Confirm that the project accepts this supplement.
 - Service stiffness is the average of cracked and uncracked inertia. The long-term factor defaults to 2.0.
@@ -34,7 +43,7 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 
 ## Not checked
 
-Concentrated and line loads, including the SDI 150 lb/ft construction load, which can govern deck positive flexure in short spans. Diaphragm action, punching, pour sequence, ponding, uplift fastening, fire, vibration and crack width. The report lists these.
+Concentrated and line loads in service. Diaphragm action, punching, pour sequence, ponding, uplift fastening, fire, vibration and crack width. The report lists these.
 
 ## Code
 

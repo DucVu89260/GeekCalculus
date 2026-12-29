@@ -5,7 +5,7 @@
  * with open conditions is OK_CONDITIONAL, never OK. No K, f'c or test value is
  * assumed: without it the row is INPUT_REQUIRED.
  *
- * Not in scope (see SCOPE_EXCLUSIONS): concentrated loads and diaphragm.
+ * Not in scope (see SCOPE_EXCLUSIONS): service concentrated loads and diaphragm.
  */
 import {aisiDeckEffectivePair} from './aisiDeckEffectiveWidth.js'
 import {aisiG2UnstiffenedWebShear} from './aisiDeckShear.js'
@@ -22,7 +22,7 @@ import {constructionDefaultLoads} from './stageLoadCases.js'
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const pos=x=>finite(x)&&x>0
 const text=x=>String(x??'').trim()
-export const SCOPE_EXCLUSIONS=Object.freeze(['CONCENTRATED','CONSTRUCTION_150LB','DIAPHRAGM','PUNCHING','POUR_SEQUENCE','FIRE_VIBRATION'])
+export const SCOPE_EXCLUSIONS=Object.freeze(['CONCENTRATED','DIAPHRAGM','PUNCHING','POUR_SEQUENCE','FIRE_VIBRATION'])
 /** SDI C-2017 deck used as a form: lesser of Ln/180 and 19 mm. */
 export const CONSTRUCTION_DEFLECTION={ratio:180,maxMm:19}
 export const SERVICE_DEFAULTS=Object.freeze({
@@ -252,7 +252,7 @@ export function deckCompleteChecks(input){
  }
  const warnings=[]
  const c=input.loads.construction
- if(!input.shored&&(c.constructionLive<constructionDefaultLoads.constructionLive-.005||c.prePourLive<constructionDefaultLoads.prePourLive-.01))warnings.push('CONSTRUCTION_LOAD_LOW')
+ if(!input.shored&&(c.constructionLive<constructionDefaultLoads.constructionLive-.005||c.prePourLive<constructionDefaultLoads.prePourLive-.01||c.point<constructionDefaultLoads.point-.005))warnings.push('CONSTRUCTION_LOAD_LOW')
  if(['construction','service'].some(k=>Object.entries(defaultDesignFactors[k]).some(([f,v])=>input.factors?.[k]&&input.factors[k][f]<v)))warnings.push('FACTOR_LOW')
  return {rows,construction:{...construction,summary:summary(construction.rows)},service:{...service,summary:summary(service.rows)},
   overall:summary(rows),warnings,exclusions:SCOPE_EXCLUSIONS}

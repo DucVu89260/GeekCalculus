@@ -10,13 +10,18 @@ export function parseRebarDesignation(value){
  return {status:'PARSED',diameterMm,spacingMm,AsMm2M:Math.PI*diameterMm**2/4*1000/spacingMm,
    normalized:`D${diameterMm}A${spacingMm}`};
 }
-export function aciSlabReinforcement({designation,slabDepthMm,coverMm,barFyMPa=420,mainDirection=true}){
+/** SDI C-2017 §2.4.B.15.a.1: 0.00075 x concrete area above the deck, but not
+ * less than 6x6-W1.4xW1.4 mesh (0.028 in2/ft = 59.3 mm2/m). */
+export const sdiTemperatureSteelMm2M=toppingMm=>p(toppingMm)?Math.max(.00075*1000*toppingMm,.028*645.16/.3048):null;
+export function aciSlabReinforcement({designation,slabDepthMm,deckDepthMm,coverMm,barFyMPa=420,mainDirection=true}){
  const bar=parseRebarDesignation(designation);
  if(bar.status!=='PARSED'||![slabDepthMm,coverMm,barFyMPa].every(p))
   return {status:'INVALID_INPUT',reason:bar.reason||'Invalid slab dimensions or bar Fy.'};
  const minAs=.0018*1000*slabDepthMm;
  const spacingLimit=Math.min(5*slabDepthMm,450);
+ const sdiMinAs=p(deckDepthMm)&&deckDepthMm<slabDepthMm?sdiTemperatureSteelMm2M(slabDepthMm-deckDepthMm):null;
  return {...bar,status:'SECTION_REVIEW',requiredShrinkageMm2M:minAs,providedAtLeastShrinkageMinimum:bar.AsMm2M>=minAs,
+   requiredSdiTemperatureMm2M:sdiMinAs,providedAtLeastSdiMinimum:sdiMinAs===null?null:bar.AsMm2M>=sdiMinAs,
    spacingLimitMm:spacingLimit,spacingWithinShrinkageLimit:bar.spacingMm<=spacingLimit,
    mainDirection,warning:'ACI 318-19 §24.4.3 shrinkage and temperature preliminary check only; flexural minimum, bar arrangement, anchorage and cover must be verified separately.'};
 }

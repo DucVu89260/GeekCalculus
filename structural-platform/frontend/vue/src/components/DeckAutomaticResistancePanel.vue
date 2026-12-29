@@ -88,7 +88,7 @@ function updateConcreteGrade(code){form.concreteClass=code;form.confirmedCylinde
 function updateConfirmedFc(value){form.confirmedCylinderFcMPa=value;form.fcMPa=concreteFromTcvn(form.concreteClass,{confirmedFcMPa:value}).fcMPa}
 const mainBar=computed(()=>parseRebarDesignation(mainDesignation.value))
 const rebarCheck=computed(()=>aciSlabReinforcement({designation:mainDesignation.value,
- slabDepthMm:Number(props.profile.slabTotalDepthMm),coverMm:form.topCoverMm,
+ slabDepthMm:Number(props.profile.slabTotalDepthMm),deckDepthMm:Number(props.profile.deckDepthMm),coverMm:form.topCoverMm,
  barFyMPa:topRebar.value.fyMPa}))
 const negative=computed(()=>sdiNegativeMomentTopRebar(props.profile,{
  fcMPa:form.fcMPa,rebarFyMPa:topRebar.value.fyMPa,
@@ -460,6 +460,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
     <table><tbody><tr><td>Main steel designation</td><td>{{mainBar.normalized||mainDesignation}} · {{mainBar.status}}</td></tr>
     <tr><td>As provided (mm²/m)</td><td>{{fmt(mainBar.AsMm2M)}}</td></tr>
     <tr><td>Temperature/shrinkage As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredShrinkageMm2M)}}</td></tr>
+    <tr><td>SDI C-2017 §2.4.B.15.a.1 As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredSdiTemperatureMm2M)}} · {{rebarCheck.providedAtLeastSdiMinimum===null?'—':rebarCheck.providedAtLeastSdiMinimum?'Within minimum':'Review'}}</td></tr>
     <tr><td>Shrinkage minimum / spacing (preliminary)</td><td>{{rebarCheck.providedAtLeastShrinkageMinimum?'Within minimum':'Review'}} / {{rebarCheck.spacingWithinShrinkageLimit?'Within limit':'Review'}}</td></tr></tbody></table>
     <h5>ACI 318 · One-way shear</h5>
     <div class="inputs">

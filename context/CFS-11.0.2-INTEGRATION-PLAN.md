@@ -1,5 +1,7 @@
 # Kế hoạch kết nối CFS 11.0.2 — GeekCalculus Z purlin
 
+> Status 2026-12-29: superseded for the calculation engine. GeekCalculus now computes to AISI itself; see `PLAN.md`, "CFS Design · own AISI calculation core". CFS remains a comparison source.
+
 Ngày: 2026-10-18. Baseline CFS rà soát ban đầu: `8c07d65`; đã đồng bộ `main` tới `a658a65` và xác nhận các file CFS liên quan không đổi. **Đây là kế hoạch triển khai, chưa phải tính năng đã hoàn thành hoặc bằng chứng đã kết nối CFS thật.**
 
 **Cập nhật bộ mẫu:** đã nhận và đối chiếu CFSA, ba CFSS và PDF chín trang tại baseline `bfeb4be`; xem [kết quả P0-A](CFS-P0-REVIEW.md). PDF có text layer, input/tổ hợp và một Member Check, nhưng không có biểu đồ/bao moment hay bảng moment theo station. P0-A artifact review đã làm; khảo sát khả năng xuất result/điều khiển CFS và nghiệm thu Windows còn mở. P1 có thể bắt đầu với subset input/combination/localized-check; không được dựng bao moment từ check đơn lẻ. Bảng hiện trạng dưới đây mô tả baseline phần mềm trước khi nhận bộ mẫu, chưa phải tính năng mới đã triển khai.

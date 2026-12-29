@@ -1,5 +1,8 @@
 # Repository implementation plan
 
+## CFS Design · own AISI calculation core
+Compute C, Z and BOX flexural members in `structural-platform/cold-formed/` to AISI S100-16 with S1-18, LRFD and ASD. This replaces the engine role of CFS 11 in `CFS-11.0.2-INTEGRATION-PLAN.md`; CFS output is used only for comparison. Schemes: simple, continuous, continuous with laps. Clause register and open items: `structural-platform/cold-formed/CLAUSES.md`. Order: core and tests, beam checks, comparison with CFS, section library and beam page in CFS Design, VI/EN report, lightest section and lap search, `.cfsa` import and saved projects. Checks that cannot be computed keep the verdict INCOMPLETE. Not covered: axial force, biaxial bending, torsion, holes, inelastic reserve. No project models or reports in Git.
+
 ## SAP I/H · stability inputs and offset stations
 Read existing V2 releases and offsets. Keep signed station records separate from interpolation, identify support faces, and provide P and M33 traces. Default advanced elastic solvers off, require actual restraints and compatible reference profiles. Check shared boundaries, partial releases, offset gaps, state reset and prismatic/tapered regression.
 

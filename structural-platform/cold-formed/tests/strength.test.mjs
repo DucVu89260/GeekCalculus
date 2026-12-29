@@ -21,11 +21,11 @@ test('Example A: lipped C by the direct strength method with published buckling 
   within(My / KIPIN, 126.55, 0.005);
   const at = (r) => ({ status: 'COMPUTED', moment: r * My });
   const f = S.flexuralStrength(c, steel(55), { analysisMethod: 'DSM', buckling: { local: at(0.67), distortional: at(0.85) } });
-  within(f.local.Mnl / KIPIN, 94, 0.006); within(f.distortional.Mnd / KIPIN, 93, 0.006);
+  // Strengths compared as fractions of My: the published My is 0.5 % above the one from our geometry.
+  within(f.local.Mnl / My, 94 / 126.55, 0.006); within(f.distortional.Mnd / My, 93 / 126.55, 0.006);
   assert.equal(f.governing, 'distortional');
-  // Published to two digits (84 and 56, unrounded 83.8 and 55.8) and My differs by up to 0.5 %.
-  within(S.available(f.Mn, f.factor, 'LRFD') / KIPIN, 84, 0.01);
-  within(S.available(f.Mn, f.factor, 'ASD') / KIPIN, 56, 0.01);
+  within(S.available(f.Mn, f.factor, 'LRFD') / My, 84 / 126.55, 0.006);
+  within(S.available(f.Mn, f.factor, 'ASD') / My, 56 / 126.55, 0.006);
 });
 
 test('Example B: shear and web crippling of the lapped Z line', () => {

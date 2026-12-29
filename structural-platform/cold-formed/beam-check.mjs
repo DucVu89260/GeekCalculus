@@ -1,0 +1,325 @@
+/**
+ * Design checks of simple, continuous and lapped beams: analysis from
+ * beam-analysis.mjs, strengths from strength.mjs, AISI S100-16 with S1-18 (US).
+ * Units: mm, N, MPa, N·mm. Clause status: CLAUSES.md.
+ *
+ * checkBeam({
+ *   beam        analyzeBeam input without elasticModulus and inertia
+ *   members     one {section} per span, or a single {section} for all; section from buildSection
+ *   material    designMaterial result
+ *   analysisMethod 'EWM' | 'DSM', zEquation   passed to flexuralStrength
+ *   bracing     {top, bottom}: 'CONTINUOUS' | 'SUPPORTS' | spacing in mm measured from the left end of each span
+ *               inflectionPointAsBrace (default false; S100 is silent), Cb: number (default 1) or 'AUTO',
+ *               Lm, kPhi for distortional buckling
+ *   supports    one per support, or one for all: {webBolted: true} when the reaction enters through the web
+ *               (no bearing on the flange), or {bearingLength, fastened}
+ *   nestedZConfirmed   true when every H3-3 bolting and contact condition is met
+ *   boxAsSingleWebs    see webCripplingStrength
+ *   uplift      {method: 'R', conditionsConfirmed: true} for I6.2.1 with panel through-fastened to the top flange
+ *   deflection  {limitRatio: 150 | ..., inertia: 'GROSS' | 'EFFECTIVE' (default)}
+ * })
+ * Every check states ratio (<= 1 passes) or why it was not computed.
+ */
+import { grossProperties } from './geometry.mjs';
+import { analyzeBeam } from './beam-analysis.mjs';
+import { FACTORS, available, bendingCrippling, bendingShear, effectiveSection, flexuralStrength, shearStrength, webCripplingStrength } from './strength.mjs';
+
+const TOL = 1e-6; // mm
+const fail = (status, reason) => ({ status, reason });
+const perItem = (value, count) => (Array.isArray(value) ? value : new Array(count).fill(value));
+
+/** Effective inertia at the service moment: f is the stress on the effective section (L1, Procedure I). */
+export function serviceInertia(section, material, M, sign) {
+  const gross = grossProperties(section).Ix;
+  if (!(M > 0)) return gross;
+  let f = M / (gross / (section.bounds.height / 2));
+  let out;
+  for (let i = 0; i < 60; i += 1) {
+    f = Math.min(f, material.Fy);
+    out = effectiveSection(section, material, f, sign);
+    if (out.status !== 'COMPUTED') return gross;
+    const next = M / out.Se;
+    if (Math.abs(next - f) < 1e-6 * f || f === material.Fy) break;
+    f = next;
+  }
+  return Math.min(gross, out.Ix);
+}
+
+/** I6.2.1 R value, with the limits that can be read from the input. */
+export function upliftFactor(section, material, { continuous, span, laps = [] }) {
+  const { type, depth: d, flangeTop: b, flangeBottom, lipTop, lipBottom, thickness: t } = section.input;
+  if (type === 'BOX') return fail('NOT_APPLICABLE', 'I6.2.1 covers C and Z sections only');
+  const flat = section.elements.find((e) => e.id === 'flange-bottom').length;
+  const width = Math.min(b, flangeBottom);
+  const bad = [];
+  const need = (ok, text) => { if (!ok) bad.push(text); };
+  need(d <= 305, '(a) d <= 305 mm'); need(lipTop > 0 && lipBottom > 0, '(b) lipped flanges');
+  need(d / t >= 60 && d / t <= 170, '(c) 60 <= d/t <= 170'); need(d / width >= 2.8 && d / width <= 5.5, '(d) 2.8 <= d/b <= 5.5');
+  need(width >= 54, '(e) b >= 54 mm'); need(flat / t >= 16 && flat / t <= 43, '(f) 16 <= flange flat/t <= 43');
+  if (continuous) need(laps.length > 0 && laps.every((v) => v >= 1.5 * d), '(g) lap >= 1.5 d each side of the support');
+  need(span <= 10000, '(h) span <= 10 m'); need(material.Fu / material.Fy >= 1.08 - 1e-9, '(o) Fu/Fy >= 1.08');
+  if (bad.length) return fail('NOT_APPLICABLE', `I6.2.1 limits not met: ${bad.join('; ')}`);
+  if (continuous) return { status: 'COMPUTED', R: type === 'Z' ? 0.7 : 0.6 };
+  return { status: 'COMPUTED', R: d <= 165 ? 0.7 : d <= 216 ? 0.65 : type === 'Z' ? 0.5 : 0.4 };
+}
+
+/** Moment at x, linear between output stations. `side` matters only at member ends. */
+function momentAt(stations, x) {
+  const i = Math.max(1, stations.findIndex((s) => s.x >= x - TOL));
+  const [a, b] = [stations[i - 1], stations[i]];
+  return a.right.M + (b.left.M - a.right.M) * ((x - a.x) / (b.x - a.x || 1));
+}
+
+function gradientFactor(stations, x1, x2) {
+  const L = x2 - x1;
+  const m = (r) => Math.abs(momentAt(stations, x1 + r * L));
+  const inside = stations.filter((s) => s.x >= x1 - TOL && s.x <= x2 + TOL);
+  const top = Math.max(m(0), m(1), ...inside.map((s) => Math.max(Math.abs(s.left.M), Math.abs(s.right.M))));
+  return top > 0 ? (12.5 * top) / (2.5 * top + 3 * m(0.25) + 4 * m(0.5) + 3 * m(0.75)) : 1;
+}
+
+function bracePoints(geometry, rule) {
+  const { supports, spans, laps, length } = geometry;
+  const points = [0, length, ...supports, ...laps.flatMap((l) => [supports[l.support] - l.left, supports[l.support] + l.right])];
+  if (Number.isFinite(rule)) spans.forEach((L, i) => { for (let s = rule; s < L - TOL; s += rule) points.push(supports[i] + s); });
+  return points;
+}
+
+function unbracedSegment(points, x, side) {
+  const sorted = [...points].sort((a, b) => a - b);
+  let lo = sorted[0];
+  let hi = sorted[sorted.length - 1];
+  for (const p of sorted) {
+    if (p < x - TOL || (side === 'right' && Math.abs(p - x) <= TOL)) lo = p;
+  }
+  for (const p of sorted) if (p > lo + TOL && (p > x + TOL || (side === 'left' && Math.abs(p - x) <= TOL))) { hi = p; break; }
+  return [lo, hi];
+}
+
+const validRule = (r) => r === 'CONTINUOUS' || r === 'SUPPORTS' || (Number.isFinite(r) && r > 0);
+
+function checkInput(input) {
+  const { beam, members, material, bracing, supports } = input ?? {};
+  if (!beam || !Array.isArray(beam.spans)) return 'beam with spans is required';
+  if (material?.status !== 'COMPUTED') return material?.reason ?? 'material from designMaterial is required';
+  const list = perItem(members, beam.spans.length);
+  if (list.length !== beam.spans.length) return `members needs one entry per span (${beam.spans.length})`;
+  const bad = list.find((m) => m?.section?.status !== 'COMPUTED');
+  if (bad !== undefined || list.some((m) => !m)) return bad?.section?.reason ?? 'every member needs a valid section';
+  if (!validRule(bracing?.top) || !validRule(bracing?.bottom)) return "bracing.top and bracing.bottom must be 'CONTINUOUS', 'SUPPORTS' or a spacing in mm";
+  if (bracing.Cb !== undefined && bracing.Cb !== 'AUTO' && !(bracing.Cb > 0)) return "bracing.Cb must be positive or 'AUTO'";
+  if (!supports) return 'support details are required for web crippling';
+  if (perItem(supports, beam.spans.length + 1).length !== beam.spans.length + 1) return `supports needs one entry per support (${beam.spans.length + 1})`;
+  return null;
+}
+
+export function checkBeam(input) {
+  const problem = checkInput(input);
+  if (problem) return fail('INPUT_REQUIRED', problem);
+  const { beam, material, bracing } = input;
+  const members = perItem(input.members, beam.spans.length);
+  const supports = perItem(input.supports, beam.spans.length + 1);
+  const gross = members.map((m) => grossProperties(m.section));
+  const base = { ...beam, elasticModulus: material.E, inertia: gross.map((g) => g.Ix) };
+  let analysis = analyzeBeam(base);
+  if (analysis.status !== 'COMPUTED') return analysis;
+
+  // Deflection inertia from the largest service moment in each member; one pass, on gross-section moments.
+  const deflectionMode = input.deflection?.inertia ?? 'EFFECTIVE';
+  let deflectionInertia = gross.map((g) => g.Ix);
+  if (deflectionMode === 'EFFECTIVE' && analysis.deflection.status === 'COMPUTED') {
+    const peak = members.map(() => ({ M: 0, sign: 'positive' }));
+    for (const c of analysis.deflection.combinations) for (const s of c.stations) for (const side of ['left', 'right']) for (const m of s[side].members) {
+      if (Math.abs(m.M) > peak[m.member].M) peak[m.member] = { M: Math.abs(m.M), sign: m.M >= 0 ? 'positive' : 'negative' };
+    }
+    deflectionInertia = members.map((m, i) => serviceInertia(m.section, material, peak[i].M, peak[i].sign));
+    analysis = analyzeBeam({ ...base, deflectionInertia });
+  }
+
+  const cache = new Map();
+  const flexure = (member, options) => {
+    const key = JSON.stringify([members[member].section.input, options]);
+    if (!cache.has(key)) cache.set(key, flexuralStrength(members[member].section, material, { analysisMethod: input.analysisMethod, zEquation: input.zEquation, ...options }));
+    return cache.get(key);
+  };
+  const shear = members.map((m) => shearStrength(m.section, material));
+  const groups = {};
+  for (const method of ['LRFD', 'ASD']) {
+    const group = analysis[method];
+    groups[method] = group.status === 'COMPUTED'
+      ? summarise(group.combinations.flatMap((c) => checkCombination({ input, analysis, members, supports, shear, flexure, method, combination: c, bracing, material })))
+      : fail(group.status, group.reason);
+  }
+  return { status: 'COMPUTED', LRFD: groups.LRFD, ASD: groups.ASD, deflection: checkDeflection(analysis, input.deflection), deflectionInertia: { mode: deflectionMode, values: deflectionInertia, gross: gross.map((g) => g.Ix) }, analysis };
+}
+
+function checkCombination(ctx) {
+  const { input, analysis, members, supports, shear, flexure, method, combination: c, bracing, material } = ctx;
+  const { geometry, segments } = analysis;
+  const out = [];
+  const inLap = (x) => geometry.laps.some((l) => x >= geometry.supports[l.support] - l.left - TOL && x <= geometry.supports[l.support] + l.right + TOL);
+  const extra = bracing.inflectionPointAsBrace ? c.inflectionPoints : [];
+  const points = { positive: [...bracePoints(geometry, bracing.top), ...extra], negative: [...bracePoints(geometry, bracing.bottom), ...extra] };
+  const zeros = [0, ...c.inflectionPoints, geometry.length];
+  // I6.2.1 excludes cantilevers and the region between the inflection points next to a support.
+  const upliftRegion = (x) => {
+    const a = Math.max(...zeros.filter((z) => z <= x + TOL));
+    const b = Math.min(...zeros.filter((z) => z >= x - TOL));
+    return !geometry.supports.some((s) => s > a + TOL && s < b - TOL) && x >= geometry.supports[0] - TOL && x <= geometry.supports.at(-1) + TOL;
+  };
+  const strengthFor = (member, x, side, sign) => {
+    const lapped = segments.some((s) => s.members.length > 1 && x >= s.x1 - TOL && x <= s.x2 + TOL && !(side === 'left' && Math.abs(x - s.x1) <= TOL) && !(side === 'right' && Math.abs(x - s.x2) <= TOL));
+    const rule = sign === 'positive' ? bracing.top : bracing.bottom;
+    const [x1, x2] = unbracedSegment(points[sign], x, side);
+    const Lb = lapped || rule === 'CONTINUOUS' ? 0 : x2 - x1;
+    // A free cantilever end is not a brace point for the general equation; Cb stays 1 there.
+    const free = x1 < geometry.supports[0] - TOL || x2 > geometry.supports.at(-1) + TOL;
+    const Cb = Lb === 0 || free ? 1 : bracing.Cb === 'AUTO' ? gradientFactor(c.stations, x1, x2) : bracing.Cb ?? 1;
+    const options = { sign, Lb, Cb: Number(Cb.toFixed(6)), Lm: bracing.Lm, kPhi: bracing.kPhi };
+    if (sign === 'negative' && !lapped && input.uplift?.method === 'R' && upliftRegion(x)) {
+      if (input.uplift.conditionsConfirmed !== true) return fail('INPUT_REQUIRED', 'confirm the I6.2.1 panel, fastener and support conditions');
+      const zone = geometry.supports.findIndex((s, i) => x >= s - TOL && x <= (geometry.supports[i + 1] ?? -1) + TOL);
+      const r = upliftFactor(members[member].section, material, { continuous: geometry.spans.length > 1, span: geometry.spans[zone], laps: geometry.laps.filter((l) => l.support === zone || l.support === zone + 1).flatMap((l) => [l.left, l.right]) });
+      if (r.status !== 'COMPUTED') return r;
+      const full = flexure(member, { sign, Lb: 0 });
+      return full.status === 'COMPUTED' ? { ...full, Mn: r.R * full.Mno, governing: 'uplift', clause: 'I6.2.1-1', R: r.R, Lb: null, Cb: null } : full;
+    }
+    const f = flexure(member, options);
+    return f.status === 'COMPUTED' ? { ...f, clause: f.states.find((s) => s.id === f.governing).clause, Lb, Cb: options.Cb } : f;
+  };
+
+  for (const s of c.stations) for (const side of ['left', 'right']) for (const m of s[side].members) {
+    const at = { combination: c.id, x: s.x, side, member: m.member };
+    const sign = m.M >= 0 ? 'positive' : 'negative';
+    const f = strengthFor(m.member, s.x, side, sign);
+    if (f.status !== 'COMPUTED') out.push({ check: 'flexure', ...at, status: f.status, reason: f.reason });
+    else {
+      const Ma = available(f.Mn, FACTORS.flexure, method);
+      out.push({ check: 'flexure', ...at, status: 'COMPUTED', ratio: Math.abs(m.M) / Ma, demand: m.M, capacity: Ma, nominal: f.Mn, governing: f.governing, Lb: f.Lb, Cb: f.Cb, ...(f.R && { R: f.R }), clause: f.clause });
+    }
+    const v = shear[m.member];
+    if (v.status !== 'COMPUTED') { out.push({ check: 'shear', ...at, status: v.status, reason: v.reason }); continue; }
+    const Va = available(v.Vn, FACTORS.shear, method);
+    out.push({ check: 'shear', ...at, status: 'COMPUTED', ratio: Math.abs(m.V) / Va, demand: m.V, capacity: Va, nominal: v.Vn, clause: v.clause });
+    if (f.status === 'COMPUTED') {
+      const h = bendingShear({ M: m.M, V: m.V, Mno: f.Mno, Vn: v.Vn, method });
+      out.push({ check: 'bendingShear', ...at, status: 'COMPUTED', ratio: h.ratio, demand: { M: m.M, V: m.V }, capacity: { M: available(f.Mno, FACTORS.flexure, method), V: Va }, clause: h.clause });
+    }
+  }
+
+  for (const r of c.reactions) {
+    const at = { combination: c.id, support: r.support, x: r.x };
+    const detail = supports[r.support];
+    if (detail?.webBolted === true) { out.push({ check: 'webCrippling', ...at, status: 'NOT_REQUIRED', reason: 'The reaction enters through the web; the web connection needs its own check.' }); continue; }
+    if (r.R <= 0) { out.push({ check: 'webCrippling', ...at, status: 'NOT_REQUIRED', reason: 'Uplift reaction: no bearing on the flange. The hold-down connection needs its own check.', demand: r.R }); continue; }
+    const station = c.stations.find((s) => Math.abs(s.x - r.x) <= TOL);
+    const present = [...new Set([...station.left.members, ...station.right.members].map((m) => m.member))];
+    const h = Math.max(...present.map((i) => members[i].section.elements.find((e) => e.role === 'web').length));
+    const N = detail?.bearingLength;
+    const free = Math.min(r.x, geometry.length - r.x) - (N ?? 0) / 2;
+    const loadCase = free <= 1.5 * h ? 'EOF' : 'IOF';
+    const flange = 'bottom';
+    const parts = present.map((i) => ({ member: i, w: webCripplingStrength(members[i].section, material, { loadCase, bearingLength: N, fastened: detail?.fastened, flange, boxAsSingleWebs: input.boxAsSingleWebs }) }));
+    const bad = parts.find((p) => p.w.status !== 'COMPUTED');
+    if (bad) { out.push({ check: 'webCrippling', ...at, status: bad.w.status, reason: bad.w.reason }); continue; }
+    // Lapped members share the reaction in proportion to inertia, like the moment (equal curvature).
+    const shareOf = (i) => [...station.left.members, ...station.right.members].find((m) => m.member === i).share;
+    const lapped = present.length > 1 && inLap(r.x) && station.left.members.length > 1;
+    for (const { member, w } of parts) {
+      const share = lapped ? shareOf(member) : 1;
+      const Pa = available(w.Pn, w.factor, method);
+      out.push({ check: 'webCrippling', ...at, member, status: 'COMPUTED', ratio: (r.R * share) / Pa, demand: r.R * share, capacity: Pa, nominal: w.Pn, loadCase, clause: w.clause, ...(w.assumption && { assumption: w.assumption }) });
+    }
+    const M = Math.abs(r.M);
+    const sign = r.M >= 0 ? 'positive' : 'negative';
+    const own = parts.map(({ member, w }) => ({ member, w, f: flexure(member, { sign, Lb: 0 }) }));
+    const badM = own.find((p) => p.f.status !== 'COMPUTED');
+    if (badM) { out.push({ check: 'bendingCrippling', ...at, status: badM.f.status, reason: badM.f.reason }); continue; }
+    const both = members[present[0]].section.input;
+    if (lapped && both.type === 'Z' && input.nestedZConfirmed === true) {
+      const limits = nestedLimits(present.map((i) => members[i].section), material, detail);
+      if (!limits) {
+        const j = bendingCrippling({ M, P: r.R, Mno: own.reduce((a, p) => a + p.f.Mno, 0), Pn: own.reduce((a, p) => a + p.w.Pn, 0), method, nestedZ: true });
+        out.push({ check: 'bendingCrippling', ...at, ...j, demand: { M: r.M, P: r.R } });
+        continue;
+      }
+      out.push({ check: 'bendingCrippling', ...at, status: 'NOTE', reason: `H3-3 limits not met (${limits}); each member is checked with H3-1.` });
+    }
+    for (const { member, w, f } of own) {
+      const share = lapped ? shareOf(member) : 1;
+      const j = bendingCrippling({ M: M * share, P: r.R * share, Mno: f.Mno, Pn: w.Pn, method });
+      out.push({ check: 'bendingCrippling', ...at, member, ...j, demand: { M: r.M * share, P: r.R * share } });
+    }
+  }
+  return out;
+}
+
+function nestedLimits(sections, material, detail) {
+  const t = sections.map((s) => s.input.thickness);
+  const bad = [];
+  for (const s of sections) {
+    const { thickness, insideRadius } = s.input;
+    if (s.elements.find((e) => e.role === 'web').length / thickness > 150) bad.push('h/t > 150');
+    if (detail.bearingLength / thickness > 140) bad.push('N/t > 140');
+    if (insideRadius / thickness > 5.5) bad.push('R/t > 5.5');
+  }
+  if (material.Fy > 483) bad.push('Fy > 483 MPa');
+  if (Math.max(...t) / Math.min(...t) > 1.3) bad.push('thickness ratio > 1.3');
+  return [...new Set(bad)].join('; ');
+}
+
+function checkDeflection(analysis, options) {
+  const group = analysis.deflection;
+  if (group.status !== 'COMPUTED') return fail(group.status, group.reason);
+  if (!(options?.limitRatio > 0)) return fail('INPUT_REQUIRED', 'deflection limit L/n is a project requirement; S100 gives none');
+  const checks = group.combinations.flatMap((c) => c.zones.map((z) => {
+    const peak = Math.max(Math.abs(z.deflection.max.value), Math.abs(z.deflection.min.value));
+    const limit = (typeof z.zone === 'number' ? z.length : 2 * z.length) / options.limitRatio;
+    return { check: 'deflection', combination: c.id, zone: z.zone, status: 'COMPUTED', ratio: peak / limit, demand: peak, capacity: limit, clause: 'L (limit by project)' };
+  }));
+  return summarise(checks);
+}
+
+/** Worst case of each check; anything not computed keeps the result from being reported as passing. */
+function summarise(checks) {
+  const governing = {};
+  for (const c of checks) if (c.status === 'COMPUTED' && !(governing[c.check]?.ratio >= c.ratio)) governing[c.check] = c;
+  const open = new Map();
+  for (const c of checks) if (!['COMPUTED', 'NOT_REQUIRED', 'NOTE'].includes(c.status)) open.set(`${c.check}|${c.reason}`, c);
+  const notes = [...new Set(checks.filter((c) => ['NOT_REQUIRED', 'NOTE'].includes(c.status)).map((c) => c.reason))];
+  const worst = Object.values(governing).reduce((a, c) => (!a || c.ratio > a.ratio ? c : a), null);
+  const verdict = worst?.ratio > 1 ? 'FAIL' : open.size || !worst ? 'INCOMPLETE' : 'PASS';
+  return { status: 'COMPUTED', verdict, maxRatio: worst?.ratio ?? null, worst, governing, notComputed: [...open.values()], notes, checks };
+}
+
+/**
+ * Lightest passing arrangement by exhaustive search. candidates: [{id, section}], one section for all spans.
+ * lapRatios: lap length each side as a fraction of the adjacent span (lapped scheme only).
+ * Weight counts the lap overlap. method is 'LRFD' or 'ASD'.
+ */
+export function selectLightest(input, { candidates, lapRatios = [], method, unitWeight = 7.7e-5 }) {
+  if (!['LRFD', 'ASD'].includes(method)) return fail('INPUT_REQUIRED', 'method must be LRFD or ASD');
+  if (!candidates?.length) return fail('INPUT_REQUIRED', 'at least one candidate section is required');
+  const { spans, scheme } = input.beam;
+  const lapped = scheme === 'CONTINUOUS_LAPPED';
+  if (lapped && !lapRatios.length) return fail('INPUT_REQUIRED', 'lapRatios are required for the lapped scheme');
+  const total = spans.reduce((a, b) => a + b, 0) + (input.beam.overhangLeft ?? 0) + (input.beam.overhangRight ?? 0);
+  const options = candidates.flatMap(({ id, section }) => {
+    const area = section?.status === 'COMPUTED' ? grossProperties(section).A : NaN;
+    return (lapped ? lapRatios : [null]).map((ratio) => {
+      const laps = ratio === null ? undefined : spans.slice(1).map((L, i) => ({ support: i + 1, left: ratio * spans[i], right: ratio * L }));
+      const length = total + (laps ?? []).reduce((a, l) => a + l.left + l.right, 0);
+      return { id, section, area, lapRatio: ratio, laps, weight: area * length * unitWeight };
+    });
+  }).filter((o) => Number.isFinite(o.weight)).sort((a, b) => a.weight - b.weight);
+  const tried = [];
+  for (const o of options) {
+    const beam = { ...input.beam, ...(o.laps && { laps: o.laps }), ...(input.beam.selfWeight && { selfWeight: { area: o.area, unitWeight } }) };
+    const result = checkBeam({ ...input, beam, members: { section: o.section } });
+    const strength = result[method];
+    const ok = result.status === 'COMPUTED' && strength.verdict === 'PASS' && result.deflection.verdict === 'PASS';
+    tried.push({ id: o.id, lapRatio: o.lapRatio, weight: o.weight, ok, maxRatio: strength?.maxRatio ?? null, deflectionRatio: result.deflection?.maxRatio ?? null, reason: ok ? null : result.reason ?? strength.notComputed?.[0]?.reason ?? result.deflection.reason ?? `${strength.verdict === 'FAIL' ? strength.worst.check : 'deflection'} governs` });
+    if (ok) return { status: 'COMPUTED', selected: { id: o.id, lapRatio: o.lapRatio, laps: o.laps ?? [], weight: o.weight }, result, tried };
+  }
+  return { status: 'NO_SOLUTION', reason: 'no candidate passes every check', tried };
+}

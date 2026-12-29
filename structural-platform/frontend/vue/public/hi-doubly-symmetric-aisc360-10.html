@@ -1178,11 +1178,13 @@ const HI_TRANSLATIONS = {
   "Mandatory warnings from Excel verification": "Có cảnh báo bắt buộc từ kiểm chứng Excel",
   "Stiffeners fail for the sample workbook. If stiffener conditions are not satisfied, enhanced tension-field resistance must not be used.": "Sườn tăng cứng không đạt theo workbook mẫu. Nếu các điều kiện sườn không đạt, không được sử dụng sức kháng tension-field được tăng thêm.",
   "PARAMETER": "THÔNG SỐ",
-  "FORMULA / SUBSTITUTION": "EXPRESSION",
+  "FORMULA / SUBSTITUTION": "CÔNG THỨC / THAY SỐ",
   "RESULT": "KẾT QUẢ",
   "STANDARD REFERENCE": "TRÍCH DẪN TIÊU CHUẨN",
   "Not applicable": "Không áp dụng",
   "Parameter": "Thông số",
+  "Property": "Đại lượng",
+  "Expression": "Biểu thức",
   "Formula": "Công thức",
   "Result": "Kết quả",
   "Standard reference": "Trích dẫn tiêu chuẩn",
@@ -1391,7 +1393,7 @@ const originalText = new WeakMap();
 const originalAttributes = new WeakMap();
 const translationKeys = Object.keys(HI_TRANSLATIONS).sort((a,b) => b.length-a.length);
 const escapePattern = text => Array.from(text, char => '^$.*+?()[]{}|'.includes(char) || char === String.fromCharCode(92) ? String.fromCharCode(92) + char : char).join('');
-const translationPattern = new RegExp('(?<![\p{L}\p{N}_])(?:' + translationKeys.map(escapePattern).join('|') + ')(?![\p{L}\p{N}_])', 'gu');
+const translationPattern = new RegExp('(?<![\\p{L}\\p{N}_])(?:' + translationKeys.map(escapePattern).join('|') + ')(?![\\p{L}\\p{N}_])', 'gu');
 const canonicalTranslations = new Map(Object.entries(HI_TRANSLATIONS).map(([en, vi]) => [vi, en]));
 const canonicalPattern = new RegExp('(?<![\\p{L}\\p{N}_])(?:' + [...canonicalTranslations.keys()].sort((a,b) => b.length-a.length).map(escapePattern).join('|') + ')(?![\\p{L}\\p{N}_])', 'gu');
 function canonicalText(text) { return text.replace(canonicalPattern, key => canonicalTranslations.get(key)); }
@@ -2814,7 +2816,7 @@ function renderCalculationNotebook(){
   if(!latest.result)return
   const steps=applyStandardCitations(buildCalculationSteps(latest.input, latest.result))
   const existing=new Map([...document.querySelectorAll('.notebook-step')].map((node)=>[node.id,node.open]))
-  const rows=(list)=>`<div class="tablewrap"><table class="step-table"><thead><tr><th style="width:19%">THÔNG SỐ</th><th style="width:48%">EXPRESSION</th><th style="width:20%">KẾT QUẢ</th><th style="width:13%">TRÍCH DẪN TIÊU CHUẨN</th></tr></thead><tbody>${list.map(z=>{
+  const rows=(list)=>`<div class="tablewrap"><table class="step-table"><thead><tr><th style="width:19%">THÔNG SỐ</th><th style="width:48%">CÔNG THỨC / THAY SỐ</th><th style="width:20%">KẾT QUẢ</th><th style="width:13%">TRÍCH DẪN TIÊU CHUẨN</th></tr></thead><tbody>${list.map(z=>{
     const val=typeof z.value==='number'?(Number.isFinite(z.value)?format(z.value,typeof z.value==='number'&&Math.abs(z.value)<1?7:4):'Không áp dụng'):String(z.value)
     return `<tr><td data-label="Thông số"><div class="item">${z.label}</div></td><td data-label="Công thức"><div class="math-line">${z.formula}</div><span class="sub-line">↳ ${safe(z.subst)}</span>${z.remark?`<span class="sub-line" style="color:#a26b1a">⚠ ${safe(z.remark)}</span>`:''}</td><td data-label="Kết quả"><span class="result-number">${safe(val)} <span>${safe(z.unit||'')}</span></span>${z.indicator?`<span class="row-indicator ${z.indicator==='problem'?'problem':'caution'}">Cần rà soát</span>`:''}</td><td data-label="Trích dẫn tiêu chuẩn"><code style="font-size:13px;color:#718396">${safe(z.excel)}</code></td></tr>`
   }).join('')}</tbody></table></div>`
@@ -2858,16 +2860,30 @@ document.querySelectorAll('input[name="design-method"]').forEach(el=>el.addEvent
   : 'LRFD: sử dụng nội lực từ tổ hợp tải trọng LRFD/factored. KHÔNG tự quy đổi nội lực ASD.'
  run()
 }))
+function readElasticReport(){
+  const cards=[...document.querySelectorAll('#elastic-result-summary > *')].map(card=>[...card.children].map(node=>originalText.get(node.firstChild)?.english??node.textContent))
+  if(cards.length<3)return null
+  const table=document.querySelector('#elastic-stations'),cells=row=>[...row.cells].map(cell=>cell.textContent)
+  return {label:cards[0][1],key:cards[1][0],value:cards[1][1],geometry:cards[2][1],
+    table:table?.tHead&&!table.hidden?{head:cells(table.tHead.rows[0]),rows:[...table.tBodies[0].rows].map(cells)}:null}
+}
 find('report-top').addEventListener('click',()=>find('report-view').click())
 find('report-view').addEventListener('click',async()=>{
-  const {showReport}=await import('./hi-report.mjs')
+  const [{showLegacyReport},{showAiscReport}]=await Promise.all([import('./hi-report.mjs'),import('./hi-aisc-report-view.mjs')])
   if(latest.changed || !verifiedResult) await run()
   await currentCalculation
   if(latest.changed || !sharedResult || (isAiscMode()?!verifiedResult:!latest.result)){
     find('error').scrollIntoView({block:'center'})
     return
   }
-  showReport(isAiscMode(),latest.method,verifiedResult?.design_actions?.changes)
+  if(!isAiscMode()){showLegacyReport(latest.method);return}
+  const actions=verifiedResult.design_actions,packet=sapComponentPacket?.source
+  await showAiscReport({
+    input:{...structuredClone(latest.input),method:latest.method,forces:actions?.forces??latest.input.forces},
+    result:verifiedResult,section:sharedResult.canonical,changes:actions?.changes??[],
+    source:packet?{frame:packet.frame,section:packet.section,case:packet.case,station_m:packet.station_m,edited:sapComponentEdited}:null,
+    elastic:readElasticReport()
+  },locale)
 })
 find('run').addEventListener('click',run);find('preset').addEventListener('click',reset)
 find('calculation-mode').addEventListener('change',run);

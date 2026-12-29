@@ -16,9 +16,11 @@ test('five sections follow navigation order and contain a single stability works
  assert.ok(html.indexOf('id="elastic-member-host"')>html.indexOf('id="design-calculation"'))
  assert.doesNotMatch(html,/id="aisc-review-formulas"/)
  assert.match(html,/<th>Expression<\/th><th>Result<\/th><th>Clause<\/th>/)
+ // The legacy comparison keeps its layout; AISC 360-10 has its own report.
  const marks=["inputs(t('01","details(t('02 · Design Summary","grid(t('03 · Section properties","add('h2',t('04","details(t('05"]
  assert.ok(marks.every((v,i)=>report.indexOf(v)>(i?report.indexOf(marks[i-1]):-1)))
- assert.match(report,/elastic-stations/);assert.match(report,/step\('flow-strength'/)
+ assert.match(html,/if\(!isAiscMode\(\)\)\{showLegacyReport\(latest\.method\);return\}/)
+ assert.match(html,/elastic:readElasticReport\(\)/)
 })
 const factors=JSON.parse(read('../../../../standards/aisc360-10-strength-factors.json')).factors
 const lib={availableStrength:(n,m,k)=>m==='LRFD'?n*factors[k].phi:n/factors[k].omega}
@@ -98,4 +100,12 @@ test('Crane Beam links directly to the embedded I/H workspace on the Steel Desig
   vm.runInNewContext(init,{window:{location:{search}},URLSearchParams,selectedId,onMounted:f=>f(),openDesignStandard:code=>choices.push([selectedId.value,code])})
  }
  assert.deepEqual(choices,[['symmetric_i','aisc360-10']])
+})
+
+test('Vietnamese page text translates whole words only, never parts of a status code',()=>{
+ const source=html.slice(html.indexOf('const HI_TRANSLATIONS'),html.indexOf('function localizePage('))
+ const translate=vm.runInNewContext(source.replace(/let locale[^]*?const originalText/,"let locale='vi'\nconst originalText")+';translateText',{WeakMap})
+ assert.equal(translate('NOT_REQUIRED'),'NOT_REQUIRED')
+ assert.equal(translate('MINOR_FLEXURE'),'MINOR_FLEXURE')
+ assert.equal(translate('Result'),'Kết quả')
 })

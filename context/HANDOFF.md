@@ -1,5 +1,9 @@
 # Repository handoff
 
+## I/H AISC 360-10 calculation report
+
+Branch claude/project-thread-88rmad. New hi-aisc-report.mjs (pure builder), hi-aisc-report-view.mjs (A4 pages, VI/EN toggle, print), hi-report-tex.mjs, hi-report-reasons.mjs and a bundled STIX math font. Formula and substituted values come from one template; tests evaluate every printed substitution against its result. hi-report.mjs now serves only the legacy 360-05 report. No resistance rules changed. Mirrors rebuilt with scripts/build-sap2000-web.cjs. Checks: from frontend/vue, node --test tests/geometry/hi-*.test.js; tests/hi-report-smoke.cjs in Chromium. Already failing on main: tests/hi-bilingual-smoke.cjs (legacy percentage wait) and tests/sap2000-component-picker.test.cjs. Next check Pages after release.
+
 ## I/H restraint UI · PR #81
 
 ui/ih-compact-lengths tested 21459f1. Both I/H pages and hi-sap-popup.test.js. One unit mode, restore SAP lengths, explicit full-clear confirmation for matching absolute segments at zero origin. From vue/public, node --test ../tests/geometry/*.test.js ../../../tests/symmetric-ih-dg25-ui.test.cjs passed 114 tests. Next verify Pages and check actual SAP property assignment on Frame 116. No connector changes.

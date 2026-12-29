@@ -595,14 +595,14 @@ async function copyInput() {
               <span>Shear strength (G2)</span>
               <span>Web crippling &amp; support reactions (G5)</span>
               <span>Bending–shear / bearing interactions (H2 / H3)</span>
-              <span>Construction deflection &amp; ponding: pending verification</span>
+              <span>Wet-load deflection and level-pour sensitivity</span>
             </div>
             <div class="design-check-grid" v-else>
               <span>Composite positive bending · SDI</span>
               <span>Top-rebar negative bending · ACI</span>
               <span>Longitudinal shear bond · qualified strength</span>
               <span>One-way shear &amp; local punching · ACI</span>
-              <span>Elastic deflection · verified effective EI</span>
+              <span>Live, total and long-term deflection</span>
               <span>Reinforcement input: D10A200 format</span>
             </div>
           </div>
@@ -610,6 +610,9 @@ async function copyInput() {
             :locale="locale" @report-update="captureResistance"
             :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
             :spans-m="visibleSpans"
+            :steel-load="dead.steel"
+            :wet-load="dead.concrete"
+            :live-load="stages.service.mell"
             :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
           <details class="qualified-screen-details" :open="showQualifiedManual" @toggle="showQualifiedManual=$event.target.open">
             <summary>Additional qualified-resistance input and manual D/C screening</summary>

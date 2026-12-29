@@ -26,7 +26,7 @@ const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,pr
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
 const color=r=>r===null?'unknown':r>1?'fail':r>0.9?'near':'screen'
 const dcLabel=r=>r===null?'—':fmt(r)
-const group=(span,kind)=>span.points.map(point=>point[kind])
+const group=(span,kind)=>[...span.points.map(point=>point[kind]),span.peak[kind]]
 </script>
 <template>
 <section id="deckslab-final-design" class="final-design">
@@ -98,9 +98,9 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
     <div v-if="map.spans.length" class="position-scroll">
       <table class="position-table">
         <thead>
-          <tr><th rowspan="2">{{t('check')}}</th><th v-for="span in map.spans" :key="span.span" colspan="3">L{{span.span}} = {{fmt(span.L)}} m</th></tr>
+          <tr><th rowspan="2">{{t('check')}}</th><th v-for="span in map.spans" :key="span.span" colspan="4">L{{span.span}} = {{fmt(span.L)}} m</th></tr>
           <tr><template v-for="span in map.spans" :key="span.span">
-            <th>Left / Trái</th><th>Mid / Giữa</th><th>Right / Phải</th>
+            <th>Left / Trái</th><th>Mid / Giữa</th><th>Right / Phải</th><th>Peak / Cực trị</th>
           </template></tr>
         </thead>
         <tbody>

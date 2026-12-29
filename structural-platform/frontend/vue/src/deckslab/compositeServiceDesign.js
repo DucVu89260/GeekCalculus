@@ -47,6 +47,10 @@ export function qualifiedSdiShearBond({
   warning:'A3-2 w_r=2V_r/L applies to its supported uniformly loaded design model; continuous spans need verified appropriate shear span and force distribution.'};
 }
 export function compositePositiveStrength({geometry,profile,method='prequalified',input={}}={}){
+ if(/historical reference only|ER[_ -]?0?329|2WH-36|3WxH-36|BH-36|NH-32/i.test(input.sourceReference||''))
+  return review('Historical ASC data is for comparison only. Enter independent current evidence for the exact profile and thickness.')
+ if(input.fcMPa>42)return review('Check composite design strength limit of 42 MPa.')
+ if(input.confirmedConcrete===false)return review('Confirm specified cylinder strength. Converted concrete grades are trial inputs.')
  const classification=classifyCompositePositiveSection(geometry,profile,{
   fcMPa:input.fcMPa,FyMPa:input.FyMPa
  });
@@ -144,7 +148,7 @@ export function compositeServiceFlexureSummary({envelope,geometry,profile,method
    ratio:bondRatio,status:method==='testedShearBond'?(finite(bondRatio)?'SCREENING_ONLY':'REVIEW_REQUIRED'):'NOT_APPLICABLE_ALTERNATE_PREQUALIFIED'},
   ...((negatives.supports||[]).map(n=>({id:'NEGATIVE_S'+n.support,
    demand:n.MuKnMPerM,available:n.phiMnKnMPerM,ratio:n.ratio,status:n.status,
-   comboId:n.comboId})))
+   comboId:n.comboId,caseId:n.caseId})))
  ];
  const numeric=comparisons.filter(x=>finite(x.ratio));
  return {status:comparisons.some(x=>x.status==='REVIEW_REQUIRED')?'REVIEW_REQUIRED':'STRENGTH_SUBSET_SCREENED',

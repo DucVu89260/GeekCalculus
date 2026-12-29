@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import {deckText} from '../deckslab/deckI18n.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
@@ -7,6 +8,7 @@ import {deckDesignSectionInventory} from '../deckslab/deckDesignSectionInventory
 import {STUD_MATERIAL_OPTIONS,studFromMaterialCode} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
+const t=key=>deckText(props.locale,key)
 const fields=[
  ['name','Profile Name','text'],['pitchMm','sr — Rib spacing / Pitch (mm)'],
  ['topFlatMm','wt — Top flat width (mm)'],['bottomFlatMm','wb — Bottom flat width (mm)'],
@@ -57,10 +59,10 @@ function set(key,value,type){
 </script>
 <template>
 <section class="profile-shell" aria-label="Deck profile geometry">
- <div class="profile-title"><h3>01 · Deck Profile Geometry / Sectional Properties</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
+ <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
  <section class="profile-detail-sections">
     <div class="profile-subgroup">
-      <h4>Steel Deck · Material, Bends &amp; Support Fastening</h4>
+      <h4>Steel Deck · {{locale==='vi'?'Vật liệu, bán kính uốn và liên kết':'Material, Bends & Support Fastening'}}</h4>
       <div class="field-grid">
         <label v-for="[key,title] in steelDetails" :key="key"><span>{{title}}</span>
           <DeckDecimalInput :model-value="profile[key]" :field-label="title"
@@ -77,7 +79,7 @@ function set(key,value,type){
       <p class="profile-subnote">Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.</p>
     </div>
     <div class="profile-subgroup">
-      <h4>Shear Studs · Geometry</h4>
+      <h4>Shear Studs · {{locale==='vi'?'Hình học đinh chống cắt':'Geometry'}}</h4>
       <div class="field-grid">
         <label v-for="[key,title] in studDetails" :key="key"><span>{{title}}</span>
           <DeckDecimalInput :model-value="profile[key]" :field-label="title"
@@ -144,8 +146,8 @@ function set(key,value,type){
   </div>
  </div>
 </section>
-    <section v-if="extra" class="design-properties-panel">
-      <h4>02.2 · Deck Design Sectional Properties / SDI & AISI</h4>
+    <section v-if="extra" id="deckslab-properties" class="design-properties-panel">
+      <h4>02.2 · {{locale==='vi'?'Đặc trưng tiết diện thiết kế Deck':'Deck Design Sectional Properties'}} / SDI &amp; AISI</h4>
       <table><tbody>
         <tr><th>Plastic neutral axis y<sub>PNA</sub></th><td>{{fmt(extra.steelFlexure.plasticNeutralAxisMm)}} mm</td></tr>
         <tr><th>Z<sub>x,gross</sub> — gross plastic modulus</th><td>{{fmt(extra.steelFlexure.plasticModulusGrossMm3M,1)}} mm³/m</td></tr>

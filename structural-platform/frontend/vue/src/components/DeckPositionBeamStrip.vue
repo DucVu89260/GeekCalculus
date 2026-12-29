@@ -19,7 +19,7 @@ const segments=computed(()=>lengths.value.map((L,i)=>({
 <template>
  <div class="beam-strip">
   <svg :viewBox="`0 0 ${width} 125`" role="img"
-    :aria-label="'Continuous steel deck schematic with '+spans.length+' spans and '+(spans.length+1)+' supports'">
+    :aria-label="locale==='vi'?'Sơ đồ tôn liên tục '+spans.length+' nhịp':'Continuous steel deck schematic with '+spans.length+' spans'">
    <line v-if="supportXs.length>1" :x1="supportXs[0]" y1="51"
      :x2="supportXs[supportXs.length-1]" y2="51" stroke="#285c81" stroke-width="6" stroke-linecap="round"/>
    <g v-for="(x,i) in supportXs" :key="i">

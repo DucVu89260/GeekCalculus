@@ -1,17 +1,22 @@
 <script setup>
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref, nextTick, provide, watch } from 'vue'
 import DeckProfilePanel from './DeckProfilePanel.vue'
 import DeckSlabStageSetup from './DeckSlabStageSetup.vue'
 import { deckProfileDefaults, deckProfileGeometry } from '../deckslab/deckProfileGeometry.js'
 import { DECK_LRFD_NOTE } from '../deckslab/lrfdResistanceFactors.js'
+import { DECK_LRFD_NOTE_VI } from '../deckslab/deckReportText.js'
 import {deckText} from '../deckslab/deckI18n.js'
 const props = defineProps({ locale: { type: String, default: 'en' } })
 const activeLocale=ref(props.locale==='vi'?'vi':'en')
+watch(()=>props.locale,value=>{activeLocale.value=value==='vi'?'vi':'en'})
+provide('deckLocale',activeLocale)
+const vi=computed(()=>activeLocale.value==='vi')
+const L=(viText,enText)=>vi.value?viText:enText
 const stageSetup=ref(null)
 const t=key=>deckText(activeLocale.value,key)
 const outline=[
  {id:'deckslab-geometry',label:'geometry',number:'01'},
- {id:'deckslab-properties',label:'geometry',number:'02'},
+ {id:'deckslab-properties',label:'sectionProperties',number:'02'},
  {id:'deckslab-spans',label:'spans',number:'03'},
  {id:'deckslab-loads',label:'loads',number:'04'},
  {id:'deckslab-actions',label:'actions',number:'05'},
@@ -19,6 +24,7 @@ const outline=[
  {id:'deckslab-design',label:'service',number:'06.2',stage:'service'},
  {id:'deckslab-final-design',label:'summary',number:'07'},
  {id:'deckslab-position-map',label:'posMap',number:'07.3'},
+ {id:'deckslab-report',label:'report',number:'07.4'},
  {id:'deckslab-notes',label:'notes',number:'08'}
 ]
 async function navigate(section){
@@ -52,35 +58,35 @@ const dead = computed(() => {
           <span>{{t(item.label)}}</span>
         </button>
       </nav>
-      <small>LRFD · AISI S100 · SDI · ACI 318</small>
+      <small>LRFD · AISI S100-16 · SDI C-2017 · ACI 318-19</small>
     </aside>
     <main class="deck-body">
   <header class="deck-header">
     <div>
-      <small>Steel Design / Component / DeckSlab</small>
-      <h2>DeckSlab — Steel Floor Deck</h2>
-      <p>Standalone deck-slab · Construction / service · No SAP2000 integration</p>
+      <small><template v-if="vi">Thiết kế thép / Cấu kiện / Sàn deck</template><template v-else>Steel Design / Component / DeckSlab</template></small>
+      <h2><template v-if="vi">Sàn deck liên hợp</template><template v-else>DeckSlab — Steel Floor Deck</template></h2>
+      <p><template v-if="vi">Giai đoạn thi công và sử dụng · Tính độc lập, không liên kết SAP2000</template><template v-else>Standalone deck-slab · Construction / service · No SAP2000 integration</template></p>
     </div>
     <div class="deck-head-controls">
-      <div class="language-switch" role="group" aria-label="DeckSlab language">
+      <div class="language-switch" role="group" :aria-label="L('Ngôn ngữ','DeckSlab language')">
         <button type="button" :class="{active:activeLocale==='en'}" :aria-pressed="activeLocale==='en'" @click="activeLocale='en'">EN</button>
         <button type="button" :class="{active:activeLocale==='vi'}" :aria-pressed="activeLocale==='vi'" @click="activeLocale='vi'">VI</button>
       </div>
-      <span class="stage-status">LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</span>
+      <span class="stage-status"><template v-if="vi">LRFD · 1–6 NHỊP, HOẠT TẢI BẤT LỢI</template><template v-else>LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</template></span>
     </div>
   </header>
-  <div class="lrfd-method-note" role="note"><strong>Design Method · LRFD (Load and Resistance Factor Design)</strong><p>{{ DECK_LRFD_NOTE }}</p><small>Strength: factored load combinations + limit-state-specific φ resistance factors. Serviceability: characteristic/unfactored loads. ASD not implemented in DeckSlab.</small></div>
-  <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</p>
+  <div class="lrfd-method-note" role="note"><strong><template v-if="vi">Phương pháp tính · LRFD (hệ số tải trọng và hệ số sức kháng)</template><template v-else>Design Method · LRFD (Load and Resistance Factor Design)</template></strong><p>{{ vi ? DECK_LRFD_NOTE_VI : DECK_LRFD_NOTE }}</p><small><template v-if="vi">Độ bền: tổ hợp có hệ số và hệ số φ theo từng trạng thái giới hạn. Biến dạng: tải tiêu chuẩn. Không dùng ASD.</template><template v-else>Strength: factored load combinations + limit-state-specific φ resistance factors. Serviceability: characteristic/unfactored loads. ASD not implemented in DeckSlab.</template></small></div>
+  <p class="note"><template v-if="vi">Mặc định H50W1000: 3 sóng trên 1000 mm, cao 50 mm. Bề rộng cánh cần đối chiếu bản vẽ nhà sản xuất. Mục 05 là nội lực, mục 06 là số liệu và sức kháng, mục 07 là D/C và thuyết minh tính toán.</template><template v-else>H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</template></p>
   <div id="deckslab-geometry" class="deck-target">
     <DeckProfilePanel :profile="profile" :locale="activeLocale" @update:profile="profile=$event" />
   </div>
   <DeckSlabStageSetup ref="stageSetup" :locale="activeLocale" :dead="dead" :valid-dead="Boolean(geometry)"
     :profile="profile" :geometry="geometry" />
-  <section id="deckslab-notes" class="notebook" aria-label="Design notes">
+  <section id="deckslab-notes" class="notebook" :aria-label="L('Ghi chú thiết kế','Design notes')">
     <h3>08 · {{t('notes')}}</h3>
-    <p>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</p>
-    <p>References: SDI Floor Deck Design Manual (FDDM2); ANSI/SDI C-2017 & NC-2017; ANSI/SDI SD-2022/S1; AISI S100; ASCE 7.</p>
-    <p class="pending">REVIEW_REQUIRED · Partial SDI/AISI/ACI design screens are implemented in Section 06. Full load combinations, actual construction sequencing, qualified bond strength, global/distortional checks, shoring/ponding and long-term serviceability still require verification.</p>
+    <p><template v-if="vi">Đặc trưng hình học là của tiết diện nguyên. Khi thi công, tôn làm cốp pha cho bê tông ướt. Khi sử dụng, sức kháng liên hợp cần số liệu liên kết tôn và bê tông đã được chứng nhận.</template><template v-else>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</template></p>
+    <p><template v-if="vi">Tiêu chuẩn: ANSI/SDI C-2017; AISI S100-16 (2020) w/S3-22; ACI 318-19; ASCE 7-16 §2.3.1. Tham khảo: SDI FDDM2.</template><template v-else>Standards: ANSI/SDI C-2017; AISI S100-16 (2020) w/S3-22; ACI 318-19; ASCE 7-16 §2.3.1. Reference: SDI FDDM2.</template></p>
+    <p class="pending"><template v-if="vi">Chưa kiểm tra: tải tập trung, vách cứng ngang, chọc thủng, trình tự đổ bê tông, chịu lửa và rung động. Các điều kiện cần xác nhận được liệt kê trong mục 07.</template><template v-else>Not checked: concentrated loads, diaphragm action, punching, pour sequence, fire resistance and vibration. Confirmations still needed are listed in Section 07.</template></p>
   </section>
     </main>
   </div>
@@ -139,6 +145,6 @@ const dead = computed(() => {
 .language-switch{display:flex;border:1px solid #9fbdd2;background:#f1f6f9;border-radius:7px;overflow:hidden}
 .language-switch button{font-weight:700;font-size:13px;cursor:pointer;border:0;background:transparent;color:#335b79;padding:8px 12px}
 .language-switch button.active{background:#23486b;color:#fff}
-@media(max-width:1030px){.deck-page-layout{grid-template-columns:1fr}.deck-outline{position:relative;top:auto;max-height:none}.deck-outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1030px){.deck-page-layout{grid-template-columns:minmax(0,1fr)}.deck-outline{position:relative;top:auto;max-height:none}.deck-outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.deck-outline nav{grid-template-columns:1fr}}
 </style>

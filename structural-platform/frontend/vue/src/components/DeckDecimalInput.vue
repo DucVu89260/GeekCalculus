@@ -1,5 +1,5 @@
 <script setup>
-import {ref,watch} from 'vue'
+import {computed,inject,ref,watch} from 'vue'
 
 // Uncontrolled during typing: do not emit/format until blur or Enter.
 // This prevents a parent profile/geometry recalculation from rewriting the
@@ -13,6 +13,8 @@ const props=defineProps({
  max:{type:Number,default:null}
 })
 const emit=defineEmits(['update:modelValue'])
+const deckLocale=inject('deckLocale',ref('en'))
+const vi=computed(()=>deckLocale.value==='vi')
 const display=v=>v===null||v===undefined||!Number.isFinite(v)?'':Number(v).toFixed(3)
 const draft=ref(display(props.modelValue))
 const focused=ref(false)
@@ -39,7 +41,7 @@ function commit(){
   return
  }
  if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)){
-  error.value='Enter a valid decimal number.'
+  error.value=vi.value?'Nhập một số hợp lệ.':'Enter a valid decimal number.'
   focused.value=false
   return
  }
@@ -47,8 +49,8 @@ function commit(){
  if(!Number.isFinite(value)||value<props.min||
    (props.max!==null&&value>=props.max)){
   error.value=props.max!==null
-    ?`Enter a number from ${props.min} to less than ${props.max}.`
-    :`Enter a number ≥ ${props.min}.`
+    ?(vi.value?`Nhập số từ ${props.min} đến nhỏ hơn ${props.max}.`:`Enter a number from ${props.min} to less than ${props.max}.`)
+    :(vi.value?`Nhập số ≥ ${props.min}.`:`Enter a number ≥ ${props.min}.`)
   focused.value=false
   return
  }

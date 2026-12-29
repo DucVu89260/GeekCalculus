@@ -11,6 +11,8 @@ import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '.
 import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckRebarIllustration from './DeckRebarIllustration.vue'
+import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
+import {SERVICE_DEFAULTS} from '../deckslab/deckCompleteChecks.js'
 import {deckText} from '../deckslab/deckI18n.js'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {compositeServiceFlexureSummary} from '../deckslab/compositeServiceDesign.js'
@@ -26,6 +28,8 @@ const props=defineProps({
 })
 const emit=defineEmits(['report-update'])
 const t=key=>deckText(props.locale,key)
+const vi=computed(()=>props.locale==='vi')
+const L=(viText,enText)=>vi.value?viText:enText
 const form=reactive({
  // All deck material / fastening inputs are now owned by Section 01.
  concreteClass:'B30',fcMPa:24,confirmedCylinderFcMPa:null,EcMPa:null,K:null,selectedReferenceId:'',qualifiedK:false,qualifiedProfile:false,
@@ -48,6 +52,8 @@ const form=reactive({
  interiorCompressionFlangeBraced:false,
  globalFlexureVerified:false,localFlexureVerified:false,distortionalVerified:false,shearVerified:false,
  aisiB4Verified:false,
+ // Inputs of the complete D/C table and calculation report (Section 07).
+ ...SERVICE_DEFAULTS,deflectionInertiaMm4M:null,
 })
 const construction=computed(()=>props.stage==='construction')
 const steelFy=computed(()=>Number(props.profile.steelFyMPa))
@@ -235,58 +241,58 @@ const report=computed(()=>{
     effectiveEIProvided:Number.isFinite(form.verifiedEIknM2)&&form.verifiedEIknM2>0}}
 
 })
-watch(report,value=>emit('report-update',props.stage,value),{immediate:true,deep:true})
+watch(()=>({...report.value,form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report-update',props.stage,value),{immediate:true,deep:true})
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(3):'—'
 function num(key,value){form[key]=value===''?null:Number(value)}
 </script>
 <template>
  <section class="auto-strength">
-  <h4>06.{{construction?'1':'2'}} · Automatic {{construction?'AISI Construction':'SDI Composite Service'}} Resistance Calculations</h4>
-  <p class="intro"><strong>LRFD resistance factors (φ), not load factors:</strong>
-  <template v-if="construction">AISI bending φb = {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}, G2 shear φv = {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} (qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template>
-    <template v-else>SDI prequalified positive flexure φs = {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}; ACI tension-controlled flexure φ = {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}; ACI shear/punching φ = {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
+  <h4>06.{{construction?'1':'2'}} · {{construction?L('Sức kháng của tôn theo AISI khi thi công','AISI Resistance of the Deck, Construction Stage'):L('Sức kháng sàn liên hợp theo SDI và ACI khi sử dụng','SDI/ACI Resistance of the Composite Slab, Service Stage')}}</h4>
+  <p class="intro"><strong><template v-if="vi">Hệ số sức kháng φ theo LRFD:</template><template v-else>LRFD resistance factors (φ), not load factors:</template></strong>
+  <template v-if="construction"><template v-if="vi">AISI, uốn φb =</template><template v-else>AISI bending φb =</template> {{DECK_PHI.aisiNonBoxFlexure.toFixed(3)}}<template v-if="vi">, cắt G2 φv =</template><template v-else>, G2 shear φv =</template> {{DECK_PHI.aisiShearUnstiffened.toFixed(3)}} <template v-if="vi">; ép bụng G5 dùng φ theo từng trường hợp của Bảng G5-5.</template><template v-else>(qualified scope); G5 web crippling uses case-specific φ from Table G5-5.</template></template>
+    <template v-else><template v-if="vi">SDI, uốn dương φs =</template><template v-else>SDI prequalified positive flexure φs =</template> {{DECK_PHI.sdiPrequalifiedCompositeFlexure.toFixed(3)}}<template v-if="vi">; ACI, uốn khống chế kéo φ =</template><template v-else>; ACI tension-controlled flexure φ =</template> {{DECK_PHI.aciTensionControlledFlexure.toFixed(3)}}<template v-if="vi">; ACI, cắt φ =</template><template v-else>; ACI shear/punching φ =</template> {{DECK_PHI.aciConcreteShear.toFixed(3)}}.</template>
   </p>
-  <p class="intro">Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</p>
+  <p class="intro"><template v-if="vi">Tính từ hình học và vật liệu đã nhập. Các ô xác nhận ghi nhận hồ sơ kỹ sư đã kiểm tra, phần chưa xác nhận được liệt kê trong mục 07.</template><template v-else>Automatic calculations use actual geometric and material inputs. Computed results are preliminary engineering checks until profile details, applicable code limit states, laboratory qualification and bearing/reinforcement conditions are confirmed.</template></p>
   <section v-if="!construction" id="deckslab-service-materials" class="service-material-card">
     <h5>06.2.0 · {{t('mat')}} &amp; {{t('upper')}}</h5>
     <div class="service-material-layout">
       <div class="service-material-fields">
     <h6>A · {{t('mat')}}</h6>
     <div class="inputs">
-      <label>TCVN concrete strength class
+      <label><template v-if="vi">Cấp độ bền bê tông TCVN</template><template v-else>TCVN concrete strength class</template>
         <select :value="form.concreteClass" @change="updateConcreteGrade($event.target.value)">
-          <option v-for="c in CONCRETE_TCVN_OPTIONS" :key="c.code" :value="c.code">{{c.code}} · cube {{fmt(c.cubeMpa)}} MPa</option>
+          <option v-for="c in CONCRETE_TCVN_OPTIONS" :key="c.code" :value="c.code">{{c.code}} · {{L('mẫu lập phương','cube')}} {{fmt(c.cubeMpa)}} MPa</option>
         </select>
       </label>
-      <label>Estimated ACI cylinder f'<sub>c</sub> (MPa)
-        <input type="text" readonly :value="fmt(form.fcMPa)" aria-label="Estimated or confirmed ACI cylinder concrete strength"/>
+      <label><template v-if="vi">f'<sub>c</sub> mẫu trụ theo ACI, quy đổi (MPa)</template><template v-else>Estimated ACI cylinder f'<sub>c</sub> (MPa)</template>
+        <input type="text" readonly :value="fmt(form.fcMPa)" :aria-label="L('Cường độ mẫu trụ f\'c','Estimated or confirmed ACI cylinder concrete strength')"/>
       </label>
-      <label>Project-verified cylinder f'<sub>c</sub> (MPa), optional
-        <DeckDecimalInput :model-value="form.confirmedCylinderFcMPa" field-label="Project confirmed cylinder strength"
-          :min="1e-9" @update:model-value="updateConfirmedFc" placeholder="Unconfirmed" />
+      <label><template v-if="vi">f'<sub>c</sub> mẫu trụ đã xác nhận (MPa), nếu có</template><template v-else>Project-verified cylinder f'<sub>c</sub> (MPa), optional</template>
+        <DeckDecimalInput :model-value="form.confirmedCylinderFcMPa" :field-label="L('Cường độ mẫu trụ đã xác nhận','Project confirmed cylinder strength')"
+          :min="1e-9" @update:model-value="updateConfirmedFc" :placeholder="L('Chưa xác nhận','Unconfirmed')" />
       </label>
     </div>
     <h6>B · {{t('rebars')}}</h6>
     <div class="inputs">
-      <label>Main upper rebar grade
+      <label><template v-if="vi">Mác thép lớp trên</template><template v-else>Main upper rebar grade</template>
         <select v-model="form.rebarGrade">
           <option v-for="r in REBAR_TCVN_OPTIONS" :key="r.code" :value="r.code">{{r.code}} — Fy {{r.fyMPa}} MPa</option>
         </select>
       </label>
-      <label>Main top rebar diameter D (mm)
-        <DeckDecimalInput :model-value="form.topBarDiameterMm" field-label="Main top steel diameter mm"
+      <label><template v-if="vi">Đường kính thép lớp trên D (mm)</template><template v-else>Main top rebar diameter D (mm)</template>
+        <DeckDecimalInput :model-value="form.topBarDiameterMm" :field-label="L('Đường kính thép lớp trên','Main top steel diameter mm')"
           :min="1e-9" :required="true" @update:model-value="form.topBarDiameterMm=$event" />
       </label>
-      <label>Main top rebar spacing (mm)
-        <DeckDecimalInput :model-value="form.topBarSpacingMm" field-label="Main top steel spacing mm"
+      <label><template v-if="vi">Bước thép lớp trên (mm)</template><template v-else>Main top rebar spacing (mm)</template>
+        <DeckDecimalInput :model-value="form.topBarSpacingMm" :field-label="L('Bước thép lớp trên','Main top steel spacing mm')"
           :min="1e-9" :required="true" @update:model-value="form.topBarSpacingMm=$event" />
       </label>
-      <label>Top concrete cover (mm)
-        <DeckDecimalInput :model-value="form.topCoverMm" field-label="Top concrete cover mm"
+      <label><template v-if="vi">Lớp bê tông bảo vệ trên (mm)</template><template v-else>Top concrete cover (mm)</template>
+        <DeckDecimalInput :model-value="form.topCoverMm" :field-label="L('Lớp bảo vệ trên','Top concrete cover mm')"
           :min="0" :required="true" @update:model-value="form.topCoverMm=$event" />
       </label>
       <div class="resistance-readout">
-        <small>Main top reinforcement (negative bending)</small>
+        <small><template v-if="vi">Thép lớp trên chịu mô men âm</template><template v-else>Main top reinforcement (negative bending)</template></small>
         <strong>{{mainDesignation||'—'}} · A<sub>s</sub> = {{fmt(topRebar.AsMm2M)}} mm²/m</strong>
       </div>
     </div>
@@ -300,198 +306,214 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <summary>{{t('useConfirmed')}}</summary>
       <p>{{t('confirmedNote')}}</p>
     </details>
-    <p class="caution">Concrete B class denotes a cube-based TCVN classification. f'<sub>c</sub> = 0.8 × B is a preliminary approximation, <strong>not an automatically certified ACI cylinder strength</strong>. {{concreteSelection.status}}. B20/B22.5 are below the SDI C-2017 21 MPa minimum; an isolated non-code trial calculation is available below, never a final PASS.</p>
-    <p class="intro">Only the primary top layer in the deck span direction is entered here for negative moments over internal supports. Transverse distribution, shrinkage/temperature steel, bottom supplemental steel, cover, development and detailing need separate verification.</p>
+    <p class="caution"><template v-if="vi">Cấp B theo mẫu lập phương. f'<sub>c</sub> = 0.8 × B chỉ là quy đổi gần đúng, <strong>cần xác nhận bằng hồ sơ dự án</strong>.</template><template v-else>Concrete B class denotes a cube-based TCVN classification. f'<sub>c</sub> = 0.8 × B is a preliminary approximation, <strong>not an automatically certified ACI cylinder strength</strong>.</template> {{deckStatus(locale,concreteSelection.status)}}. <template v-if="vi">B20 và B22.5 thấp hơn mức tối thiểu 21 MPa của SDI C-2017, chỉ có thể tính thử.</template><template v-else>B20/B22.5 are below the SDI C-2017 21 MPa minimum; an isolated non-code trial calculation is available below, never a final PASS.</template></p>
+    <p class="intro"><template v-if="vi">Đây là thép lớp trên theo phương nhịp, chịu mô men âm tại gối giữa. Thép phân bố nhập ở mục cốt thép tối thiểu.</template><template v-else>Only the primary top layer in the deck span direction is entered here for negative moments over internal supports. Transverse distribution, shrinkage/temperature steel, bottom supplemental steel, cover, development and detailing need separate verification.</template></p>
   </section>
-  <DeckQualifiedKReferenceTable v-if="!construction" :current-profile="profile"
+  <DeckQualifiedKReferenceTable v-if="!construction" :locale="locale" :current-profile="profile"
     :selected-reference-id="form.selectedReferenceId" @select-k-reference="useKReference" />
   <div class="inputs">
-    <div class="profile-source"><strong>Steel Deck data from Section 01</strong> · Fy = {{fmt(steelFy)}} MPa · ν = {{fmt(steelNu)}}.
-      <span v-if="construction"> R = {{fmt(profile.insideRadiusMm)}} mm · fastener spacing = {{fmt(profile.fastenerSpacingMm)}} mm · fastened = {{profile.deckFastenedToSupport?'Yes':'No'}} · verified = {{profile.fasteningConnectionVerified?'Yes':'No'}}.</span>
-      <span> Change these values in Steel Deck above.</span>
+    <div class="profile-source"><strong><template v-if="vi">Số liệu tôn từ mục 01</template><template v-else>Steel Deck data from Section 01</template></strong> · Fy = {{fmt(steelFy)}} MPa · ν = {{fmt(steelNu)}}.
+      <span v-if="construction"> R = {{fmt(profile.insideRadiusMm)}} mm · {{L('bước liên kết','fastener spacing')}} = {{fmt(profile.fastenerSpacingMm)}} mm · {{L('có liên kết','fastened')}} = {{profile.deckFastenedToSupport?L('Có','Yes'):L('Không','No')}} · {{L('đã xác nhận','verified')}} = {{profile.fasteningConnectionVerified?L('Có','Yes'):L('Không','No')}}.</span>
+      <span> <template v-if="vi">Sửa các giá trị này ở phần Tôn deck phía trên.</template><template v-else>Change these values in Steel Deck above.</template></span>
     </div>
     <template v-if="!construction">
-      <label>Qualified embossment factor K (≤1) / Hệ số gân dập K
+      <label>{{L('Hệ số gân dập K (≤ 1)','Embossment factor K (≤ 1)')}}
         <DeckDecimalInput :model-value="form.K" field-label="K" :min="1e-9" :max="1.000000001" @update:model-value="form.K=$event" />
       </label>
-      <label class="check"><input type="checkbox" v-model="form.qualifiedK"/> K factor independently qualified / K có chứng nhận độc lập</label>
-      <label class="check"><input type="checkbox" v-model="form.qualifiedProfile"/> Exact embossment/profile verified / Đã đối chiếu đúng profile và gân dập</label>
-      <label class="wide">Manufacturer / approved K source / Hồ sơ nguồn K<input type="text" v-model="form.positiveSource" placeholder="Manufacturer, exact profile, thickness, approval/test report"/></label>
-      <div class="wide k-guidance"><strong>How to enter K correctly / Cách nhập K đúng</strong><p>Use K only from manufacturer/SDI qualification for the <strong>same deck embossment, profile and base-steel thickness</strong>. Record manufacturer, exact model, report, revision and applicable material range. Check both verification boxes only after independently checking evidence. Without evidence, leave them unchecked; the resistance remains REVIEW_REQUIRED. Do not assume K=1.000 or copy K from an unrelated deck.</p><p><strong>Thử nghiệm:</strong> Có thể nhập giá trị K để lưu và đối chiếu, nhưng không đánh dấu Verified khi chưa có báo cáo. Không tự suy K từ Fy=350 MPa, chiều dày 1.15 mm hoặc chiều cao sóng 50 mm.</p></div>
+      <label class="check"><input type="checkbox" v-model="form.qualifiedK"/> {{L('K có chứng nhận độc lập','K factor independently qualified')}}</label>
+      <label class="check"><input type="checkbox" v-model="form.qualifiedProfile"/> {{L('Đã đối chiếu đúng loại tôn và gân dập','Exact embossment/profile verified')}}</label>
+      <label class="wide">{{L('Hồ sơ nguồn K','Manufacturer / approved K source')}}<input type="text" v-model="form.positiveSource" :placeholder="L('Nhà sản xuất, mã tôn, chiều dày, số báo cáo','Manufacturer, exact profile, thickness, approval/test report')"/></label>
+      <div class="wide k-guidance"><strong>{{L('Cách nhập K','How to enter K correctly')}}</strong><p v-if="vi">Chỉ dùng K từ hồ sơ nhà sản xuất hoặc SDI cho <strong>đúng gân dập, loại tôn và chiều dày thép nền</strong>. Ghi nhà sản xuất, mã tôn, số báo cáo và phiên bản. Có thể nhập K để tính D/C trước, nhưng chỉ đánh dấu xác nhận khi đã có hồ sơ. Không mặc định K = 1.000, không suy K từ Fy, chiều dày hoặc chiều cao sóng.</p><p v-else>Use K only from manufacturer/SDI qualification for the <strong>same deck embossment, profile and base-steel thickness</strong>. Record manufacturer, exact model, report and revision. K may be entered to calculate a D/C, but tick the verification boxes only when the evidence has been checked. Do not assume K=1.000 or copy K from an unrelated deck.</p></div>
     </template>
   </div>
   <template v-if="construction">
-    <h5>Automatic local effective section — AISI S100 Appendix 1</h5>
-    <table><thead><tr><th>Property</th><th>Positive bending</th><th>Negative bending</th></tr></thead>
-    <tbody><tr><td>Effective S (mm³/m)</td><td>{{fmt(section.positive?.effectiveSectionModulusMm3M)}}</td><td>{{fmt(section.negative?.effectiveSectionModulusMm3M)}}</td></tr>
-      <tr><td>Effective I (mm⁴/m)</td><td>{{fmt(section.positive?.inertiaMm4M)}}</td><td>{{fmt(section.negative?.inertiaMm4M)}}</td></tr>
-      <tr><td>Local-only φM (kN·m/m)</td><td>{{fmt(section.positive?.phiMlocalKnMPerM)}}</td><td>{{fmt(section.negative?.phiMlocalKnMPerM)}}</td></tr>
+    <h5><template v-if="vi">Tiết diện hữu hiệu của tôn — AISI S100 Phụ lục 1</template><template v-else>Automatic local effective section — AISI S100 Appendix 1</template></h5>
+    <table><thead><tr><template v-if="vi"><th>Đặc trưng</th><th>Uốn dương</th><th>Uốn âm</th></template><template v-else><th>Property</th><th>Positive bending</th><th>Negative bending</th></template></tr></thead>
+    <tbody><tr><td><template v-if="vi">S hữu hiệu (mm³/m)</template><template v-else>Effective S (mm³/m)</template></td><td>{{fmt(section.positive?.effectiveSectionModulusMm3M)}}</td><td>{{fmt(section.negative?.effectiveSectionModulusMm3M)}}</td></tr>
+      <tr><td><template v-if="vi">I hữu hiệu (mm⁴/m)</template><template v-else>Effective I (mm⁴/m)</template></td><td>{{fmt(section.positive?.inertiaMm4M)}}</td><td>{{fmt(section.negative?.inertiaMm4M)}}</td></tr>
+      <tr><td><template v-if="vi">φM theo ổn định cục bộ (kN·m/m)</template><template v-else>Local-only φM (kN·m/m)</template></td><td>{{fmt(section.positive?.phiMlocalKnMPerM)}}</td><td>{{fmt(section.negative?.phiMlocalKnMPerM)}}</td></tr>
     </tbody></table>
-    <p class="caution"><strong>{{section.status}}</strong> · Local effective width excludes full distortional/global/LTB strength, actual bent radii and profile-specific embossments. It cannot replace certified AISI flexural strengths automatically.</p>
-    <h5>Support web crippling — AISI S100 G5 / Table G5-5</h5>
-    <p class="intro">Uses reaction envelope from all implemented Construction combinations (not shear |V|). Bearing width is imported from 03 ({{fmt(bearingWidthMm)}} mm); end/inner supports use EOF/IOF, and the actual fastening condition controls the coefficients.</p>
-    <table><thead><tr><th>Support</th><th>R<sub>u</sub> (kN/m)</th><th>φP<sub>n</sub> (kN/m)</th><th>D/C</th><th>Method status</th></tr></thead>
-      <tbody><tr v-for="support in crippling.supports||[]" :key="support.support">
-        <td>S{{support.support}} · {{support.type}}</td><td>{{fmt(support.reactionKn)}}</td><td>{{fmt(support.result.availableKnPerM)}}</td><td>{{fmt(support.ratio)}}</td><td>{{support.result.status}}</td>
-      </tr></tbody></table>
-    <p v-if="crippling.status!=='COMPUTED'" class="caution">{{crippling.reason}}</p>
-    <h5>AISI G2 · Unstiffened web shear buckling</h5>
-    <label class="check"><input type="checkbox" v-model="form.aisiB4Verified"/> Verify AISI B4 applicability for this exact unperforated deck profile and φv=0.90</label>
-    <table><tbody><tr><td>Shear slenderness λv</td><td>{{fmt(shearG2.lambdaV)}}</td></tr>
-      <tr><td>G2 φVn (kN/m)</td><td>{{fmt(shearG2.availableKnPerM)}}</td></tr>
-      <tr><td>G2 demand |Vu|/φVn</td><td>{{fmt(shearG2.availableKnPerM>0?Math.abs(g.Vabs?.value||0)/shearG2.availableKnPerM:null)}}</td></tr>
-      <tr><td>Qualification</td><td>{{shearG2.status}}</td></tr></tbody></table>
-    <h5>AISI H2 · Concurrent bending and shear, global stability gate</h5>
-    <p class="intro">Local F3 estimates and AISI G2 shear are computed above. H2 stays REVIEW_REQUIRED until full-member F2/F3/F4/G2 strengths are qualified.</p>
+    <p class="caution"><strong>{{deckStatus(locale,section.status)}}</strong> · <template v-if="vi">Chỉ xét mất ổn định cục bộ, chưa xét biến dạng, tổng thể, góc uốn và gân dập.</template><template v-else>Local effective width excludes full distortional/global/LTB strength, actual bent radii and profile-specific embossments. It cannot replace certified AISI flexural strengths automatically.</template></p>
     <div class="inputs">
-      <div class="resistance-readout"><small>Local-only φM+ candidate (kN·m/m)</small><strong>{{fmt(strengthCandidates.localPhiPlusKnMPerM)}}</strong></div>
-      <div class="resistance-readout"><small>Local-only φM− candidate (kN·m/m)</small><strong>{{fmt(strengthCandidates.localPhiMinusKnMPerM)}}</strong></div>
-      <div class="resistance-readout"><small>AISI G2 qualified φV candidate (kN/m)</small><strong>{{fmt(strengthCandidates.qualifiedG2ShearKnPerM)}}</strong></div>
+      <label>{{L('I để tính võng khi thi công (mm⁴/m), để trống = tự tính','I for construction deflection (mm⁴/m), blank = automatic')}}<DeckDecimalInput :model-value="form.deflectionInertiaMm4M" :field-label="L('I để tính võng khi thi công (mm⁴/m), để trống = tự tính','I for construction deflection (mm⁴/m), blank = automatic')" :min="1e-9" @update:model-value="form.deflectionInertiaMm4M=$event" /></label>
+    </div>
+    <h5><template v-if="vi">Ép bụng tại gối — AISI S100 G5, Bảng G5-5</template><template v-else>Support web crippling — AISI S100 G5 / Table G5-5</template></h5>
+    <p class="intro"><template v-if="vi">Dùng phản lực gối lớn nhất của các tổ hợp thi công.</template><template v-else>Uses reaction envelope from all implemented Construction combinations (not shear |V|).</template> {{L('Bề rộng gối lấy từ mục 03','Bearing width from Section 03')}}: {{fmt(bearingWidthMm)}} mm. {{L('Gối biên dùng EOF, gối giữa dùng IOF.','End supports use EOF, interior supports use IOF.')}}</p>
+    <table><thead><tr><template v-if="vi"><th>Gối</th><th>R<sub>u</sub> (kN/m)</th><th>φP<sub>n</sub> (kN/m)</th><th>D/C</th><th>Trạng thái</th></template><template v-else><th>Support</th><th>R<sub>u</sub> (kN/m)</th><th>φP<sub>n</sub> (kN/m)</th><th>D/C</th><th>Method status</th></template></tr></thead>
+      <tbody><tr v-for="support in crippling.supports||[]" :key="support.support">
+        <td>S{{support.support}} · {{deckStatus(locale,support.type)}}</td><td>{{fmt(support.reactionKn)}}</td><td>{{fmt(support.result.availableKnPerM)}}</td><td>{{fmt(support.ratio)}}</td><td>{{deckStatus(locale,support.result.status)}}</td>
+      </tr></tbody></table>
+    <p v-if="crippling.status!=='COMPUTED'" class="caution">{{deckMessage(locale,crippling.reason)}}</p>
+    <h5><template v-if="vi">AISI G2 · Cắt bụng tôn không gia cường</template><template v-else>AISI G2 · Unstiffened web shear buckling</template></h5>
+    <label class="check"><input type="checkbox" v-model="form.aisiB4Verified"/> <template v-if="vi">Xác nhận tôn không khoét lỗ, nằm trong giới hạn AISI B4 để dùng φv = 0.90</template><template v-else>Verify AISI B4 applicability for this exact unperforated deck profile and φv=0.90</template></label>
+    <table><tbody><tr><td><template v-if="vi">Độ mảnh khi cắt λv</template><template v-else>Shear slenderness λv</template></td><td>{{fmt(shearG2.lambdaV)}}</td></tr>
+      <tr><td>G2 φVn (kN/m)</td><td>{{fmt(shearG2.availableKnPerM)}}</td></tr>
+      <tr><td><template v-if="vi">|Vu|/φVn theo G2</template><template v-else>G2 demand |Vu|/φVn</template></td><td>{{fmt(shearG2.availableKnPerM>0?Math.abs(g.Vabs?.value||0)/shearG2.availableKnPerM:null)}}</td></tr>
+      <tr><template v-if="vi"><td>Trạng thái</td></template><template v-else><td>Qualification</td></template><td>{{deckStatus(locale,shearG2.status)}}</td></tr></tbody></table>
+    <h5><template v-if="vi">AISI H2 · Uốn và cắt đồng thời</template><template v-else>AISI H2 · Concurrent bending and shear, global stability gate</template></h5>
+    <p class="intro"><template v-if="vi">Bảng này chỉ hiện kết quả khi đã nhập và xác nhận sức kháng F2/F3/F4/G2. D/C tính từ sức kháng tự động xem ở mục 07.</template><template v-else>Local F3 estimates and AISI G2 shear are computed above. H2 stays REVIEW_REQUIRED until full-member F2/F3/F4/G2 strengths are qualified.</template></p>
+    <div class="inputs">
+      <div class="resistance-readout"><small><template v-if="vi">φM+ theo ổn định cục bộ (kN·m/m)</template><template v-else>Local-only φM+ candidate (kN·m/m)</template></small><strong>{{fmt(strengthCandidates.localPhiPlusKnMPerM)}}</strong></div>
+      <div class="resistance-readout"><small><template v-if="vi">φM− theo ổn định cục bộ (kN·m/m)</template><template v-else>Local-only φM− candidate (kN·m/m)</template></small><strong>{{fmt(strengthCandidates.localPhiMinusKnMPerM)}}</strong></div>
+      <div class="resistance-readout"><small><template v-if="vi">φV theo G2 (kN/m)</template><template v-else>AISI G2 qualified φV candidate (kN/m)</template></small><strong>{{fmt(strengthCandidates.qualifiedG2ShearKnPerM)}}</strong></div>
       <details class="verified-resistance-details">
-        <summary>Advanced · Verified full-member LRFD strengths for H2</summary>
-        <p class="caution">These are <strong>capacities</strong> established independently for F2/F3/F4, NOT Mu/Vu demands from the section 05 envelope.</p>
+        <summary><template v-if="vi">Nâng cao · Sức kháng LRFD đã xác nhận</template><template v-else>Advanced · Verified full-member LRFD strengths for H2</template></summary>
+        <p class="caution"><template v-if="vi">Đây là <strong>sức kháng</strong> xác định riêng theo F2/F3/F4, không phải nội lực Mu/Vu. Giá trị nhập vào thay cho giá trị tự động ở mục 07.</template><template v-else>These are <strong>capacities</strong> established independently for F2/F3/F4, NOT Mu/Vu demands from the section 05 envelope.</template></p>
         <div class="inputs">
-          <label>Qualified φMn+ (kN·m/m)<DeckDecimalInput :model-value="form.flexureAvailablePositive" field-label="flexureAvailablePositive" :min="1e-9" @update:model-value="form.flexureAvailablePositive=$event" /></label>
-          <label>Qualified φMn− (kN·m/m)<DeckDecimalInput :model-value="form.flexureAvailableNegative" field-label="flexureAvailableNegative" :min="1e-9" @update:model-value="form.flexureAvailableNegative=$event" /></label>
-          <label>Qualified φVn override (kN/m)<DeckDecimalInput :model-value="form.shearAvailable" field-label="shearAvailable" :min="1e-9" @update:model-value="form.shearAvailable=$event" /></label>
+          <label><template v-if="vi">φMn+ đã xác nhận (kN·m/m)</template><template v-else>Qualified φMn+ (kN·m/m)</template><DeckDecimalInput :model-value="form.flexureAvailablePositive" field-label="flexureAvailablePositive" :min="1e-9" @update:model-value="form.flexureAvailablePositive=$event" /></label>
+          <label><template v-if="vi">φMn− đã xác nhận (kN·m/m)</template><template v-else>Qualified φMn− (kN·m/m)</template><DeckDecimalInput :model-value="form.flexureAvailableNegative" field-label="flexureAvailableNegative" :min="1e-9" @update:model-value="form.flexureAvailableNegative=$event" /></label>
+          <label><template v-if="vi">φVn đã xác nhận (kN/m)</template><template v-else>Qualified φVn override (kN/m)</template><DeckDecimalInput :model-value="form.shearAvailable" field-label="shearAvailable" :min="1e-9" @update:model-value="form.shearAvailable=$event" /></label>
         </div>
       </details>
-      <label class="check"><input type="checkbox" v-model="form.localFlexureVerified"/> AISI F3 local flexure verified</label>
-      <label class="check"><input type="checkbox" v-model="form.globalFlexureVerified"/> AISI F2 global/LTB verified</label>
-      <label class="check"><input type="checkbox" v-model="form.distortionalVerified"/> AISI F4 distortional verified</label>
-      <label class="check"><input type="checkbox" v-model="form.shearVerified"/> AISI G2 shear verified</label>
+      <label class="check"><input type="checkbox" v-model="form.localFlexureVerified"/> <template v-if="vi">Đã xác nhận uốn, ổn định cục bộ (F3)</template><template v-else>AISI F3 local flexure verified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.globalFlexureVerified"/> <template v-if="vi">Đã xác nhận ổn định tổng thể (F2)</template><template v-else>AISI F2 global/LTB verified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.distortionalVerified"/> <template v-if="vi">Đã xác nhận ổn định biến dạng (F4)</template><template v-else>AISI F4 distortional verified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.shearVerified"/> <template v-if="vi">Đã xác nhận sức kháng cắt (G2)</template><template v-else>AISI G2 shear verified</template></label>
     </div>
-    <table><tbody><tr><td>Governing H2 interaction</td><td>{{fmt(interaction?.governing?.ratio)}}</td></tr>
-    <tr><td>Governing combo / span / x</td><td>{{interaction?.governing?.comboId||'—'}} · {{interaction?.governing?.span||'—'}} / {{fmt(interaction?.governing?.xM)}} m</td></tr>
-    <tr><td>AISI H2 status</td><td>{{interaction?.status}}</td></tr>
-    <tr><td>AISI H3 moment + web crippling</td><td>{{webMomentInteraction?.status}} · {{webMomentInteraction?.reason||fmt(webMomentInteraction?.governing?.ratio)}}</td></tr></tbody></table>
-    <h5>AISI H3 · Support bending–web crippling interaction</h5>
+    <table><tbody><tr><td><template v-if="vi">Tương tác H2 khống chế</template><template v-else>Governing H2 interaction</template></td><td>{{fmt(interaction?.governing?.ratio)}}</td></tr>
+    <tr><td><template v-if="vi">Tổ hợp / nhịp / x khống chế</template><template v-else>Governing combo / span / x</template></td><td>{{interaction?.governing?.comboId||'—'}} · {{interaction?.governing?.span||'—'}} / {{fmt(interaction?.governing?.xM)}} m</td></tr>
+    <tr><td><template v-if="vi">Trạng thái H2</template><template v-else>AISI H2 status</template></td><td>{{deckStatus(locale,interaction?.status||'REVIEW_REQUIRED')}}</td></tr>
+    <tr><td><template v-if="vi">H3, uốn và ép bụng</template><template v-else>AISI H3 moment + web crippling</template></td><td>{{deckStatus(locale,webMomentInteraction?.status||'REVIEW_REQUIRED')}} · {{webMomentInteraction?.reason?deckMessage(locale,webMomentInteraction.reason):fmt(webMomentInteraction?.governing?.ratio)}}</td></tr></tbody></table>
+    <h5><template v-if="vi">AISI H3 · Tương tác uốn và ép bụng tại gối</template><template v-else>AISI H3 · Support bending–web crippling interaction</template></h5>
     <div class="inputs">
-      <div class="resistance-readout"><small>Nominal local M<sub>nlo</sub> (kN·m/m) · F3 EWM</small>
+      <div class="resistance-readout"><small><template v-if="vi">M<sub>nlo</sub> danh nghĩa (kN·m/m) · F3</template><template v-else>Nominal local M<sub>nlo</sub> (kN·m/m) · F3 EWM</template></small>
         <strong>{{fmt(strengthCandidates.nominalMinusKnMPerM)}}</strong>
-        <span>Automatic Fy × Seff,−. Only available for H3 after F3 strength verification.</span>
+        <span><template v-if="vi">Tự tính Fy × Seff,−.</template><template v-else>Automatic Fy × Seff,−. Only available for H3 after F3 strength verification.</template></span>
       </div>
-      <div class="resistance-readout"><small>Adjacent compression-flange web spacing (mm)</small>
+      <div class="resistance-readout"><small><template v-if="vi">Khoảng cách bụng ở cánh nén (mm)</template><template v-else>Adjacent compression-flange web spacing (mm)</template></small>
         <strong>{{fmt(webSpacing.spacingMm)}}</strong>
-        <span>Derived from bottom flat width wb. Verify deck orientation and restraints for H3 exception.</span>
+        <span><template v-if="vi">Lấy từ bề rộng cánh dưới wb.</template><template v-else>Derived from bottom flat width wb. Verify deck orientation and restraints for H3 exception.</template></span>
       </div>
-      <label class="check"><input type="checkbox" v-model="form.independentUnreinforcedWebsVerified"/> Individual unreinforced webs and connections verified</label>
-      <label class="check"><input type="checkbox" v-model="form.interiorCompressionFlangeBraced"/> Interior negative-moment compression flange restraint verified (H3 exception)</label>
+      <label class="check"><input type="checkbox" v-model="form.independentUnreinforcedWebsVerified"/> <template v-if="vi">Đã xác nhận bụng đơn không gia cường và liên kết</template><template v-else>Individual unreinforced webs and connections verified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.interiorCompressionFlangeBraced"/> <template v-if="vi">Đã xác nhận cánh nén tại gối giữa được giữ (miễn trừ H3)</template><template v-else>Interior negative-moment compression flange restraint verified (H3 exception)</template></label>
     </div>
-    <table><thead><tr><th>Support</th><th>Governing combo</th><th>H3 ratio</th><th>Exception</th></tr></thead>
+    <table><thead><tr><template v-if="vi"><th>Gối</th><th>Tổ hợp khống chế</th><th>Tỷ số H3</th><th>Miễn trừ</th></template><template v-else><th>Support</th><th>Governing combo</th><th>H3 ratio</th><th>Exception</th></template></tr></thead>
       <tbody><tr v-for="r in webMomentInteraction?.results||[]" :key="r.support">
-      <td>S{{r.support}}</td><td>{{r.comboId}}</td><td>{{fmt(r.ratio)}}</td><td>{{r.exemptFromH3?'Verified interior exception':'Interaction required'}}</td>
+      <td>S{{r.support}}</td><td>{{r.comboId}}</td><td>{{fmt(r.ratio)}}</td><td>{{r.exemptFromH3?L('Được miễn ở gối giữa','Verified interior exception'):L('Phải kiểm tra tương tác','Interaction required')}}</td>
       </tr></tbody></table>
-    <p class="caution">AISI H3-1 applies to the verified independent-web idealization. The deck interior-support exception is NOT automatic. Construction concentrated loading remains deferred.</p>
+    <p class="caution"><template v-if="vi">Miễn trừ ở gối giữa chỉ áp dụng khi đã xác nhận. Chưa tính tải thi công tập trung.</template><template v-else>AISI H3-1 applies to the verified independent-web idealization. The deck interior-support exception is NOT automatic. Construction concentrated loading remains deferred.</template></p>
   </template>
   <template v-else>
-    <h5>06.2.1 · Composite Positive Flexure &amp; Longitudinal Shear Bond — SDI C-2017</h5>
-    <p class="intro">Select exactly one qualified method. Appendix 2 K·M<sub>y</sub> and Appendix 3 tested shear bond are alternative methods; their strengths are never added together.</p>
+    <h5><template v-if="vi">06.2.1 · Uốn dương liên hợp và liên kết trượt — SDI C-2017</template><template v-else>06.2.1 · Composite Positive Flexure &amp; Longitudinal Shear Bond — SDI C-2017</template></h5>
+    <p class="intro"><template v-if="vi">Chọn một phương pháp: Phụ lục 2 (K·M<sub>y</sub>) hoặc Phụ lục 3 (thí nghiệm liên kết trượt). Không cộng hai sức kháng.</template><template v-else>Select exactly one qualified method. Appendix 2 K·M<sub>y</sub> and Appendix 3 tested shear bond are alternative methods; their strengths are never added together.</template></p>
     <div class="inputs">
-      <label class="wide">Composite positive bending method
+      <label class="wide"><template v-if="vi">Phương pháp tính uốn dương</template><template v-else>Composite positive bending method</template>
         <select v-model="form.compositeMethod">
-          <option value="prequalified">Appendix 2 · Prequalified K × My</option>
-          <option value="testedShearBond">Appendix 3 · Tested shear bond Vt + My</option>
+          <option value="prequalified"><template v-if="vi">Phụ lục 2 · K × My</template><template v-else>Appendix 2 · Prequalified K × My</template></option>
+          <option value="testedShearBond"><template v-if="vi">Phụ lục 3 · Vt thí nghiệm + My</template><template v-else>Appendix 3 · Tested shear bond Vt + My</template></option>
         </select>
       </label>
     </div>
     <div v-if="form.compositeMethod==='testedShearBond'" class="inputs">
-      <label>Tested nominal V<sub>t</sub> (kN/m)<DeckDecimalInput :model-value="form.testedVtKnPerM" field-label="testedVtKnPerM" :min="1e-9" @update:model-value="form.testedVtKnPerM=$event" /></label>
-      <label class="wide">SDI T-CD test report, profile and specimen reference<input type="text" v-model="form.testSource" placeholder="Lab/report number, profile, thickness, tested spans"/></label>
-      <label class="check"><input type="checkbox" v-model="form.testedQualified"/> Full-scale T-CD resistance independently qualified</label>
-      <label class="check"><input type="checkbox" v-model="form.testedGeometryMatch"/> Deck embossment/profile and base thickness match test</label>
-      <label class="check"><input type="checkbox" v-model="form.testedMaterialMatch"/> Material and concrete match test qualification</label>
-      <label class="check"><input type="checkbox" v-model="form.testedSpanMatch"/> Shear span, loading pattern and continuous support conditions match</label>
-      <label class="check"><input type="checkbox" v-model="form.testedAnchorageMatch"/> End anchorage and support detailing match test</label>
+      <label><template v-if="vi">V<sub>t</sub> danh nghĩa từ thí nghiệm (kN/m)</template><template v-else>Tested nominal V<sub>t</sub> (kN/m)</template><DeckDecimalInput :model-value="form.testedVtKnPerM" field-label="testedVtKnPerM" :min="1e-9" @update:model-value="form.testedVtKnPerM=$event" /></label>
+      <label class="wide"><template v-if="vi">Báo cáo thí nghiệm SDI T-CD</template><template v-else>SDI T-CD test report, profile and specimen reference</template><input type="text" v-model="form.testSource" :placeholder="L('Phòng thí nghiệm, số báo cáo, loại tôn, nhịp thí nghiệm','Lab/report number, profile, thickness, tested spans')"/></label>
+      <label class="check"><input type="checkbox" v-model="form.testedQualified"/> <template v-if="vi">Đã xác nhận kết quả thí nghiệm T-CD</template><template v-else>Full-scale T-CD resistance independently qualified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.testedGeometryMatch"/> <template v-if="vi">Gân dập, loại tôn và chiều dày trùng thí nghiệm</template><template v-else>Deck embossment/profile and base thickness match test</template></label>
+      <label class="check"><input type="checkbox" v-model="form.testedMaterialMatch"/> <template v-if="vi">Vật liệu và bê tông trùng thí nghiệm</template><template v-else>Material and concrete match test qualification</template></label>
+      <label class="check"><input type="checkbox" v-model="form.testedSpanMatch"/> <template v-if="vi">Nhịp cắt, cách đặt tải và gối trùng thí nghiệm</template><template v-else>Shear span, loading pattern and continuous support conditions match</template></label>
+      <label class="check"><input type="checkbox" v-model="form.testedAnchorageMatch"/> <template v-if="vi">Neo đầu và cấu tạo gối trùng thí nghiệm</template><template v-else>End anchorage and support detailing match test</template></label>
     </div>
     <table>
       <tbody>
-        <tr><td>Section classification · A2/A3</td><td>{{serviceDesign.positiveStrength?.classification?.classification||'—'}} · {{serviceDesign.positiveStrength?.classification?.status||'—'}}</td></tr>
-        <tr><td>Positive bending M<sub>u,+</sub> (kN·m/m)</td><td>{{fmt(serviceDesign.comparisons?.[0]?.demand)}}</td></tr>
-        <tr><td>Available φM<sub>n,+</sub> (kN·m/m)</td><td>{{fmt(serviceDesign.positiveStrength?.phiMomentKnMPerM)}}</td></tr>
-        <tr><td>Positive bending D/C</td><td>{{fmt(serviceDesign.comparisons?.[0]?.ratio)}} · {{serviceDesign.comparisons?.[0]?.status||'REVIEW_REQUIRED'}}</td></tr>
+        <tr><td><template v-if="vi">Phân loại tiết diện · A2/A3</template><template v-else>Section classification · A2/A3</template></td><td>{{deckStatus(locale,serviceDesign.positiveStrength?.classification?.classification||'REVIEW_REQUIRED')}}</td></tr>
+        <tr><td><template v-if="vi">Mô men dương M<sub>u,+</sub></template><template v-else>Positive bending M<sub>u,+</sub></template> (kN·m/m)</td><td>{{fmt(serviceDesign.comparisons?.[0]?.demand)}}</td></tr>
+        <tr><td><template v-if="vi">Sức kháng φM<sub>n,+</sub></template><template v-else>Available φM<sub>n,+</sub></template> (kN·m/m)</td><td>{{fmt(serviceDesign.positiveStrength?.phiMomentKnMPerM)}}</td></tr>
+        <tr><td><template v-if="vi">D/C uốn dương</template><template v-else>Positive bending D/C</template></td><td>{{fmt(serviceDesign.comparisons?.[0]?.ratio)}} · {{deckStatus(locale,serviceDesign.comparisons?.[0]?.status||'REVIEW_REQUIRED')}}</td></tr>
         <template v-if="form.compositeMethod==='testedShearBond'">
-          <tr><td>Tested shear bond φV<sub>t</sub> (kN/m)</td><td>{{fmt(serviceDesign.positiveStrength?.bond?.availableKnPerM)}}</td></tr>
-          <tr><td>Shear bond D/C (factored shear envelope)</td><td>{{fmt(serviceDesign.comparisons?.[1]?.ratio)}} · {{serviceDesign.comparisons?.[1]?.status||'REVIEW_REQUIRED'}}</td></tr>
+          <tr><td><template v-if="vi">Liên kết trượt φV<sub>t</sub></template><template v-else>Tested shear bond φV<sub>t</sub></template> (kN/m)</td><td>{{fmt(serviceDesign.positiveStrength?.bond?.availableKnPerM)}}</td></tr>
+          <tr><td><template v-if="vi">D/C liên kết trượt</template><template v-else>Shear bond D/C (factored shear envelope)</template></td><td>{{fmt(serviceDesign.comparisons?.[1]?.ratio)}} · {{deckStatus(locale,serviceDesign.comparisons?.[1]?.status||'REVIEW_REQUIRED')}}</td></tr>
         </template>
       </tbody>
     </table>
-    <p class="caution">{{serviceDesign.positiveStrength?.status||'REVIEW_REQUIRED'}} · {{serviceDesign.positiveStrength?.reason||serviceDesign.positiveStrength?.warning||'Profile-specific qualification required.'}}</p>
+    <p class="caution">{{deckStatus(locale,serviceDesign.positiveStrength?.status==='RESISTANCE_AVAILABLE'?'CALCULATED':'REVIEW_REQUIRED')}} · {{deckMessage(locale,serviceDesign.positiveStrength?.reason||serviceDesign.positiveStrength?.details?.warning)}}</p>
     <section class="low-strength-trial">
-      <h5>06.2.1T · Positive Flexure Trial / Tính thử Moment dương (B20 / B22.5)</h5>
-      <p class="intro">Independent numerical preview using entered f'<sub>c</sub> (including 16 or 18 MPa), selected K and original LRFD M<sub>u,+</sub>. This NEVER changes concrete to 21 MPa and NEVER bypasses ANSI/SDI C-2017 §2.1.D.2. K must be entered explicitly; an unverified K is not an approved strength.</p>
+      <h5>{{L('06.2.1T · Tính thử uốn dương (B20 / B22.5)','06.2.1T · Positive Flexure Trial (B20 / B22.5)')}}</h5>
+      <p class="intro"><template v-if="vi">Tính thử với f'<sub>c</sub> đã nhập (kể cả 16 hoặc 18 MPa) và K đã nhập. Không thay cho yêu cầu f'c ≥ 21 MPa của SDI C-2017 §2.1.D.2.</template><template v-else>Independent numerical preview using entered f'<sub>c</sub> (including 16 or 18 MPa), selected K and original LRFD M<sub>u,+</sub>. This NEVER changes concrete to 21 MPa and NEVER bypasses ANSI/SDI C-2017 §2.1.D.2. K must be entered explicitly; an unverified K is not an approved strength.</template></p>
       <table><tbody>
-        <tr><td>Concrete trial f'<sub>c</sub> (MPa)</td><td>{{fmt(positiveTrial?.fcMPa)}}</td></tr>
-        <tr><td>Trial K (entered, not necessarily qualified)</td><td>{{fmt(positiveTrial?.K)}}</td></tr>
-        <tr><td>Factored positive moment M<sub>u,+</sub> (kN·m/m)</td><td>{{fmt(positiveTrial?.demandKnMPerM)}}</td></tr>
-        <tr><td>Trial φK M<sub>y</sub> (kN·m/m)</td><td>{{fmt(positiveTrial?.trialPhiMnKnMPerM)}}</td></tr>
-        <tr><td><strong>Trial D/C — NON-CODE PREVIEW</strong></td><td><strong>{{fmt(positiveTrial?.trialRatio)}}</strong> · {{positiveTrial?.status||'INPUT_REQUIRED'}}</td></tr>
+        <tr><td><template v-if="vi">f'<sub>c</sub> tính thử (MPa)</template><template v-else>Concrete trial f'<sub>c</sub> (MPa)</template></td><td>{{fmt(positiveTrial?.fcMPa)}}</td></tr>
+        <tr><td><template v-if="vi">K tính thử</template><template v-else>Trial K (entered, not necessarily qualified)</template></td><td>{{fmt(positiveTrial?.K)}}</td></tr>
+        <tr><td><template v-if="vi">Mô men dương tính toán M<sub>u,+</sub> (kN·m/m)</template><template v-else>Factored positive moment M<sub>u,+</sub> (kN·m/m)</template></td><td>{{fmt(positiveTrial?.demandKnMPerM)}}</td></tr>
+        <tr><td><template v-if="vi">φK M<sub>y</sub> tính thử (kN·m/m)</template><template v-else>Trial φK M<sub>y</sub> (kN·m/m)</template></td><td>{{fmt(positiveTrial?.trialPhiMnKnMPerM)}}</td></tr>
+        <tr><td><strong><template v-if="vi">D/C tính thử, ngoài tiêu chuẩn</template><template v-else>Trial D/C — NON-CODE PREVIEW</template></strong></td><td><strong>{{fmt(positiveTrial?.trialRatio)}}</strong> · {{deckStatus(locale,positiveTrial?.status||'INPUT_REQUIRED')}}</td></tr>
       </tbody></table>
-      <p class="caution">{{positiveTrial?.reason}} The value is excluded from certified Strength D/C, Final Summary PASS and qualified position D/C map.</p>
+      <p class="caution">{{deckMessage(locale,positiveTrial?.reason)}} <template v-if="vi">Giá trị này không đưa vào bảng D/C mục 07.</template><template v-else>The value is excluded from certified Strength D/C, Final Summary PASS and qualified position D/C map.</template></p>
     </section>
-    <h5>06.2.2 · Negative Moment — Top Reinforcement at Each Interior Support</h5>
-    <p class="intro">Governing negative moments are found separately for every support from all service LRFD patterns. No reinforcement continuity or anchorage is assumed.</p>
-    <p v-if="interiorSupportIds.length" class="intro">Single upper reinforcing schedule <strong>{{mainDesignation}}</strong> applies to all internal supports; verify continuity and development separately at each support.</p>
-    <div v-if="!interiorSupportIds.length" class="intro">Simple-span deck: no interior negative support to design.</div>
+    <h5><template v-if="vi">06.2.2 · Mô men âm — Thép lớp trên tại từng gối giữa</template><template v-else>06.2.2 · Negative Moment — Top Reinforcement at Each Interior Support</template></h5>
+    <p class="intro"><template v-if="vi">Mô men âm khống chế được tìm riêng cho từng gối. Cần xác nhận thép liên tục và đủ neo.</template><template v-else>Governing negative moments are found separately for every support from all service LRFD patterns. No reinforcement continuity or anchorage is assumed.</template></p>
+    <p v-if="interiorSupportIds.length" class="intro"><template v-if="vi">Một loại thép lớp trên</template><template v-else>Single upper reinforcing schedule</template> <strong>{{mainDesignation}}</strong> <template v-if="vi">dùng cho mọi gối giữa.</template><template v-else>applies to all internal supports; verify continuity and development separately at each support.</template></p>
+    <div v-if="!interiorSupportIds.length" class="intro"><template v-if="vi">Sàn một nhịp, không có gối giữa.</template><template v-else>Simple-span deck: no interior negative support to design.</template></div>
     <div v-for="key in interiorSupportIds" :key="'support-'+key" class="support-design-card">
-      <h5>Interior Support S{{key}} · LRFD governing hogging</h5>
+      <h5>{{L('Gối giữa','Interior support')}} S{{key}} · {{L('uốn âm khống chế','governing hogging')}}</h5>
       <div class="inputs">
-        <div class="resistance-readout"><small>Top reinforcement from 06.2.0</small><strong>{{mainDesignation}} · Fy = {{fmt(topRebar.fyMPa)}} MPa</strong></div>
-        <label class="check"><input type="checkbox" v-model="form.supportContinuity[key]"/> Reinforcement passes across support with required continuity</label>
-        <label class="check"><input type="checkbox" v-model="form.supportAnchorage[key]"/> Anchorage/development independently verified</label>
+        <div class="resistance-readout"><small><template v-if="vi">Thép lớp trên từ mục 06.2.0</template><template v-else>Top reinforcement from 06.2.0</template></small><strong>{{mainDesignation}} · Fy = {{fmt(topRebar.fyMPa)}} MPa</strong></div>
+        <label class="check"><input type="checkbox" v-model="form.supportContinuity[key]"/> <template v-if="vi">Thép chạy liên tục qua gối</template><template v-else>Reinforcement passes across support with required continuity</template></label>
+        <label class="check"><input type="checkbox" v-model="form.supportAnchorage[key]"/> <template v-if="vi">Đã kiểm tra chiều dài neo</template><template v-else>Anchorage/development independently verified</template></label>
       </div>
       <div v-for="r in (serviceDesign.negatives?.supports||[]).filter(v=>String(v.support)===key)" :key="'result-'+key">
         <table><tbody>
-        <tr><td>Governing LRFD combination</td><td>{{r.comboId}} · {{r.caseId}}</td></tr>
-        <tr><td>Negative M<sub>u</sub> (kN·m/m)</td><td>{{fmt(r.MuKnMPerM)}}</td></tr>
-        <tr><td>Top reinforcement A<sub>s</sub> (mm²/m)</td><td>{{fmt(r.AsMm2M)}}</td></tr>
-        <tr><td>Available φM<sub>n,-</sub> (kN·m/m)</td><td>{{fmt(r.phiMnKnMPerM)}}</td></tr>
-        <tr><td>Negative moment D/C</td><td>{{fmt(r.ratio)}} · {{r.status}}</td></tr>
+        <tr><td><template v-if="vi">Tổ hợp LRFD khống chế</template><template v-else>Governing LRFD combination</template></td><td>{{r.comboId}} · {{r.caseId}}</td></tr>
+        <tr><td><template v-if="vi">M<sub>u</sub> âm (kN·m/m)</template><template v-else>Negative M<sub>u</sub> (kN·m/m)</template></td><td>{{fmt(r.MuKnMPerM)}}</td></tr>
+        <tr><td><template v-if="vi">Thép lớp trên A<sub>s</sub> (mm²/m)</template><template v-else>Top reinforcement A<sub>s</sub> (mm²/m)</template></td><td>{{fmt(r.AsMm2M)}}</td></tr>
+        <tr><td><template v-if="vi">Sức kháng φM<sub>n,-</sub> (kN·m/m)</template><template v-else>Available φM<sub>n,-</sub> (kN·m/m)</template></td><td>{{fmt(r.phiMnKnMPerM)}}</td></tr>
+        <tr><td><template v-if="vi">D/C mô men âm</template><template v-else>Negative moment D/C</template></td><td>{{fmt(r.ratio)}} · {{deckStatus(locale,r.status)}}</td></tr>
         </tbody></table>
-        <p v-if="r.status==='REVIEW_REQUIRED'" class="caution">{{r.reason}}</p>
+        <p v-if="r.status==='REVIEW_REQUIRED'" class="caution">{{deckMessage(locale,r.reason)}}</p>
       </div>
     </div>
-    <h5>06.2.3 · Flexural / Shear-Bond Subset Summary</h5>
-    <table><thead><tr><th>Limit state</th><th>D/C</th><th>Status</th></tr></thead>
-      <tbody><tr v-for="r in serviceDesign.comparisons||[]" :key="r.id"><td>{{r.id}}</td><td>{{fmt(r.ratio)}}</td><td>{{r.status}}</td></tr></tbody></table>
-    <p class="intro"><strong>Governing screened D/C:</strong> {{fmt(serviceDesign.governing?.ratio)}} · {{serviceDesign.governing?.id||'—'}} · {{serviceDesign.status}}</p>
-    <p class="caution">Not a final design PASS. Service shear, punching where applicable, deflection, ACI reinforcement detailing and full load-pattern/code qualification remain separate checks.</p>
-    <h5>ACI 318 · Main reinforcement and minimum slab steel</h5>
-    <table><tbody><tr><td>Main steel designation</td><td>{{mainBar.normalized||mainDesignation}} · {{mainBar.status}}</td></tr>
-    <tr><td>As provided (mm²/m)</td><td>{{fmt(mainBar.AsMm2M)}}</td></tr>
-    <tr><td>Temperature/shrinkage As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredShrinkageMm2M)}}</td></tr>
-    <tr><td>SDI C-2017 §2.4.B.15.a.1 As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredSdiTemperatureMm2M)}} · {{rebarCheck.providedAtLeastSdiMinimum===null?'—':rebarCheck.providedAtLeastSdiMinimum?'Within minimum':'Review'}}</td></tr>
-    <tr><td>Shrinkage minimum / spacing (preliminary)</td><td>{{rebarCheck.providedAtLeastShrinkageMinimum?'Within minimum':'Review'}} / {{rebarCheck.spacingWithinShrinkageLimit?'Within limit':'Review'}}</td></tr></tbody></table>
-    <h5>ACI 318 · One-way shear</h5>
+    <h5><template v-if="vi">06.2.3 · Tóm tắt uốn và liên kết trượt</template><template v-else>06.2.3 · Flexural / Shear-Bond Subset Summary</template></h5>
+    <table><thead><tr><template v-if="vi"><th>Kiểm tra</th><th>D/C</th><th>Trạng thái</th></template><template v-else><th>Limit state</th><th>D/C</th><th>Status</th></template></tr></thead>
+      <tbody><tr v-for="r in serviceDesign.comparisons||[]" :key="r.id"><td>{{deckStatus(locale,r.id)}}</td><td>{{fmt(r.ratio)}}</td><td>{{deckStatus(locale,r.status)}}</td></tr></tbody></table>
+    <p class="intro"><strong><template v-if="vi">D/C khống chế của nhóm này:</template><template v-else>Governing screened D/C:</template></strong> {{fmt(serviceDesign.governing?.ratio)}} · {{serviceDesign.governing?deckStatus(locale,serviceDesign.governing.id):'—'}} · {{deckStatus(locale,serviceDesign.status)}}</p>
+    <p class="caution"><template v-if="vi">Chưa phải kết luận thiết kế. Cắt, độ võng và cốt thép tối thiểu kiểm tra ở các phần sau và mục 07.</template><template v-else>Not a final design PASS. Service shear, punching where applicable, deflection, ACI reinforcement detailing and full load-pattern/code qualification remain separate checks.</template></p>
+    <h5><template v-if="vi">Cốt thép tối thiểu — SDI C-2017 và ACI 318-19</template><template v-else>ACI 318 · Main reinforcement and minimum slab steel</template></h5>
+    <table><tbody><tr><td><template v-if="vi">Thép lớp trên</template><template v-else>Main steel designation</template></td><td>{{mainBar.normalized||mainDesignation}} · {{deckStatus(locale,mainBar.status)}}</td></tr>
+    <tr><td><template v-if="vi">As bố trí (mm²/m)</template><template v-else>As provided (mm²/m)</template></td><td>{{fmt(mainBar.AsMm2M)}}</td></tr>
+    <tr><td><template v-if="vi">As,min theo ACI 0.0018Ag (mm²/m)</template><template v-else>Temperature/shrinkage As,min (mm²/m)</template></td><td>{{fmt(rebarCheck.requiredShrinkageMm2M)}}</td></tr>
+    <tr><td>SDI C-2017 §2.4.B.15.a.1 As,min (mm²/m)</td><td>{{fmt(rebarCheck.requiredSdiTemperatureMm2M)}} · {{rebarCheck.providedAtLeastSdiMinimum===null?'—':rebarCheck.providedAtLeastSdiMinimum?L('Đạt','Within minimum'):L('Cần xem xét','Review')}}</td></tr>
+    <tr><td><template v-if="vi">Diện tích tối thiểu / bước thép</template><template v-else>Shrinkage minimum / spacing (preliminary)</template></td><td>{{rebarCheck.providedAtLeastShrinkageMinimum?L('Đạt','Within minimum'):L('Cần xem xét','Review')}} / {{rebarCheck.spacingWithinShrinkageLimit?L('Đạt','Within limit'):L('Cần xem xét','Review')}}</td></tr></tbody></table>
     <div class="inputs">
-      <label>Effective d (mm)<DeckDecimalInput :model-value="form.effectiveDepthMm" field-label="effectiveDepthMm" :min="1e-9" @update:model-value="form.effectiveDepthMm=$event" /></label>
-      <label>Verified concrete shear width (mm)<DeckDecimalInput :model-value="form.solidConcreteShearWidthMm" field-label="solidConcreteShearWidthMm" :min="1e-9" :required="true" @update:model-value="form.solidConcreteShearWidthMm=$event" /></label>
-      <label class="check"><input type="checkbox" v-model="form.solidConcreteWidthVerified"/> Rib-equivalent shear width and depth verified</label>
-      <label class="check"><input type="checkbox" v-model="form.tensionSteelAtShearSectionVerified"/> The specified main top bars are tension reinforcement at the governing shear section (not assumed for all spans)</label>
+      <label>{{L('Đường kính thép phân bố D (mm)','Distribution bar diameter D (mm)')}}<DeckDecimalInput :model-value="form.tempBarDiameterMm" :field-label="L('Đường kính thép phân bố D (mm)','Distribution bar diameter D (mm)')" :min="1e-9" :required="true" @update:model-value="form.tempBarDiameterMm=$event" /></label>
+      <label>{{L('Bước thép phân bố (mm)','Distribution bar spacing (mm)')}}<DeckDecimalInput :model-value="form.tempBarSpacingMm" :field-label="L('Bước thép phân bố (mm)','Distribution bar spacing (mm)')" :min="1e-9" :required="true" @update:model-value="form.tempBarSpacingMm=$event" /></label>
+    </div>
+    <h5>{{L('SDI C-2017 §2.4.B.9 · Cắt một phương của sàn liên hợp','SDI C-2017 §2.4.B.9 · Composite slab one-way shear')}}</h5>
+    <p class="intro">{{L('Để trống Ac thì mục 07 lấy dải bê tông hẹp nhất của sóng, thiên về an toàn.','Leave Ac blank and Section 07 uses the narrowest concrete strip of each rib, which is conservative.')}}</p>
+    <div class="inputs">
+      <label>{{L('Diện tích chịu cắt Ac (mm²/m)','Shear area Ac (mm²/m)')}}<DeckDecimalInput :model-value="form.shearAreaMm2M" :field-label="L('Diện tích chịu cắt Ac (mm²/m)','Shear area Ac (mm²/m)')" :min="1e-9" @update:model-value="form.shearAreaMm2M=$event" /></label>
+      <label class="check"><input type="checkbox" v-model="form.shearAreaVerified"/> {{L('Đã đối chiếu Ac với Hình 2-1 của SDI C-2017','Ac checked against SDI C-2017 Figure 2-1')}}</label>
+    </div>
+    <h5><template v-if="vi">ACI 318 · Cắt một phương, chỉ kể bê tông (tham khảo)</template><template v-else>ACI 318 · One-way shear</template></h5>
+    <div class="inputs">
+      <label><template v-if="vi">Chiều cao làm việc d (mm)</template><template v-else>Effective d (mm)</template><DeckDecimalInput :model-value="form.effectiveDepthMm" field-label="effectiveDepthMm" :min="1e-9" @update:model-value="form.effectiveDepthMm=$event" /></label>
+      <label><template v-if="vi">Bề rộng bê tông chịu cắt (mm)</template><template v-else>Verified concrete shear width (mm)</template><DeckDecimalInput :model-value="form.solidConcreteShearWidthMm" field-label="solidConcreteShearWidthMm" :min="1e-9" :required="true" @update:model-value="form.solidConcreteShearWidthMm=$event" /></label>
+      <label class="check"><input type="checkbox" v-model="form.solidConcreteWidthVerified"/> <template v-if="vi">Đã xác nhận bề rộng và chiều cao chịu cắt quy đổi</template><template v-else>Rib-equivalent shear width and depth verified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.tensionSteelAtShearSectionVerified"/> <template v-if="vi">Thép lớp trên là thép chịu kéo tại tiết diện cắt khống chế</template><template v-else>The specified main top bars are tension reinforcement at the governing shear section (not assumed for all spans)</template></label>
     </div>
     <table><tbody><tr><td>φVc (kN/m)</td><td>{{fmt(serviceShear.availableKnPerM)}}</td></tr>
       <tr><td>Vu (kN/m)</td><td>{{fmt(serviceShear.demandKnPerM)}}</td></tr>
-      <tr><td>D/C</td><td>{{fmt(serviceShear.ratio)}} · {{serviceShear.status}}</td></tr></tbody></table>
-    <h5>ACI 318 · Punching shear (service localized action only)</h5>
-    <p class="intro">Independent service punching inputs. Construction concentrated loading remains deferred. No punching capacity or D/C is returned unless actual local action, d/2 perimeter and location are verified.</p>
+      <tr><td>D/C</td><td>{{fmt(serviceShear.ratio)}} · {{deckStatus(locale,serviceShear.status)}}</td></tr></tbody></table>
+    <h5><template v-if="vi">ACI 318 · Chọc thủng (tùy chọn, ngoài phạm vi thuyết minh)</template><template v-else>ACI 318 · Punching shear (service localized action only)</template></h5>
+    <p class="intro"><template v-if="vi">Chỉ dùng khi có tải tập trung. Cần lực, chu vi tới hạn tại d/2 và vị trí tải.</template><template v-else>Independent service punching inputs. Construction concentrated loading remains deferred. No punching capacity or D/C is returned unless actual local action, d/2 perimeter and location are verified.</template></p>
     <div class="inputs">
-      <label>Factored local V (kN)<DeckDecimalInput :model-value="form.punchingVuKn" field-label="punchingVuKn" :min="0" @update:model-value="form.punchingVuKn=$event" /></label>
-      <label>Critical b₀ perimeter (mm)<DeckDecimalInput :model-value="form.punchingPerimeterMm" field-label="punchingPerimeterMm" :min="1e-9" @update:model-value="form.punchingPerimeterMm=$event" /></label>
-      <label>Load-face aspect ratio β<DeckDecimalInput :model-value="form.punchingBeta" field-label="punchingBeta" :min="1" :required="true" @update:model-value="form.punchingBeta=$event" /></label>
+      <label><template v-if="vi">Lực tập trung tính toán V (kN)</template><template v-else>Factored local V (kN)</template><DeckDecimalInput :model-value="form.punchingVuKn" field-label="punchingVuKn" :min="0" @update:model-value="form.punchingVuKn=$event" /></label>
+      <label><template v-if="vi">Chu vi tới hạn b₀ (mm)</template><template v-else>Critical b₀ perimeter (mm)</template><DeckDecimalInput :model-value="form.punchingPerimeterMm" field-label="punchingPerimeterMm" :min="1e-9" @update:model-value="form.punchingPerimeterMm=$event" /></label>
+      <label><template v-if="vi">Tỷ số cạnh diện truyền tải β</template><template v-else>Load-face aspect ratio β</template><DeckDecimalInput :model-value="form.punchingBeta" field-label="punchingBeta" :min="1" :required="true" @update:model-value="form.punchingBeta=$event" /></label>
       <label>ACI αs<DeckDecimalInput :model-value="form.punchingAlphaS" field-label="punchingAlphaS" :min="1e-9" :required="true" @update:model-value="form.punchingAlphaS=$event" /></label>
-      <label class="check"><input type="checkbox" v-model="form.punchingLocationVerified"/> Load footprint and location verified</label>
-      <label class="check"><input type="checkbox" v-model="form.punchingPerimeterVerified"/> Ribbed critical perimeter verified</label>
+      <label class="check"><input type="checkbox" v-model="form.punchingLocationVerified"/> <template v-if="vi">Đã xác nhận diện truyền tải và vị trí</template><template v-else>Load footprint and location verified</template></label>
+      <label class="check"><input type="checkbox" v-model="form.punchingPerimeterVerified"/> <template v-if="vi">Đã xác nhận chu vi tới hạn có xét sóng</template><template v-else>Ribbed critical perimeter verified</template></label>
     </div>
-    <p class="intro">Punching φVc = {{fmt(punching.availableKn)}} kN · D/C = {{fmt(punching.ratio)}} · {{punching.status}}</p>
-    <h5>Service elastic deflection · Nominal full-span loading</h5>
+    <p class="intro">{{L('Chọc thủng','Punching')}} φVc = {{fmt(punching.availableKn)}} kN · D/C = {{fmt(punching.ratio)}} · {{deckStatus(locale,punching.status)}}</p>
+    <h5><template v-if="vi">Độ võng khi sử dụng</template><template v-else>Service elastic deflection · Nominal full-span loading</template></h5>
     <div class="inputs">
-      <label>Verified E·I (kN·m²)<DeckDecimalInput :model-value="form.verifiedEIknM2" field-label="verifiedEIknM2" :min="1e-9" @update:model-value="form.verifiedEIknM2=$event" /></label>
-      <label>Deflection limit L / ...<DeckDecimalInput :model-value="form.deflectionRatio" field-label="deflectionRatio" :min="1" :required="true" @update:model-value="form.deflectionRatio=$event" /></label>
+      <label><template v-if="vi">EI do kỹ sư nhập (kN·m²), để trống = tự tính</template><template v-else>Verified E·I (kN·m²)</template><DeckDecimalInput :model-value="form.verifiedEIknM2" field-label="verifiedEIknM2" :min="1e-9" @update:model-value="form.verifiedEIknM2=$event" /></label>
+      <label><template v-if="vi">Giới hạn võng do hoạt tải L / ...</template><template v-else>Deflection limit L / ...</template><DeckDecimalInput :model-value="form.deflectionRatio" field-label="deflectionRatio" :min="1" :required="true" @update:model-value="form.deflectionRatio=$event" /></label>
+      <label>{{L('Giới hạn võng tổng L / ...','Total deflection limit L / ...')}}<DeckDecimalInput :model-value="form.totalDeflectionRatio" :field-label="L('Giới hạn võng tổng L / ...','Total deflection limit L / ...')" :min="1" :required="true" @update:model-value="form.totalDeflectionRatio=$event" /></label>
+      <label>{{L('Hệ số dài hạn ξ (ACI 24.2.4.1.3)','Time factor ξ (ACI 24.2.4.1.3)')}}<DeckDecimalInput :model-value="form.creepXi" :field-label="L('Hệ số dài hạn ξ (ACI 24.2.4.1.3)','Time factor ξ (ACI 24.2.4.1.3)')" :min="0" :required="true" @update:model-value="form.creepXi=$event" /></label>
+      <label>{{L('Phần hoạt tải tác dụng dài hạn (%)','Sustained share of live load (%)')}}<DeckDecimalInput :model-value="form.sustainedLivePercent" :field-label="L('Phần hoạt tải tác dụng dài hạn (%)','Sustained share of live load (%)')" :min="0" :required="true" @update:model-value="form.sustainedLivePercent=$event" /></label>
     </div>
-    <p class="intro">Governing Δ = {{fmt(serviceDeflection.governing?.peakMm)}} mm · Δ/allowable = {{fmt(serviceDeflection.governing?.ratio)}} · {{serviceDeflection.status}}</p>
-    <p class="caution">Elastic all-loaded nominal loads only; cracked-section stiffness, shrinkage, creep, variable stiffness, load staging and long-term displacement require independent verification.</p>
+    <p class="intro">{{L('Độ võng khống chế','Governing deflection')}} Δ = {{fmt(serviceDeflection.governing?.peakMm)}} mm · Δ/{{L('giới hạn','allowable')}} = {{fmt(serviceDeflection.governing?.ratio)}} · {{serviceDeflection.status}}</p>
+    <p class="caution"><template v-if="vi">Dòng trên chỉ hiện khi nhập EI. Mục 07 tự tính EI trung bình của tiết diện nứt và không nứt, hoạt tải bất lợi và từ biến.</template><template v-else>Elastic all-loaded nominal loads only; cracked-section stiffness, shrinkage, creep, variable stiffness, load staging and long-term displacement require independent verification.</template></p>
   </template>
-  <p class="caution"><strong>Final code compliance: REVIEW_REQUIRED.</strong> The full SDI construction concentrated-load case, construction chronology, support stability, code-qualified web crippling H3 interaction, composite bond qualification, effective concrete shear width, punching footprint and long-term serviceability must still be checked.</p>
+  <p class="caution"><template v-if="vi"><strong>Kết quả tổng hợp ở mục 07.</strong> Chưa tính tải thi công tập trung của SDI, trình tự đổ bê tông và chọc thủng.</template><template v-else><strong>Final code compliance: REVIEW_REQUIRED.</strong> The full SDI construction concentrated-load case, construction chronology, support stability, code-qualified web crippling H3 interaction, composite bond qualification, effective concrete shear width, punching footprint and long-term serviceability must still be checked.</template></p>
  </section>
 </template>
 <style scoped>

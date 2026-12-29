@@ -1,10 +1,31 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, nextTick } from 'vue'
 import DeckProfilePanel from './DeckProfilePanel.vue'
 import DeckSlabStageSetup from './DeckSlabStageSetup.vue'
 import { deckProfileDefaults, deckProfileGeometry } from '../deckslab/deckProfileGeometry.js'
 import { DECK_LRFD_NOTE } from '../deckslab/lrfdResistanceFactors.js'
+import {deckText} from '../deckslab/deckI18n.js'
 const props = defineProps({ locale: { type: String, default: 'en' } })
+const activeLocale=ref(props.locale==='vi'?'vi':'en')
+const stageSetup=ref(null)
+const t=key=>deckText(activeLocale.value,key)
+const outline=[
+ {id:'deckslab-geometry',label:'geometry',number:'01'},
+ {id:'deckslab-properties',label:'geometry',number:'02'},
+ {id:'deckslab-spans',label:'spans',number:'03'},
+ {id:'deckslab-loads',label:'loads',number:'04'},
+ {id:'deckslab-actions',label:'actions',number:'05'},
+ {id:'deckslab-design',label:'construction',number:'06.1',stage:'construction'},
+ {id:'deckslab-design',label:'service',number:'06.2',stage:'service'},
+ {id:'deckslab-final-design',label:'summary',number:'07'},
+ {id:'deckslab-position-map',label:'posMap',number:'07.3'},
+ {id:'deckslab-notes',label:'notes',number:'08'}
+]
+async function navigate(section){
+ if(section.stage)stageSetup.value?.selectDesignStage(section.stage)
+ await nextTick()
+ document.getElementById(section.id)?.scrollIntoView({behavior:'smooth',block:'start'})
+}
 const profile = ref({ ...deckProfileDefaults })
 const geometry = computed(() => {
   try { return deckProfileGeometry(profile.value) }
@@ -20,26 +41,49 @@ const dead = computed(() => {
 })
 </script>
 <template>
-<section class="deck-slab">
+<section class="deck-slab" :lang="activeLocale">
+  <div class="deck-page-layout">
+    <aside class="deck-outline" :aria-label="t('nav')">
+      <h3>{{t('nav')}}</h3>
+      <nav>
+        <button v-for="(item,i) in outline" :key="i" type="button"
+          @click="navigate(item)">
+          <span class="outline-index">{{item.number}}</span>
+          <span>{{t(item.label)}}</span>
+        </button>
+      </nav>
+      <small>LRFD · AISI S100 · SDI · ACI 318</small>
+    </aside>
+    <main class="deck-body">
   <header class="deck-header">
     <div>
       <small>Steel Design / Component / DeckSlab</small>
       <h2>DeckSlab — Steel Floor Deck</h2>
       <p>Standalone deck-slab · Construction / service · No SAP2000 integration</p>
     </div>
-    <span class="stage-status">LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</span>
+    <div class="deck-head-controls">
+      <div class="language-switch" role="group" aria-label="DeckSlab language">
+        <button type="button" :class="{active:activeLocale==='en'}" :aria-pressed="activeLocale==='en'" @click="activeLocale='en'">EN</button>
+        <button type="button" :class="{active:activeLocale==='vi'}" :aria-pressed="activeLocale==='vi'" @click="activeLocale='vi'">VI</button>
+      </div>
+      <span class="stage-status">LRFD DEMANDS · 1–6 SPAN PATTERN ENVELOPE</span>
+    </div>
   </header>
   <div class="lrfd-method-note" role="note"><strong>Design Method · LRFD (Load and Resistance Factor Design)</strong><p>{{ DECK_LRFD_NOTE }}</p><small>Strength: factored load combinations + limit-state-specific φ resistance factors. Serviceability: characteristic/unfactored loads. ASD not implemented in DeckSlab.</small></div>
   <p class="note">H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</p>
-  <DeckProfilePanel :profile="profile" locale="en" @update:profile="profile=$event" />
-  <DeckSlabStageSetup locale="en" :dead="dead" :valid-dead="Boolean(geometry)"
+  <div id="deckslab-geometry" class="deck-target">
+    <DeckProfilePanel :profile="profile" :locale="activeLocale" @update:profile="profile=$event" />
+  </div>
+  <DeckSlabStageSetup ref="stageSetup" :locale="activeLocale" :dead="dead" :valid-dead="Boolean(geometry)"
     :profile="profile" :geometry="geometry" />
-  <section class="notebook" aria-label="Design notes">
-    <h3>07 · Engineering notes & references</h3>
+  <section id="deckslab-notes" class="notebook" aria-label="Design notes">
+    <h3>08 · {{t('notes')}}</h3>
     <p>Deck geometric properties are gross section properties only. During construction steel deck acts as formwork for fresh concrete; service composite deck-slab resistance requires qualified steel-to-concrete bond data and the governing SDI/AISI verification procedures.</p>
     <p>References: SDI Floor Deck Design Manual (FDDM2); ANSI/SDI C-2017 & NC-2017; ANSI/SDI SD-2022/S1; AISI S100; ASCE 7.</p>
     <p class="pending">REVIEW_REQUIRED · Partial SDI/AISI/ACI design screens are implemented in Section 06. Full load combinations, actual construction sequencing, qualified bond strength, global/distortional checks, shoring/ponding and long-term serviceability still require verification.</p>
   </section>
+    </main>
+  </div>
 </section>
 </template>
 <style scoped>
@@ -80,4 +124,21 @@ const dead = computed(() => {
 .lrfd-method-note strong{font-size:16px}
 .lrfd-method-note p{font-size:14px;line-height:1.65;margin:8px 0}
 .lrfd-method-note small{color:#5c748a;font-size:12px;line-height:1.6}
+
+.deck-page-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start}
+.deck-body{min-width:0;display:flex;flex-direction:column;gap:16px}
+.deck-outline{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;border-radius:11px;border:1px solid #d0deea;padding:14px 10px;background:#f7fbfd}
+.deck-outline h3{font-size:14px;letter-spacing:.08em;padding:0 8px;margin:0 0 13px;color:#244b6a}
+.deck-outline nav{display:flex;flex-direction:column;gap:3px}
+.deck-outline button{display:flex;gap:8px;align-items:flex-start;text-align:left;background:transparent;border:0;border-radius:6px;padding:10px 8px;font-size:13px;line-height:1.45;color:#24445f;cursor:pointer}
+.deck-outline button:hover,.deck-outline button:focus-visible{background:#e4eff7;outline-color:#3976a5}
+.outline-index{font-variant-numeric:tabular-nums;flex:0 0 31px;font-weight:750;color:#18537f}
+.deck-outline small{display:block;color:#698197;padding:12px 7px;font-size:10px}
+.deck-target,.notebook{scroll-margin-top:25px}
+.deck-head-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.language-switch{display:flex;border:1px solid #9fbdd2;background:#f1f6f9;border-radius:7px;overflow:hidden}
+.language-switch button{font-weight:700;font-size:13px;cursor:pointer;border:0;background:transparent;color:#335b79;padding:8px 12px}
+.language-switch button.active{background:#23486b;color:#fff}
+@media(max-width:1030px){.deck-page-layout{grid-template-columns:1fr}.deck-outline{position:relative;top:auto;max-height:none}.deck-outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.deck-outline nav{grid-template-columns:1fr}}
 </style>

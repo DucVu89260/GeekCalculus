@@ -41,7 +41,7 @@ test('AWS headed stud reference is distinguished from unqualified ISO bolt prope
 })
 test('Service common concrete + top main reinforcement fields are singular, no repeated steel fields by support',()=>{
  const panel=source('DeckAutomaticResistancePanel.vue')
- assert.match(panel,/06\.2\.0 · Service Materials &amp; Primary Top Reinforcement/)
+ assert.match(panel,/06\.2\.0 · \{\{t\('mat'\)\}\} &amp; \{\{t\('upper'\)\}\}/)
  assert.match(panel,/updateConcreteGrade/)
  assert.match(panel,/mainTopRebar/)
  assert.match(panel,/form\.topBarDiameterMm/)

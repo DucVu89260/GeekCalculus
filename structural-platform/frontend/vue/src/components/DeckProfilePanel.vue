@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import {deckText} from '../deckslab/deckI18n.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
@@ -7,6 +8,7 @@ import {deckDesignSectionInventory} from '../deckslab/deckDesignSectionInventory
 import {STUD_MATERIAL_OPTIONS,studFromMaterialCode} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
+const t=key=>deckText(props.locale,key)
 const fields=[
  ['name','Profile Name','text'],['pitchMm','sr — Rib spacing / Pitch (mm)'],
  ['topFlatMm','wt — Top flat width (mm)'],['bottomFlatMm','wb — Bottom flat width (mm)'],
@@ -16,6 +18,20 @@ const fields=[
  ['steelDensityKgM3','Steel density (kg/m³)'],['concreteUnitWeightKnM3','Concrete unit weight (kN/m³)'],
  ['meshMiscPercent','Mesh + misc allowance (% MEDL)'],['steelModulusMpa','E steel (MPa)'],
 ]
+const viFields={
+ name:'Tên profile',pitchMm:'sr — Bước sóng / Pitch (mm)',
+ topFlatMm:'wt — Bề rộng cánh trên (mm)',bottomFlatMm:'wb — Bề rộng cánh dưới (mm)',
+ deckDepthMm:'hr — Chiều cao sóng Deck (mm)',nominalThicknessMm:'tn — Chiều dày tôn danh nghĩa (mm)',
+ coatingDeductionMm:'tc — Tổng chiều dày lớp phủ trừ đi (mm)',
+ slabTotalDepthMm:'Chiều dày sàn tổng thể (mm)',steelDensityKgM3:'Khối lượng riêng thép (kg/m³)',
+ concreteUnitWeightKnM3:'Trọng lượng riêng bê tông (kN/m³)',
+ meshMiscPercent:'Lưới thép & phụ tải (% MEDL)',steelModulusMpa:'E steel / Mô đun đàn hồi (MPa)',
+ steelFyMPa:'Fy — Giới hạn chảy thép (MPa)',steelPoissonRatio:'ν — Hệ số Poisson',
+ insideRadiusMm:'R — Bán kính uốn trong (mm)',fastenerSpacingMm:'Bước liên kết (mm)',
+ shearStudDiameterMm:'Đường kính Shear Stud (mm)',shearStudHeightMm:'Chiều cao Shear Stud (mm)',
+ shearStudSpacingMm:'Bước Shear Stud (mm)'
+}
+const inputLabel=(key,label)=>props.locale==='vi'?(viFields[key]||label):label
 const steelDetails=[
  ['steelFyMPa','Fy — Steel yield strength (MPa)'],
  ['steelPoissonRatio','ν — Poisson ratio'],
@@ -57,34 +73,34 @@ function set(key,value,type){
 </script>
 <template>
 <section class="profile-shell" aria-label="Deck profile geometry">
- <div class="profile-title"><h3>01 · Deck Profile Geometry / Sectional Properties</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
+ <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
  <section class="profile-detail-sections">
     <div class="profile-subgroup">
-      <h4>Steel Deck · Material, Bends &amp; Support Fastening</h4>
+      <h4>Steel Deck · {{locale==='vi'?'Vật liệu, bán kính uốn và liên kết':'Material, Bends & Support Fastening'}}</h4>
       <div class="field-grid">
-        <label v-for="[key,title] in steelDetails" :key="key"><span>{{title}}</span>
-          <DeckDecimalInput :model-value="profile[key]" :field-label="title"
+        <label v-for="[key,title] in steelDetails" :key="key"><span>{{inputLabel(key,title)}}</span>
+          <DeckDecimalInput :model-value="profile[key]" :field-label="inputLabel(key,title)"
             :required="key==='steelFyMPa'||key==='steelPoissonRatio'"
             :min="key==='steelFyMPa'||key==='steelPoissonRatio'||key==='fastenerSpacingMm'?0.000000001:0"
             :max="key==='steelPoissonRatio'?0.5:null"
             :placeholder="key==='insideRadiusMm'||key==='fastenerSpacingMm'?'From manufacturer':''"
             @update:model-value="set(key,$event,'raw-number')" /></label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.deckFastenedToSupport===true"
-          @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> Deck fastened to support</label>
+          @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Deck đã liên kết với gối':'Deck fastened to support'}}</label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
-          @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> Fastening / connection verified</label>
+          @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Liên kết đã được xác minh':'Fastening / connection verified'}}</label>
       </div>
-      <p class="profile-subnote">Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.</p>
+      <p class="profile-subnote">{{locale==='vi'?'Web crippling khi thi công dùng bán kính uốn thực tế và liên kết gối thực tế. Shear Stud không tự động chứng nhận liên kết Deck.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
     </div>
     <div class="profile-subgroup">
-      <h4>Shear Studs · Geometry</h4>
+      <h4>Shear Studs · {{locale==='vi'?'Hình học đinh chống cắt':'Geometry'}}</h4>
       <div class="field-grid">
-        <label v-for="[key,title] in studDetails" :key="key"><span>{{title}}</span>
-          <DeckDecimalInput :model-value="profile[key]" :field-label="title"
+        <label v-for="[key,title] in studDetails" :key="key"><span>{{inputLabel(key,title)}}</span>
+          <DeckDecimalInput :model-value="profile[key]" :field-label="inputLabel(key,title)"
             :min="0.000000001" placeholder="Not specified"
             @update:model-value="set(key,$event,'raw-number')" /></label>
       </div>
-      <label class="stud-material-label">Stud material / mechanical property class
+      <label class="stud-material-label">{{locale==='vi'?'Loại vật liệu / cấp cơ tính Shear Stud':'Stud material / mechanical property class'}}
         <select :value="profile.shearStudMaterialCode||'AWS_TYPE_B'"
           @change="set('shearStudMaterialCode',$event.target.value,'text')">
           <option v-for="m in STUD_MATERIAL_OPTIONS" :key="m.code" :value="m.code">{{m.name}}</option>
@@ -98,10 +114,10 @@ function set(key,value,type){
   </section>
  <div class="profile-grid">
   <div class="field-grid">
-   <label v-for="[key,label,type] in fields" :key="key"><span>{{label}}</span>
+   <label v-for="[key,label,type] in fields" :key="key"><span>{{inputLabel(key,label)}}</span>
     <input v-if="type==='text'" type="text" :value="profile[key]??''"
       autocomplete="off" @change="set(key,$event.target.value,'text')" />
-    <DeckDecimalInput v-else :model-value="profile[key]" :field-label="label"
+    <DeckDecimalInput v-else :model-value="profile[key]" :field-label="inputLabel(key,label)"
       :required="true" :min="key==='coatingDeductionMm'||key==='meshMiscPercent'?0:0.000000001"
       @update:model-value="set(key,$event,'raw-number')" /></label>
   </div>
@@ -144,8 +160,8 @@ function set(key,value,type){
   </div>
  </div>
 </section>
-    <section v-if="extra" class="design-properties-panel">
-      <h4>02.2 · Deck Design Sectional Properties / SDI & AISI</h4>
+    <section v-if="extra" id="deckslab-properties" class="design-properties-panel">
+      <h4>02.2 · {{locale==='vi'?'Đặc trưng tiết diện thiết kế Deck':'Deck Design Sectional Properties'}} / SDI &amp; AISI</h4>
       <table><tbody>
         <tr><th>Plastic neutral axis y<sub>PNA</sub></th><td>{{fmt(extra.steelFlexure.plasticNeutralAxisMm)}} mm</td></tr>
         <tr><th>Z<sub>x,gross</sub> — gross plastic modulus</th><td>{{fmt(extra.steelFlexure.plasticModulusGrossMm3M,1)}} mm³/m</td></tr>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, reactive, ref } from 'vue'
 import { WIND_SPEED_BASES, SPEED_UNITS, FASTEST_MILE, convertWindSpeed } from '../../../../standards/asce7-10-wind-speed.mjs'
+import WindPressureProfile from './WindPressureProfile.vue'
 
 const props = defineProps({ locale: { type: String, default: 'vi' } })
 const t = (vi, en) => props.locale === 'en' ? en : vi
@@ -32,22 +33,26 @@ const result = computed(() => {
   catch { return { status: 'INPUT_REQUIRED' } }
 })
 const ok = computed(() => result.value.status === 'CALCULATED')
+// ASCE 7-05, 7-10, 7-16 and 7-22 targets feed the pressure profile below.
+const convertedBasis = computed(() => {
+  const match = /^asce7-(05|10|16|22)(?:-(i|ii|iii|iv|iii-iv))?$/.exec(form.to.id)
+  if (!match || !ok.value) return null
+  return { edition: `ASCE7-${match[1]}`, risks: match[2] ? match[2].toUpperCase().split('-') : null, v_mps: result.value.speed * SPEED_UNITS[result.value.unit], label: preset('to').label }
+})
 const fmt = (n, digits = 3) => Number.isFinite(n) ? n.toFixed(digits) : '—'
 const sides = computed(() => [['from', t('Từ', 'From')], ['to', t('Sang', 'To')]])
 const sourceText = side => {
   const p = preset(side)
   if (!p) return t('Giá trị người dùng nhập', 'User-entered values')
   if (p.source.status === 'SECONDARY_SOURCE') return t('Theo nguồn thứ cấp: ', 'From a secondary source: ') + p.source.document
-  if (p.source.status !== 'SOURCE_CHECKED') return t('Chưa xác nhận được nguồn', 'Source not confirmed')
   return `${p.source.document} · ${t('trang', 'p.')} ${p.source.page} (PDF ${p.source.pdf_page})`
 }
 const warningText = computed(() => ({
-  NON_HURRICANE_RECURRENCE: t('Công thức C26.5-2 lập cho vùng không có bão của Hoa Kỳ. Với vùng chịu bão, kể cả ở Việt Nam, cần số liệu khí hậu địa phương để đổi chu kỳ lặp.', 'Eq. C26.5-2 was derived for non-hurricane regions of the United States. In typhoon or hurricane regions, including Vietnam, changing the return period needs local climate data.'),
+  NON_HURRICANE_RECURRENCE: t('Công thức C26.5-2 lập cho vùng không có bão của Hoa Kỳ. Không dùng cho hurricane region của ASCE 7.', 'Eq. C26.5-2 was derived for non-hurricane regions of the United States. Do not use it for ASCE 7 hurricane-prone regions.'),
   RETURN_PERIOD_OUTSIDE_ASCE710_MAPS: t('Có chu kỳ lặp nằm ngoài khoảng 10–1700 năm.', 'A return period is outside 10–1700 years.'),
   OPEN_TERRAIN_GUST_CURVE: t('Đường cong Durst chỉ dùng cho gió trên địa hình trống trải (Exposure C).', 'The Durst curve applies only to wind over open terrain (Exposure C).'),
   TERRAIN_NOT_CONVERTED: t('Địa hình chuẩn hai phía khác nhau hoặc chưa rõ. Kết quả chưa quy đổi địa hình.', 'The reference terrains differ or are not stated. No terrain conversion is applied.'),
   QCVN_FACTORS_SECONDARY_SOURCE: t('Hệ số K(T) của QCVN lấy theo tài liệu trích dẫn lại, chưa đối chiếu Bảng 5.2 và 5.3 trong bản gốc.', 'The QCVN K(T) factors come from documents that cite them; Tables 5.2 and 5.3 have not been checked in the original.'),
-  PRESET_SOURCE_NOT_CHECKED: t('Có tiêu chuẩn chưa xác nhận được nguồn. Hãy kiểm tra gust và chu kỳ lặp trước khi dùng.', 'The source of a selected standard is not confirmed. Verify its gust duration and return period before use.'),
 }))
 </script>
 
@@ -64,7 +69,7 @@ const warningText = computed(() => ({
       <fieldset v-for="[side, title] in sides" :key="side"><legend>{{ title }}</legend>
         <label><span>{{ t('Cơ sở vận tốc', 'Speed basis') }}</span>
           <select :name="`${side}-basis`" :value="form[side].id" @change="select(side, $event.target.value)">
-            <option v-for="item in WIND_SPEED_BASES" :key="item.id" :value="item.id">{{ item.label }}{{ item.source.status === 'SOURCE_NOT_CHECKED' ? ' *' : '' }}</option>
+            <option v-for="item in WIND_SPEED_BASES" :key="item.id" :value="item.id">{{ item.label }}</option>
             <option :value="MANUAL">{{ t('Nhập tay', 'Manual entry') }}</option>
           </select></label>
         <WindSpeedLocationPicker :key="pickerKey" v-if="side === 'from' && LOCATION_BASES.includes(form.from.id)" :locale="locale" :basis-id="form.from.id" :entered-mps="Number(form.speed) * SPEED_UNITS[form.unit]" @pick="pickLocation" />
@@ -87,9 +92,9 @@ const warningText = computed(() => ({
           <tr><td>{{ result.trace.recurrence_model === 'QCVN02' ? t('K(T) · QCVN 02:2022, Bảng 5.2 và 5.3', 'K(T) · QCVN 02:2022, Tables 5.2 and 5.3') : 'R(T) = 0.36 + 0.1 ln(12T) · C26.5-2' }}</td><td>{{ fmt(result.trace.from.recurrence_ratio) }}</td><td>{{ fmt(result.trace.to.recurrence_ratio) }}</td><td data-result="recurrence">{{ fmt(result.trace.recurrence_factor, 4) }}</td></tr>
         </tbody></table></div>
       <p class="equation">V₂ = {{ form.speed }} × {{ fmt(result.trace.gust_factor, 4) }} × {{ fmt(result.trace.recurrence_factor, 4) }} = {{ fmt(result.speed, 2) }} {{ result.unit }}</p>
-      <div class="note"><strong>{{ t('Cần kỹ sư kiểm tra', 'Engineer review required') }}</strong><ul><li v-for="code in result.warnings" :key="code">{{ warningText[code] }}</li><li>{{ t('G(t) đọc từ hình in, sai số đọc khoảng ±0,005.', 'G(t) is read from the printed figure, to about ±0.005.') }}</li></ul></div>
+      <div class="note"><strong>{{ t('Cần kỹ sư kiểm tra', 'Engineer review required') }}</strong><ul><li v-if="result.assumptions.includes('VIETNAM_NON_HURRICANE')" data-assumption="non-hurricane">{{ t('Giả định: Việt Nam không thuộc hurricane region như Hoa Kỳ, nên đổi chu kỳ lặp theo C26.5-2.', 'Assumption: Vietnam is not a hurricane-prone region as defined for the United States, so C26.5-2 is used to change the return period.') }}</li><li v-for="code in result.warnings" :key="code">{{ warningText[code] }}</li><li>{{ t('G(t) đọc từ hình in, sai số đọc khoảng ±0,005.', 'G(t) is read from the printed figure, to about ±0.005.') }}</li></ul></div>
     </template>
-    <p class="foot">* {{ t('Chưa xác nhận được nguồn.', 'Source not confirmed.') }}</p>
+    <WindPressureProfile :locale="locale" :converted="convertedBasis" />
   </section>
 </template>
 
@@ -103,7 +108,7 @@ input,select{border:1px solid #bdccdd;border-radius:7px;background:#fff;color:#2
 button{border:1px solid #23395d;border-radius:7px;background:#23395d;color:#fff;padding:11px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:default}
 small{color:#60768b;font-size:12px}.answer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid #d3deea;border-radius:9px;padding:16px;margin:16px 0}.answer strong{font-size:28px;color:#213e60}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{border:1px solid #d9e3ec;padding:9px;text-align:right;font-size:13px}th:first-child,td:first-child{text-align:left}
-.equation{font-family:Cambria,serif;overflow-wrap:anywhere}.note{background:#fff8e9;border:1px solid #ebd8ae;padding:13px;border-radius:7px;color:#805c24;font-size:13px;line-height:1.65}.note ul{margin:6px 0 0;padding-left:20px}.foot{font-size:12px;color:#60768b;margin-bottom:0}
+.equation{font-family:Cambria,serif;overflow-wrap:anywhere}.note{background:#fff8e9;border:1px solid #ebd8ae;padding:13px;border-radius:7px;color:#805c24;font-size:13px;line-height:1.65}.note ul{margin:6px 0 0;padding-left:20px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #4e91bc;outline-offset:2px}
 @media(max-width:700px){.sides,.top{grid-template-columns:1fr}.speed{padding:14px}}
 </style>

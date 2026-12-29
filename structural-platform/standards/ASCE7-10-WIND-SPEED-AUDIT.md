@@ -1,7 +1,7 @@
 # Wind speed basis conversion · ASCE 7-10 C26.5
 
 `asce7-10-wind-speed.mjs`, `convertWindSpeed(input)`. UI: `#/modules/loads/wind/speed-conversion`.
-Written from the ASCE 7-10 commentary. No MecaWind code, resource or data is used by the engine; the program was only run, and its displayed results kept as comparison cases.
+Written from the ASCE 7-10 commentary. No MecaWind code, resource or data is used by the engine or its tests. The program was run once for comparison during development; its results are not kept in the repository.
 
 ## Method and source
 
@@ -28,33 +28,25 @@ Fastest mile: t = 3600/V with V in mph. When it is the target, V is solved itera
 | Table C26.5-6, 7-05 to 7-10, 11 rows | Within 0.6 mph, using the footnote's unrounded 108 and 114 mph for the first two rows (printed 110 and 115) |
 | Independent second reading of the figure, 10 points | Within 0.003 |
 | Separate Python implementation, 60,000 random cases | Relative difference below 1e-13 |
-| MecaWind v1002, 10 return-period cases | Equal to the displayed two decimals |
-| MecaWind v1002, 10 gust cases | Within 0.8 % |
 | QCVN 02:2022 Table 5.1, mean V3s,50/V10min,50 | Within 0.03 of G(3)/G(600) |
-
-Known differences from MecaWind v1002:
-- 3600 s: MecaWind gives V3/V3600 = 1.511; the figure reads 1.522.
-- ASCE 7-93: MecaWind fixes the gust at 50 s for every speed. 85 mph becomes 102.07; Table C26.5-6 lists 100.
-- Gust above 3600 s and T = 1 year are calculated by MecaWind and rejected here.
 
 ## Limits
 
-- C26.5-2 was derived for non-hurricane regions of the United States. It is not validated for Vietnamese typhoon regions.
+- C26.5-2 was derived for non-hurricane regions of the United States. Vietnamese sites are treated as non-hurricane by project decision (2026-12-29). The output states this assumption; it is not a validation against Vietnamese typhoon data.
 - The Durst curve is for open terrain (Exposure C).
 - No terrain, height, importance-factor or directionality conversion.
 - Overall status stays `REVIEW_REQUIRED`.
 
 ## Reference bases
 
-28 presets, each with a status and, where available, a page or URL in `WIND_SPEED_BASES`.
+25 presets, each with a status and, where available, a page or URL in `WIND_SPEED_BASES`.
 
 | Status | Bases |
 | --- | --- |
 | `SOURCE_CHECKED` in ASCE 7-10 or the QCVN 02:2022 dataset | ASCE 7-93, 7-05, 7-10; QCVN V3s,50, V10min,50, V3s,20 |
 | `SECONDARY_SOURCE`, a public page about the standard, cross-checked 2026-12-29 | ASCE 7-95, 7-98, 7-02, 7-16, 7-22; EN 1991-1-4; BS 6399-2; NBCC 2010, 2015; TCVN 2737:1995, 2737:2023 W3s,10 |
-| `SOURCE_NOT_CHECKED` | BS CP3, CICIND 1999, CICIND 2010 |
 
-- CICIND 1999: public sources on the CICIND steel code give an hourly mean, without naming the edition. MecaWind uses 600 s. 3600 s is used here; confirm in the code.
+- BS CP3, CICIND 1999 and CICIND 2010 are not offered: their gust duration and return period could not be confirmed.
 - ASCE 7-95 to 7-05 coastal hurricane contours are not true 50-year speeds.
 
 ## Vietnamese data
@@ -66,3 +58,20 @@ Known differences from MecaWind v1002:
 - The tables stop at 100 years. Conversion to 300 years or more still uses C26.5-2 and carries its non-hurricane warning.
 - `0.852` and similar factors apply to pressure, not speed.
 - An amendment to QCVN 02:2022 with new administrative units was in draft; its status was not checked.
+
+## Velocity pressure over height
+
+`asce7-wind-pressure.mjs`, `windPressureProfile(input)`, on the same page. Output is q only, before gust-effect factor and pressure coefficients.
+
+| Edition | q [N/m2] | Kz constants | Source |
+| --- | --- | --- | --- |
+| 7-05 | 0.613 Kz Kzt Kd V2 I (6-15) | 2.01; alpha 7 / 9.5 / 11.5; zg 1200 / 900 / 700 ft | S.K. Ghosh, ICC slides for the equation, alpha and importance factor; 0.87 also in [Hexagon help](https://docs.hexagonppm.com/r/en-US/CodeCalc-Help/25/313101). zg as in 7-10. |
+| 7-10 | 0.613 Kz Kzt Kd V2 (27.3-1) | Same | Repository PDF, printed p. 260-261, 299 |
+| 7-16 | 0.613 Kz Kzt Kd Ke V2 (26.10-1) | Same | [ASCE branch slides](https://branches.asce.org/northeasttexas/sites/branches.asce.org.northeasttexas/files/ASCE7-16_PPT_2021.pdf), [constants](https://prose-eng.com/resources/asce-7-22-mwfrs-wind-load-changes) |
+| 7-22 | 0.613 Kz Kzt Ke V2 (26.10-1); Kd moves to the pressure equation | 2.41; alpha 7.5 / 9.8 / 11.5; zg 3280 / 2460 / 1935 ft | [ICC](https://www.iccsafe.org/wp-content/uploads/DemystifyingLoads_24IBC_ASCE7-22_EC-85122-Part2.pdf), [constants](https://prose-eng.com/resources/asce-7-22-mwfrs-wind-load-changes) |
+
+- Low-rise option (Envelope Procedure, h up to 60 ft): Exposure B uses z of at least 30 ft in 7-05 and 7-10, and Kz = 0.70 below 30 ft in 7-16 and 7-22.
+- Ke = exp(-0.000119 zg), zg in m. The expression was not found in a readable source; it reproduces the tabulated 7-16 values within 0.01. 7-05 and 7-10 have no Ke.
+- 7-05 importance factor, non-hurricane: 0.87 / 1.00 / 1.15 / 1.15.
+- Checks: 7-10 table values at 8 heights; 7-22 table values at 8 heights as reproduced by ICC; hand values at 10 m for each edition; equality with the Chapter 27 kernel.
+- The 7-05, 7-16 and 7-22 originals were not read. These editions carry `EDITION_SECONDARY_SOURCE`.

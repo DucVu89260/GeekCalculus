@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { convertWindSpeed, gustRatio, recurrenceRatio, DURST_CURVE, WIND_SPEED_BASES, QCVN_RECURRENCE, SPEED_FORMULAS, FASTEST_MILE } from '../../../../standards/asce7-10-wind-speed.mjs';
-const meca = JSON.parse(readFileSync(new URL('./fixtures/mecawind-conversion-v1002.json', import.meta.url)));
 const qcvn = JSON.parse(readFileSync(new URL('../../../../standards/qcvn02-2022-locations.json', import.meta.url)));
 const near = (a, b, t = 1e-10) => assert.ok(Math.abs(a - b) <= t, `${a} != ${b} (±${t})`);
 const run = (speed, g1, t1, g2, t2, unit = 'mph') => convertWindSpeed({ speed, unit, from: { gust_s: g1, return_years: t1 }, to: { gust_s: g2, return_years: t2 } });
@@ -33,12 +32,13 @@ test('Fastest mile uses the speed in mph for any input unit and inverts consiste
   near(run(a.speed, 3, 50, FASTEST_MILE, 50).speed, 90, 1e-8);
   assert.throws(() => run(0.5, FASTEST_MILE, 50, 3, 50));
 });
-test('MecaWind v1002 recurrence cases agree to the displayed precision', () => {
-  for (const [v, g1, t1, g2, t2, shown] of meca.recurrence) near(run(v, g1, t1, g2, t2).speed, shown, 0.0051);
-});
-test('MecaWind v1002 gust cases agree within curve-reading differences (0.8 %)', () => {
-  for (const [v, g1, t1, g2, t2, shown] of meca.gust) near(run(v, g1, t1, g2, t2).speed / shown, 1, 0.008);
-  for (const [v, g1, t1, g2, t2] of meca.outside_engine_scope) assert.throws(() => run(v, g1, t1, g2, t2));
+test('Return-period and gust factors by hand from C26.5-2 and the figure readings', () => {
+  // R(T) = 0.36 + 0.1 ln(12T): ln 600 = 6.396930, ln 8400 = 9.035987, ln 20400 = 9.923290, ln 240 = 5.480639
+  near(run(100, 3, 50, 3, 700).speed, 100 * 1.2635987 / 0.9996930, 1e-4);
+  near(run(100, 3, 50, 3, 1700).speed, 100 * 1.3523290 / 0.9996930, 1e-4);
+  near(run(100, 3, 20, 3, 700).speed, 100 * 1.2635987 / 0.9080639, 1e-4);
+  near(run(100, 3, 50, 3600, 50).speed, 100 / 1.522, 1e-9); near(run(100, 600, 50, 3, 50).speed, 100 * 1.522 / 1.065, 1e-9);
+  for (const [g, t] of [[7200, 50], [3, 1]]) assert.throws(() => run(100, 3, 50, g, t));
 });
 test('QCVN 02:2022 Table 5.1 V3s,50 / V10min,50 is consistent with the curve', () => {
   const ratios = qcvn.wind.filter(w => w.v3s_50_m_s && w.v10min_50_m_s).map(w => w.v3s_50_m_s / w.v10min_50_m_s);
@@ -65,11 +65,9 @@ test('Preset gust durations and return periods', () => {
     'asce7-10-i': [3, 300], 'asce7-10-ii': [3, 700], 'asce7-10-iii-iv': [3, 1700],
     'asce7-16-i': [3, 300], 'asce7-16-ii': [3, 700], 'asce7-16-iii': [3, 1700], 'asce7-16-iv': [3, 3000],
     'qcvn02-w0': [3, 20], 'qcvn02-v3s50': [3, 50], 'qcvn02-v10m50': [600, 50], 'tcvn2737-2023-w3s10': [3, 10], 'tcvn2737-1995': [3, 20],
-    'asce7-22-i': [3, 300], 'asce7-22-ii': [3, 700], 'asce7-22-iii': [3, 1700], 'asce7-22-iv': [3, 3000], 'en1991-1-4': [600, 50], 'bs-cp3': [3, 50], 'bs6399-2': [3600, 50],
-    'cicind-1999': [3600, 50], 'cicind-2010': [600, 50], 'nbcc-2010': [3600, 50], 'nbcc-2015': [3600, 50] };
+    'asce7-22-i': [3, 300], 'asce7-22-ii': [3, 700], 'asce7-22-iii': [3, 1700], 'asce7-22-iv': [3, 3000], 'en1991-1-4': [600, 50], 'bs6399-2': [3600, 50],
+    'nbcc-2010': [3600, 50], 'nbcc-2015': [3600, 50] };
   assert.deepEqual(Object.fromEntries(WIND_SPEED_BASES.map(b => [b.id, [b.gust_s, b.return_years]])), expected);
-  // MecaWind fixes 50 s for ASCE 7-93 and uses 600 s for CICIND 1999; both differences are recorded in the audit.
-  for (const [id, gust, years] of meca.presets_to_asce7_05.rows) if (!['asce7-93', 'cicind-1999'].includes(id)) assert.deepEqual(expected[id], [gust, years]);
 });
 test('Fastest-mile target with a return-period change: Table C26.5-6, 7-10 to 7-93', () => {
   for (const [v10, v93] of [[126, 85], [152, 104], [190, 133], [215, 152]]) near(run(v10, 3, 700, FASTEST_MILE, 50).speed, v93, 1.5);
@@ -97,12 +95,13 @@ test('QCVN factors apply only between tabulated Vietnamese bases', () => {
   const mixed = go('qcvn02-v3s50', 'asce7-10-ii'); assert.equal(mixed.trace.recurrence_model, 'ASCE7-10'); assert.ok(mixed.warnings.includes('NON_HURRICANE_RECURRENCE'));
   for (const table of Object.values(QCVN_RECURRENCE)) { const v = Object.entries(table).sort((a, b) => a[0] - b[0]).map(x => x[1]); assert.ok(v.every((x, i) => !i || x > v[i - 1])); assert.equal(table[50], 1); }
 });
-test('Presets: unique, calculable, and unread standards stay flagged', () => {
+test('Presets: unique, calculable, and only bases with a stated source are offered', () => {
   assert.equal(new Set(WIND_SPEED_BASES.map(b => b.id)).size, WIND_SPEED_BASES.length);
   const target = WIND_SPEED_BASES.find(b => b.id === 'asce7-10-ii');
   for (const from of WIND_SPEED_BASES) {
     const r = convertWindSpeed({ speed: 40, unit: 'm/s', from, to: target });
-    assert.ok(r.speed > 0); assert.equal(r.warnings.includes('PRESET_SOURCE_NOT_CHECKED'), from.source.status === 'SOURCE_NOT_CHECKED');
+    assert.ok(r.speed > 0); assert.ok(['SOURCE_CHECKED', 'SECONDARY_SOURCE'].includes(from.source.status));
+    assert.equal(r.assumptions.includes('VIETNAM_NON_HURRICANE'), from.recurrence === 'QCVN02');
     assert.equal(r.warnings.includes('TERRAIN_NOT_CONVERTED'), from.terrain !== 'ASCE C');
   }
   assert.equal(SPEED_FORMULAS.recurrence.pdf_page, 556);

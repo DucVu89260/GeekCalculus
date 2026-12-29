@@ -21,7 +21,6 @@ export const SPEED_UNITS = Object.freeze({ mph: 0.44704, 'm/s': 1, 'km/h': 1 / 3
 export const FASTEST_MILE = 'FASTEST_MILE';
 const asce = (page, pdf_page) => ({ status: 'SOURCE_CHECKED', document: 'ASCE 7-10', page, pdf_page });
 const qcvn = (page, pdf_page) => ({ status: 'SOURCE_CHECKED', document: 'QCVN 02:2022/BXD', page, pdf_page });
-const unchecked = { status: 'SOURCE_NOT_CHECKED' };
 /** Supported by a public page about the standard; the standard itself was not read. */
 const secondary = (document, url) => ({ status: 'SECONDARY_SOURCE', document, url });
 const NRC = secondary('NIST/NRC ML072390261', 'https://www.nrc.gov/docs/ML0723/ML072390261.pdf');
@@ -56,11 +55,7 @@ export const WIND_SPEED_BASES = Object.freeze([
   basis('asce7-22-iii', 'ASCE 7-22 · Risk Category III', 3, 1700, 'ASCE C', STRUCTURE),
   basis('asce7-22-iv', 'ASCE 7-22 · Risk Category IV', 3, 3000, 'ASCE C', STRUCTURE),
   basis('en1991-1-4', 'EN 1991-1-4 · vb,0', 600, 50, 'EN II', secondary('A. Palmeri, lecture slides', 'https://www.slideshare.net/apalmeri/wind-actions-according-to-e-c1')),
-  basis('bs-cp3', 'BS CP3 Ch. V', 3, 50, null, unchecked),
   basis('bs6399-2', 'BS 6399-2:1997', 3600, 50, null, secondary('BRE Digest 346', 'https://www.aivc.org/sites/default/files/airbase_3897_part1_4.pdf')),
-  // Public sources give an hourly mean for the CICIND steel code; MecaWind v1002 uses 600 s.
-  basis('cicind-1999', 'CICIND 1999', 3600, 50, null, unchecked),
-  basis('cicind-2010', 'CICIND 2010', 600, 50, null, unchecked),
   basis('nbcc-2010', 'NBCC 2010', 3600, 50, null, secondary('BC Building Code 2012, Appendix C', 'https://free.bcpublications.ca/civix/document/id/public/bcbc2012/ex000108')),
   basis('nbcc-2015', 'NBCC 2015', 3600, 50, null, secondary('Frontiers in Built Environment, 2020', 'https://frontiersin.org/articles/10.3389/fbuil.2020.00099/pdf')),
 ]);
@@ -119,18 +114,19 @@ export function convertWindSpeed(input) {
   } else { t2 = to.gust_s; g2 = gustRatio(t2); }
   const gust_factor = g2 / g1, recurrence_factor = r2 / r1, factor = gust_factor * recurrence_factor;
   const warnings = [];
+  // Project decision 2026-12-29: Vietnamese sites are treated as non-hurricane, so C26.5-2 applies to them.
+  const assumptions = recurrence_model !== VN && from.return_years !== to.return_years && [from, to].some(b => b.recurrence === VN) ? ['VIETNAM_NON_HURRICANE'] : [];
   if (from.return_years !== to.return_years) {
     warnings.push(recurrence_model === VN ? 'QCVN_FACTORS_SECONDARY_SOURCE' : 'NON_HURRICANE_RECURRENCE');
     if (recurrence_model !== VN && [from, to].some(b => b.return_years < 10 || b.return_years > 1700)) warnings.push('RETURN_PERIOD_OUTSIDE_ASCE710_MAPS');
   }
   if (Math.abs(t2 / t1 - 1) > 1e-9) warnings.push('OPEN_TERRAIN_GUST_CURVE');
   if (from.terrain !== to.terrain || !from.terrain) warnings.push('TERRAIN_NOT_CONVERTED');
-  if ([from, to].some(b => b.source?.status === 'SOURCE_NOT_CHECKED')) warnings.push('PRESET_SOURCE_NOT_CHECKED');
   return {
     source: SPEED_SOURCE, formulas: SPEED_FORMULAS, status: 'CALCULATED', overall_status: 'REVIEW_REQUIRED',
     inputs: structuredClone(input), speed: speed * factor, unit, factor,
     trace: { from: { gust_s: t1, gust_ratio: g1, recurrence_ratio: r1 }, to: { gust_s: t2, gust_ratio: g2, recurrence_ratio: r2 },
       gust_factor, recurrence_factor, recurrence_model, hourly_mean: speed / g1 },
-    warnings,
+    warnings, assumptions,
   };
 }

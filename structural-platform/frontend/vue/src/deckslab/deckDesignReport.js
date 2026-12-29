@@ -89,7 +89,7 @@ export function buildDeckStageSummary(stage,envelope,resistance={}){
   const negative=bestValue(negatives);
   if(negative)set('S03',{...negative,location:'S'+negative.id.split('S').at(-1),
    reference:'ACI 318 / SDI negative moment',status:'SCREENING_ONLY'});
-  if(cap.oneWay?.status==='SECTION_VERIFIED_SCREEN'&&finite(cap.oneWay.ratio))
+  if(cap.oneWay?.status==='GEOMETRY_VERIFIED_SCREEN'&&finite(cap.oneWay.ratio))
    set('S04',{demand:Math.abs(g.Vabs?.value??NaN),
     resistance:cap.oneWay.availableKnPerM,ratio:cap.oneWay.ratio,
     ...meta(g.Vabs),reference:'ACI 318 §22.5',status:'SCREENING_ONLY'});

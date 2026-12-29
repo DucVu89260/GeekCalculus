@@ -5,20 +5,23 @@ import { moduleHref } from '../modules'
 import WindEnvelopeWorkspace from './WindEnvelopeWorkspace.vue'
 import WindDirectionalView from './WindDirectionalView.vue'
 import WindBuildingSketch from './WindBuildingSketch.vue'
+import WindSpeedConversionView from './WindSpeedConversionView.vue'
 const props = defineProps({locale:{type:String,default:'vi'},workspace:{type:String,default:''}})
 const open = ref(false), group = ref('envelope')
 const en = computed(()=>props.locale==='en')
 const t = (vi,english)=>en.value?english:vi
 const choices = computed(()=>WIND_BUILDINGS.filter(item=>item.group===group.value))
-watch(()=>props.workspace,(value,old)=>{if(!value && old) open.value=true})
+watch(()=>props.workspace,(value,old)=>{if(!value && old && old!=='speed') open.value=true})
 const destination = item=>moduleHref(item.id==='envelope-low-rise'?'loads/wind/envelope-low-rise':'loads/wind/directional-walls')
 </script>
 <template>
   <WindEnvelopeWorkspace v-if="workspace === 'envelope'" :locale="locale" />
   <div v-else-if="workspace === 'directional'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Loại công trình','Building types') }}</a><WindDirectionalView :locale="locale" /></div>
+  <div v-else-if="workspace === 'speed'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Tải trọng gió','Wind loads') }}</a><WindSpeedConversionView :locale="locale" /></div>
   <section v-else class="wind-picker" aria-label="Wind Load Generator">
     <header><span class="wind-eyebrow">LOADING / WIND LOAD GENERATOR</span><h2>{{ t('Tải trọng gió','Wind Load Generator') }}</h2><p>{{ t('Chọn tiêu chuẩn, phương pháp và loại công trình để bắt đầu.','Choose a standard, procedure and building type to begin.') }}</p></header>
     <div class="wind-standards" aria-label="Wind standards"><button type="button" :aria-pressed="open" @click="open=true">ASCE 7-10 <small>{{ t('Chọn công trình','Choose building') }} →</small></button><button type="button" disabled>ASCE 7-16</button><button type="button" disabled>ASCE 7-22</button><button type="button" disabled>EN 1991-1-4</button></div>
+    <p><a class="wind-back" data-wind-tool="speed-conversion" :href="moduleHref('loads/wind/speed-conversion')">{{ t('Quy đổi vận tốc gió và áp lực theo chiều cao','Wind speed conversion and pressure over height') }} →</a></p>
     <template v-if="open">
       <nav class="wind-procedures" aria-label="Wind procedures"><button v-for="item in WIND_GROUPS" :key="item.id" type="button" :aria-pressed="group===item.id" @click="group=item.id"><small>CHAPTER {{ item.chapter }}</small><strong>{{ en?item.en:item.vi }}</strong></button></nav>
       <div class="wind-building-grid"><component :is="item.ready ? 'a' : 'button'" v-for="item in choices" :key="item.id" :href="item.ready ? destination(item) : undefined" :disabled="!item.ready" :data-wind-building="item.id" class="wind-building-card"><div class="building-image"><WindBuildingSketch mode="catalog" :shape="item.shape" /></div><div class="building-caption"><small>{{ item.ref }} · ASCE 7-10</small><h3>{{ en?item.en:item.vi }}</h3><p>{{ item.id==='envelope-low-rise' ? t('MWFRS · Tường & mái · h ≤18 m · 5 phần báo cáo','MWFRS · Walls & roofs · h ≤18 m · 5 report sections') : item.ready ? t('Bộ tính Chương 27 hiện có','Existing Chapter 27 calculation') : t('Đang chờ phát triển','Coming soon') }}</p><span v-if="item.ready">{{ t('Mở workspace','Open workspace') }} →</span></div></component></div>

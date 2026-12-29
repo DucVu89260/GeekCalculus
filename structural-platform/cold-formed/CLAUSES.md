@@ -77,7 +77,7 @@ w/t > 250 (stiffened) or d/t > 30 (unstiffened): noticeable deformation is likel
 | Grade | Fy | Fu | Elongation | Source | Status |
 | --- | --- | --- | --- | --- | --- |
 | G450 | 450 | 480 | 9 % on 80 mm, t >= 0.60 mm; product range 1.50-3.20 mm | [G450], lists AS 1397:2021 | CONFIRMED (extract) for this product |
-| G350 | 350 | 420 | not established | AS 1397 table not readable. A trade page gives 350/420 for S350 to EN 10346, which is a different standard: https://www.gneeppgi.com/info/g350-steel-93455893.html | **UNCONFIRMED** for AS 1397 |
+| G350 | 350 | 420 | not established | Nominal value confirmed for this project by its engineer (2026-12-29). The AS 1397 table itself was not read; only a trade page states 350/420 | PROJECT CONFIRMED, **not read in AS 1397** |
 
 **G450 needs an engineering decision.** With minimum values, 480/450 = 1.067 < 1.08, so G450 fails A3.1.1(a) whatever its elongation. AS 1397 is not in the A3.1 list. Paths visible in the text:
 1. A3.1.2 reduction: Fy = 405 MPa, Fu = 432 MPa. The datasheet elongation is on 80 mm, not the 50 mm the clause uses.
@@ -337,6 +337,27 @@ Mno, Mao: from F3 with Fn = Fy (or Mne = My), local buckling only.
 | H3 exception | H3-1 not required at interior supports for decks, or beams with two or more single webs at <= 254 mm with compression edges laterally supported | [S100] p. 126-127 | CONFIRMED |
 | H4-1 | Torsion: R = fb,max/(fb + ft) <= 1, singly/doubly symmetric only. Not combined with I6.2.1 | [S100] p. 128, 374 | CONFIRMED |
 
+## 10a. Bending about the y axis and biaxial bending (`weak-axis.mjs`)
+
+Loads across the web bend the section about y between the lateral supports: main supports, and brace points when the bracing carries the load to the structure. The combined check is H1.2-1 without axial force, Mx/Max + My/May <= 1, at one place and in one combination, with Max from the unbraced length of the compressed flange.
+
+S100 has no separate procedure for some elements in this direction. The choices made here:
+
+| Item | Choice | Basis |
+| --- | --- | --- |
+| Web in compression | uniformly compressed stiffened element, k = 4, at the stress of its centre line | 1.1 |
+| Flange with the web edge in tension | stiffened element under stress gradient | 1.1.2 |
+| Flange compressed over its full width | edge-stiffened element at its largest stress; b1 at the lip, b2 at the web | 1.3 |
+| Lip | unstiffened element, k = 0.43, times R_I in the case above | 1.2.1, 1.3 |
+| First yield | on either face; the compression stress falls below Fn when the tension face yields first | F3.1 |
+| Global buckling | F2.1.2 form for a C and its general form for a Z; Lx = main span along the web, Lt = brace spacing for twist, CTF = 1 | F2.1.2, Appendix 2 |
+| Closed box | no lateral-torsional buckling because Iy < Ix | F2.1.4 |
+| Distortional buckling | only with a lip on the compressed face, Mcrd by finite strip over 2 to 24 flange widths, lowest point if there is no clear minimum | F4.1, Appendix 2 |
+| Z with unequal flanges | lower strength of both directions, for either sign | conservative assumption |
+| Shear along the flanges | both flange flats, kv = 5.34 | G2.1 |
+
+Compared with CFS 11: equal-flange C, Z and box within 0.7 % in most cases, C200 down to -1.9 %; flange shear identical. Unequal-flange Z with 45-degree lips: 4 to 9.5 % below CFS, cause not confirmed. In a lapped wall girt line (about 66 places, 0.9D + W) both moments agree within rounding and the largest interaction is 1.038 against 1.039. Deflection across the web and the torsion of loads off the shear centre are not checked.
+
 ## 11. Uplift with through-fastened panel, I6.2.1
 
 Mn = R Mno (I6.2.1-1); phi_b = 0.90, Omega_b = 1.67; distortional buckling excluded. Tension flange attached, compression flange unbraced. **Not for a cantilever, nor for a continuous beam between the inflection points adjacent to a support** ([S100] p. 134-135, CONFIRMED).
@@ -474,7 +495,7 @@ t = 0.059 in, Fy = 55 ksi; A = 0.822 in2, Ix = 7.763, Iy = 1.076, Ixy = 2.082, I
 
 ## 16. Open items
 
-1. G350 Fu and elongation to AS 1397: UNCONFIRMED.
+1. G350 to AS 1397: Fu = 420 MPa is the project value, the standard's table and elongation were not read.
 2. G450 route (A3.1.2 reduction or A3.2.1 evidence) and I6.2.1(o): engineer's decision.
 3. BOX web crippling: no table in G5.
 4. Standalone S1-18 text not found; scope taken from the S3-22 preface.

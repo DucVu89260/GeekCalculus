@@ -7,7 +7,7 @@
  * 'negative' (bottom flange in compression). Strengths are NOMINAL; every limit
  * state carries its own phi (LRFD) and omega (ASD).
  *
- * Not covered: bending about y or biaxial bending, axial force, torsion, holes,
+ * Bending about y is in weak-axis.mjs. Not covered: axial force, torsion, holes,
  * inelastic reserve, cold work of forming, stiffened webs, bearing stiffeners.
  */
 import { grossProperties } from './geometry.mjs';
@@ -19,9 +19,9 @@ export const FACTORS = Object.freeze({
   shear: Object.freeze({ phi: 0.95, omega: 1.6 }),
   bendingCrippling: Object.freeze({ phi: 0.9, omega: 1.7 }),
 });
-/** Editable starting values. G350 Fu is not confirmed against AS 1397 (CLAUSES.md section 2). */
+/** Editable nominal values, AS 1397 (CLAUSES.md section 2). */
 export const MATERIAL_PRESETS = Object.freeze({
-  G350: Object.freeze({ id: 'G350', Fy: 350, Fu: 420, sourceStatus: 'UNCONFIRMED' }),
+  G350: Object.freeze({ id: 'G350', Fy: 350, Fu: 420, sourceStatus: 'PROJECT_CONFIRMED' }),
   G450: Object.freeze({ id: 'G450', Fy: 450, Fu: 480, sourceStatus: 'CONFIRMED' }),
 });
 
@@ -58,10 +58,10 @@ export function designMaterial({ Fy, Fu, E = STEEL.E, G = STEEL.G, nu = STEEL.nu
 }
 
 // ---- effective width, Appendix 1 ----
-const winter = (lambda) => (lambda <= 0.673 ? 1 : (1 - 0.22 / lambda) / lambda);
-const slenderness = (w, t, f, k, m) => Math.sqrt(f / (k * plate(m.E, m.nu) * (t / w) ** 2));
+export const winter = (lambda) => (lambda <= 0.673 ? 1 : (1 - 0.22 / lambda) / lambda);
+export const slenderness = (w, t, f, k, m) => Math.sqrt(f / (k * plate(m.E, m.nu) * (t / w) ** 2));
 
-function webWidths(h, t, f1, f2, ratio, m) {
+export function gradientWidths(h, t, f1, f2, ratio, m) {
   // f1 > 0 compression at the compression end; f2 at the other end, compression positive.
   const psi = Math.abs(f2 / f1);
   if (f2 < 0) {
@@ -92,7 +92,7 @@ function lipWidth(d, t, fCorner, fTip, m) {
   return { k, ds: d * rho };
 }
 
-function lippedFlange(w, t, f, D, d, theta, dsFull, m) {
+export function lippedFlange(w, t, f, D, d, theta, dsFull, m) {
   const S = 1.28 * Math.sqrt(m.E / f);
   if (w / t <= 0.328 * S) return { k: null, RI: 1, Ia: 0, S, b: w, b1: w / 2, b2: w / 2, ds: dsFull };
   const Ia = t ** 4 * Math.min(399 * (w / t / S - 0.328) ** 3, 115 * (w / t / S) + 5);
@@ -123,7 +123,7 @@ const flatPiece = (e, a, b) => {
 };
 
 /** B4.1 limits for the effective width method. Returns null when all are met. */
-function widthLimits(section) {
+export function widthLimits(section) {
   const { input, elements, closed } = section;
   const t = input.thickness;
   const fail = [];
@@ -180,7 +180,7 @@ export function effectiveSection(section, material, f, sign = 'positive') {
         const upward = e.y2 > e.y1;
         const compressionAtStart = upward !== up; // start is the compression end
         const [yC, yT] = compressionAtStart ? [e.y1, e.y2] : [e.y2, e.y1];
-        const w = webWidths(e.length, t, stress(yC), stress(yT), H / flangeOut, material);
+        const w = gradientWidths(e.length, t, stress(yC), stress(yT), H / flangeOut, material);
         const part = (a, b) => (compressionAtStart ? flatPiece(e, a, b) : flatPiece(e, e.length - b, e.length - a));
         const full = w.b1 + w.b2 >= w.compression || w.be >= e.length;
         if (full) pieces.push(part(0, e.length));
@@ -279,7 +279,7 @@ export function globalFlexure(section, material, { sign = 'positive', Lb = 0, Lt
   }
   return done(Fcre, columnCurve(Fcre, Fy), type === 'Z' ? zEquation : 'F2.1.1-1');
 }
-const columnCurve = (Fcre, Fy) => {
+export const columnCurve = (Fcre, Fy) => {
   if (Fcre >= 2.78 * Fy) return Fy;
   return Fcre > 0.56 * Fy ? (10 / 9) * Fy * (1 - (10 * Fy) / (36 * Fcre)) : Fcre;
 };
@@ -343,7 +343,7 @@ export function distortionalFlexure(section, material, { sign = 'positive', Lm =
 }
 
 /** Elastic local and distortional moments from the finite strip method. */
-export function elasticBucklingMoments(section, material, { sign = 'positive', halfWavelengths } = {}) {
+export function elasticBucklingMoments(section, material, { sign = 'positive', halfWavelengths, axis = 'x' } = {}) {
   if (section?.status !== 'COMPUTED') return missing('a valid section is required');
   const g = grossProperties(section);
   const H = section.bounds.height;
@@ -365,12 +365,13 @@ export function elasticBucklingMoments(section, material, { sign = 'positive', h
     }
   });
   const up = sign === 'positive';
-  const c = up ? H - g.yc : g.yc;
-  const stressAtNode = nodes.map((p) => (up ? p.y - g.yc : g.yc - p.y) / c);
+  const weak = axis === 'y'; // positive compresses the left face, x = 0
+  const c = weak ? (up ? g.xc : section.bounds.width - g.xc) : up ? H - g.yc : g.yc;
+  const stressAtNode = nodes.map((p) => (weak ? (up ? g.xc - p.x : p.x - g.xc) : up ? p.y - g.yc : g.yc - p.y) / c);
   const lengths = halfWavelengths ?? Array.from({ length: 45 }, (_, i) => 0.2 * H * (75 ** (i / 44)));
   const curve = signatureCurve({ nodes, strips, stressAtNode, E: material.E, nu: material.nu, halfWavelengths: lengths });
   if (!Array.isArray(curve)) return curve;
-  const S = up ? g.SxTop : g.SxBottom;
+  const S = weak ? (up ? g.SyLeft : g.SyRight) : up ? g.SxTop : g.SxBottom;
   const critical = criticalLocalDistortional(curve);
   const moment = (m) => (m?.status === 'COMPUTED' ? { ...m, stress: m.loadFactor, moment: m.loadFactor * S } : m);
   return { status: critical.status, local: moment(critical.local), distortional: moment(critical.distortional), curve: curve.map(({ halfWavelength, loadFactor }) => ({ halfWavelength, stress: loadFactor })), clause: 'Appendix 2, 2.2 (finite strip)' };
@@ -489,6 +490,10 @@ export function webCripplingStrength(section, material, { loadCase, bearingLengt
 export function bendingShear({ M, V, Mno, Vn, method }) {
   const ratio = Math.hypot(M / available(Mno, FACTORS.flexure, method), V / available(Vn, FACTORS.shear, method));
   return { status: 'COMPUTED', ratio, clause: 'H2-1' };
+}
+/** H1.2-1 without axial force. Mx, My are required and Max, May available strengths. */
+export function biaxialBending({ Mx, My, Max, May }) {
+  return { status: 'COMPUTED', ratio: Math.abs(Mx) / Max + Math.abs(My) / May, clause: 'H1.2-1' };
 }
 /** H3-1 single web, H3-3 two nested Z. Ratios use NOMINAL strengths; result is normalised to 1. */
 export function bendingCrippling({ M, P, Mno, Pn, method, nestedZ = false }) {

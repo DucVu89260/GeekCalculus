@@ -19,13 +19,18 @@
  *   nestedZConfirmed   true when every H3-3 bolting and contact condition is met
  *   boxAsSingleWebs    see webCripplingStrength
  *   uplift      {method: 'R', conditionsConfirmed: true} for I6.2.1 with panel through-fastened to the top flange
+ *   weakAxis    optional loads across the web: {loadCases: {id: {selfWeight?, loads}} in the same form as beam.loadCases,
+ *               positive to the right (from the web of a C towards its lips), supports: 'BRACES' (default: brace points
+ *               also hold the beam sideways, like sag rods fixed to the structure) or 'SUPPORTS'}. Bending about y is
+ *               then combined with bending about x, H1.2-1.
  *   deflection  {limitRatio: 150 | ..., inertia: 'GROSS' | 'EFFECTIVE' (default)}
  * })
  * Every check states ratio (<= 1 passes) or why it was not computed.
  */
 import { grossProperties } from './geometry.mjs';
 import { analyzeBeam } from './beam-analysis.mjs';
-import { FACTORS, available, bendingCrippling, bendingShear, effectiveSection, flexuralStrength, shearStrength, webCripplingStrength } from './strength.mjs';
+import { FACTORS, available, bendingCrippling, biaxialBending, bendingShear, effectiveSection, flexuralStrength, shearStrength, webCripplingStrength } from './strength.mjs';
+import { flangeShearStrength, weakAxisStrength } from './weak-axis.mjs';
 
 const TOL = 1e-6; // mm
 const fail = (status, reason) => ({ status, reason });
@@ -125,6 +130,30 @@ function checkInput(input) {
   return null;
 }
 
+/** Brace points that hold the beam sideways: those of every flange that has discrete points. */
+function lateralPoints(geometry, bracing) {
+  const inside = (x) => x > geometry.supports[0] + 1 && x < geometry.supports.at(-1) - 1 && geometry.supports.every((s) => Math.abs(s - x) > 1);
+  const points = [bracing.top, bracing.bottom].filter((r) => typeof r !== 'string').flatMap((r) => bracePoints(geometry, r, false)).filter(inside).sort((a, b) => a - b);
+  return points.filter((x, i) => i === 0 || x - points[i - 1] > 1);
+}
+
+/** Second analysis, for the loads across the web, on the lateral supports. Combinations and laps are those of the beam. */
+function analyseWeakAxis(input, geometry, gross, extraStations) {
+  const { weakAxis, beam, bracing } = input;
+  const ids = Object.keys(beam.loadCases);
+  const unknown = Object.keys(weakAxis.loadCases ?? {}).find((id) => !ids.includes(id));
+  if (unknown) return fail('INPUT_REQUIRED', `weakAxis load case ${unknown} is not a load case of the beam`);
+  if (![undefined, 'BRACES', 'SUPPORTS'].includes(weakAxis.supports)) return fail('INPUT_REQUIRED', "weakAxis.supports must be 'BRACES' or 'SUPPORTS'");
+  return analyzeBeam({
+    ...beam,
+    elasticModulus: input.material.E,
+    inertia: gross.map((g) => g.Iy),
+    loadCases: Object.fromEntries(ids.map((id) => [id, weakAxis.loadCases?.[id] ?? { loads: [] }])),
+    intermediateSupports: weakAxis.supports === 'SUPPORTS' ? [] : lateralPoints(geometry, bracing),
+    extraStations,
+  });
+}
+
 export function checkBeam(input) {
   const problem = checkInput(input);
   if (problem) return fail('INPUT_REQUIRED', problem);
@@ -139,6 +168,17 @@ export function checkBeam(input) {
   base.extraStations = [...(beam.extraStations ?? []), ...[bracing.top, bracing.bottom].flatMap((rule) => bracePoints(analysis.geometry, rule, false))];
   analysis = analyzeBeam(base);
   if (analysis.status !== 'COMPUTED') return analysis;
+
+  let weak = null;
+  if (input.weakAxis) {
+    // Both analyses report at the same places, so moments that act together are combined.
+    const places = (a) => ['LRFD', 'ASD'].flatMap((k) => a[k].combinations[0]?.stations.map((s) => s.x) ?? []);
+    weak = analyseWeakAxis(input, analysis.geometry, gross, [...base.extraStations, ...places(analysis)]);
+    if (weak.status !== 'COMPUTED') return weak;
+    base.extraStations = [...base.extraStations, ...places(weak)];
+    analysis = analyzeBeam(base);
+    weak = analyseWeakAxis(input, analysis.geometry, gross, [...base.extraStations, ...places(analysis)]);
+  }
 
   // Deflection inertia from the largest service moment in each member; one pass, on gross-section moments.
   const deflectionMode = input.deflection?.inertia ?? 'EFFECTIVE';
@@ -159,14 +199,21 @@ export function checkBeam(input) {
     return cache.get(key);
   };
   const shear = members.map((m) => shearStrength(m.section, material));
+  const weakCache = new Map();
+  const flexureY = (member, options) => {
+    const key = JSON.stringify([members[member].section.input, options]);
+    if (!weakCache.has(key)) weakCache.set(key, weakAxisStrength(members[member].section, material, options));
+    return weakCache.get(key);
+  };
+  const shearY = weak && members.map((m) => flangeShearStrength(m.section, material));
   const groups = {};
   for (const method of ['LRFD', 'ASD']) {
     const group = analysis[method];
     groups[method] = group.status === 'COMPUTED'
-      ? summarise(group.combinations.flatMap((c) => checkCombination({ input, analysis, members, supports, shear, flexure, method, combination: c, bracing, material })))
+      ? summarise(group.combinations.flatMap((c, i) => checkCombination({ weak: weak?.[method].combinations[i], flexureY, shearY, input, analysis, members, supports, shear, flexure, method, combination: c, bracing, material })))
       : fail(group.status, group.reason);
   }
-  return { status: 'COMPUTED', LRFD: groups.LRFD, ASD: groups.ASD, deflection: checkDeflection(analysis, input.deflection), deflectionInertia: { mode: deflectionMode, values: deflectionInertia, gross: gross.map((g) => g.Ix) }, analysis };
+  return { status: 'COMPUTED', LRFD: groups.LRFD, ASD: groups.ASD, deflection: checkDeflection(analysis, input.deflection), deflectionInertia: { mode: deflectionMode, values: deflectionInertia, gross: gross.map((g) => g.Ix) }, analysis, ...(weak && { weakAnalysis: weak }) };
 }
 
 function checkCombination(ctx) {
@@ -205,6 +252,36 @@ function checkCombination(ctx) {
     return f.status === 'COMPUTED' ? { ...f, clause: f.states.find((s) => s.id === f.governing).clause, Lb, Cb: options.Cb } : f;
   };
 
+  // Station of the weak-axis run at the same place.
+  let cursor = 0;
+  const weakAt = (x) => {
+    const list = ctx.weak.stations;
+    while (cursor < list.length - 1 && Math.abs(list[cursor + 1].x - x) <= Math.abs(list[cursor].x - x)) cursor += 1;
+    return list[cursor];
+  };
+  const mainPoints = [0, geometry.length, ...geometry.supports];
+  const twistPoints = ctx.weak ? [...mainPoints, ...lateralPoints(geometry, bracing)] : [];
+  const weakSpan = (x, side, points) => { const [a, b] = unbracedSegment(points, x, side); return b - a; };
+  const checkWeak = (at, m, f, sign) => {
+    const w = weakAt(at.x)[at.side].members.find((q) => q.member === m.member);
+    if (!w || Math.abs(weakAt(at.x).x - at.x) > 1e-3) return;
+    const signY = w.M >= 0 ? 'positive' : 'negative';
+    const optionsY = { sign: signY, Lx: Number(weakSpan(at.x, at.side, mainPoints).toFixed(3)), Lt: bracing.top === 'CONTINUOUS' && bracing.bottom === 'CONTINUOUS' ? 0 : Number(weakSpan(at.x, at.side, twistPoints).toFixed(3)) };
+    const y = ctx.flexureY(m.member, optionsY);
+    if (y.status !== 'COMPUTED') { out.push({ check: 'biaxial', ...at, status: y.status, reason: y.reason }); return; }
+    const May = available(y.Mn, FACTORS.flexure, method);
+    const v = ctx.shearY[m.member];
+    const Vax = available(v.Vn, FACTORS.shear, method);
+    out.push({ check: 'flexureY', ...at, status: 'COMPUTED', ratio: Math.abs(w.M) / May, demand: w.M, capacity: May, nominal: y.Mn, governing: y.governing, optionsY, clause: y.clause });
+    out.push({ check: 'shearY', ...at, status: 'COMPUTED', ratio: Math.abs(w.V) / Vax, demand: w.V, capacity: Vax, nominal: v.Vn, clause: v.clause });
+    const h = bendingShear({ M: w.M, V: w.V, Mno: y.Mno, Vn: v.Vn, method });
+    out.push({ check: 'bendingShearY', ...at, status: 'COMPUTED', ratio: h.ratio, nominal: { Mno: y.Mno, Vn: v.Vn }, demand: { M: w.M, V: w.V }, capacity: { M: available(y.Mno, FACTORS.flexure, method), V: Vax }, clause: h.clause });
+    if (f.status !== 'COMPUTED') return;
+    const Max = available(f.Mn, FACTORS.flexure, method);
+    const b = biaxialBending({ Mx: m.M, My: w.M, Max, May });
+    out.push({ check: 'biaxial', ...at, status: 'COMPUTED', ratio: b.ratio, demand: { Mx: m.M, My: w.M }, capacity: { Mx: Max, My: May }, nominal: { Mx: f.Mn, My: y.Mn }, governing: { x: f.governing, y: y.governing }, Lb: f.Lb, Cb: f.Cb, optionsY, clause: b.clause });
+  };
+
   for (const s of c.stations) for (const side of ['left', 'right']) for (const m of s[side].members) {
     const at = { combination: c.id, x: s.x, side, member: m.member };
     const sign = m.M >= 0 ? 'positive' : 'negative';
@@ -214,6 +291,7 @@ function checkCombination(ctx) {
       const Ma = available(f.Mn, FACTORS.flexure, method);
       out.push({ check: 'flexure', ...at, status: 'COMPUTED', ratio: Math.abs(m.M) / Ma, demand: m.M, capacity: Ma, nominal: f.Mn, governing: f.governing, Lb: f.Lb, Cb: f.Cb, ...(f.R && { R: f.R }), clause: f.clause });
     }
+    if (ctx.weak) checkWeak(at, m, f, sign);
     const v = shear[m.member];
     if (v.status !== 'COMPUTED') { out.push({ check: 'shear', ...at, status: v.status, reason: v.reason }); continue; }
     const Va = available(v.Vn, FACTORS.shear, method);

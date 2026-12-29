@@ -79,7 +79,7 @@ test('a lapped beam arrives with its spans, laps, braces, loads and combinations
   assert.deepEqual(form.cases, ['D', 'W']); assert.deepEqual(form.loads, { D: 0.3, W: 0 })
   assert.deepEqual(form.segmentLoads, [{ case: 'W', w: -3, x1: 0, x2: 3000 }, { case: 'W', w: -2.5, x1: 3000, x2: 12000 }])
   assert.deepEqual(form.combinations.filter(c => c.method === 'LRFD'), [{ method: 'LRFD', D: 1.2, W: 0 }, { method: 'LRFD', D: 0.9, W: 1 }])
-  assert.deepEqual([form.material.grade, form.material.Fy, form.material.Fu], ['G450', 440, 517]); assert.ok(notes.some(n => n.code === 'material'))
+  assert.deepEqual([form.material.grade, form.material.Fy, form.material.Fu], ['G450', 450, 480]); assert.ok(notes.some(n => n.code === 'material'))
   assert.equal(F.formProblem(form, library), null)
   const r = F.calculate(form, library)
   assert.equal(r.status, 'COMPUTED'); assert.equal(r.LRFD.status, 'COMPUTED')
@@ -100,10 +100,13 @@ test('ASD combinations, product load and a combination of unknown method', () =>
   assert.deepEqual(o.form.combinations[0], { method: 'ASD', D: 1, L: 0.75, Lr: 0.75 }); assert.equal(o.form.selfWeight, false)
   assert.deepEqual(o.notes.find(n => n.code === 'combinations').names, ['X'])
 })
-test('load across the web is kept visible and blocks a pass', () => {
+test('load across the web is computed as biaxial bending', () => {
   const { form, notes } = open({ ...base(), loads: { 1: [[-0.144, 0, 12000, Math.PI]], 6: [[0.5, 0, 12000]] } })
   assert.deepEqual(form.weakAxisLoads, [{ case: 'D', w: 0.144 }]); assert.equal(form.loads.D, 0); assert.ok(notes.some(n => n.code === 'weakAxis'))
-  assert.equal(F.weakAxisOpen(form), true); form.weakAxisChecked = true; assert.equal(F.weakAxisOpen(form), false)
+  // It bends the beam about its weak axis and enters the biaxial check.
+  const result = F.calculate(form); assert.equal(result.status, 'COMPUTED', result.reason); assert.ok(result.LRFD.governing.biaxial.ratio > result.LRFD.governing.flexureY.ratio)
+  // A load over part of the beam keeps its extent.
+  assert.deepEqual(open({ ...base(), loads: { 1: [[-0.144, 1000, 6000, Math.PI]] } }).form.weakAxisLoads, [{ case: 'D', w: 0.144, x1: 1000, x2: 6000 }])
   // A sloping load splits into both components.
   const slope = open({ ...base(), loads: { 1: [[-1, 0, 12000, rad(60)]] } }).form
   assert.equal(slope.loads.D, 0.866); assert.equal(slope.weakAxisLoads[0].w, -0.5)

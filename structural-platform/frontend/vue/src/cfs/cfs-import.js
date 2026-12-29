@@ -3,7 +3,7 @@
  * The layout was worked out from the bytes of such files and the values CFS shows for them; it is not an official format
  * description. Anything not recognised is refused or reported, never guessed.
  */
-import { buildSection, defaultForm, saveSection } from './beam-form.js'
+import { gradeValues, buildSection, defaultForm, saveSection } from './beam-form.js'
 
 const MM = 25.4 // file lengths are inches
 const MPA = 6.894757 // file stresses are ksi
@@ -37,6 +37,8 @@ function reader(bytes) {
 }
 
 export const fileName = path => String(path).split(/[\\/]/).at(-1)
+/** The thickness a file name such as "Z250 72 78 20 1.8-G450" announces, or null. */
+const thicknessInName = name => { const t = Number(name.replace(/\s*-?\s*(G|SS)\d+$/i, '').match(/\s(\d+(?:\.\d+)?)$/)?.[1]); return t >= 0.5 && t <= 6 ? t : null }
 const stem = path => fileName(path).replace(/\.(cfss|sct)$/i, '')
 
 // ---- sections ----
@@ -194,8 +196,15 @@ export function modelToForm(model, files, library = []) {
   form.spanSections = form.spans.map((_, i) => (members.length === 1 ? read[0] : read[i]).name)
   form.section = { ...read[0].section }
   const Fy = Math.min(...read.map(s => s.Fy)); const Fu = Math.min(...read.map(s => s.Fu))
-  form.material = { grade: Fy > 400 ? 'G450' : 'G350', Fy, Fu, ductilityTests: false }
-  if (read.some(s => s.Fy !== Fy || s.Fu !== Fu)) note('material', { Fy, Fu })
+  // The nominal values of the grade are used; what the files say is reported, because the two often differ.
+  const named = members.map(m => stem(m.file).match(/G(350|450)\b/i)?.[0].toUpperCase())
+  const grade = named[0] && named.every(g => g === named[0]) ? named[0] : Fy > 400 ? 'G450' : 'G350'
+  form.material = { grade, ...gradeValues(grade), ductilityTests: false }
+  if (named.some(g => g && g !== grade)) note('grades', { grade })
+  const values = [...new Set(read.map(s => `${s.Fy}/${s.Fu}`))]
+  if (values.length > 1 || Math.abs(Fy - form.material.Fy) > 0.5 || Math.abs(Fu - form.material.Fu) > 0.5) note('material', { grade, Fy: form.material.Fy, Fu: form.material.Fu, values })
+  const odd = members.flatMap((m, i) => { const t = thicknessInName(stem(m.file)); const own = read[i].section.thickness; return t && Math.abs(t - own) > 0.005 ? [{ file: fileName(m.file), t: own }] : [] })
+  if (odd.length) note('thickness', { list: [...new Map(odd.map(o => [o.file, o])).values()] })
 
   // ---- loads ----
   form.loads = { D: 0, L: 0, W: 0 }
@@ -210,7 +219,11 @@ export function modelToForm(model, files, library = []) {
       if (l.type !== 1 || !close(l.w1, l.w2, 1e-6) || l.factor !== 1) fail('load')
       const w = round(-l.w1 * Math.sin(l.angle), 4)
       const weak = round(l.w1 * Math.cos(l.angle), 4)
-      if (Math.abs(weak) >= 1e-3) form.weakAxisLoads.push({ case: id, w: weak })
+      if (Math.abs(weak) >= 1e-3) {
+        const x1 = Math.max(0, l.x1 - origin); const x2 = Math.min(total, l.x2 - origin)
+        const whole = x1 <= tol && x2 >= total - tol
+        if (x2 - x1 > tol) { loaded.add(source); form.weakAxisLoads.push({ case: id, w: weak, ...(!whole && { x1: round(x1, 0), x2: Math.min(round(x2, 0), Math.floor(form.spans.reduce((a, b) => a + b, 0))) }) }) }
+      }
       if (w === 0) continue
       loaded.add(source)
       const x1 = Math.max(0, l.x1 - origin); const x2 = Math.min(total, l.x2 - origin)
@@ -226,6 +239,7 @@ export function modelToForm(model, files, library = []) {
   if (known.length < model.combinations.length) note('combinations', { names: model.combinations.filter(c => !METHODS[c.code]).map(c => c.name) })
   if (loaded.has('L') && loaded.has('PRODUCT') && known.some(c => factor(c, 'L') !== factor(c, 'PRODUCT'))) fail('product')
   form.selfWeight = known.some(c => factor(c, 'SELF') !== 0)
+  if (form.selfWeight && form.weakAxisLoads.some(l => l.case === 'D') && !form.loads.D) note('selfWeightAxis')
   if (form.selfWeight && known.some(c => factor(c, 'SELF') !== factor(c, 'D'))) note('selfWeight')
   form.cases = ['D', 'L', 'Lr', 'S', 'W', 'E'].filter(id => id === 'D' || loaded.has(id) || (id === 'L' && loaded.has('PRODUCT')))
   form.loads = Object.fromEntries(form.cases.map(id => [id, form.loads[id] ?? 0]))

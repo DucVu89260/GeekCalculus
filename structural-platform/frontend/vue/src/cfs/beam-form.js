@@ -29,12 +29,15 @@ export const defaultForm = () => ({
   nestedZConfirmed: false,
   boxAsSingleWebs: false,
   selfWeight: true,
+  // Wall girts: gravity acts across the web.
+  selfWeightAcross: false,
   // Load cases in use, from CASES.
   cases: ['D', 'L', 'W'],
   loads: { D: 0.3, L: 0.6, W: -1 },
-  // Load components across the web, {case, w} in kN/m, met by a file import. The core bends about one axis only.
+  // Loads across the web, {case, w} in kN/m over the full length, or with x1 and x2 in mm. Positive to the right in the
+  // section sketch. They bend the beam about its weak axis between the lateral supports.
   weakAxisLoads: [],
-  weakAxisChecked: false,
+  weakSupports: 'BRACES',
   // Added to the full-length loads; x1 and x2 in mm from the left end of the beam.
   segmentLoads: [],
   // Starting set only; the project's loading code decides. W is strength-level wind.
@@ -75,7 +78,9 @@ export function formProblem(form, library = []) {
   if (missing >= 0) return { code: 'section', span: missing }
   if (form.scheme === 'CONTINUOUS_LAPPED') { const i = sections.findIndex((s, k) => k && (s.type !== sections[k - 1].type || s.depth !== sections[k - 1].depth)); if (i > 0) return { code: 'lapSections', span: i } }
   const row = form.segmentLoads.findIndex(l => !(Number.isFinite(l.w) && l.x1 >= 0 && l.x2 > l.x1 && l.x2 <= total))
-  return row >= 0 ? { code: 'segment', row } : null
+  if (row >= 0) return { code: 'segment', row }
+  const weak = form.weakAxisLoads.findIndex(l => !(Number.isFinite(l.w) && (l.x1 === undefined || (l.x1 >= 0 && l.x2 > l.x1 && l.x2 <= total))))
+  return weak >= 0 ? { code: 'weakLoad', row: weak } : null
 }
 const spanSectionInputs = (form, library) => form.spans.map((_, i) => form.spanSections[i] ? library.find(r => r.name === form.spanSections[i])?.section : form.section)
 const brace = (mode, form) => mode === 'POINTS' ? { positions: bracePositions(form) } : mode
@@ -92,11 +97,12 @@ export function toCheckInput(form, library = []) {
       ...(lapped && { laps: form.laps.map((l, i) => ({ support: i + 1, left: l.left, right: l.right })) }),
       ...(form.selfWeight && area && { selfWeight: { area, unitWeight: UNIT_WEIGHT } }),
       // kN/m equals N/mm.
-      loadCases: Object.fromEntries(form.cases.map(k => [k, { selfWeight: k === 'D' && form.selfWeight, loads: [...(Number(form.loads[k]) ? [{ type: 'uniform', w: Number(form.loads[k]) }] : []), ...form.segmentLoads.filter(l => l.case === k).map(({ w, x1, x2 }) => ({ type: 'uniform', w, x1, x2 }))] }])),
+      loadCases: Object.fromEntries(form.cases.map(k => [k, { selfWeight: k === 'D' && form.selfWeight && !form.selfWeightAcross, loads: [...(Number(form.loads[k]) ? [{ type: 'uniform', w: Number(form.loads[k]) }] : []), ...form.segmentLoads.filter(l => l.case === k).map(({ w, x1, x2 }) => ({ type: 'uniform', w, x1, x2 }))] }])),
       combinations: { LRFD: group('LRFD'), ASD: group('ASD'), deflection: group('deflection') },
     },
     members: sections.map(section => ({ section })),
     material: resolveMaterial(form.material),
+    ...((form.weakAxisLoads.some(l => l.w) || (form.selfWeight && form.selfWeightAcross)) && { weakAxis: { supports: form.weakSupports, loadCases: Object.fromEntries(form.cases.map(k => [k, { selfWeight: k === 'D' && form.selfWeight && form.selfWeightAcross, loads: form.weakAxisLoads.filter(l => l.case === k && l.w).map(({ w, x1, x2 }) => ({ type: 'uniform', w, ...(x1 !== undefined && { x1, x2 }) })) }])) } }),
     bracing: { top: brace(form.topBrace, form), bottom: brace(form.bottomBrace, form), lapsBraced: form.lapsBraced, inflectionPointAsBrace: form.inflectionPointAsBrace, Cb: form.cbAuto ? 'AUTO' : 1 },
     supports: form.support.webBolted ? { webBolted: true } : { bearingLength: form.support.bearingLength, fastened: form.support.fastened },
     nestedZConfirmed: form.nestedZConfirmed,
@@ -116,6 +122,7 @@ export function toggleCase(form, id) {
     form.cases = form.cases.filter(k => k !== id)
     delete form.loads[id]
     form.segmentLoads = form.segmentLoads.filter(l => l.case !== id)
+    form.weakAxisLoads = form.weakAxisLoads.filter(l => l.case !== id)
     for (const c of form.combinations) delete c[id]
   } else {
     form.cases = CASES.filter(k => k === id || form.cases.includes(k))
@@ -123,8 +130,6 @@ export function toggleCase(form, id) {
     for (const c of form.combinations) c[id] = 0
   }
 }
-/** True while a load component across the web is neither computed here nor declared as checked elsewhere. */
-export const weakAxisOpen = form => form.weakAxisLoads.length > 0 && !form.weakAxisChecked
 
 /** Keep spans and laps consistent when the scheme or span count changes. */
 export function resizeSpans(form, count) {

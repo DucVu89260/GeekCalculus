@@ -26,6 +26,9 @@
  *                     {type:'point', P, x, span?}]}}
  *                   With `span`, positions are local to that span.
  *   combinations    {LRFD: [{id, factors:{caseId: factor}, reference?}], ASD: [...], deflection: [...]}
+ *   intermediateSupports   more knife-edge supports in mm from the left end, for bending in the plane in which
+ *                   brace points hold the beam. Members and laps still follow `spans`; the results then use one
+ *                   zone and one reaction per actual support.
  *   divisionsPerSpan   regular output stations, default 20
  *   extraStations      more output positions in mm from the left end
  */
@@ -228,8 +231,12 @@ function readInput(input) {
   const extraStations = input.extraStations ?? [];
   if (!Array.isArray(extraStations) || !extraStations.every(Number.isFinite)) required('extraStations must be an array of positions');
   if (!Number.isInteger(divisions) || divisions < 1 || divisions > 500) required('divisionsPerSpan must be an integer from 1 to 500');
+  const middle = input.intermediateSupports ?? [];
+  if (!Array.isArray(middle) || !middle.every((x) => Number.isFinite(x) && x >= supports[0] - tol && x <= supports.at(-1) + tol)) required('intermediateSupports must be positions between the first and the last support');
+  const held = uniqueSorted([...supports, ...middle.filter((x) => supports.every((s) => Math.abs(s - x) > 1))], 1);
   return {
-    scheme: input.scheme, spans, overhangLeft, overhangRight, supports, total, tol, E, inertia, deflectionInertia, lapInertiaFactor,
+    // Members and laps follow memberSupports; the structure rests on `supports`.
+    scheme: input.scheme, spans: held.slice(1).map((x, i) => x - held[i]), overhangLeft, overhangRight, supports: held, memberSupports: supports, total, tol, E, inertia, deflectionInertia, lapInertiaFactor,
     laps, selfWeight, cases, divisions, extraStations, combinations: readCombinations(input.combinations, cases.map((c) => c.id)),
   };
 }
@@ -237,7 +244,7 @@ function readInput(input) {
 // ---- segments ----
 /** Splits the beam at supports, lap ends and load discontinuities. */
 function buildSegments(b) {
-  const lapEnds = b.laps.flatMap((lap) => [b.supports[lap.support] - lap.left, b.supports[lap.support] + lap.right]);
+  const lapEnds = b.laps.flatMap((lap) => [b.memberSupports[lap.support] - lap.left, b.memberSupports[lap.support] + lap.right]);
   const loadEdges = b.cases.flatMap((c) => [...c.points.map((p) => p.x), ...c.lines.flatMap((l) => [l.x1, l.x2])]);
   // Structural points come first so a nearly coincident load edge snaps to them.
   const nodes = uniqueSorted([0, b.total, ...b.supports], b.tol);
@@ -248,8 +255,9 @@ function buildSegments(b) {
     const mid = (x1 + x2) / 2;
     const last = b.supports.length - 1;
     const zone = mid < b.supports[0] ? 'overhangLeft' : mid > b.supports[last] ? 'overhangRight' : b.supports.findIndex((s, j) => j < last && mid < b.supports[j + 1]);
-    const span = zone === 'overhangLeft' ? 0 : zone === 'overhangRight' ? b.spans.length - 1 : zone;
-    const lap = b.laps.find((l) => mid > b.supports[l.support] - l.left && mid < b.supports[l.support] + l.right) ?? null;
+    const held = b.memberSupports;
+    const span = zone === 'overhangLeft' ? 0 : zone === 'overhangRight' ? held.length - 2 : held.findIndex((s, j) => j < held.length - 1 && mid < held[j + 1]);
+    const lap = b.laps.find((l) => mid > b.memberSupports[l.support] - l.left && mid < b.memberSupports[l.support] + l.right) ?? null;
     return { x1, x2, h: x2 - x1, zone, members: lap ? [lap.support - 1, lap.support] : [span], lap };
   });
   return { nodes, segments };
@@ -501,8 +509,8 @@ function concurrentPairs(b, mesh, described) {
   const places = [
     ...b.supports.map((x, i) => ({ x, location: `support ${i}` })),
     ...b.laps.flatMap((l) => [
-      { x: b.supports[l.support] - l.left, location: `lap end, left of support ${l.support}` },
-      { x: b.supports[l.support] + l.right, location: `lap end, right of support ${l.support}` }]),
+      { x: b.memberSupports[l.support] - l.left, location: `lap end, left of support ${l.support}` },
+      { x: b.memberSupports[l.support] + l.right, location: `lap end, right of support ${l.support}` }]),
     { x: M.max.x, location: 'maximum M' }, { x: M.min.x, location: 'minimum M' },
     { x: V.max.x, location: 'maximum V' }, { x: V.min.x, location: 'minimum V' },
   ];
@@ -595,7 +603,7 @@ export function analyzeBeam(input) {
     status: 'COMPUTED',
     units: { length: 'mm', force: 'N', moment: 'N·mm', stress: 'MPa', inertia: 'mm4', lineLoad: 'N/mm', slope: 'rad' },
     signs: { load: 'positive down', reaction: 'positive up', V: 'positive when the net force left of the cut is up', M: 'positive sagging', deflection: 'positive up' },
-    geometry: { scheme: b.scheme, length: b.total, spans: b.spans, supports: b.supports, overhangLeft: b.overhangLeft, overhangRight: b.overhangRight, laps: b.laps },
+    geometry: { scheme: b.scheme, length: b.total, spans: b.spans, supports: b.supports, memberSupports: b.memberSupports, overhangLeft: b.overhangLeft, overhangRight: b.overhangRight, laps: b.laps },
     segments: describeSegments(b.inertia),
     deflectionSegments: describeSegments(b.deflectionInertia ?? b.inertia),
     loadCases: Object.fromEntries(b.cases.map((c) => [c.id, describe(b, strength.mesh, strength.solved[c.id]).result])),

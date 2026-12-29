@@ -1,0 +1,74 @@
+/**
+ * Saved beams: the whole form, the design method and the library sections it uses. Kept in this browser per account,
+ * and as a .json file that can be moved to another computer. Opening checks every field, because files can be edited.
+ */
+import { CASES, buildSection, defaultForm, defaultSection, resizeSpans } from './beam-form.js'
+import { addSection } from './cfs-import.js'
+
+const FORMAT = 'geekcalculus-cfs-beam'
+const key = user => `geekcalculus-cfs-beams:${user?.id ?? 'local'}`
+const copy = value => JSON.parse(JSON.stringify(value))
+
+export function readProjects(storage, user) {
+  try {
+    const rows = JSON.parse(storage.getItem(key(user)) ?? '[]')
+    return Array.isArray(rows) ? rows.filter(r => typeof r?.name === 'string' && r.form) : []
+  } catch { return [] }
+}
+export function writeProjects(storage, user, rows) { storage.setItem(key(user), JSON.stringify(rows)) }
+
+export function makeProject({ name, form, library, method, savedAt }) {
+  const used = new Set(form.spanSections.filter(Boolean))
+  return copy({ format: FORMAT, version: 1, name: name.trim(), savedAt, method, form, sections: library.filter(r => used.has(r.name)) })
+}
+/** Adds or replaces by name, newest first. */
+export const saveProject = (rows, project) => [project, ...rows.filter(r => r.name !== project.name)]
+
+const number = (v, fallback) => (Number.isFinite(v) ? v : fallback)
+const oneOf = (v, list, fallback) => (list.includes(v) ? v : fallback)
+const list = (v, max) => (Array.isArray(v) ? v.slice(0, max).filter(x => x && typeof x === 'object') : [])
+const section = s => {
+  const out = defaultSection(oneOf(s?.type, ['C', 'Z', 'BOX'], 'Z'))
+  for (const k of Object.keys(out)) if (k !== 'type') out[k] = number(s?.[k], out[k])
+  return out
+}
+const loads = (rows, cases) => list(rows, 200).filter(l => cases.includes(l.case)).map(l => ({ case: l.case, w: number(l.w, null), ...(l.x1 !== undefined && { x1: number(l.x1, null), x2: number(l.x2, null) }) }))
+
+/** Turns a stored or loaded project into {name, method, form, library}, or null when it is not one of ours. */
+export function openProject(raw, library) {
+  if (raw?.format !== FORMAT || raw.version !== 1 || !raw.form || !Array.isArray(raw.form.spans) || !raw.form.spans.length) return null
+  const f = raw.form
+  const form = defaultForm()
+  form.section = section(f.section)
+  form.material = { grade: oneOf(f.material?.grade, ['G350', 'G450'], 'G350'), Fy: number(f.material?.Fy, null), Fu: number(f.material?.Fu, null), ductilityTests: f.material?.ductilityTests === true }
+  form.scheme = oneOf(f.scheme, ['SIMPLE', 'CONTINUOUS', 'CONTINUOUS_LAPPED'], form.scheme)
+  resizeSpans(form, f.spans.length)
+  form.spans = form.spans.map((_, i) => number(f.spans[i], null))
+  form.laps = form.laps.map((_, i) => ({ left: number(f.laps?.[i]?.left, 0), right: number(f.laps?.[i]?.right, 0) }))
+  form.braces = form.spans.map((_, i) => ({ count: number(f.braces?.[i]?.count, 0), positions: String(f.braces?.[i]?.positions ?? '').slice(0, 500) }))
+  for (const k of ['topBrace', 'bottomBrace']) form[k] = oneOf(f[k], ['CONTINUOUS', 'POINTS', 'SUPPORTS'], 'SUPPORTS')
+  form.support = { webBolted: f.support?.webBolted === true, bearingLength: number(f.support?.bearingLength, null), fastened: f.support?.fastened === true }
+  for (const k of ['lapsBraced', 'inflectionPointAsBrace', 'cbAuto', 'nestedZConfirmed', 'boxAsSingleWebs', 'selfWeight', 'selfWeightAcross']) form[k] = f[k] === true
+  form.weakSupports = oneOf(f.weakSupports, ['BRACES', 'SUPPORTS'], 'BRACES')
+  form.cases = CASES.filter(k => k === 'D' || (Array.isArray(f.cases) && f.cases.includes(k)))
+  form.loads = Object.fromEntries(form.cases.map(k => [k, number(f.loads?.[k], 0)]))
+  form.segmentLoads = loads(f.segmentLoads, form.cases)
+  form.weakAxisLoads = loads(f.weakAxisLoads, form.cases)
+  form.combinations = list(f.combinations, 300).filter(c => ['LRFD', 'ASD', 'deflection'].includes(c.method)).map(c => ({ method: c.method, ...Object.fromEntries(form.cases.map(k => [k, number(c[k], 0)])) }))
+  form.deflectionLimit = number(f.deflectionLimit, null)
+  // A different section under the same name in the library is kept; the project's own one gets a new name.
+  let rows = library
+  const names = new Map()
+  for (const s of list(raw.sections, 60)) {
+    const own = section(s.section)
+    if (typeof s.name !== 'string' || buildSection(own).status !== 'COMPUTED') continue
+    const added = addSection(rows, s.name.slice(0, 60), own)
+    rows = added.rows; names.set(s.name, added.name)
+  }
+  // An unknown section keeps its name, so the page asks for it instead of using another one.
+  form.spanSections = form.spans.map((_, i) => { const name = typeof f.spanSections?.[i] === 'string' ? f.spanSections[i] : ''; return names.get(name) ?? name })
+  return { name: String(raw.name ?? '').slice(0, 120), method: oneOf(raw.method, ['LRFD', 'ASD'], 'ASD'), form, library: rows }
+}
+export function parseProject(text, library) {
+  try { return openProject(JSON.parse(text), library) } catch { return null }
+}

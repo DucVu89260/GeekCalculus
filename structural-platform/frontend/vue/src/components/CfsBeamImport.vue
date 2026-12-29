@@ -36,11 +36,14 @@ const noteText = n => ({
   memberFactors: m('Tệp có hệ số giảm uốn R hoặc độ cứng xoay kφ; chưa nhập hai giá trị này.', 'The file has an uplift factor R or a rotational stiffness kφ; these were not imported.'),
   supportDetail: m('Kiểm tra lại mục 3: chọn cánh tựa lên gối hay bu lông bản bụng vào bản mã.', 'Check part 3: choose whether the flange bears on the support or the web is bolted to a cleat.'),
   changed: m(`${n.file} đã được lưu lại sau khi lưu mô hình; đang dùng bản mới của tệp tiết diện.`, `${n.file} was saved again after the model; the newer section file is used.`),
-  material: m(`Các tiết diện có Fy, Fu khác nhau; dùng giá trị nhỏ nhất Fy = ${n.Fy} MPa, Fu = ${n.Fu} MPa.`, `The sections have different Fy or Fu; the lowest values are used, Fy = ${n.Fy} MPa and Fu = ${n.Fu} MPa.`),
+  material: m(`Tệp ghi Fy/Fu = ${n.values?.join('; ')} MPa, khác ${n.grade}. Đang dùng giá trị danh nghĩa ${n.Fy}/${n.Fu} MPa; sửa ở mục 2 nếu thép thực tế khác.`, `The files give Fy/Fu = ${n.values?.join('; ')} MPa, which differs from ${n.grade}. The nominal ${n.Fy}/${n.Fu} MPa is used; change it in part 2 if the steel differs.`),
   combinations: m(`Không nhận ra phương pháp của tổ hợp: ${n.names?.join(', ')}. Các tổ hợp này chưa được nhập.`, `The design method of these combinations was not recognised, so they were not imported: ${n.names?.join(', ')}.`),
   selfWeight: m('Hệ số trọng lượng bản thân khác hệ số tĩnh tải trong một số tổ hợp; ở đây dùng chung hệ số D.', 'Self weight and dead load have different factors in some combinations; the D factor is used for both.'),
   deflection: m('Tổ hợp độ võng là giá trị khởi đầu, không lấy từ tệp.', 'The deflection combinations are starting values, not taken from the file.'),
-  weakAxis: m('Có tải ngang bản bụng, chưa tính. Xem mục 4.', 'Some load acts across the web and is not computed. See part 4.'),
+  weakAxis: m('Có tải ngang bản bụng: tính uốn hai phương, các điểm giằng được coi là gối ngang. Xem mục 4.', 'Some load acts across the web: biaxial bending is checked with the brace points as lateral supports. See part 4.'),
+  selfWeightAxis: m('CFS đặt trọng lượng bản thân theo phương bản bụng; nếu là dầm tường, hãy chọn phương ngang ở mục 4.', 'CFS applies self weight along the web; for a wall girt, choose the direction across the web in part 4.'),
+  grades: m(`Tên tệp ghi nhiều mác thép; đang dùng ${n.grade} cho cả dầm.`, `The file names give several grades; ${n.grade} is used for the whole beam.`),
+  thickness: m(`Chiều dày trong tệp khác tên tệp, đang dùng số trong tệp: ${n.list?.map(q => `${q.file} dày ${q.t} mm`).join('; ')}.`, `The thickness in the file differs from the file name; the value in the file is used: ${n.list?.map(q => `${q.file} is ${q.t} mm`).join('; ')}.`),
 })[n.code] ?? n.code
 
 async function pick(event, sectionsOnly = false) {

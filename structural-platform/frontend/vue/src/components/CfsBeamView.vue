@@ -1,7 +1,8 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, toggleCase, weakAxisOpen, writeLibrary } from '../cfs/beam-form.js'
+import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, toggleCase, writeLibrary } from '../cfs/beam-form.js'
 import CfsBeamImport from './CfsBeamImport.vue'
+import CfsBeamProjects from './CfsBeamProjects.vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
@@ -9,6 +10,7 @@ const m = (vi, en) => (props.locale === 'vi' ? vi : en)
 const form = reactive(defaultForm())
 const library = ref(readLibrary(localStorage, props.user))
 const name = ref('')
+const projectName = ref('')
 const message = ref('')
 const method = ref('ASD')
 const result = shallowRef(null)
@@ -72,6 +74,7 @@ const inputProblem = computed(() => {
     braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
     section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
     lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng loại và cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same type and depth.`),
+    weakLoad: m(`Tải ngang bản bụng, dòng ${n}: cần giá trị tải và 0 ≤ từ < đến ≤ chiều dài dầm.`, `Load across the web ${n}: enter a load and 0 ≤ from < to ≤ beam length.`),
     segment: m(`Tải theo đoạn, dòng ${n}: cần giá trị tải và 0 ≤ từ < đến ≤ chiều dài dầm.`, `Segment load ${n}: enter a load and 0 ≤ from < to ≤ beam length.`),
   }[p.code]
 })
@@ -93,7 +96,7 @@ const layout = computed(() => {
 const focusField = id => document.getElementById(id)?.focus()
 
 const group = computed(() => result.value?.status === 'COMPUTED' ? result.value[method.value] : null)
-const checkNames = computed(() => ({ flexure: m('Uốn', 'Flexure'), shear: m('Cắt', 'Shear'), bendingShear: m('Uốn và cắt', 'Bending and shear'), webCrippling: m('Bẹp bụng tại gối', 'Web crippling'), bendingCrippling: m('Uốn và bẹp bụng', 'Bending and web crippling'), deflection: m('Độ võng', 'Deflection') }))
+const checkNames = computed(() => ({ flexure: m('Uốn', 'Flexure'), shear: m('Cắt', 'Shear'), bendingShear: m('Uốn và cắt', 'Bending and shear'), webCrippling: m('Bẹp bụng tại gối', 'Web crippling'), bendingCrippling: m('Uốn và bẹp bụng', 'Bending and web crippling'), deflection: m('Độ võng', 'Deflection'), flexureY: m('Uốn quanh trục yếu', 'Weak-axis flexure'), shearY: m('Cắt theo phương cánh', 'Shear along the flanges'), bendingShearY: m('Uốn và cắt, trục yếu', 'Bending and shear, weak axis'), biaxial: m('Uốn hai phương', 'Biaxial bending') }))
 const verdicts = computed(() => ({ PASS: m('Đạt', 'Pass'), FAIL: m('Không đạt', 'Fail'), INCOMPLETE: m('Chưa đủ kiểm tra', 'Incomplete') }))
 const states = computed(() => ({ global: m('mất ổn định tổng thể', 'global buckling'), local: m('mất ổn định cục bộ', 'local buckling'), distortional: m('mất ổn định méo', 'distortional buckling'), uplift: m('hệ số R', 'R factor') }))
 const rows = computed(() => {
@@ -108,18 +111,19 @@ const problems = computed(() => {
   if (result.value.status !== 'COMPUTED') return [result.value.reason]
   const out = []
   for (const g of [group.value, result.value.deflection]) { if (g.status !== 'COMPUTED') out.push(g.reason); else for (const c of g.notComputed) out.push(`${checkNames.value[c.check]}: ${c.reason}`) }
-  if (weakAxisOpen(form)) out.push(m('Chưa tính uốn quanh trục yếu do tải ngang bản bụng (xem mục 4).', 'Bending about the weak axis from loads across the web is not computed (see 4).'))
   return out
 })
 const verdict = computed(() => {
   if (!result.value) return null
   const list = [group.value?.verdict, result.value.deflection?.verdict]
-  return list.includes('FAIL') ? 'FAIL' : list.every(v => v === 'PASS') && !weakAxisOpen(form) ? 'PASS' : 'INCOMPLETE'
+  return list.includes('FAIL') ? 'FAIL' : list.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
 })
 const f = (v, digits = 2) => Number.isFinite(v) ? v.toLocaleString(props.locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—'
 const amount = (check, v) => {
   if (v === undefined) return '—'
   if (check === 'deflection') return `${f(v, 1)} mm`
+  if (v.Mx !== undefined) return `${f(Math.abs(v.Mx) / 1e6)}; ${f(Math.abs(v.My) / 1e6, 3)} kN·m`
+  if (check === 'flexureY') return `${f(Math.abs(v) / 1e6, 3)} kN·m`
   if (check === 'flexure') return `${f(Math.abs(v) / 1e6)} kN·m`
   if (typeof v === 'object') return `${f(Math.abs(v.M) / 1e6)} kN·m; ${f(Math.abs(v.V ?? v.P) / 1e3)} kN`
   return `${f(Math.abs(v) / 1e3)} kN`
@@ -144,8 +148,9 @@ const diagram = computed(() => {
 
 <template>
   <div class="cfs-beam">
-    <p class="scope">{{ m('AISI S100-16 kèm S1-18 (Hoa Kỳ). Uốn quanh trục vuông góc bản bụng; chưa có lực dọc, uốn xiên, xoắn và lỗ khoét. Đang phát triển: kỹ sư cần tự kiểm tra kết quả trước khi dùng.', 'AISI S100-16 with S1-18 (US). Bending about the axis perpendicular to the web; axial force, biaxial bending, torsion and holes are not covered. In development: an engineer must verify results before use.') }}</p>
+    <p class="scope">{{ m('AISI S100-16 kèm S1-18 (Hoa Kỳ). Uốn trong mặt phẳng bản bụng; tải ngang bản bụng được tính uốn hai phương; chưa có lực dọc, xoắn và lỗ khoét. Đang phát triển: kỹ sư cần tự kiểm tra kết quả trước khi dùng.', 'AISI S100-16 with S1-18 (US). Bending in the plane of the web; loads across the web are checked as biaxial bending; axial force, torsion and holes are not covered. In development: an engineer must verify results before use.') }}</p>
 
+    <CfsBeamProjects v-model:name="projectName" :locale="locale" :user="user" :form="form" :library="library" :method="method" @opened="applyImport" />
     <CfsBeamImport :locale="locale" :library="library" @imported="applyImport" />
 
     <section class="panel"><h3>1. {{ m('Tiết diện', 'Section') }}</h3>
@@ -173,7 +178,7 @@ const diagram = computed(() => {
         <label>Fy (MPa)<input v-model.number="form.material.Fy" type="number" min="0" step="any"></label><label>Fu (MPa)<input v-model.number="form.material.Fu" type="number" min="0" step="any"></label></div>
       <template v-if="lowRatio"><label class="check"><input v-model="form.material.ductilityTests" type="checkbox">{{ m('Có thí nghiệm độ dẻo theo A3.2.1; chỉ dùng cho xà gồ và dầm tường', 'Ductility tests to A3.2.1 are available; purlins and girts only') }}</label></template>
       <p class="hint">{{ material.status === 'COMPUTED' ? m(`Tính với Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`, `Design values Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`) : material.reason }}
-        <template v-if="form.material.grade === 'G350'">{{ m('Fu của G350 chưa đối chiếu với AS 1397, hãy theo chứng chỉ thép.', 'G350 Fu is not yet verified against AS 1397; use the mill certificate.') }}</template></p>
+        {{ m('Giá trị danh nghĩa; hãy sửa theo chứng chỉ thép nếu khác.', 'Nominal values; change them if the mill certificate differs.') }}</p>
     </section>
 
     <section class="panel"><h3>3. {{ m('Sơ đồ tính', 'Beam scheme') }}</h3>
@@ -213,11 +218,16 @@ const diagram = computed(() => {
     <section class="panel"><h3>4. {{ m('Tải trọng và tổ hợp', 'Loads and combinations') }}</h3>
       <div class="cases"><span>{{ m('Loại tải dùng', 'Load cases in use') }}</span><label v-for="k in CASES" :key="k" class="check"><input type="checkbox" :checked="form.cases.includes(k)" :disabled="k === 'D'" @change="toggleCase(form, k)">{{ k }}</label></div>
       <div class="fields"><label v-for="key in form.cases" :key="key">{{ caseNames[key] }} (kN/m)<input v-model.number="form.loads[key]" type="number" step="any"></label></div>
-      <div v-if="form.weakAxisLoads.length" class="alert"><p>{{ m('Có thành phần tải ngang bản bụng, gây uốn quanh trục yếu. Phần mềm chưa tính thành phần này:', 'Some load acts across the web and bends the section about its weak axis. This is not computed here:') }} {{ form.weakAxisLoads.map(l => `${l.case} ${f(l.w, 3)} kN/m`).join('; ') }}.</p><label class="check"><input v-model="form.weakAxisChecked" type="checkbox">{{ m('Tôi đã kiểm tra riêng thành phần này', 'I have checked this component separately') }}</label></div>
       <label class="check"><input v-model="form.selfWeight" type="checkbox">{{ m('Tự cộng trọng lượng bản thân vào D', 'Add self weight to D') }}</label>
+      <label v-if="form.selfWeight" class="check"><input v-model="form.selfWeightAcross" type="checkbox">{{ m('Trọng lượng bản thân tác dụng ngang bản bụng (dầm tường)', 'Self weight acts across the web (wall girts)') }}</label>
       <div v-if="form.segmentLoads.length" class="table-wrap"><table><thead><tr><th>{{ m('Tải theo đoạn', 'Segment load') }}</th><th>kN/m</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th></th></tr></thead><tbody><tr v-for="(l, i) in form.segmentLoads" :key="i"><td><select v-model="l.case" :aria-label="m('Loại tải', 'Load case')"><option v-for="k in form.cases" :key="k">{{ k }}</option></select></td><td v-for="k in ['w', 'x1', 'x2']" :key="k"><input v-model.number="l[k]" type="number" step="any" :aria-label="`${m('Tải theo đoạn', 'Segment load')} ${i + 1}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.segmentLoads.splice(i, 1)">×</button></td></tr></tbody></table></div>
       <button type="button" @click="form.segmentLoads.push({ case: 'W', w: -0.5, x1: 0, x2: Number(form.spans[0]) })">{{ m('Thêm tải theo đoạn', 'Add a segment load') }}</button>
       <p class="hint">{{ m('Tải theo đoạn cộng thêm vào tải toàn dầm, tính từ đầu trái dầm.', 'Segment loads add to the full-length loads, measured from the left end of the beam.') }}</p>
+      <h4>{{ m('Tải ngang bản bụng', 'Loads across the web') }}</h4>
+      <div v-if="form.weakAxisLoads.length" class="table-wrap"><table><thead><tr><th>{{ m('Loại tải', 'Load case') }}</th><th>kN/m</th><th>{{ m('Phạm vi (mm)', 'Extent (mm)') }}</th><th></th></tr></thead><tbody><tr v-for="(l, i) in form.weakAxisLoads" :key="i"><td><select v-model="l.case" :aria-label="m('Loại tải ngang', 'Load case across the web')"><option v-for="k in form.cases" :key="k">{{ k }}</option></select></td><td><input v-model.number="l.w" type="number" step="any" :aria-label="`${m('Tải ngang bản bụng', 'Load across the web')} ${i + 1}`"></td><td>{{ l.x1 === undefined ? m('toàn dầm', 'full length') : `${l.x1} – ${l.x2}` }}</td><td><button type="button" class="remove" :aria-label="m('Xóa tải ngang', 'Delete load across the web')" @click="form.weakAxisLoads.splice(i, 1)">×</button></td></tr></tbody></table></div>
+      <button type="button" @click="form.weakAxisLoads.push({ case: 'D', w: 0.1 })">{{ m('Thêm tải ngang', 'Add a load across the web') }}</button>
+      <div v-if="form.weakAxisLoads.length || (form.selfWeight && form.selfWeightAcross)" class="fields"><label>{{ m('Gối theo phương ngang', 'Lateral supports') }}<select v-model="form.weakSupports"><option value="BRACES">{{ m('Gối chính và các điểm giằng', 'Main supports and brace points') }}</option><option value="SUPPORTS">{{ m('Chỉ gối chính', 'Main supports only') }}</option></select></label></div>
+      <p class="hint">{{ m('Dùng cho dầm tường hoặc mái dốc. Chiều dương hướng sang phải trên hình tiết diện. Điểm giằng chỉ được coi là gối khi ty giằng truyền được tải vào kết cấu.', 'For wall girts or sloping roofs. Positive acts to the right in the section sketch. Count brace points as supports only when the sag rods carry the load to the structure.') }}</p>
       <div class="table-wrap"><table><thead><tr><th>{{ m('Nhóm', 'Group') }}</th><th v-for="k in form.cases" :key="k">{{ k }}</th><th></th></tr></thead><tbody><tr v-for="(c, i) in form.combinations" :key="i">
         <td><select v-model="c.method" :aria-label="m('Nhóm tổ hợp', 'Combination group')"><option>LRFD</option><option>ASD</option><option value="deflection">{{ m('Độ võng', 'Deflection') }}</option></select></td><td v-for="k in form.cases" :key="k"><input v-model.number="c[k]" type="number" step="any" :aria-label="`${combinationName(c)}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tổ hợp', 'Delete combination')" @click="form.combinations.splice(i, 1)">×</button></td></tr></tbody></table></div>
       <button type="button" @click="form.combinations.push({ method: 'LRFD', ...Object.fromEntries(form.cases.map(k => [k, k === 'D' ? 1 : 0])) })">{{ m('Thêm tổ hợp', 'Add combination') }}</button>
@@ -235,10 +245,10 @@ const diagram = computed(() => {
       <template v-if="result">
         <p v-if="verdict" class="verdict" :class="verdict.toLowerCase()" role="status">{{ method }}: {{ verdicts[verdict] }}</p>
         <p v-if="group?.status === 'COMPUTED'"><button type="button" @click="showReport = true">{{ m('Xem thuyết minh và lưu PDF', 'Open the report and save as PDF') }}</button></p>
-        <CfsBeamReport v-if="showReport" :source="{ form, library, result, method }" :locale="locale" @close="showReport = false" />
+        <CfsBeamReport v-if="showReport" :source="{ form, library, result, method }" :name="projectName" :locale="locale" @close="showReport = false" />
         <ul v-if="problems.length" class="alert"><li v-for="p in problems" :key="p">{{ p }}</li></ul>
         <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
-          <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="c.governing">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.clause }}</td></tr></tbody></table></div>
+          <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.clause }}</td></tr></tbody></table></div>
         <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}</option></select></label>
           <svg class="diagram" viewBox="0 0 800 270" role="img" :aria-label="m('Biểu đồ mô men và lực cắt', 'Moment and shear diagrams')">
             <rect v-for="(l, i) in diagram.laps" :key="`l${i}`" :x="l[0]" y="20" :width="l[1] - l[0]" height="240" fill="#80a4bd" opacity=".18" />

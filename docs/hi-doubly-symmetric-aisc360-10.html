@@ -3068,6 +3068,15 @@ function sapMarks(member){
  return [['End-I',0],['Offset-start',f?.i],['1/4L',L/4],['1/2L',L/2],['3/4L',3*L/4],['Offset-end',f?.end],['End-J',L]]
   .filter(([,x])=>Number.isFinite(x)&&L>0)
 }
+// Method the panel recognised or the user confirmed for this combination; undefined without that information.
+function sapRowMethod(review,row){
+ const methods=(review.originalReview||review).combinationMethods
+ return row?.case_kind==='combination'&&methods&&Object.hasOwn(methods,row.output_case)?methods[row.output_case]??'UNCONFIRMED':undefined
+}
+function sapMethodConflict(review,row,method){
+ const known=sapRowMethod(review,row)
+ return known&&known!=='UNCONFIRMED'&&known!==method?row.output_case+' · '+known+' ≠ '+method:''
+}
 function sapStationTag(x,member){
  const tags=sapMarks(member).filter(([,v])=>Math.abs(v-x)<=1e-6).map(([name])=>name)
  return (tags.join(' / ')||'Station')+' ('+stationMetres(x)+' m)'
@@ -3445,7 +3454,7 @@ async function readSapData(data){
   const group=envelope.get(r.record_id)?.group
   if(group)groups.set(sapEnvelopeKey(r),group)
  }
- return {job,dataset,envelope,groups,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
+ return {job,dataset,envelope,groups,combinationMethods:data.combinationMethods,loadReview:data.loadReview,prepareSymmetricComponent,comboMomentDiagram,stationReferenceMember,cbF11}
 }
 // Envelope extrema can be inspected individually, never as simultaneous design demands.
 function sapCanDesign(row){
@@ -3833,6 +3842,8 @@ function showSapData(review,preferred){
  rows.selectedIndex=preferred??(first>=0?first:job.cases.findIndex(r=>r.concurrency!=='missing'))
  rows.onchange=()=>{
   const r=job.cases[rows.selectedIndex],m=job.members.find(x=>x.frame===r?.frame)
+  const known=sapRowMethod(review,r)
+  if(['LRFD','ASD'].includes(known))find('sap-method').value=known
   find('sap-vector').textContent=r?[r.provenance?.method==='linear'?panelText('≈ Nội suy','≈ Interpolated')+' · '+m.section:m.section,...Object.entries(r.forces).map(([k,v])=>k+' = '+sapNum(v,5)+' '+r.force_units[k])].join(' · '):panelText('Không có bộ nội lực đồng thời. Chọn lại Case/Combo.','No concurrent vector. Select a different case.')
   if(!m||previousFrame!==m.frame){
    find('sap-abs-ok').checked=false
@@ -4404,12 +4415,15 @@ find('sap-apply').onclick=async()=>{
  try{
   const values={absoluteLengths:sapAbsInput(),steelConfirmed:find('sap-steel-ok').checked,fullConfirmed:find('sap-full-map').checked,pattern:find('sap-pattern').value,method:find('sap-method').value,basis:find('sap-basis').value}
   for(const k of ['major','minor','ltb','start'])values[k]=sapNumeric(find('sap-'+k))
+  const source=review.job.cases[index],conflict=sapMethodConflict(review,source,values.method)
+  if(conflict)throw Error(panelText('Tổ hợp không khớp phương pháp thiết kế: ','Combination does not match the design method: ')+conflict)
   const {packet,input}=await prepareSapPacket({packet:stationPacket(review,index,values)})
   if(review!==sapReview||index!==find('sap-row').selectedIndex||!find('sap-reviewed').checked)return
   const src=packet.source
   if(!src.frame||!src.case||!Number.isFinite(src.station_m))throw Error('Missing frame, case or station.')
   const label=[src.profile?.manual_absolute?.confirmed_sap_segments?'SAP2000 · Lclear':src.profile?.manual_absolute?'SAP2000 · '+panelText('Chiều dài đoạn nhập tay','Manual segment lengths'):src.provenance?.method==='linear'?panelText('SAP2000 ≈ Nội suy','SAP2000 ≈ Interpolated'):'SAP2000',src.frame,src.section,src.case,src.step_type,src.step_num,'x = '+stationMetres(src.station_m)+' m',packet.method].join(' · ')
-  if(!confirm(label+'\n'+panelText('Thay dữ liệu I/H hiện tại bằng dữ liệu station này?','Replace current I/H inputs with this station?')))return
+  const doubt=sapRowMethod(review,source)==='UNCONFIRMED'?'\n'+panelText('Chưa xác nhận tổ hợp này là LRFD hay ASD.','This combination is not confirmed as LRFD or ASD.'):''
+  if(!confirm(label+doubt+'\n'+panelText('Thay dữ liệu I/H hiện tại bằng dữ liệu station này?','Replace current I/H inputs with this station?')))return
   ++sharedRequestSequence
   sapComponentPacket=packet;sapComponentEdited=false;latest.input=input;latest.result=null;latest.changed=true;verifiedResult=null
   document.querySelector('input[name="design-method"][value="'+packet.method+'"]').checked=true

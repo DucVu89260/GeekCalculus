@@ -3,6 +3,35 @@
 ## CFS Design · own AISI calculation core
 Compute C, Z and BOX flexural members in `structural-platform/cold-formed/` to AISI S100-16 with S1-18, LRFD and ASD. This replaces the engine role of CFS 11 in `CFS-11.0.2-INTEGRATION-PLAN.md`; CFS output is used only for comparison. Schemes: simple, continuous, continuous with laps. Clause register and open items: `structural-platform/cold-formed/CLAUSES.md`. Order: core and tests, beam checks, comparison with CFS, section library and beam page in CFS Design, VI/EN report, lightest section and lap search, `.cfsa` import and saved projects. Checks that cannot be computed keep the verdict INCOMPLETE. Not covered: axial force, biaxial bending, torsion, holes, inelastic reserve. No project models or reports in Git.
 
+## CSI-04 — SAP2000 V2 · LRFD/ASD recognition and force extraction · 2026-12-29
+
+Status: steps 1-4 implemented on feat/sap2000-lrfd-asd-recognition. Step 5 passed on SAP2000 26.2.0 with a synthetic model; review on a real project model by the engineer is still open. Part 1 of two; Part 2 (IDEA StatiCa) consumes its member-end output.
+
+Scope: the user picks LRFD or ASD; the connector classifies every SAP2000 combination, preselects the matching ones and extracts their forces. Read-only: no analysis, design run or model edits. Out of scope: creating combinations, IDEA StatiCa transfer, resistance rules.
+
+Existing surface: V2 already reads combo type/components, load-case loads, `DesignSteel.GetComboStrength`/`GetComboDeflection`, AISC 360-10 provision (item 3: 1=LRFD, 2=ASD) and full signed P/V2/V3/T/M2/M3 rows. Missing: classification, load pattern types in the catalog, nonlinear initial cases, combo notes, a method filter. The design dialog takes its method from the SAP preference without checking the extracted combinations.
+
+Recognition contract:
+- Resolve effective factors per load pattern: multiply factors through nested combos and through linear/nonlinear static case loads, and follow nonlinear initial cases. A Direct Analysis case at combo factor 1.0 must not read as ASD.
+- Match the whole factor set, by load pattern type, against ASCE 7-10 2.3.2 (LRFD, printed p. 7) or 2.4.1 (ASD, p. 8), and the 7-16 and 7-22 sets. Source: PDF SHA-256 ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248, physical pages 50-51. Account for SDS, rho and Omega0 (section 12.4) before judging seismic sets.
+- Names, notes, SAP design-combo lists and the design provision are supporting evidence, never sole proof.
+- Result: `LRFD`, `ASD`, `SERVICE` or `REVIEW`, always with evidence. D, D+L and similar sets fit both ASD and service: need naming/list evidence or user confirmation. Conflicts, unknown pattern types and unresolved cases are `REVIEW`; never guessed or auto-selected.
+- A user override wins, is stored per model and is dropped when the combo definition changes.
+
+| Step | Outcome | Surface | Acceptance |
+| --- | --- | --- | --- |
+| 1 | Pure classifier | new `sap2000_v2/combo_classifier.py` + tests | Every 2.3.2 and 2.4.1 set, seismic variants, nested and nonlinear cases, ambiguous and conflicting sets, cycles |
+| 2 | Definition reader and endpoint | `registry.py`, `reader.py`, `worker.py`, `connector.py` | New read-only getters checked against the installed 26.2.0 DLL; model, units and output selection unchanged |
+| 3 | LRFD/ASD selector | `panel.html` and hosted copy | Counts per group, evidence shown, REVIEW confirmation, design method follows the choice and warns if it differs from SAP |
+| 4 | Extraction by method | `member_forces/sap2000.py`, panel | All stations or I/J ends only (separate JSON/CSV download); 100000-row limit on returned rows; signed simultaneous vectors; envelopes flagged nonconcurrent; method carried outside the frozen V1 row schema |
+| 5 | Live check | SAP2000 26.2.0 on Windows, copy of a real model | Classification reviewed by the engineer; sample forces equal SAP tables; state restored |
+
+Dependencies: 1 → 2 → 3/4 → 5. Distribution to other machines also needs the V2 kit repackaged (deferred by the user); step 5 can run from source.
+
+Forces are refused when a selected combination changed after recognition. The method reaches the I/H page and the other member modules, which block a mismatch.
+
+Decided 2026-12-29: recognise ASCE 7-10, 7-16 and 7-22; confirm the wind return period; column bases use end I, other locations the offset faces. Open: whether service combos are ever extracted under ASD.
+
 ## SAP I/H · stability inputs and offset stations
 Read existing V2 releases and offsets. Keep signed station records separate from interpolation, identify support faces, and provide P and M33 traces. Default advanced elastic solvers off, require actual restraints and compatible reference profiles. Check shared boundaries, partial releases, offset gaps, state reset and prismatic/tapered regression.
 
@@ -199,6 +228,8 @@ Steel MVP is a source-traceable **limited reference calculation**, not whole-mem
 | WIND-01 | Add independent worked-case verification of the existing Ch27 Phase A result | `asce7-10-wind.mjs`, `asce710-wind.test.js`, WindLoadView | Source-backed case with units/signs, both GCpi signs, exposure/Kz/q/Cp; independently computed intermediate/result values, not just formula duplication |
 | WIND-02 | Stabilize case/report eligibility and source tracing | Wind kernel/UI + ASCE library/corpus | Whole internal-pressure sign applied consistently; roof alternatives not mixed as simultaneous patches; minimum projected loads reported for review rather than clipping every local pressure; retain unsupported/review gates |
 | WIND-03 | Extend one explicit currently rejected geometry/direction branch | Same kernel, audit and UI | Select one source-backed roof/direction case; formula/table/limits independently checked; unsupported remainder still rejected; depends on WIND-01/02 |
+
+`WIND-SPEED-01` (implemented / locally verified, feat/wind-speed-conversion, 2026-12-29): wind speed conversion between gust durations and return periods from ASCE 7-10 C26.5, plus velocity pressure over height for ASCE 7-05/10/16/22. Written independently. Existing pressure engines unchanged. See [audit](../structural-platform/standards/ASCE7-10-WIND-SPEED-AUDIT.md). Vietnam is treated as non-hurricane by project decision. Open: original QCVN Tables 5.2 and 5.3; original documents for the secondary-source presets and editions.
 
 Wind MVP remains a validated pressure-case report. A complete simultaneous load set, torsion, C&C and SAP2000 object loads are later milestones.
 

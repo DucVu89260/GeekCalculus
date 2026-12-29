@@ -74,6 +74,8 @@ def create_app(token=None,operation_runner=None,instance_scanner=None):
     def model():return call('model')
     @app.get(API_PREFIX+'/output-cases',dependencies=auth)
     def cases():return {'data':call('cases')}
+    @app.get(API_PREFIX+'/load-combinations',dependencies=auth)
+    def combinations():return call('combinations')
     @app.get(API_PREFIX+'/selection',dependencies=auth)
     def selection():return call('selection')
     @app.get(API_PREFIX+'/members',dependencies=auth)

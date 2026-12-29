@@ -13,7 +13,7 @@ from .registry import GETTERS
 from .contract import API_NAME, BUILD_ID
 
 MARKER=b'SAP2000_V2_RESULT:'
-OPERATIONS={'model','cases','selection','members','extract','capabilities','snapshot','tables','table'}
+OPERATIONS={'model','cases','selection','members','extract','capabilities','snapshot','tables','table','combinations'}
 
 
 def execute(operation,settings,payload=None,*,opener=None,runtime_factory=None):
@@ -32,6 +32,7 @@ def execute(operation,settings,payload=None,*,opener=None,runtime_factory=None):
         if operation=='capabilities':
             return {'api_name':API_NAME,'build_id':BUILD_ID,'model':sap.model.GetModelFilename(),
                     'pid':sap.connection_pid,'data':[runtime.describe(key) for key in GETTERS]}
+        if operation=='combinations':return reader.load_combinations()
         if operation=='tables':return reader.read('tables')
         if operation=='table':return reader.table(TableRequest.model_validate(payload))
         return reader.snapshot(SnapshotRequest.model_validate(payload))
@@ -44,7 +45,7 @@ def run_worker(operation,settings,payload=None):
             input=json.dumps({'operation':operation,'settings':asdict(settings),'payload':payload},ensure_ascii=False).encode(),
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=False,
             cwd=str(Path(__file__).resolve().parents[2]),
-            timeout=None if operation in ('extract','snapshot','table') else 60,
+            timeout=None if operation in ('extract','snapshot','table') else 110 if operation=='combinations' else 60,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     except subprocess.TimeoutExpired as error:raise SapError('SAP2000_V2_TIMEOUT: SAP is not responding; close its dialog and retry') from error
     except OSError as error:raise SapError('SAP2000_V2_WORKER: Cannot start Python worker') from error

@@ -84,7 +84,7 @@ w/t > 250 (stiffened) or d/t > 30 (unstiffened): noticeable deformation is likel
 2. A3.2.1 ductility test evidence: full Fy, purlins and girts only.
 3. Mill certificates do not raise design Fy above the specified minimum (A3.3.1).
 
-Suggested default until the engineer of record decides: path 1, with the choice shown in the report. For G350, 420/350 = 1.20 passes the ratio if 420 is confirmed.
+Decided by the project's engineer (2026-12-29): the user chooses path 1 or path 2 for each project. Path 1 is preselected, and the choice is saved with the project and stated in the report. For G350, 420/350 = 1.20 passes the ratio if 420 is confirmed.
 
 ### A3.3.2 Cold work of forming
 

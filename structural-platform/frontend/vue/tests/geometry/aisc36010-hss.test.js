@@ -130,7 +130,16 @@ test('H1 ratio switch and H3 torsion strength, scalar scope', async () => {
   near(row(r, 'T').available, tc)
   assert.equal(r.interaction.clause, 'H1-1b')
   const t = await calc({ torque: tc / 2 })
-  near(t.interaction.ratio, (t.trace.p + t.trace.mx) ** 2 + (0.5 + 5 / row(t, 'V').available) ** 2)
+  near(t.interaction.ratio, t.trace.p + t.trace.mx + (0.5 + 5 / row(t, 'V').available) ** 2)
+  // H3-6, printed 16.1-78: only the shear + torsion term is squared. 0.95 + 0.30² = 1.04.
+  const mc = (0.9 * 320 * (200 ** 3 - 180 ** 3)) / 6e6
+  const h36 = await calc({ n: 0, mx: 0.95 * mc, vx: 0, vy: 0, torque: 0.3 * tc })
+  assert.equal(h36.interaction.clause, 'H3-6')
+  near(h36.interaction.ratio, 1.04)
+  assert.equal(h36.status, 'FAIL')
+  const h36Tex = hssEquations(h36).find(([id]) => id === 'H3-6')[1]
+  assert.equal(h36Tex.match(/\^2/g).length, 1)
+  assert.match(h36Tex, /T_c\}\\right\)\^2\\le1$/)
   assert.equal((await calc({ torque: tc / 2, my: 1 })).interaction, null)
   const tensile = await calc({ n: 135, ae: 3000, method: 'ASD' })
   assert.equal(tensile.interaction.clause, 'H1-1a')

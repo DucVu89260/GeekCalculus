@@ -3,6 +3,7 @@ import {computed,ref} from 'vue'
 import {deckPositionDcMap,buildDeckStageSummary,buildDeckOverallSummary} from '../deckslab/deckDesignReport.js'
 import {deckText,deckCheckLabel} from '../deckslab/deckI18n.js'
 import DeckPositionBeamStrip from './DeckPositionBeamStrip.vue'
+import {deckReadinessDiagnostics} from '../deckslab/deckReadinessDiagnostics.js'
 const props=defineProps({
  locale:{type:String,default:'en'},
  results:{type:Object,required:true},
@@ -20,6 +21,7 @@ const data=computed(()=>{
 })
 const overall=computed(()=>buildDeckOverallSummary(data.value.construction,data.value.service))
 const active=computed(()=>data.value[stage.value])
+const readiness=computed(()=>deckReadinessDiagnostics(stage.value,active.value.rows,props.reports[stage.value]||{}))
 const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,props.reports[stage.value]||{}))
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
 const color=r=>r===null?'unknown':r>1?'fail':r>0.9?'near':'screen'
@@ -45,6 +47,29 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
     </div>
   </div>
   <p class="caution">{{t('unresolved')}} {{overall.note}}</p>
+  <div class="input-readiness" aria-live="polite">
+    <strong>{{locale==='vi'?'Tình trạng dữ liệu thiết kế':'Design input readiness'}} · {{t(stage)}}</strong>
+    <div class="readiness-stats">
+      <span>Demand: {{readiness.demandCount}} / {{readiness.items.length}}</span>
+      <span>Numerical D/C screens: {{readiness.numericCount}}</span>
+      <span>Outstanding: {{readiness.missingCount}}</span>
+    </div>
+    <details>
+      <summary>{{locale==='vi'?'Hiển thị từng điều kiện còn thiếu dữ liệu / xác minh':'Show missing input / verification for every design check'}}</summary>
+      <table class="readiness-table">
+        <thead><tr><th>No.</th><th>{{t('check')}}</th><th>Demand</th><th>D/C</th><th>{{locale==='vi'?'Bước cần thực hiện':'Required action / evidence'}}</th></tr></thead>
+        <tbody>
+          <tr v-for="item in readiness.items" :key="item.id">
+            <td>{{item.id}}</td><td>{{deckCheckLabel(locale,item.check)}}</td>
+            <td>{{item.hasDemand?'✓':'—'}}</td>
+            <td>{{item.hasDC?'✓':'—'}}</td>
+            <td>{{item.action}}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="caution">{{readiness.warning}}</p>
+    </details>
+  </div>
   <div class="stage-selector">
     <button v-for="key in ['construction','service']" :key="key" type="button"
       :class="{active:stage===key}" :aria-pressed="stage===key" @click="stage=key">
@@ -135,4 +160,14 @@ h4{font-size:18px;color:#173a59}
 .cell-tooltip span{display:block}.position-value:hover .cell-tooltip,.position-value:focus-within .cell-tooltip{display:block}
 .position-value{cursor:help}.map-note{color:#7b5e2f}
 @media(max-width:850px){.overview-grid{grid-template-columns:1fr}.final-design{padding:14px}}
+.input-readiness{margin:16px 0;padding:15px;border:1px solid #cddce8;border-radius:9px;background:#f6fafe;color:#233c50}
+.input-readiness>strong{font-size:16px}
+.readiness-stats{display:flex;gap:10px;flex-wrap:wrap;margin:13px 0}
+.readiness-stats span{font-size:13px;border:1px solid #cbddea;border-radius:6px;padding:7px 10px;background:#fff}
+.input-readiness details{background:#fff;border:1px solid #d2e0ec;border-radius:8px;padding:12px}
+.input-readiness summary{cursor:pointer;font-weight:650;font-size:14px}
+.readiness-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}
+.readiness-table th,.readiness-table td{padding:9px;border-bottom:1px solid #e2eaf1;vertical-align:top;text-align:left}
+.readiness-table td:last-child{min-width:260px;line-height:1.6}
+@media(max-width:850px){.input-readiness details{overflow-x:auto}.readiness-table{min-width:730px}}
 </style>

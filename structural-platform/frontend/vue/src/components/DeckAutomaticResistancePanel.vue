@@ -194,7 +194,14 @@ const report=computed(()=>{
   return {flexureQualified:qualified,phiMplus:form.flexureAvailablePositive,
    phiMminus:form.flexureAvailableNegative,
    shearQualified:form.shearVerified && (form.shearAvailable>0 || shearG2.value.status==='QUALIFIED_G2_SCREEN'),
-   phiV:shearAvailable,crippling:crippling.value,h2:interaction.value,h3:webMomentInteraction.value}
+   phiV:shearAvailable,crippling:crippling.value,h2:interaction.value,h3:webMomentInteraction.value,
+   reviewInputs:{steelFyMPa:steelFy.value,aisiB4Verified:form.aisiB4Verified,
+    globalFlexureVerified:form.globalFlexureVerified,localFlexureVerified:form.localFlexureVerified,
+    distortionalVerified:form.distortionalVerified,shearVerified:form.shearVerified,
+    fasteningVerified:props.profile.fasteningConnectionVerified===true,
+    effectivePositive:section.value?.positive?.phiMlocalKnMPerM??null,
+    effectiveNegative:section.value?.negative?.phiMlocalKnMPerM??null}}
+
  }
  const design=serviceDesign.value;
  const negativeBySupport=Object.fromEntries((design?.negatives?.supports||[])
@@ -208,7 +215,16 @@ const report=computed(()=>{
    negativeQualified:Object.keys(negativeBySupport).length>0,negativeBySupport,
    flexureQualified:false,shearQualified:serviceShear.value?.status==='GEOMETRY_VERIFIED_SCREEN',
    toppingMm:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm),
-   toppingVerified:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm)>=50}
+   toppingVerified:Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm)>=50,
+   reviewInputs:{K:form.K,profileQualified:form.qualifiedProfile,KQualified:form.qualifiedK,
+    KSource:form.positiveSource,concreteClass:form.concreteClass,
+    cylinderVerified:form.confirmedCylinderFcMPa!==null,
+    rebarDesignation:mainDesignation.value,topRebarFyMPa:topRebar.value.fyMPa,
+    supportContinuity:Object.values(form.supportContinuity).filter(Boolean).length,
+    supportAnchorage:Object.values(form.supportAnchorage).filter(Boolean).length,
+    expectedInteriorSupports:interiorSupportIds.value.length,
+    effectiveEIProvided:Number.isFinite(form.verifiedEIknM2)&&form.verifiedEIknM2>0}}
+
 })
 watch(report,value=>emit('report-update',props.stage,value),{immediate:true,deep:true})
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(3):'—'
@@ -286,12 +302,13 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <span> Change these values in Steel Deck above.</span>
     </div>
     <template v-if="!construction">
-      <label>Qualified embossment factor K (≤1)
+      <label>Qualified embossment factor K (≤1) / Hệ số gân dập K
         <DeckDecimalInput :model-value="form.K" field-label="K" :min="1e-9" :max="1.000000001" @update:model-value="form.K=$event" />
       </label>
-      <label class="check"><input type="checkbox" v-model="form.qualifiedK"/> K factor independently qualified</label>
-      <label class="check"><input type="checkbox" v-model="form.qualifiedProfile"/> Exact embossment/profile verified</label>
-      <label class="wide">Manufacturer / approved K source<input type="text" v-model="form.positiveSource" placeholder="Manufacturer, profile, edition, prequalification report"/></label>
+      <label class="check"><input type="checkbox" v-model="form.qualifiedK"/> K factor independently qualified / K có chứng nhận độc lập</label>
+      <label class="check"><input type="checkbox" v-model="form.qualifiedProfile"/> Exact embossment/profile verified / Đã đối chiếu đúng profile và gân dập</label>
+      <label class="wide">Manufacturer / approved K source / Hồ sơ nguồn K<input type="text" v-model="form.positiveSource" placeholder="Manufacturer, exact profile, thickness, approval/test report"/></label>
+      <div class="wide k-guidance"><strong>How to enter K correctly / Cách nhập K đúng</strong><p>Use K only from manufacturer/SDI qualification for the <strong>same deck embossment, profile and base-steel thickness</strong>. Record manufacturer, exact model, report, revision and applicable material range. Check both verification boxes only after independently checking evidence. Without evidence, leave them unchecked; the resistance remains REVIEW_REQUIRED. Do not assume K=1.000 or copy K from an unrelated deck.</p><p><strong>Thử nghiệm:</strong> Có thể nhập giá trị K để lưu và đối chiếu, nhưng không đánh dấu Verified khi chưa có báo cáo. Không tự suy K từ Fy=350 MPa, chiều dày 1.15 mm hoặc chiều cao sóng 50 mm.</p></div>
     </template>
   </div>
   <template v-if="construction">
@@ -495,4 +512,6 @@ function num(key,value){form[key]=value===''?null:Number(value)}
 .cylinder-explanation p{font-size:13px;line-height:1.7;color:#2e4c61}
 @media(max-width:950px){.service-material-layout{grid-template-columns:1fr}}
 @media(max-width:540px){.service-material-fields .inputs{grid-template-columns:1fr}}
+.k-guidance{border:1px solid #cfdee9;background:#f0f6fa;border-radius:8px;padding:12px 14px;color:#213e53;font-size:13px;line-height:1.65}
+.k-guidance p{margin:7px 0}
 </style>

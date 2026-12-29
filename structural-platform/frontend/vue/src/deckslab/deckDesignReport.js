@@ -155,6 +155,6 @@ export function deckPositionDcMap(envelope,capacity={}){
      shear:toCell('SHEAR',limit.phiV,limit.shearQualified)};
    })};
  });
- return {status:'SCREENING_ONLY',spans,
+ return {status:'SCREENING_ONLY',spans:points,
   caution:'Values are station-specific demand/capacity screens (L/Mid/R), NOT global in-span peak checks; review governing extrema and outstanding code checks in the summary.'};
 }

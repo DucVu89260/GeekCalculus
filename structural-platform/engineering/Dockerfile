@@ -17,4 +17,7 @@ COPY engineering ./
 COPY --from=core-build /build/engineering/structural_engine/sectional_properties/data/section-core.mjs ./structural_engine/sectional_properties/data/section-core.mjs
 COPY --from=core-build /build/engineering/structural_engine/sectional_properties/data/section-registry.json ./structural_engine/sectional_properties/data/section-registry.json
 RUN python -m pip install --no-cache-dir --no-deps --no-build-isolation .
+# Published SAP2000 panel files, needed by the connector test only. Added after the
+# install so the wheel stays free of browser assets.
+COPY frontend/vue/public/sap2000-api/26.2.0/steel_component ./structural_engine/sap2000_v2/steel_component
 CMD ["python", "-m", "structural_engine.sectional_properties"]

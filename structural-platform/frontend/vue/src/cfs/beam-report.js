@@ -6,7 +6,7 @@
 import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
 import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/weak-axis.mjs'
-import { bracePositions, combinationName, spanBraces, toCheckInput } from './beam-form.js'
+import { bracePositions, combinationName, spanBraces, toCheckInput, uncheckedItems, uncheckedText } from './beam-form.js'
 import { diagramFigure, envelopePoints, loadFigure, netLoad, schemeFigure, stationPoints } from './beam-figures.js'
 
 export function buildReport({ form, library = [], result, method, locale = 'vi', title = '', author = '', date = '' }) {
@@ -240,13 +240,14 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       calc(m('Tỉ số', 'Ratio'), 'M_{x}/M_{ax} + M_{y}/M_{ay}', verdict(c.ratio), 'H1.2-1', `${n(Math.abs(c.demand.Mx) / Max, 3)} + ${n(Math.abs(c.demand.My) / May, 3)}`))
   }
   const d = result.deflection.worst
-  if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${m('nhịp', 'span')} ${d.zone + 1}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', '', `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''), result.weakAnalysis && text(m('Độ võng theo phương ngang bản bụng chưa kiểm tra.', 'Deflection across the web is not checked.')))
+  if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${m('nhịp', 'span')} ${d.zone + 1}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', '', `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''))
 
   const open = [...group.notComputed, ...(result.deflection.notComputed ?? [])]
   const verdicts = [group.verdict, result.deflection.verdict]
   const overall = verdicts.includes('FAIL') ? 'FAIL' : verdicts.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
   add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? `${m('nhịp', 'span')} ${c.zone + 1}` : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
     text({ PASS: m('Kết luận: đạt mọi kiểm tra nêu trên.', 'Conclusion: every check above is satisfied.'), FAIL: m('Kết luận: không đạt.', 'Conclusion: not satisfied.'), INCOMPLETE: m('Kết luận: chưa đủ kiểm tra nên chưa thể kết luận đạt.', 'Conclusion: some checks are missing, so the beam cannot be reported as satisfactory.') }[overall]),
+    text(m('Chưa kiểm tra trong thuyết minh này:', 'Not checked in this report:')), uncheckedItems(result).map(id => text(`– ${uncheckedText(id, locale === 'vi')}`)),
     open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${c.reason}`)),
     result[method].checks.some(c => c.check === 'webCrippling' && c.status === 'NOT_REQUIRED' && c.demand < 0) && text(m('Tại gối có phản lực nhổ, cần kiểm tra riêng liên kết neo giữ.', 'Supports with uplift reactions need a separate hold-down connection check.')))
   return { title: title.trim() || m('Thuyết minh tính toán dầm thép tạo hình nguội', 'Cold-formed steel beam calculation'), author: author.trim(), date, method, overall, blocks, recomputed }

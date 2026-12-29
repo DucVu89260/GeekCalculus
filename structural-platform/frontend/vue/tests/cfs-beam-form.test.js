@@ -67,3 +67,12 @@ test('changing the number of spans keeps every per-span list in step', () => {
   assert.deepEqual([form.spans, form.laps, form.spanSections, form.braces].map(x => x.length), [5, 4, 5, 5])
   form.braces[4].count = 7; assert.equal(form.braces[3].count, 2)
 })
+test('an emptied load or factor stops the calculation instead of counting as zero', () => {
+  const form = F.defaultForm(); assert.equal(F.formProblem(form), null)
+  form.loads.W = ''; assert.deepEqual(F.formProblem(form), { code: 'load', row: form.cases.indexOf('W'), case: 'W' })
+  form.loads.W = -1; form.combinations[1].D = ''; assert.deepEqual(F.formProblem(form), { code: 'factor', row: 1 })
+})
+test('the result names what it does not check', () => {
+  assert.deepEqual(F.uncheckedItems({}), ['torsion', 'connections']); assert.ok(F.uncheckedItems({ weakAnalysis: {} }).includes('lateralDeflection'))
+  for (const id of F.uncheckedItems({ weakAnalysis: {} })) for (const vi of [true, false]) assert.ok(F.uncheckedText(id, vi))
+})

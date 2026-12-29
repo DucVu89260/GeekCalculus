@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, toggleCase, writeLibrary } from '../cfs/beam-form.js'
+import { CASES, buildSection, calculate, combinationName, defaultForm, defaultSection, findLightest, gradeValues, bracePositions, evenPositions, formProblem, grossProperties, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, saveSection, spanBraces, suggestedName, toggleCase, uncheckedItems, uncheckedText, writeLibrary } from '../cfs/beam-form.js'
 import CfsBeamImport from './CfsBeamImport.vue'
 import CfsBeamProjects from './CfsBeamProjects.vue'
 import CfsBeamReport from './CfsBeamReport.vue'
@@ -52,7 +52,8 @@ function persist(rows, text) {
 function load(row) { form.section = { ...row.section }; message.value = m(`Đang dùng ${row.name}.`, `Using ${row.name}.`) }
 function remove(row) { if (window.confirm(m(`Xóa ${row.name} khỏi thư viện?`, `Delete ${row.name} from the library?`))) persist(library.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
 function run() { chosen.value = 0; result.value = inputProblem.value ? { status: 'INPUT_REQUIRED' } : calculate(form, library.value) }
-function optimise() { search.value = findLightest(form, library.value, method.value) }
+function optimise() { if (inputProblem.value) { run(); return }
+  search.value = findLightest(form, library.value, method.value) }
 function apply() {
   const s = search.value.selected
   form.section = { ...library.value.find(r => r.name === s.id).section }
@@ -74,6 +75,8 @@ const inputProblem = computed(() => {
     braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
     section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
     lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng loại và cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same type and depth.`),
+    load: m(`Tải ${p.case} đang trống; nhập 0 nếu không có tải.`, `Load ${p.case} is empty; enter 0 if there is none.`),
+    factor: m(`Tổ hợp dòng ${n}: có hệ số đang trống; nhập 0 nếu không dùng.`, `Combination ${n}: a factor is empty; enter 0 if it is not used.`),
     weakLoad: m(`Tải ngang bản bụng, dòng ${n}: cần giá trị tải và 0 ≤ từ < đến ≤ chiều dài dầm.`, `Load across the web ${n}: enter a load and 0 ≤ from < to ≤ beam length.`),
     segment: m(`Tải theo đoạn, dòng ${n}: cần giá trị tải và 0 ≤ từ < đến ≤ chiều dài dầm.`, `Segment load ${n}: enter a load and 0 ≤ from < to ≤ beam length.`),
   }[p.code]
@@ -148,7 +151,7 @@ const diagram = computed(() => {
 
 <template>
   <div class="cfs-beam">
-    <p class="scope">{{ m('AISI S100-16 kèm S1-18 (Hoa Kỳ). Uốn trong mặt phẳng bản bụng; tải ngang bản bụng được tính uốn hai phương; chưa có lực dọc, xoắn và lỗ khoét. Đang phát triển: kỹ sư cần tự kiểm tra kết quả trước khi dùng.', 'AISI S100-16 with S1-18 (US). Bending in the plane of the web; loads across the web are checked as biaxial bending; axial force, torsion and holes are not covered. In development: an engineer must verify results before use.') }}</p>
+    <p class="scope">{{ m('AISI S100-16 kèm S1-18 (Hoa Kỳ). Uốn trong mặt phẳng bản bụng; tải ngang bản bụng được tính uốn hai phương; chưa kiểm tra độ võng ngang bản bụng, lực dọc, xoắn và lỗ khoét. Đang phát triển: kỹ sư cần tự kiểm tra kết quả trước khi dùng.', 'AISI S100-16 with S1-18 (US). Bending in the plane of the web; loads across the web are checked as biaxial bending; deflection across the web, axial force, torsion and holes are not checked. In development: an engineer must verify results before use.') }}</p>
 
     <CfsBeamProjects v-model:name="projectName" :locale="locale" :user="user" :form="form" :library="library" :method="method" @opened="applyImport" />
     <CfsBeamImport :locale="locale" :library="library" @imported="applyImport" />
@@ -244,6 +247,7 @@ const diagram = computed(() => {
       </div>
       <template v-if="result">
         <p v-if="verdict" class="verdict" :class="verdict.toLowerCase()" role="status">{{ method }}: {{ verdicts[verdict] }}</p>
+        <div v-if="group?.status === 'COMPUTED'" class="unchecked"><strong>{{ m('Kết quả trên chưa bao gồm:', 'The result above does not cover:') }}</strong><ul><li v-for="id in uncheckedItems(result)" :key="id">{{ uncheckedText(id, locale === 'vi') }}</li></ul></div>
         <p v-if="group?.status === 'COMPUTED'"><button type="button" @click="showReport = true">{{ m('Xem thuyết minh và lưu PDF', 'Open the report and save as PDF') }}</button></p>
         <CfsBeamReport v-if="showReport" :source="{ form, library, result, method }" :name="projectName" :locale="locale" @close="showReport = false" />
         <ul v-if="problems.length" class="alert"><li v-for="p in problems" :key="p">{{ p }}</li></ul>
@@ -274,6 +278,7 @@ const diagram = computed(() => {
 .table-wrap{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--surface-border);text-align:left;vertical-align:middle}th{color:var(--muted-ink)}td input{min-width:70px}td select{min-width:100px}td .wide{width:100%;min-width:190px}.save-row .short{flex:0 1 200px}.layout{width:100%;margin-top:10px;font-size:14px}.layout text{fill:#23395d}.pick{cursor:pointer}.results td{font-variant-numeric:tabular-nums}.results small{display:block;color:var(--muted-ink)}.over strong{color:#b3261e}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.search{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding:8px 14px;border:1px solid var(--surface-border);border-radius:7px}.search p{margin:0}
 .verdict{display:inline-block;margin:16px 0 4px;padding:7px 14px;border-radius:7px;font-weight:700}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.incomplete{background:#f6ead0;color:#6b4b07}
+.unchecked{margin:12px 0;padding:10px 14px;border-left:3px solid #b0673a;font-size:15px;line-height:1.6}.unchecked ul{margin:4px 0 0;padding-left:20px}
 .cases{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-bottom:10px}.cases .check{margin:0}.run{max-width:360px;margin-top:14px}.diagram{width:100%;margin-top:8px;font-size:12px}.diagram text{fill:#23395d}
 @media(max-width:900px){.section-layout{grid-template-columns:1fr 1fr}.section-layout>div:first-child{grid-column:1/-1}}@media(max-width:600px){.panel{padding:14px 12px}}
 </style>

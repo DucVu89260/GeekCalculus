@@ -59,6 +59,13 @@ export function resolveMaterial({ Fy, Fu, ductilityTests }) {
   return designMaterial({ Fy, Fu, ductilityPath: short ? (ductilityTests ? 'A3.2.1' : 'A3.1.2') : 'A3.1.1' })
 }
 
+/** What a "pass" does not cover, shown with the result and in the report: ids for the page and report texts. */
+export const uncheckedItems = result => ['torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), 'connections']
+export const uncheckedText = (id, vi) => ({
+  torsion: vi ? 'Xoắn do tải không đi qua tâm cắt.' : 'Torsion from loads away from the shear centre.',
+  lateralDeflection: vi ? 'Độ võng theo phương ngang bản bụng.' : 'Deflection across the web.',
+  connections: vi ? 'Lực dọc, lỗ khoét, bu lông đoạn nối, liên kết tại gối và hệ giằng.' : 'Axial force, holes, lap bolts, support connections and the bracing itself.',
+})[id]
 export const MAX_BRACES = 12
 /** "2000, 4000; 5000" to numbers; an unreadable entry becomes NaN. */
 export const parsePositions = text => String(text ?? '').split(/[\s,;]+/).filter(Boolean).map(Number)
@@ -68,6 +75,11 @@ export const spanBraces = (row, span) => { const own = parsePositions(row.positi
 export const bracePositions = form => { let x = 0; return form.spans.flatMap((span, i) => { const at = spanBraces(form.braces[i], span).map(v => x + v); x += Number(span); return at }) }
 /** First input problem that the core cannot describe in the user's terms: {code, span or row}, or null. */
 export function formProblem(form, library = []) {
+  // An emptied field is not a zero load: it would drop the load without a trace.
+  const empty = form.cases.find(k => !Number.isFinite(form.loads[k]))
+  if (empty) return { code: 'load', row: form.cases.indexOf(empty), case: empty }
+  const factors = form.combinations.findIndex(c => form.cases.some(k => !Number.isFinite(c[k])))
+  if (factors >= 0) return { code: 'factor', row: factors }
   const total = form.spans.reduce((a, b) => a + Number(b), 0)
   if ([form.topBrace, form.bottomBrace].includes('POINTS')) {
     const bad = form.spans.findIndex((span, i) => { const n = form.braces[i].count; const own = parsePositions(form.braces[i].positions); return own.length ? !own.every(v => v > 0 && v < span) : !(Number.isInteger(n) && n >= 0 && n <= MAX_BRACES) })

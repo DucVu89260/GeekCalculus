@@ -115,6 +115,8 @@ test('moment gradient: unequal flanges use 1/CTF of F2.1.2-3 when it is below Cb
   const uneven = run(72, [1000, 5000]); const even = run(65, [1000, 5000]);
   near(cb(uneven, 3000, 'left'), 1); assert.ok(cb(even, 3000, 'left') > 1.02);
   near(cb(uneven, 1000, 'left'), Math.min(1 / 0.6, cb(even, 1000, 'left')));
-  // 1000 to 3000 mm: M is proportional to x (L - x), 5e6 and 9e6, single curvature.
-  near(cb(run(72, [1000, 3000]), 2100, 'left'), 1 / (0.6 + 0.4 * 5 / 9), 2e-6);
+  // Two equal spans, brace at 4000: M is proportional to 1 there and -4.5 at the support, reverse curvature.
+  const section = buildSection({ type: 'Z', depth: 200, flangeTop: 65, flangeBottom: 72, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 3, lipAngleDeg: 90 });
+  const two = checkBeam(setup('CONTINUOUS', [L, L], { members: { section }, bracing: { top: 'SUPPORTS', bottom: { positions: [4000] }, Cb: 'AUTO' } })).ASD.checks.filter((c) => c.check === 'flexure');
+  near(cb(two, L, 'left'), 1 / (0.6 - 0.4 / 4.5), 1e-5);
 });

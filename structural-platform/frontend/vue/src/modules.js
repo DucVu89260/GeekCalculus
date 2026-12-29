@@ -39,11 +39,11 @@ const legacyRoutes = {
 }
 export function resolveModuleRoute(code) {
   const normalized = legacyRoutes[code] ?? code
-  if (['loads/wind/envelope-low-rise','loads/wind/directional-walls'].includes(normalized)) return { group: moduleGroups.find(g => g.code === 'loads'), tool: { code:'wind',title:'toolWind',description:'windDescription',route:normalized } }
+  if (['loads/wind/envelope-low-rise','loads/wind/directional-walls','loads/wind/speed-conversion'].includes(normalized)) return { group: moduleGroups.find(g => g.code === 'loads'), tool: { code:'wind',title:'toolWind',description:'windDescription',route:normalized } }
   const [groupCode, toolCode, extra] = String(normalized).split('/')
   if (normalized === 'loads/library/vietnam-location') return { group: moduleGroups.find(g => g.code === 'loads'), tool: { code: 'vietnam-location', title: 'toolVietnamLocation', description: 'vietnamLocationDescription', route: normalized } }
   if (normalized === 'loads/library/notes') return { group: moduleGroups.find(g => g.code === 'loads'), tool: { code: 'personal-pdf-notes', title: 'toolPersonalPdfNotes', description: 'personalPdfNotesDescription', route: normalized } }
-  if (normalized === 'steel/cfs/lapping-node') return { group: moduleGroups.find(g => g.code === 'steel'), tool: groupTools.steel.find(tool => tool.code === 'cfs') }
+  if (['steel/cfs/lapping-node', 'steel/cfs/beam'].includes(normalized)) return { group: moduleGroups.find(g => g.code === 'steel'), tool: groupTools.steel.find(tool => tool.code === 'cfs') }
   if (normalized === 'steel/deckslab') return { group: moduleGroups.find(g => g.code === 'steel'), tool: { code: 'deckslab', title: 'DeckSlab', description: 'Standalone steel floor deck design · SDI', route: 'steel/deckslab' } }
   if (normalized === 'steel/crane-beam') return { group: moduleGroups.find(g => g.code === 'steel'), tool: { code: 'crane-beam', title: 'Crane Beam', description: 'steelDescription', route: 'steel/crane-beam' } }
   if (normalized === 'steel/library/standards') return { group: moduleGroups.find(g => g.code === 'steel'), tool: { code: 'standards', title: 'toolSteelLibrary', description: 'libraryDescription', route: 'steel/library/standards' } }

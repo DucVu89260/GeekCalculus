@@ -79,7 +79,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
     <header class="module-heading"><span class="workspace-group-label">{{ t(currentGroup.title) }}</span><h1>{{ t(currentTool.title) }}</h1><p>{{ t(currentTool.description) }}</p></header>
     <DeckSlabView v-if="currentGroup.code === 'steel' && currentTool.code === 'deckslab'" :locale="locale" />
     <SteelDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'design'" :locale="locale" />
-    <CfsDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'cfs'" :locale="locale" :user="user" :show-add-in="moduleCode === 'steel/cfs/lapping-node'" @update-locale="locale = $event" />
+    <CfsDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'cfs'" :locale="locale" :user="user" :show-beam="moduleCode === 'steel/cfs/beam'" :show-add-in="moduleCode === 'steel/cfs/lapping-node'" @update-locale="locale = $event" />
     <section v-else-if="currentTool.code === 'sap2000-api'" class="module-panel"><a :href="sap2000ApiHref(locale)" @click="showSapLaunchGuide" rel="noopener noreferrer">SAP2000-API ↗</a><p>Compatible with SAP2000v26.2.0</p></section>
     <SectionPropertiesPanel v-else-if="currentTool.code === 'section-properties'" :key="currentGroup.code" :locale="locale" />
     <section v-else-if="currentTool.code === 'standards'" class="module-panel"><p class="standards-breadcrumb"><a :href="moduleHref('steel')">Steel Design</a> / <a :href="moduleHref('steel/library')">Library</a> / <strong>Standards</strong></p><StandardsExplorer :locale="locale" :can-edit="isAdmin" /></section>
@@ -94,7 +94,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
         <p class="pending-note" role="status">{{ t('pending') }}</p>
       </div>
     </section>
-    <WindLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'wind'" :locale="locale" :workspace="moduleCode.endsWith('/envelope-low-rise') ? 'envelope' : moduleCode.endsWith('/directional-walls') ? 'directional' : ''" />
+    <WindLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'wind'" :locale="locale" :workspace="moduleCode.endsWith('/envelope-low-rise') ? 'envelope' : moduleCode.endsWith('/directional-walls') ? 'directional' : moduleCode.endsWith('/speed-conversion') ? 'speed' : ''" />
     <SeismicLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'seismic'" :locale="locale" />
     <ComboGeneratorView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'combo'" :locale="locale" :demo-mode="demoMode" :user="user" />
     <section v-else-if="currentGroup.code === 'loads'" class="module-panel loading-pending-panel" :data-loading-tool="currentTool.code">
@@ -110,7 +110,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
       <label class="pending-selector"><span>{{ t('tool') }}</span><select v-model="selectedTools.future"><option value="">{{ t('choose') }}</option><option v-for="tool in tools.future" :key="tool" :value="tool">{{ t(tool) }}</option></select></label>
       <p class="pending-note" role="status">{{ t('pending') }}</p>
     </section>
-    <p v-if="currentGroup.code === 'steel' && currentTool.code === 'cfs'" class="demo-notice" role="note">GeekCalculus Z purlin - Lapping and Node - v1</p>
+    <p v-if="currentGroup.code === 'steel' && currentTool.code === 'cfs' && moduleCode !== 'steel/cfs/beam'" class="demo-notice" role="note">GeekCalculus Z purlin - Lapping and Node - v1</p>
     <p v-else-if="demoMode" class="demo-notice" role="note">{{ t('demoNotice') }}</p>
   </main>
 </template>

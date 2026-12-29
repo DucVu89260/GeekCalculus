@@ -403,9 +403,9 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
       calc('ah',R`a/h`,t('Panel aspect ratio','Tỷ số kích thước ô bản bụng'),R`\frac{<a>}{<h>}`,x/hw,'','F13.2')
       if(x/hw<=1.5)calc('hmax',R`(h/t_w)_{max}`,t('Maximum web slenderness, a/h ≤ 1.5','Độ mảnh bụng lớn nhất, a/h ≤ 1.5'),R`12.0*\sqrt{\frac{<E>}{<Fy>}}`,a.maximum_h_over_tw,'','F13-3')
       else calc('hmax',R`(h/t_w)_{max}`,t('Maximum web slenderness, a/h > 1.5','Độ mảnh bụng lớn nhất, a/h > 1.5'),R`\frac{0.40*<E>}{<Fy>}`,a.maximum_h_over_tw,'','F13-4')
-    }else given('hmax',R`(h/t_w)_{max}`,t('Maximum slenderness, unstiffened web','Độ mảnh lớn nhất, bụng không sườn'),a.maximum_h_over_tw,'','F13.2')
+    }else calc('hmax',R`(h/t_w)_{max}`,t('Maximum slenderness, unstiffened web','Độ mảnh lớn nhất, bụng không sườn'),R`\min(\frac{0.40*<E>}{<Fy>};260)`,a.maximum_h_over_tw,'','F13-4, F13.2')
     const ok1=c.lw<=a.maximum_h_over_tw
-    check('lw',sign(c.lw,a.maximum_h_over_tw),'hmax',ok1?t('Satisfactory','Đạt'):t('Not satisfactory','Không đạt'),x>0?(x/hw<=1.5?'F13-3':'F13-4'):'F13.2',ok1)
+    check('lw',sign(c.lw,a.maximum_h_over_tw),'hmax',ok1?t('Satisfactory','Đạt'):t('Not satisfactory','Không đạt'),x>0?(x/hw<=1.5?'F13-3':'F13-4'):'F13-4, F13.2',ok1)
     calc('awr','a_{w,0}',t('Web to compression flange area ratio','Tỷ số diện tích bụng trên cánh nén'),R`\frac{<h>*<tw>}{<bf>*<tf>}`,a.aw_actual,'','F13.2')
     const ok2=a.aw_actual<=10
     check('awr',sign(a.aw_actual,10),10,ok2?t('Satisfactory','Đạt'):t('Not satisfactory','Không đạt'),'F13.2',ok2)

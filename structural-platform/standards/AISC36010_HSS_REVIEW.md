@@ -13,7 +13,7 @@ Source checked against [ANSI/AISC 360-10, June 22, 2010](https://design.medeek.c
 | F1, F7, F8 | 102, 112–114 | 46, 56–58 | Yielding and local buckling about each axis. Exclude slender webs. Deduct ineffective compressed flange strip from gross area, shift neutral axis, and take modulus at compressed edge. |
 | G1, G2-1/3/4/5, G5, G6 | 123–124, 127–128 | 67–68, 71–72 | RHS 2ht with kv = 5, swap flats by force direction. CHS uses resultant shear with corresponding Lv from maximum to zero shear. |
 | H1.1–2 | 129–131 | 73–75 | Add absolute biaxial moment ratios. Switch at Pr/Pc ≥ 0.2. |
-| H3.1–2 | 133–135 | 77–79 | Nonzero torsion only. Use conservative H3 note C and actual L for CHS. Above Tr/Tc = 0.2, H3-6 restricted to one bending axis and one shear direction (resultant for CHS). Long RHS flat h/t above 260 blocks H3. |
+| H3.1–2 | 133–135 | 77–79 | Nonzero torsion only. Use conservative H3 note C and actual L for CHS. Above Tr/Tc = 0.2, H3-6 (only the shear + torsion term is squared) restricted to one bending axis and one shear direction (resultant for CHS). Long RHS flat h/t above 260 blocks H3. |
 
 No filled tubes, openings in bending regions, local load introduction, connection checks, second-order analysis, serviceability or complete member approval. An exceeded evaluated check gives FAIL. Other results remain REVIEW_REQUIRED. Unavailable capacities are null. The component does not read SAP forces or infer axes. The JSON export is a browser snapshot.
 

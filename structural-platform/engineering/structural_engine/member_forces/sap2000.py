@@ -30,6 +30,17 @@ class ExtractionRequest(Model):
     # Omit frames to read the current SAP2000 object selection.
     frames: Annotated[list[Name] | None, Field(min_length=1, max_length=1000)] = None
     expected_model: Name | None = None
+    # 'ends' keeps the first and last exported station of every output/step, with the full force vector.
+    stations: Literal['all', 'ends'] = 'all'
+
+
+def end_rows(values):
+    """Rows at the lowest/highest object station per step; ties (element joints) are all kept."""
+    limits = {}
+    for row in values:
+        low, high = limits.get(row[5:7], (row[1], row[1]))
+        limits[row[5:7]] = min(low, row[1]), max(high, row[1])
+    return [row for row in values if row[1] in limits[row[5:7]]]
 
 
 def outputs(result, count):
@@ -234,9 +245,12 @@ class Sap2000:
                         raise SapError('SAP2000 returned an invalid frame force count')
                     if any(len(column or ()) != count for column in columns):
                         raise SapError('SAP2000 returned inconsistent frame force array lengths')
-                    if len(rows) + count > 100000:
-                        raise SapError('Extraction exceeds 100000 rows; reduce frames or output cases')
-                    for row_index, values in enumerate(zip(*columns), start=1):
+                    values_by_row = list(zip(*columns))
+                    if request.stations == 'ends':
+                        values_by_row = end_rows(values_by_row)
+                    if len(rows) + len(values_by_row) > 100000:
+                        raise SapError('Extraction exceeds 100000 rows; extract I/J ends only, or reduce frames or output cases')
+                    for row_index, values in enumerate(values_by_row, start=1):
                         obj, objsta, elm, elmsta, loadcase, steptype, stepnum, p, v2, v3, t, m2, m3 = values
                         if obj != frame or loadcase != case.name:
                             raise SapError('SAP2000 returned a different frame/output case than requested')

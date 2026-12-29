@@ -11,6 +11,7 @@ from .contract import API_NAME, BUILD_ID, SAP_VERSION, UNITS, REFERENCE_URL, REF
 from .models import SnapshotRequest, TableRequest
 from .reflection import RuntimeReader, block, field
 from .registry import GETTERS, SHAPES
+from .combo_classifier import classify_all
 from .section_types import classify_section
 
 REFERENCE = json.loads(Path(__file__).with_name('reference.json').read_text())
@@ -286,6 +287,48 @@ class SteelReader:
         return {'cases_and_combinations':catalog,'patterns':self.read('load_patterns'),
                 'output_options':{key:self.read(key) for key in ('output_nl_static','output_multistep_static','output_multivalued_combo')},
                 'basis':'Original combo types/factors; not expanded algebraically or assumed concurrent'}
+
+    def load_combinations(self):
+        """Read every combination definition and recognise its design method; changes no SAP state."""
+        sap=self.sap;model=sap.model.GetModelFilename()
+        def triples(raw,first,names):
+            columns=[field(raw,key) for key in (first,names,'SF')]
+            if raw['status']=='empty':return []
+            if raw['status']!='ok' or not all(isinstance(c,list) for c in columns) or len({len(c) for c in columns})!=1:return None
+            return [list(row) for row in zip(*columns)]
+        combos={};cases={};patterns={};pending=[]
+        for name in sap.names(sap.model.RespCombo):
+            parts=triples(self.read('combo_components',Name=name),'CNameType','CName')
+            if parts is not None:parts=[[{0:'case',1:'combination'}.get(kind,'unknown'),child,factor] for kind,child,factor in parts]
+            note=field(self.read('combo_note',Name=name),'Note')
+            combos[name]={'type':field(self.read('combo_type',Name=name),'ComboType'),'components':parts,'note':note if isinstance(note,str) else ''}
+            pending+=[child for kind,child,factor in parts or [] if kind=='case' and factor]
+        while pending:
+            name=pending.pop()
+            if name in cases:continue
+            kind=self.read('case_type',Name=name);code=field(kind,'CaseType')
+            item=cases[name]={'type':code,'subtype':field(kind,'SubType')}
+            if kind['status'] not in OK:item['error']=True
+            if code in (1,2):
+                item['loads']=triples(self.read('linear_loads' if code==1 else 'nonlinear_loads',Name=name),'LoadType','LoadName')
+                for load_type,load,_ in item['loads'] or []:
+                    if str(load_type).strip().casefold()=='load' and load not in patterns:patterns[load]=field(self.read('pattern_type',Name=load),'MyType')
+            if code==2:
+                raw=self.read('nonlinear_initial',Name=name)
+                item['initial']=(field(raw,'InitialCase') or '') if raw['status'] in OK else None
+                if item['initial'] and item['initial'].strip().casefold()!='none':pending.append(item['initial'])
+        code=self.read('design_code');code_name=field(code,'CodeName') or ''
+        active=re.sub('[^A-Z0-9]','',code_name.upper())=='AISC36010'
+        provision={1.:'LRFD',2.:'ASD'}.get(field(self.read('preference',Item=3),'Value')) if active else None
+        lists={}
+        for key in ('strength_combos','deflection_combos'):
+            raw=self.read(key);lists[key]=(field(raw,'MyName') or []) if raw['status'] in OK else None
+        result=classify_all({'combos':combos,'cases':cases,'patterns':patterns,'provision':provision,
+                             'strength':lists['strength_combos'],'deflection':lists['deflection_combos']})
+        if sap.model.GetModelFilename()!=model:raise SapError('SAP2000_MODEL_CHANGED: Model changed while reading combinations')
+        return {'api_name':API_NAME,'build_id':BUILD_ID,'model':model,'pid':sap.connection_pid,**result,
+                'design_code':code_name or None,'design_method':provision,
+                'auto_generate':field(self.read('combo_auto_generate'),'AutoGenerate')}
 
     def snapshot(self,request:SnapshotRequest):
         sap=self.sap

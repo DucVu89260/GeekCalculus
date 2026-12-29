@@ -79,3 +79,26 @@ test('channel shear center outside the bounding box is a computed signed coordin
   assert.ok(result.advanced.shear_center.value.x < 0)
   assert.equal(result.formula_report.properties.find(p => p.key === 'advanced.shear_center').value.x, result.advanced.shear_center.value.x)
 })
+
+test('Sx and Sy substitutions use the overall dimensions and evaluate to the stored values', () => {
+  const overall = {
+    circle: d => [d.diameter, d.diameter], circular_hollow: d => [d.diameter, d.diameter],
+    rectangle: d => [d.width, d.height], rectangular_hollow: d => [d.width, d.height],
+    i_section: d => [Math.max(d.top_flange_width, d.bottom_flange_width), d.depth],
+    double_angle: d => [2 * d.width + d.distance, d.depth],
+  }
+  for (const profile of registry.profiles) {
+    const input = request(profile), { type, dimensions } = input.geometry
+    const [B, H] = (overall[type] ?? (d => [d.width, d.depth]))(dimensions)
+    const report = run(input).formula_report
+    const item = key => report.properties.find(p => p.key === key)
+    assert.ok(item('elastic.sx_positive').substitution.expression.includes(`((${H}) − (`), type)
+    assert.ok(item('elastic.sy_positive').substitution.expression.includes(`((${B}) − (`), type)
+    for (const key of ['elastic.sx_positive', 'elastic.sx_negative', 'elastic.sy_positive', 'elastic.sy_negative']) {
+      const { substitution, value } = item(key)
+      const right = substitution.expression.split('=')[1].replaceAll('−', '-')
+      assert.match(right, /^[\d\s.e+()/-]+$/, `${type} ${key}`)
+      assert.ok(Math.abs(Function(`return ${right}`)() / value - 1) < 1e-12, `${type} ${key}`)
+    }
+  }
+})

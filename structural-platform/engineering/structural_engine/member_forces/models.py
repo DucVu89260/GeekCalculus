@@ -101,6 +101,8 @@ class ExtremeRequest(Filter):
 
 class ExportRequest(Filter):
     format: Literal['json', 'csv'] = 'json'
+    # Set by the caller only when every exported combination has this method; recorded, not inferred.
+    design_method: Literal['LRFD', 'ASD'] | None = None
     record_ids: Annotated[list[Name] | None, Field(min_length=1, max_length=100000)] = None
 
 

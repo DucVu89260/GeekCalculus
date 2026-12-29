@@ -215,3 +215,20 @@ test('F1-1 feeds F2/F4/F5 LTB only; yielding/local limits and ASD/LRFD remain in
   near(major.available,major.nominal*.9);
  }
 });
+
+test('F13.2 unstiffened slender web uses the lower of 260 and 0.40E/Fy',()=>{
+ // F13-4, printed 16.1-65. 0.40*200000/345=231.884; 0.40*200000/250=320, so 260 governs.
+ const check=(fy,spacing,tw)=>{
+  const d=copy();d.section.h_mm=1532;d.section.bf_mm=400;d.section.tf_mm=16;d.section.tw_mm=tw;d.material.fy_mpa=fy;
+  if(spacing!==undefined)d.stiffeners={spacing_mm:spacing};
+  return calculateIH36010(d,props,lib).limit_states.proportion_limits;
+ };
+ for(const spacing of [undefined,null,0,6000]){
+  const limit=check(345,spacing,6); // h/tw=1500/6=250
+  near(limit.trace.maximum_h_over_tw,80000/345);near(limit.nominal,250*345/80000);
+  assert.ok(limit.nominal>1);
+ }
+ near(check(345,0,1500*345/80000).nominal,1); // exact F13-4 boundary
+ near(check(250,0,6).trace.maximum_h_over_tw,260);
+ near(check(345,1500,6).trace.maximum_h_over_tw,12*Math.sqrt(200000/345)); // F13-3, a/h=1
+});

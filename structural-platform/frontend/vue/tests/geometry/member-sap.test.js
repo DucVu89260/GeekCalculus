@@ -140,3 +140,14 @@ test('I/H envelope shortlist keeps every original station for review, never inte
     assert.throws(() => memberReview(d, 'chs', prepareDesignJob), /Frame mismatch/)
   }
 })
+test('a recognised combination blocks the other design method', () => {
+  const data = fixture()
+  for (const r of data.dataset.rows) r.case_kind = 'combination'
+  const input = (methods, method) =>
+    memberInput(memberReview({ ...data, combinationMethods: methods }, 'chs', prepareDesignJob), 'chs', 0, method)
+  assert.throws(() => input({ ULS: 'LRFD' }, 'ASD'), /LRFD ≠ ASD/)
+  assert.throws(() => input({ ULS: 'SERVICE' }, 'ASD'), /SERVICE ≠ ASD/)
+  assert.ok(input({ ULS: 'LRFD' }, 'LRFD').values)
+  assert.ok(input({ ULS: null }, 'ASD').values)
+  assert.ok(input(undefined, 'ASD').values)
+})

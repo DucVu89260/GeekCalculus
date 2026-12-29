@@ -4,6 +4,7 @@ import {
   acceptsPanelMessage,
   memberReview,
   memberInput,
+  sapRowMethod,
   sapStationTag,
   sapSeriesKey,
   canUse,
@@ -155,6 +156,14 @@ function switchToManual() {
         <p>
           {{ tr('Preview only until applied', 'Dữ liệu xem trước, cần áp dụng để cập nhật đầu vào') }} ·
           {{ method }}
+        </p>
+        <p v-if="sapRowMethod(review, row) === 'UNCONFIRMED'" role="alert">
+          {{
+            tr(
+              'This combination is not confirmed as LRFD or ASD',
+              'Chưa xác nhận tổ hợp này là LRFD hay ASD',
+            )
+          }}
         </p>
         <b>{{ member.section }} · {{ member.material_name }} · L = {{ member.length.value ?? '—' }} m</b>
         <p>

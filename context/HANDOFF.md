@@ -909,3 +909,7 @@ Shared ForceDiagram for DeckSlab cases, envelopes and CFS beam station results. 
 ## QCVN 02:2022/BXD illustrations (main, base 58b64e6)
 
 LocationHazardIllustration uses two locally bundled WebP images for wind and ground motion. Preserved VI/EN captions, route, selectors and source data. ImageMagick identify and montage checked both crops. Verify Pages build and emitted images after push.
+
+## CFS Design menu artwork (main, base 202bb50)
+
+CfsDesignView imports two small WebP illustrations for C/Z/box beams and bolted Z laps. Updated bilingual beam alternative text. Routes, calculations and add-in unchanged. ImageMagick montage reviewed at 120 px. Check published assets after Pages build.

@@ -870,3 +870,7 @@ feature/member-sap-rhs-chs-d-v from 6bd5808. SteelComponentMenu, HssDesign, Memb
 ## Workspace illustrations (main, base 386fc96)
 
 StructureIllustration.vue uses steel.webp and rc.webp for the two structural cards. Loading keeps its SVG. Isolated Vite 6 build and Chromium smoke passed at 976 and 320 px viewport widths. Check the Pages build after push. Full application suite not run.
+
+## Loading illustration (main, base f799ca1)
+
+Replaced the Loading SVG in StructureIllustration.vue with loading.webp. Isolated Vite 6 build emitted all three illustrations. Check Pages deployment and browser rendering after push.

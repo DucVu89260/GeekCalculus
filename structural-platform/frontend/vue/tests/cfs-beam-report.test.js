@@ -10,8 +10,8 @@ const variants = {
   'long unbraced, unequal flanges, Cb': f => { f.section.flangeTop = 60; f.topBrace = 'SUPPORTS'; f.bottomBrace = 'SUPPORTS'; f.cbAuto = true; f.lapsBraced = false },
   'simple C': f => { f.section = F.defaultSection('C'); f.scheme = 'SIMPLE'; F.resizeSpans(f, 1); f.topBrace = 'POINTS' },
   'continuous box': f => { f.section = F.defaultSection('BOX'); f.scheme = 'CONTINUOUS'; f.boxAsSingleWebs = true; f.topBrace = 'SUPPORTS' },
-  'biaxial C': f => { f.section = F.defaultSection('C'); f.topBrace = 'POINTS'; f.bottomBrace = 'POINTS'; f.weakAxisLoads = [{ case: 'D', w: 0.1 }] },
-  'biaxial Z girt': f => { f.section.flangeTop = 60; f.bottomBrace = 'SUPPORTS'; f.selfWeightAcross = true; f.weakAxisLoads = [{ case: 'W', w: -0.05, x1: 500, x2: 4000 }] },
+  'biaxial C': f => { f.section = F.defaultSection('C'); f.topBrace = 'POINTS'; f.bottomBrace = 'POINTS'; f.loadItems.push(F.newLoad('D', 0.1, { angle: 90 }), F.newLoad('L', 1, { type: 'POINT', x1: 2500 }), F.newLoad('W', 0.2, { type: 'LINEAR', w2: -0.4, x1: 1000, x2: 9000, angle: 20 })) },
+  'biaxial Z girt': f => { f.section.flangeTop = 60; f.bottomBrace = 'SUPPORTS'; f.selfWeightAcross = true; f.loadItems.push(F.newLoad('W', -0.05, { angle: 90, x1: 500, x2: 4000 })) },
   'G450, web bolted': f => { f.material = { grade: 'G450', ...F.gradeValues('G450'), ductilityTests: false }; f.support.webBolted = true },
 }
 for (const [name, change] of Object.entries(variants)) for (const method of ['LRFD', 'ASD']) test(`report repeats the checked values: ${name}, ${method}`, () => {

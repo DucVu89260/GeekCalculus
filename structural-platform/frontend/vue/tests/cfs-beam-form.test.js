@@ -29,19 +29,24 @@ test('library: saved per account, replaced by name, bad data ignored', () => {
 test('lightest search works on library rows', () => {
   const form = F.defaultForm(); form.support.webBolted = true
   const rows = [1.2, 1.5, 2, 2.5, 3].map(t => { const section = { ...F.defaultSection('Z'), thickness: t }; return { name: F.suggestedName(section), section } })
-  const r = F.findLightest(form, rows, 'ASD')
-  assert.equal(r.status, 'COMPUTED', JSON.stringify(r.tried)); assert.ok(r.selected.lapRatio > 0)
+  const search = F.searchLightest(structuredClone(F.searchArguments(form, rows, 'ASD', { ...F.defaultSearch(), type: 'Z' })))
+  let step = search.next(); while (!step.done) step = search.next()
+  const r = step.value; assert.equal(r.status, 'COMPUTED', r.reason); assert.equal(r.selected.sections.length, 3)
+  F.applyArrangement(form, r.selected, rows); const own = F.calculate(form, rows)
+  assert.equal(own.ASD.verdict, 'PASS'); assert.ok(Math.abs(Math.max(own.ASD.maxRatio, own.deflection.maxRatio) - r.selected.maxRatio) < 1e-9)
 })
 test('brace points: even spacing per span, own positions, and the lengths that follow', () => {
   assert.deepEqual(F.parsePositions(' 2000, 4000;8000 10000 '), [2000, 4000, 8000, 10000])
   const form = F.defaultForm(); form.lapsBraced = false
   assert.deepEqual(F.bracePositions(form), [2000, 4000, 8000, 10000, 14000, 16000])
-  form.braces[0] = { count: 5, positions: '1500, 4500' }; form.braces[2].count = 0
+  F.setBraceMode(form, 'MANUAL'); assert.equal(form.braces[1].positions, '2000, 4000')
+  form.braces[0] = { count: 5, positions: '1500, 4500' }; form.braces[2].positions = ''
   assert.deepEqual(F.bracePositions(form), [1500, 4500, 8000, 10000])
   const lengths = [...new Set(F.calculate(form).ASD.checks.filter(c => c.check === 'flexure' && c.demand < 0).map(c => Math.round(c.Lb)))]
   assert.ok(lengths.includes(6000) && lengths.every(L => [1500, 3000, 2000, 6000].includes(L)), lengths.join())
   form.braces[1].positions = '7000'; assert.deepEqual(F.formProblem(form), { code: 'braces', span: 1 })
   form.braces[1].positions = 'abc'; assert.deepEqual(F.formProblem(form), { code: 'braces', span: 1 })
+  form.braces[1].positions = '3000'; F.setBraceMode(form, 'EVEN'); assert.deepEqual(form.braces.map(b => b.count), [2, 1, 0])
   form.braces[1] = { count: 13, positions: '' }; assert.deepEqual(F.formProblem(form), { code: 'braces', span: 1 })
 })
 test('a library section per span reaches its member; missing or unlike lapped sections are refused', () => {
@@ -54,13 +59,18 @@ test('a library section per span reaches its member; missing or unlike lapped se
   assert.deepEqual(F.formProblem(form, []), { code: 'section', span: 0 })
   form.spanSections = ['', 'C', '']; assert.deepEqual(F.formProblem(form, library), { code: 'lapSections', span: 1 })
 })
-test('segment loads add to the full-length load', () => {
-  const form = F.defaultForm(); form.scheme = 'SIMPLE'; F.resizeSpans(form, 1); form.selfWeight = false; form.loads = { D: 1, L: 0, W: 0 }
+test('loads over part of the beam, linear, inclined and point loads reach both analyses in balance', () => {
+  const form = F.defaultForm(); form.scheme = 'SIMPLE'; F.resizeSpans(form, 1); form.selfWeight = false
   form.combinations = [{ method: 'ASD', D: 1, L: 0, W: 0 }]
-  form.segmentLoads = [{ case: 'D', w: 0.5, x1: 0, x2: 3000 }]
-  const [left, right] = F.calculate(form).analysis.ASD.combinations[0].reactions.map(r => r.R)
-  assert.ok(Math.abs(left - 4125) < 1e-6 && Math.abs(right - 3375) < 1e-6)
-  form.segmentLoads[0].x2 = 7000; assert.deepEqual(F.formProblem(form), { code: 'segment', row: 0 })
+  form.loadItems = [F.newLoad('D', 1), F.newLoad('D', 0.5, { x1: 0, x2: 3000 })]
+  const reactions = key => F.calculate(form)[key].ASD.combinations[0].reactions.map(r => r.R)
+  const near = (list, wanted) => list.forEach((v, i) => assert.ok(Math.abs(v - wanted[i]) < 1e-6, `${v} != ${wanted[i]}`))
+  near(reactions('analysis'), [4125, 3375])
+  form.loadItems = [F.newLoad('D', 0, { type: 'LINEAR', w2: 3 }), F.newLoad('D', 2, { type: 'POINT', x1: 1500 })]
+  near(reactions('analysis'), [3000 + 1500, 6000 + 500])
+  form.loadItems = [F.newLoad('D', 1, { angle: 30 }), F.newLoad('D', -2, { type: 'POINT', angle: 90, x1: 3000 })]; form.weakSupports = 'SUPPORTS'
+  near(reactions('analysis'), [3000 * Math.cos(Math.PI / 6), 3000 * Math.cos(Math.PI / 6)]); near(reactions('weakAnalysis'), [500, 500])
+  form.loadItems[1].x1 = 7000; assert.deepEqual(F.formProblem(form), { code: 'load', row: 1, case: 'D' })
 })
 test('changing the number of spans keeps every per-span list in step', () => {
   const form = F.defaultForm(); F.resizeSpans(form, 5)
@@ -69,10 +79,10 @@ test('changing the number of spans keeps every per-span list in step', () => {
 })
 test('an emptied load or factor stops the calculation instead of counting as zero', () => {
   const form = F.defaultForm(); assert.equal(F.formProblem(form), null)
-  form.loads.W = ''; assert.deepEqual(F.formProblem(form), { code: 'load', row: form.cases.indexOf('W'), case: 'W' })
-  form.loads.W = -1; form.combinations[1].D = ''; assert.deepEqual(F.formProblem(form), { code: 'factor', row: 1 })
+  form.loadItems[2].w = ''; assert.deepEqual(F.formProblem(form), { code: 'load', row: 2, case: 'W' })
+  form.loadItems[2].w = -1; form.combinations[1].D = ''; assert.deepEqual(F.formProblem(form), { code: 'factor', row: 1 })
 })
 test('the result names what it does not check', () => {
-  assert.deepEqual(F.uncheckedItems({}), ['torsion', 'connections']); assert.ok(F.uncheckedItems({ weakAnalysis: {} }).includes('lateralDeflection'))
+  assert.deepEqual(F.uncheckedItems({}), ['torsion', 'connections']); assert.deepEqual(F.uncheckedItems({}, F.defaultForm()), ['torsion', 'partialLoading', 'connections']); assert.ok(F.uncheckedItems({ weakAnalysis: {} }).includes('lateralDeflection'))
   for (const id of F.uncheckedItems({ weakAnalysis: {} })) for (const vi of [true, false]) assert.ok(F.uncheckedText(id, vi))
 })

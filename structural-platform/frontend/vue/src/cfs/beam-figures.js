@@ -2,6 +2,8 @@
  * Drawings of the calculation report as plain data: {kind: 'figure', title, width, height, shapes}, where a shape is
  * [tag, attributes, text]. The page renders them as SVG elements, so nothing here builds HTML.
  */
+import { loadComponents } from './beam-form.js'
+
 const WIDTH = 760
 const LEFT = 34
 const RIGHT = 726
@@ -42,45 +44,62 @@ export function schemeFigure({ geometry, braces, title, names, n }) {
   return figure(title, dimension + 12, shapes)
 }
 
-/** Net load along the beam from uniform loads {w, x1?, x2?}: [{a, b, w}], equal neighbours joined. */
-export function netLoad(loads, length) {
-  const cuts = [...new Set([0, length, ...loads.flatMap(l => [l.x1 ?? 0, l.x2 ?? length])])].sort((a, b) => a - b)
+/** Net load from distributed loads {x1, x2, w1, w2}: [{a, b, w1, w2}], pieces of one straight line joined. */
+export function netLoad(lines) {
+  const cuts = [...new Set(lines.flatMap(l => [l.x1, l.x2]))].sort((a, b) => a - b)
   const out = []
   for (let i = 1; i < cuts.length; i += 1) {
     const [a, b] = [cuts[i - 1], cuts[i]]
-    const w = loads.reduce((sum, l) => sum + ((l.x1 ?? 0) <= a && (l.x2 ?? length) >= b ? l.w : 0), 0)
-    if (out.length && Math.abs(out.at(-1).w - w) < 1e-9) out.at(-1).b = b
-    else out.push({ a, b, w })
+    const at = x => lines.reduce((sum, l) => sum + (l.x1 <= a && l.x2 >= b ? l.w1 + ((l.w2 - l.w1) * (x - l.x1)) / (l.x2 - l.x1) : 0), 0)
+    const [w1, w2] = [at(a), at(b)]
+    const p = out.at(-1)
+    const slope = q => (q.w2 - q.w1) / (q.b - q.a)
+    if (p && p.b === a && Math.abs(p.w2 - w1) < 1e-9 && Math.abs(slope(p) - (w2 - w1) / (b - a)) < 1e-12) { p.b = b; p.w2 = w2 } else out.push({ a, b, w1, w2 })
   }
-  return out.filter(p => Math.abs(p.w) > 1e-9)
+  return out.filter(p => Math.abs(p.w1) > 1e-9 || Math.abs(p.w2) > 1e-9)
 }
 
-/** One row per load case: arrows towards the beam for positive loads, away from it for negative ones. */
-export function loadFigure({ geometry, rows, title, n }) {
-  const x = scale(geometry.length)
-  const step = 78
+/**
+ * Beam schemes with their loads, one row per load case or combination: {name, parts from netLoad, points: [{x, P}],
+ * empty?: text for a row without loads}. Arrows point towards the beam for
+ * positive loads and away from it for negative ones. The last row carries the dimensions when `dimensions` is set.
+ */
+export function loadFigure({ geometry, rows, title, n, braces = [], dimensions = false }) {
+  const { supports, spans, laps, length } = geometry
+  const x = scale(length)
+  const step = 92
   const shapes = []
   rows.forEach((r, i) => {
-    const y = i * step + 64
-    const peak = Math.max(...r.parts.map(p => Math.abs(p.w)), 1e-9)
-    shapes.push(label(LEFT, y - 48, r.name, { anchor: 'start', weight: 700 }), beamLine(x(0), x(geometry.length), y), geometry.supports.map(s => support(x(s), y + 2)))
-    let last = -Infinity
+    const y = i * step + 74
+    const peak = Math.max(...r.parts.flatMap(p => [Math.abs(p.w1), Math.abs(p.w2)]), 1e-9)
+    const rise = w => (Math.abs(w) < 1e-9 ? 0 : 8 + (17 * Math.abs(w)) / peak)
+    shapes.push(label(LEFT, y - 58, r.name, { anchor: 'start', weight: 700 }), beamLine(x(0), x(length), y))
+    laps.forEach(l => shapes.push(['rect', { x: px(x(supports[l.support] - l.left)), y: y - 5, width: px(Math.max(2, x(l.left + l.right) - x(0))), height: 10, fill: GOLD, 'fill-opacity': 0.7 }]))
+    braces.forEach(p => shapes.push(line(x(p), y - 5, x(p), y + 9, GREEN, 1.4)))
+    shapes.push(...supports.map(s => support(x(s), y + 3)))
+    const taken = []
+    const write = (at, height, value) => { const w = 7 * value.length; const left = Math.min(RIGHT - w / 2, Math.max(LEFT + w / 2, at)); if (taken.every(t => Math.abs(t.at - left) > (t.w + w) / 2)) { shapes.push(label(left, height, value, { size: 10 })); taken.push({ at: left, w }) } }
+    const arrow = (at, from, down, color, wide) => shapes.push(line(at, from, at, y - 4, color, wide), ['path', { d: down ? `M${px(at)} ${px(y - 4)}l-2.6 -5.5h5.2z` : `M${px(at)} ${px(from)}l-2.6 5.5h5.2z`, fill: color }])
+    for (const p of r.points ?? []) { arrow(x(p.x), y - 40, p.P > 0, '#8a2f1c', 1.8); write(x(p.x), y - 44, `${n(p.P, 2)} kN`) }
     for (const p of r.parts) {
       const [a, b] = [x(p.a), x(p.b)]
-      const top = y - 5 - 8 - (17 * Math.abs(p.w)) / peak
+      const top = t => y - 4 - rise(p.w1 + (p.w2 - p.w1) * t)
+      shapes.push(['path', { d: `M${px(a)} ${px(y - 4)}V${px(top(0))}L${px(b)} ${px(top(1))}V${px(y - 4)}Z`, fill: ORANGE, 'fill-opacity': 0.1, stroke: ORANGE, 'stroke-width': 1.1 }])
       const arrows = Math.max(1, Math.round((b - a) / 26))
-      shapes.push(line(a, top, b, top, ORANGE, 1.2))
-      for (let k = 0; k <= arrows; k += 1) {
-        const at = a + ((b - a) * k) / arrows
-        const [tip, back] = p.w > 0 ? [y - 4, -5] : [top, 5]
-        shapes.push(line(at, top, at, y - 4, ORANGE, 0.9), ['path', { d: `M${px(at)} ${px(tip)}l-2.4 ${back}h4.8z`, fill: ORANGE }])
-      }
-      const middle = (a + b) / 2
+      for (let k = 0; k <= arrows; k += 1) { const w = p.w1 + ((p.w2 - p.w1) * k) / arrows; if (rise(w) > 9) arrow(a + ((b - a) * k) / arrows, y - 4 - rise(w), w > 0, ORANGE, 0.9) }
       // Values that would run into each other are left to the table.
-      if (middle - last > 34) { shapes.push(label(middle, top - 4, n(p.w, 3), { size: 10 })); last = middle }
+      if (Math.abs(p.w1 - p.w2) < 1e-9) write((a + b) / 2, top(0.5) - 4, n(p.w1, 3))
+      else { write(a + 6, top(0) - 4, n(p.w1, 3)); write(b - 6, top(1) - 4, n(p.w2, 3)) }
     }
+    if (!r.parts.length && !r.points?.length) shapes.push(label((LEFT + RIGHT) / 2, y - 16, r.empty ?? '0', { fill: MUTED }))
   })
-  return figure(title, rows.length * step + 10, shapes.flatMap(s => (Array.isArray(s[0]) ? s : [s])))
+  const base = rows.length * step
+  if (dimensions) {
+    supports.forEach((s, i) => shapes.push(line(x(s), base + 5, x(s), base + 15, MUTED, 0.8), label(x(s), base + 28, i + 1, { weight: 700 })))
+    shapes.push(line(x(0), base + 10, x(length), base + 10, MUTED, 0.8))
+    spans.forEach((L, i) => shapes.push(label(x(supports[i] + L / 2), base + 6, n(L, 0), { size: spans.length > 9 ? 9 : 10, fill: MUTED })))
+  }
+  return figure(title, base + (dimensions ? 34 : 6), shapes)
 }
 
 /**
@@ -165,4 +184,34 @@ export function sectionFigure({ items, title, n }) {
     shapes.push(label(middle('flange-top'), Y(bounds.height) - 6, n(flanges[0], 0), { size: 10 }), label(middle('flange-bottom'), Y(0) + 13, n(flanges[1], 0), { size: 10 }), label(LEFT + cell * (i + 0.5), 196, `t = ${n(input.thickness, 2)}`, { size: 10, fill: MUTED }))
   })
   return figure(title, 204, shapes)
+}
+
+/** Supports, spans and laps of the entered beam, for drawings before anything is calculated; null while a length is missing. */
+export function formGeometry(form) {
+  const spans = form.spans.map(Number)
+  if (!spans.every(L => L > 0)) return null
+  const supports = spans.reduce((list, L) => [...list, list.at(-1) + L], [0])
+  const laps = form.scheme === 'CONTINUOUS_LAPPED' ? form.laps.map((l, i) => ({ support: i + 1, left: Number(l.left) || 0, right: Number(l.right) || 0 })) : []
+  return { spans, supports, laps, length: supports.at(-1) }
+}
+
+/**
+ * Loads as figure rows. factors: {case: factor}, one entry for a single case, more for a combination. own is the self weight
+ * per span in kN/m, added to D in the direction it acts.
+ */
+export function loadRows({ form, factors, name, direction, own = null }) {
+  const lines = []
+  const points = []
+  for (const [id, factor] of Object.entries(factors)) {
+    if (!factor || !form.cases.includes(id)) continue
+    const c = loadComponents(form, id, direction)
+    lines.push(...c.lines.map(l => ({ ...l, w1: l.w1 * factor, w2: l.w2 * factor })))
+    points.push(...c.points.map(p => ({ x: p.x, P: p.P * factor })))
+    if (own && id === 'D' && form.selfWeight && (form.selfWeightAcross ? 'ACROSS' : 'WEB') === direction) {
+      let x = 0
+      form.spans.forEach((L, i) => { lines.push({ x1: x, x2: x + L, w1: own[i] * factor, w2: own[i] * factor }); x += L })
+    }
+  }
+  const joined = [...new Set(points.map(p => p.x))].map(x => ({ x, P: points.filter(p => p.x === x).reduce((a, p) => a + p.P, 0) })).filter(p => Math.abs(p.P) > 1e-9)
+  return { name, parts: netLoad(lines), points: joined }
 }

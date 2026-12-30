@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSection, grossProperties } from '../geometry.mjs';
 import * as S from '../strength.mjs';
-import { checkBeam, selectLightest, serviceInertia, upliftFactor } from '../beam-check.mjs';
+import { checkBeam, serviceInertia, upliftFactor } from '../beam-check.mjs';
 
 const make = (type, t = 2, depth = 200) => buildSection({ type, depth, flangeTop: 65, flangeBottom: 65, lipTop: 20, lipBottom: 20, thickness: t, insideRadius: 3, lipAngleDeg: 90 });
 const material = S.designMaterial({ Fy: 350, Fu: 420, ductilityPath: 'A3.1.1' });
@@ -87,14 +87,6 @@ test('service inertia is gross at low moment and falls as the moment grows', () 
   const s = make('Z', 1.5); const g = grossProperties(s).Ix;
   near(serviceInertia(s, material, 1e5, 'positive'), g, 1e-3);
   assert.ok(serviceInertia(s, material, 8e6, 'positive') < g);
-});
-
-test('selection returns the lightest passing option and lists the lighter ones that fail', () => {
-  const candidates = [1.2, 1.5, 1.8, 2, 2.5, 3].map((t) => ({ id: `Z200x${t}`, section: make('Z', t) }));
-  const input = setup('CONTINUOUS_LAPPED', [7000, 7000], { bracing: { top: 'CONTINUOUS', bottom: 1500, inflectionPointAsBrace: true }, supports: { webBolted: true } });
-  const r = selectLightest(input, { candidates, lapRatios: [0.1, 0.125, 0.15], method: 'ASD' });
-  assert.equal(r.status, 'COMPUTED'); assert.equal(r.tried.at(-1).ok, true); assert.ok(r.tried.slice(0, -1).every((t) => !t.ok && t.reason && t.weight <= r.selected.weight));
-  assert.equal(selectLightest(input, { candidates: candidates.slice(0, 1), lapRatios: [0.1], method: 'ASD' }).status, 'NO_SOLUTION');
 });
 
 test('bracing: explicit positions set Lb; laps shorten it only when they count as braces', () => {

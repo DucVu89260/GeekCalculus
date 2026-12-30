@@ -6,8 +6,8 @@ import { makeProject, openProject, parseProject, readProjects, saveProject, writ
 const setup = () => {
   const form = F.defaultForm()
   const library = [{ name: 'Z thin', section: { ...form.section, thickness: 1.5 } }, { name: 'unused', section: form.section }]
-  form.spanSections = ['Z thin', '', '']; form.braces[1].positions = '1000, 2000'; form.selfWeightAcross = true
-  form.segmentLoads = [{ case: 'W', w: -0.2, x1: 0, x2: 2000 }]; form.weakAxisLoads = [{ case: 'D', w: 0.1 }, { case: 'W', w: 0.1, x1: 100, x2: 900 }]
+  form.spanSections = ['Z thin', '', '']; F.setBraceMode(form, 'MANUAL'); form.braces[1].positions = '1000, 2000'; form.selfWeightAcross = true
+  form.loadItems.push(F.newLoad('W', -0.2, { x1: 0, x2: 2000 }), F.newLoad('D', 0.1, { angle: 90 }), F.newLoad('W', 2, { type: 'POINT', angle: 45, x1: 900 }))
   return { form, library }
 }
 test('a saved project opens with the same input and the same result', () => {
@@ -28,7 +28,7 @@ test('damaged or foreign files are refused, odd values never reach the form', ()
   for (const text of ['', '{}', '[]', '{"format":"geekcalculus-cfs-beam","version":1}', '{"format":"other","version":1,"form":{"spans":[1]}}']) assert.equal(parseProject(text, []), null)
   const { form, library } = setup()
   const project = makeProject({ name: 'A', form, library, method: 'x' })
-  Object.assign(project.form, { spans: ['a', 5000], scheme: 'bad', cases: ['W', 'Q'], loads: { D: '1' }, combinations: [{ method: 'eval' }, null], topBrace: 5, support: null, weakAxisLoads: 'x' })
+  Object.assign(project.form, { spans: ['a', 5000], scheme: 'bad', cases: ['W', 'Q'], loadItems: [{ case: 'D', type: 'odd', w: '1' }, { case: 'Q', w: 1 }, 7], combinations: [{ method: 'eval' }, null], topBrace: 5, support: null })
   project.sections.push({ name: 'broken', section: { type: 'C', thickness: -1 } }, null)
   const out = openProject(project, [])
   assert.equal(out.form.spans[0], null); assert.deepEqual(out.form.cases, ['D', 'W']); assert.equal(out.form.combinations.length, 0); assert.equal(out.method, 'ASD')
@@ -39,4 +39,12 @@ test('projects are stored per account, newest first, replaced by name', () => {
   const { form, library } = setup(); const make = name => makeProject({ name, form, library, method: 'ASD' })
   writeProjects(storage, { id: 1 }, saveProject(saveProject(saveProject([], make('A')), make('B')), make('A')))
   assert.deepEqual(readProjects(storage, { id: 1 }).map(p => p.name), ['A', 'B']); assert.deepEqual(readProjects(storage, { id: 2 }), [])
+})
+test('version 1 projects open with their three load lists and brace points', () => {
+  const { form, library } = setup(); const old = makeProject({ name: 'A', form, library, method: 'ASD' }); old.version = 1
+  for (const k of ['loadItems', 'braceMode']) delete old.form[k]
+  Object.assign(old.form, { loads: { D: 0.3, L: 0, W: -1 }, segmentLoads: [{ case: 'W', w: -0.2, x1: 0, x2: 2000 }], weakAxisLoads: [{ case: 'D', w: 0.1 }], braces: [{ count: 2, positions: '' }, { count: 5, positions: '1500' }, { count: 0, positions: '' }] })
+  const out = openProject(old, []).form
+  assert.deepEqual(out.loadItems, [F.newLoad('D', 0.3), F.newLoad('W', -1), F.newLoad('W', -0.2, { x1: 0, x2: 2000 }), F.newLoad('D', 0.1, { angle: 90 })])
+  assert.deepEqual(F.bracePositions(out), [2000, 4000, 7500]); assert.equal(F.formProblem(out, openProject(old, []).library), null)
 })

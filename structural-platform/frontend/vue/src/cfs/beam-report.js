@@ -6,8 +6,8 @@
 import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
 import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/weak-axis.mjs'
-import { bracePositions, combinationName, spanBraces, toCheckInput, uncheckedItems, uncheckedText } from './beam-form.js'
-import { diagramFigure, envelopePoints, loadFigure, netLoad, schemeFigure, sectionFigure, stationPoints } from './beam-figures.js'
+import { bracePositions, caseName, combinationName, extentOf, spanBraces, toCheckInput, uncheckedItems, uncheckedText } from './beam-form.js'
+import { diagramFigure, envelopePoints, loadFigure, loadRows, schemeFigure, sectionFigure, stationPoints } from './beam-figures.js'
 
 export function buildReport({ form, library = [], result, method, locale = 'vi', title = '', author = '', date = '' }) {
   if (result?.status !== 'COMPUTED' || result[method]?.status !== 'COMPUTED') return null
@@ -72,27 +72,25 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   add(m('Sơ đồ tính', 'Beam scheme'),
     schemeFigure({ geometry, braces: anyPoints ? bracePositions(form) : [], names: form.spans.map((_, i) => nameOf(i)), n, title: m(`Sơ đồ tính, mm. Tam giác: gối${geometry.laps.length ? '; vàng: đoạn nối chồng (trái + phải)' : ''}${anyPoints ? '; xanh lá: điểm giằng ngoài mặt phẳng' : ''}`, `Beam scheme, mm. Triangles: supports${geometry.laps.length ? '; yellow: laps (left + right)' : ''}${anyPoints ? '; green: out-of-plane brace points' : ''}`) }),
     text({ SIMPLE: m('Dầm đơn giản.', 'Simple beam.'), CONTINUOUS: m('Dầm liên tục, không nối chồng.', 'Continuous beam without laps.'), CONTINUOUS_LAPPED: m('Dầm liên tục có nối chồng. Trong đoạn nối, độ cứng là tổng của hai thanh và nội lực chia theo mô men quán tính.', 'Continuous beam with laps. In a lap the stiffness is the sum of both members and the forces are shared by moment of inertia.') }[form.scheme]),
-    table([m('Nhịp', 'Span'), m('Chiều dài (mm)', 'Length (mm)'), m('Tiết diện', 'Section'), m('Điểm giằng, cách gối trái (mm)', 'Brace points from the left support (mm)')], form.spans.map((L, i) => [String(i + 1), n(L, 0), nameOf(i), spanBraces(form.braces[i], L).map(v => n(v, 0)).join('; ') || '—'])),
+    table([m('Nhịp', 'Span'), m('Chiều dài (mm)', 'Length (mm)'), m('Tiết diện', 'Section'), m('Điểm giằng, cách gối trái (mm)', 'Brace points from the left support (mm)')], form.spans.map((L, i) => [String(i + 1), n(L, 0), nameOf(i), spanBraces(form.braces[i], L, form.braceMode).map(v => n(v, 0)).join('; ') || '—'])),
     geometry.laps.length && table([m('Gối', 'Support'), m('Nối trái (mm)', 'Lap left (mm)'), m('Nối phải (mm)', 'Lap right (mm)')], geometry.laps.map(l => [String(l.support + 1), n(l.left, 0), n(l.right, 0)])),
     text(m(`Giằng cánh trên: ${braceText[form.topBrace]}. Giằng cánh dưới: ${braceText[form.bottomBrace]}.`, `Top flange bracing: ${braceText[form.topBrace]}. Bottom flange bracing: ${braceText[form.bottomBrace]}.`)
       + (form.scheme === 'CONTINUOUS_LAPPED' ? ` ${form.lapsBraced ? m('Đoạn nối được coi là đã giằng.', 'Laps are treated as braced.') : m('Đoạn nối không được coi là đã giằng.', 'Laps are not treated as braced.')}` : '')
       + (form.inflectionPointAsBrace ? ` ${m('Điểm uốn được coi là điểm giằng; đây là giả thiết của kỹ sư.', 'Inflection points are treated as braces; this is an engineering assumption.')}` : '')),
     text(form.support.webBolted ? m('Phản lực truyền qua bu lông bản bụng nên không kiểm tra bẹp bụng.', 'Reactions enter through web bolts, so web crippling is not checked.') : m(`Cánh tựa lên gối, bề rộng gối N = ${n(form.support.bearingLength, 0)} mm, ${form.support.fastened ? 'có' : 'không'} bắt vào gối.`, `Flange bears on the support, N = ${n(form.support.bearingLength, 0)} mm, ${form.support.fastened ? 'fastened' : 'not fastened'}.`)))
-  const names = { D: m('Tĩnh tải D', 'Dead load D'), L: m('Hoạt tải L', 'Live load L'), Lr: m('Hoạt tải mái Lr', 'Roof live load Lr'), S: m('Tuyết S', 'Snow S'), W: m('Gió W', 'Wind W'), E: m('Động đất E', 'Earthquake E') }
+  const names = Object.fromEntries(form.cases.map(k => [k, caseName(k, locale === 'vi')]))
   const methods = [method, 'deflection']
-  const across = form.weakAxisLoads.filter(l => l.w)
   const own = input.members.map(x => grossProperties(x.section).A * 7.7e-5) // kN/m
   const ownText = form.selfWeight ? [...new Set(own.map(v => n(v, 3)))].join('; ') : ''
-  const extent = l => (l.x1 === undefined ? m('toàn dầm', 'full length') : `${n(l.x1, 0)} – ${n(l.x2, 0)}`)
-  const loadRows = form.cases.flatMap(k => {
-    const along = netLoad([{ w: Number(form.loads[k]) || 0 }, ...form.segmentLoads.filter(l => l.case === k)], geometry.length)
-    const side = netLoad(across.filter(l => l.case === k), geometry.length)
-    return [along.length && { name: names[k], parts: along }, side.length && { name: `${names[k]}, ${m('ngang bản bụng', 'across the web')}`, parts: side }].filter(Boolean)
-  })
+  const extent = l => { if (l.type === 'POINT') return `x = ${n(l.x1, 0)}`; const [a, b] = extentOf(l, geometry.length); return a === 0 && Math.abs(b - geometry.length) < 1 ? m('toàn dầm', 'full length') : `${n(a, 0)} – ${n(b, 0)}` }
+  const directionName = a => ({ 0: m('theo bản bụng', 'along the web'), 90: m('ngang bản bụng', 'across the web') }[a] ?? `${n(a, 1)}°`)
+  const sides = { WEB: '', ACROSS: `, ${m('ngang bản bụng', 'across the web')}` }
+  const drawn = factors => ['WEB', 'ACROSS'].map(direction => ({ direction, ...loadRows({ form, factors, direction }) })).filter(r => r.parts.length || r.points.length)
+  const caseRows = form.cases.flatMap(k => drawn({ [k]: 1 }).map(r => ({ ...r, name: names[k] + sides[r.direction] })))
   add(m('Tải trọng và tổ hợp', 'Loads and combinations'),
-    text(m('Tải dương hướng xuống; tải ngang dương hướng sang phải tiết diện.', 'Positive loads act downwards; positive loads across the web act to the right of the section.') + (form.selfWeight ? ` ${m(`D còn cộng trọng lượng bản thân ${ownText} kN/m${form.selfWeightAcross ? ', tác dụng ngang bản bụng' : ''} (không vẽ trên sơ đồ tải).`, `D also includes the self weight of ${ownText} kN/m${form.selfWeightAcross ? ', acting across the web' : ''} (not drawn in the load diagram).`)}` : '')),
-    loadRows.length > 0 && loadFigure({ geometry, rows: loadRows, n, title: m('Sơ đồ tải trọng theo từng loại tải, kN/m', 'Load diagram of each load case, kN/m') }),
-    table([m('Loại tải', 'Load case'), 'kN/m', m('Phạm vi (mm)', 'Extent (mm)')], [...form.cases.filter(k => Number(form.loads[k]) || ![...form.segmentLoads, ...across].some(l => l.case === k)).map(k => [names[k], n(Number(form.loads[k]) || 0, 3), m('toàn dầm', 'full length')]), ...form.segmentLoads.map(l => [names[l.case], n(l.w, 3), extent(l)]), ...across.map(l => [`${names[l.case]}, ${m('ngang bản bụng', 'across the web')}`, n(l.w, 3), extent(l)])]),
+    text(m('Tải dương hướng xuống; tải ngang dương hướng sang phải tiết diện. Tải nghiêng được tách thành hai thành phần.', 'Positive loads act downwards; positive loads across the web act to the right of the section. Inclined loads are split into both components.') + (form.selfWeight ? ` ${m(`D còn cộng trọng lượng bản thân ${ownText} kN/m${form.selfWeightAcross ? ', tác dụng ngang bản bụng' : ''} (không vẽ trên sơ đồ tải).`, `D also includes the self weight of ${ownText} kN/m${form.selfWeightAcross ? ', acting across the web' : ''} (not drawn in the load diagram).`)}` : '')),
+    caseRows.length > 0 && loadFigure({ geometry, rows: caseRows, n, dimensions: true, braces: anyPoints ? bracePositions(form) : [], title: m('Sơ đồ tải trọng theo từng loại tải; tải phân bố kN/m, tải tập trung kN, chiều dài mm', 'Load diagram of each load case; line loads kN/m, point loads kN, lengths mm') }),
+    table([m('Loại tải', 'Load case'), m('Dạng', 'Type'), m('Hướng', 'Direction'), m('Giá trị', 'Value'), m('Phạm vi (mm)', 'Extent (mm)')], form.loadItems.map(l => [names[l.case], { UNIFORM: m('phân bố đều', 'uniform'), LINEAR: m('phân bố tuyến tính', 'linear'), POINT: m('tập trung', 'point') }[l.type], directionName(l.angle), l.type === 'POINT' ? `${n(l.w, 3)} kN` : l.type === 'LINEAR' ? `${n(l.w, 3)} → ${n(l.w2, 3)} kN/m` : `${n(l.w, 3)} kN/m`, extent(l)])),
     table([m('Nhóm', 'Group'), m('Tổ hợp', 'Combination')], methods.flatMap(k => form.combinations.filter(c => c.method === k).map((c, i) => [k === 'deflection' ? m('Độ võng', 'Deflection') : k, `${i + 1}: ${combinationName(c)}`]))),
     result.weakAnalysis && text(form.weakSupports === 'SUPPORTS' ? m('Gối theo phương ngang: chỉ các gối chính.', 'Lateral supports: main supports only.') : m('Gối theo phương ngang: các gối chính và điểm giằng. Hệ giằng phải truyền được các phản lực ngang này vào kết cấu.', 'Lateral supports: main supports and brace points. The bracing must carry these lateral reactions to the structure.')))
 
@@ -114,6 +112,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     result.weakAnalysis && (() => { const e = envelopePoints(result.weakAnalysis[method].combinations, 'M'); return diagramFigure({ geometry, curves: [{ points: e.max }, { points: e.min, color: '#b0673a' }], n, divisor: 1e6, digits: 3, unit: 'kN·m', title: m('Biểu đồ bao M_{y}', 'M_{y} envelope') }) })())
   if (run) add(m('Tổ hợp bất lợi nhất', 'Worst combination'),
     text(m(`Tổ hợp ${run.id} cho tỉ số lớn nhất ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} tại ${place(worst)}. Nét đứt đỏ là vị trí này.`, `Combination ${run.id} gives the largest ratio, ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} at ${place(worst)}. The dashed red line marks it.`)),
+    loadFigure({ geometry, rows: ['WEB', 'ACROSS'].filter(d => d === 'WEB' || result.weakAnalysis).map(direction => { const c = form.combinations.filter(q => q.method === method)[runs.indexOf(run)]; const { method: _, ...factors } = c; return loadRows({ form, factors, direction, own, name: `${run.id}${sides[direction]}` }) }), n, dimensions: true, title: m('Tải trọng đã nhân hệ số của tổ hợp này, gồm trọng lượng bản thân nếu có', 'Factored loads of this combination, including self weight if used') }),
     diagramFigure({ geometry, curves: [{ points: stationPoints(run, 'M') }], n, divisor: 1e6, unit: 'kN·m', at: worst.x, title: m(`Mô men M_{x}, tổ hợp ${run.id}`, `Moment M_{x}, combination ${run.id}`) }),
     diagramFigure({ geometry, curves: [{ points: stationPoints(run, 'V'), color: '#b0673a' }], n, divisor: 1e3, unit: 'kN', at: worst.x, flip: -1, peaksAtSupports: true, title: m(`Lực cắt V, tổ hợp ${run.id}`, `Shear V, combination ${run.id}`) }),
     result.weakAnalysis && diagramFigure({ geometry, curves: [{ points: stationPoints(result.weakAnalysis[method].combinations.find(c => c.id === run.id), 'M') }], n, divisor: 1e6, digits: 3, unit: 'kN·m', at: worst.x, title: m(`Mô men M_{y}, tổ hợp ${run.id}`, `Moment M_{y}, combination ${run.id}`) }))
@@ -247,7 +246,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const overall = verdicts.includes('FAIL') ? 'FAIL' : verdicts.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
   add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? `${m('nhịp', 'span')} ${c.zone + 1}` : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
     text({ PASS: m('Kết luận: đạt mọi kiểm tra nêu trên.', 'Conclusion: every check above is satisfied.'), FAIL: m('Kết luận: không đạt.', 'Conclusion: not satisfied.'), INCOMPLETE: m('Kết luận: chưa đủ kiểm tra nên chưa thể kết luận đạt.', 'Conclusion: some checks are missing, so the beam cannot be reported as satisfactory.') }[overall]),
-    text(m('Chưa kiểm tra trong thuyết minh này:', 'Not checked in this report:')), uncheckedItems(result).map(id => text(`– ${uncheckedText(id, locale === 'vi')}`)),
+    text(m('Chưa kiểm tra trong thuyết minh này:', 'Not checked in this report:')), uncheckedItems(result, form).map(id => text(`– ${uncheckedText(id, locale === 'vi')}`)),
     open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${c.reason}`)),
     result[method].checks.some(c => c.check === 'webCrippling' && c.status === 'NOT_REQUIRED' && c.demand < 0) && text(m('Tại gối có phản lực nhổ, cần kiểm tra riêng liên kết neo giữ.', 'Supports with uplift reactions need a separate hold-down connection check.')))
   return { title: title.trim() || m('Thuyết minh tính toán dầm thép tạo hình nguội', 'Cold-formed steel beam calculation'), author: author.trim(), date, method, overall, blocks, recomputed }

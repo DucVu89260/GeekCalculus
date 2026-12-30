@@ -112,3 +112,31 @@ test('moment gradient: unequal flanges use 1/CTF of F2.1.2-3 when it is below Cb
   const two = checkBeam(setup('CONTINUOUS', [L, L], { members: { section }, bracing: { top: 'SUPPORTS', bottom: { positions: [4000] }, Cb: 'AUTO' } })).ASD.checks.filter((c) => c.check === 'flexure');
   near(cb(two, L, 'left'), 1 / (0.6 - 0.4 / 4.5), 1e-5);
 });
+
+test('point loads: web crippling under the load, by position, bearing and direction', () => {
+  const L = 5000; const s = make('Z');
+  const run = (loads, more = {}) => checkBeam(setup('SIMPLE', [L], { ...more, beam: { loadCases: { D: { loads } }, combinations: { LRFD: [], ASD: [{ id: 'A1', factors: { D: 1 } }], deflection: [] } } })).ASD.checks;
+  const under = (checks, check = 'webCrippling') => checks.filter((c) => c.load && c.check === check);
+  const load = { type: 'point', P: 4000, x: 2500, bearingLength: 50, fastened: false };
+  const [mid] = under(run([load])); const p = S.webCripplingStrength(s, material, { loadCase: 'IOF', bearingLength: 50, fastened: false, flange: 'top' });
+  assert.equal(mid.loadCase, 'IOF'); near(mid.demand, 4000); near(mid.ratio, 4000 / (p.Pn / p.factor.omega));
+  const f = S.flexuralStrength(s, material, { Lb: 0 });
+  near(under(run([load]), 'bendingCrippling')[0].ratio, (0.91 * 4000 / p.Pn + 4000 * L / 4 / f.Mno) / (1.33 / 1.7));
+  // Two loads at one place add up on the shorter bearing.
+  const [both] = under(run([load, { ...load, P: 1000, bearingLength: 30 }])); near(both.demand, 5000); assert.equal(both.bearing.N, 30);
+  // Within 1.5h of the opposite reaction both faces are loaded, and so the support is also two-flange.
+  const h = s.elements.find((e) => e.role === 'web').length;
+  const close = run([{ ...load, x: 1.5 * h + 74 }]); assert.equal(under(close)[0].loadCase, 'ITF'); assert.equal(close.find((c) => c.support === 0 && c.check === 'webCrippling').loadCase, 'ETF');
+  const apart = run([{ ...load, x: 1.5 * h + 76 }]); assert.equal(under(apart)[0].loadCase, 'IOF'); assert.equal(apart.find((c) => c.support === 0 && c.check === 'webCrippling').loadCase, 'EOF');
+  // An upward load presses on the bottom flange, the same side as the reactions of other loads.
+  const up = run([{ type: 'uniform', w: 5 }, { ...load, P: -4000, x: 1.5 * h + 74 }]); assert.equal(under(up)[0].bearing.flange, 'bottom'); assert.equal(under(up)[0].loadCase, 'IOF');
+  // Without a bearing length the load enters through the web.
+  assert.deepEqual(under(run([{ type: 'point', P: 4000, x: 2500 }])).map((c) => c.status), ['NOT_REQUIRED']);
+});
+
+test('point loads in a lap are shared; at the end of a lap one member takes all', () => {
+  const L = 6000; const laps = [{ support: 1, left: 900, right: 900 }];
+  const at = (x) => checkBeam(setup('CONTINUOUS_LAPPED', [L, L], { beam: { laps, loadCases: { D: { loads: [{ type: 'point', P: 3000, x, bearingLength: 50 }] } } } })).ASD.checks.filter((c) => c.load && c.check === 'webCrippling');
+  assert.deepEqual(at(5500).map((c) => [c.member, Math.round(c.demand), c.loadCase]), [[0, 1500, 'IOF'], [1, 1500, 'IOF']]);
+  assert.deepEqual(at(5100).map((c) => [c.member, Math.round(c.demand)]), [[0, 3000]]);
+});

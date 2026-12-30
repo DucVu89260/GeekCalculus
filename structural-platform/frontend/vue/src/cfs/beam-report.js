@@ -82,7 +82,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const methods = [method, 'deflection']
   const own = input.members.map(x => grossProperties(x.section).A * 7.7e-5) // kN/m
   const ownText = form.selfWeight ? [...new Set(own.map(v => n(v, 3)))].join('; ') : ''
-  const extent = l => { if (l.type === 'POINT') return `x = ${n(l.x1, 0)}`; const [a, b] = extentOf(l, geometry.length); return a === 0 && Math.abs(b - geometry.length) < 1 ? m('toàn dầm', 'full length') : `${n(a, 0)} – ${n(b, 0)}` }
+  const extent = l => { if (l.type === 'POINT') return `x = ${n(l.x1, 0)}; ${l.bearing > 0 ? `N = ${n(l.bearing, 0)}` : m('truyền vào bụng', 'to the web')}`; const [a, b] = extentOf(l, geometry.length); return a === 0 && Math.abs(b - geometry.length) < 1 ? m('toàn dầm', 'full length') : `${n(a, 0)} – ${n(b, 0)}` }
   const directionName = a => ({ 0: m('theo bản bụng', 'along the web'), 90: m('ngang bản bụng', 'across the web') }[a] ?? `${n(a, 1)}°`)
   const sides = { WEB: '', ACROSS: `, ${m('ngang bản bụng', 'across the web')}` }
   const drawn = factors => ['WEB', 'ACROSS'].map(direction => ({ direction, ...loadRows({ form, factors, direction }) })).filter(r => r.parts.length || r.points.length)
@@ -176,11 +176,11 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   }
   if (g.webCrippling) {
     const c = g.webCrippling
-    const s = webCripplingStrength(sections[c.member], material, { loadCase: c.loadCase, bearingLength: form.support.bearingLength, fastened: form.support.fastened, boxAsSingleWebs: form.boxAsSingleWebs })
+    const s = webCripplingStrength(sections[c.member], material, { loadCase: c.loadCase, bearingLength: c.bearing.N, fastened: c.bearing.fastened, flange: c.bearing.flange, boxAsSingleWebs: form.boxAsSingleWebs })
     recomputed.webCrippling = s.Pn
     const k = s.coefficients
-    add(m('Bẹp bụng tại gối', 'Web crippling at supports'), at(c), calc(m('Trường hợp', 'Load case'), `C = ${k.C}; C_{R} = ${k.CR}; C_{N} = ${k.CN}; C_{h} = ${k.Ch}`, c.loadCase, s.clause.replace('G5-1, ', '')),
-      calc('P_{n}', 'C t^{2} F_{y} sin θ [1 − C_{R} √(R/t)] [1 + C_{N} √(N/t)] [1 − C_{h} √(h/t)]' + (s.webs > 1 ? m('; hai bụng', '; two webs') : ''), kN(s.Pn), 'G5-1', `${s.webs > 1 ? '2 × ' : ''}${k.C} × ${n(sections[c.member].input.thickness)}² × ${n(material.Fy, 0)} × [1 − ${k.CR} √(${n(sections[c.member].input.insideRadius, 1)}/t)] × [1 + ${k.CN} √(${n(form.support.bearingLength, 0)}/t)] × [1 − ${k.Ch} √(h/t)]`.replace(/(?<=[ ×])(\d)\.(?=\d)/g, locale === 'vi' ? '$1,' : '$1.')), design('P', s.Pn, s.factor, kN), calc(m('Phản lực yêu cầu', 'Required reaction'), m('từ phân tích nội lực', 'from the analysis'), kN(c.demand)), share(c.demand, c.capacity, kN, 'G5'),
+    add(c.load ? m('Bẹp bụng dưới tải tập trung', 'Web crippling under a concentrated load') : m('Bẹp bụng tại gối', 'Web crippling at supports'), at(c), calc(m('Trường hợp', 'Load case'), `C = ${k.C}; C_{R} = ${k.CR}; C_{N} = ${k.CN}; C_{h} = ${k.Ch}`, c.loadCase, s.clause.replace('G5-1, ', '')),
+      calc('P_{n}', 'C t^{2} F_{y} sin θ [1 − C_{R} √(R/t)] [1 + C_{N} √(N/t)] [1 − C_{h} √(h/t)]' + (s.webs > 1 ? m('; hai bụng', '; two webs') : ''), kN(s.Pn), 'G5-1', `${s.webs > 1 ? '2 × ' : ''}${k.C} × ${n(sections[c.member].input.thickness)}² × ${n(material.Fy, 0)} × [1 − ${k.CR} √(${n(sections[c.member].input.insideRadius, 1)}/t)] × [1 + ${k.CN} √(${n(c.bearing.N, 0)}/t)] × [1 − ${k.Ch} √(h/t)]`.replace(/(?<=[ ×])(\d)\.(?=\d)/g, locale === 'vi' ? '$1,' : '$1.')), design('P', s.Pn, s.factor, kN), calc(c.load ? m('Tải tập trung yêu cầu', 'Required concentrated load') : m('Phản lực yêu cầu', 'Required reaction'), m('từ phân tích nội lực', 'from the analysis'), kN(c.demand)), share(c.demand, c.capacity, kN, 'G5'),
       s.assumption && text(m('Giả thiết: mỗi bụng hộp tính như một bụng C đơn với hệ số A1.2(c).', 'Assumption: each box web is treated as a single C web with the A1.2(c) factors.')))
   }
   if (g.bendingCrippling) {

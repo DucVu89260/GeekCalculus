@@ -33,7 +33,7 @@ const section = s => {
   return out
 }
 const place = v => (v === null || v === undefined || v === '' ? null : number(v, NaN))
-const loadItem = l => ({ case: l.case, type: oneOf(l.type, LOAD_TYPES, 'UNIFORM'), angle: number(l.angle, null), w: number(l.w, null), w2: number(l.w2, null), x1: place(l.x1), x2: place(l.x2) })
+const loadItem = l => ({ case: l.case, type: oneOf(l.type, LOAD_TYPES, 'UNIFORM'), angle: number(l.angle, null), w: number(l.w, null), w2: number(l.w2, null), x1: place(l.x1), x2: place(l.x2), bearing: l.bearing === undefined ? 50 : place(l.bearing) })
 /** Version 1 kept full-length loads, segment loads and loads across the web in three lists. */
 const oldLoads = f => [
   ...CASES.filter(k => Number.isFinite(f.loads?.[k]) && f.loads[k] !== 0).map(k => newLoad(k, f.loads[k])),

@@ -86,3 +86,10 @@ test('the result names what it does not check', () => {
   assert.deepEqual(F.uncheckedItems({}), ['torsion', 'connections']); assert.deepEqual(F.uncheckedItems({}, F.defaultForm()), ['torsion', 'partialLoading', 'connections']); assert.ok(F.uncheckedItems({ weakAnalysis: {} }).includes('lateralDeflection'))
   for (const id of F.uncheckedItems({ weakAnalysis: {} })) for (const vi of [true, false]) assert.ok(F.uncheckedText(id, vi))
 })
+test('point loads carry their bearing length to web crippling, or enter through the web', () => {
+  const form = F.defaultForm(); const load = F.newLoad('D', 5, { type: 'POINT', x1: 3000 }); form.loadItems.push(load)
+  const under = r => r.LRFD.checks.filter(c => c.load && c.check === 'webCrippling')
+  const r = F.calculate(form); assert.ok(under(r).every(c => c.status === 'COMPUTED' && c.bearing.N === 50)); assert.ok(!F.uncheckedItems(r, form).includes('pointBearing'))
+  load.bearing = null; const web = F.calculate(form); assert.ok(under(web).every(c => c.status === 'NOT_REQUIRED')); assert.ok(F.uncheckedItems(web, form).includes('pointBearing'))
+  load.bearing = 0; assert.equal(F.formProblem(form).code, 'load')
+})

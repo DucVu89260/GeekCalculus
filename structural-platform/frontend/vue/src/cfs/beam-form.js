@@ -12,10 +12,10 @@ export const caseName = (id, vi) => ({ D: vi ? 'Tĩnh tải D' : 'Dead load D', 
 export const LOAD_TYPES = ['UNIFORM', 'LINEAR', 'POINT']
 /**
  * One load of a case. UNIFORM w and LINEAR w to w2 in kN/m between x1 and x2 mm from the left end of the beam, where null
- * is the end of the beam; POINT w in kN at x1. angle in degrees from the downward direction of the web: 0 acts down along
+ * is the end of the beam; POINT w in kN at x1, bearing on the flange over `bearing` mm (null: connected to the web). angle in degrees from the downward direction of the web: 0 acts down along
  * the web, 90 across it to the right in the section sketch, anything else is split into both.
  */
-export const newLoad = (id, w, more = {}) => ({ case: id, type: 'UNIFORM', angle: 0, w, w2: w, x1: null, x2: null, ...more })
+export const newLoad = (id, w, more = {}) => ({ case: id, type: 'UNIFORM', angle: 0, w, w2: w, x1: null, x2: null, bearing: 50, ...more })
 
 export const defaultSection = type => type === 'BOX'
   ? { type, depth: 150, width: 75, thickness: 2, insideRadius: 3 }
@@ -68,11 +68,11 @@ export function resolveMaterial({ Fy, Fu, ductilityTests }) {
 }
 
 /** What a "pass" does not cover, shown with the result and in the report: ids for the page and report texts. */
-export const uncheckedItems = (result, form) => ['torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), ...(form?.loadItems.some(l => l.type === 'POINT') ? ['pointBearing'] : []), ...(form?.spans.length > 1 && form.cases.some(k => ['L', 'P', 'Lr', 'S'].includes(k)) ? ['partialLoading'] : []), 'connections']
+export const uncheckedItems = (result, form) => ['torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), ...(form?.loadItems.some(l => l.type === 'POINT' && blank(l.bearing)) ? ['pointBearing'] : []), ...(form?.spans.length > 1 && form.cases.some(k => ['L', 'P', 'Lr', 'S'].includes(k)) ? ['partialLoading'] : []), 'connections']
 export const uncheckedText = (id, vi) => ({
   torsion: vi ? 'Xoắn do tải không đi qua tâm cắt.' : 'Torsion from loads away from the shear centre.',
   lateralDeflection: vi ? 'Độ võng theo phương ngang bản bụng.' : 'Deflection across the web.',
-  pointBearing: vi ? 'Bẹp bụng tại điểm đặt tải tập trung.' : 'Web crippling under concentrated loads.',
+  pointBearing: vi ? 'Liên kết của tải tập trung truyền vào bản bụng.' : 'Connections of concentrated loads that enter through the web.',
   partialLoading: vi ? 'Hoạt tải đặt cách nhịp, trừ khi đã nhập thành tải theo đoạn.' : 'Live load on some spans only, unless entered as loads over part of the beam.',
   connections: vi ? 'Lực dọc, lỗ khoét, bu lông đoạn nối, liên kết tại gối và hệ giằng.' : 'Axial force, holes, lap bolts, support connections and the bracing itself.',
 })[id]
@@ -110,7 +110,7 @@ export function formProblem(form, library = []) {
 function validLoad(l, total) {
   const inside = x => x >= 0 && x <= total + 1e-6
   if (!LOAD_TYPES.includes(l.type) || !Number.isFinite(l.w) || !Number.isFinite(l.angle)) return false
-  if (l.type === 'POINT') return Number.isFinite(l.x1) && inside(l.x1)
+  if (l.type === 'POINT') return Number.isFinite(l.x1) && inside(l.x1) && (blank(l.bearing) || l.bearing > 0)
   if (l.type === 'LINEAR' && !Number.isFinite(l.w2)) return false
   const [x1, x2] = extentOf(l, total)
   return Number.isFinite(x1) && Number.isFinite(x2) && inside(x1) && inside(x2) && x2 > x1
@@ -119,7 +119,7 @@ const blank = x => x === null || x === undefined || x === ''
 export const extentOf = (l, total) => [blank(l.x1) ? 0 : l.x1, blank(l.x2) ? total : l.x2]
 /**
  * Loads of a case in one direction: 'WEB' (positive down) or 'ACROSS' (positive to the right), as
- * {lines: [{x1, x2, w1, w2}] in kN/m, points: [{x, P}] in kN}. Inclined loads give their component.
+ * {lines: [{x1, x2, w1, w2}] in kN/m, points: [{x, P, N}] in kN and mm}. Inclined loads give their component.
  */
 export function loadComponents(form, id, direction) {
   const total = form.spans.reduce((a, b) => a + Number(b), 0)
@@ -130,7 +130,7 @@ export function loadComponents(form, id, direction) {
     const part = direction === 'WEB' ? Math.cos(turn) : Math.sin(turn)
     if (Math.abs(part) < 1e-9) continue
     const value = v => (Math.abs(part - 1) < 1e-12 ? v : v * part)
-    if (l.type === 'POINT') { if (l.w) out.points.push({ x: l.x1, P: value(l.w) }); continue }
+    if (l.type === 'POINT') { if (l.w) out.points.push({ x: l.x1, P: value(l.w), N: blank(l.bearing) ? null : l.bearing }); continue }
     const [x1, x2] = extentOf(l, total)
     const w2 = l.type === 'LINEAR' ? l.w2 : l.w
     if (l.w || w2) out.lines.push({ x1, x2, w1: value(l.w), w2: value(w2) })
@@ -139,7 +139,7 @@ export function loadComponents(form, id, direction) {
 }
 export const hasLoadAcross = form => (form.selfWeight && form.selfWeightAcross) || form.cases.some(k => { const c = loadComponents(form, k, 'ACROSS'); return c.lines.length + c.points.length > 0 })
 // kN/m equals N/mm; point loads go from kN to N.
-const coreLoads = (form, id, direction) => { const c = loadComponents(form, id, direction); return [...c.lines.map(l => (l.w1 === l.w2 ? { type: 'uniform', w: l.w1, x1: l.x1, x2: l.x2 } : { type: 'trapezoidal', ...l })), ...c.points.map(p => ({ type: 'point', x: p.x, P: p.P * 1000 }))] }
+const coreLoads = (form, id, direction) => { const c = loadComponents(form, id, direction); return [...c.lines.map(l => (l.w1 === l.w2 ? { type: 'uniform', w: l.w1, x1: l.x1, x2: l.x2 } : { type: 'trapezoidal', ...l })), ...c.points.map(p => ({ type: 'point', x: p.x, P: p.P * 1000, ...(p.N && { bearingLength: p.N, fastened: false }) }))] }
 const spanSectionInputs = (form, library) => form.spans.map((_, i) => form.spanSections[i] ? library.find(r => r.name === form.spanSections[i])?.section : form.section)
 const brace = (mode, form) => mode === 'POINTS' ? { positions: bracePositions(form) } : mode
 

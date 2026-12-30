@@ -213,7 +213,8 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   failed.length?para(L('Kiểm tra không đạt: ','Checks not satisfied: ')+failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)})`).join(', ')+'.'):null,
   blocked.length?para(L('Kiểm tra chưa có kết quả:','Checks without a result:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
   used.length?para(L('Điều kiện cần xác nhận trước khi nộp:','Confirmations needed before submission:')):null,used.length?list(used):null,
-  para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
+  para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')),
+  para(L('Lưu ý: các giá trị, công thức và số điều khoản lấy theo SDI C-2017 trong thuyết minh này chưa được đối chiếu xong với bản gốc tiêu chuẩn.','Note: the SDI C-2017 values, formulas and clause numbers in this report have not yet been confirmed against the original standard.')))
  return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
   meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),
   verdict:{status:o.status,text:completeStatusLabel(locale,o.status),ratio:f(o.maxRatio,3)},sections}

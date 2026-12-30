@@ -177,11 +177,16 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   }
   if (g.webCrippling) {
     const c = g.webCrippling
-    const s = webCripplingStrength(sections[c.member], material, { loadCase: c.loadCase, bearingLength: c.bearing.N, fastened: c.bearing.fastened, flange: c.bearing.flange, boxAsSingleWebs: form.boxAsSingleWebs })
+    const s = webCripplingStrength(sections[c.member], material, { loadCase: c.loadCase, bearingLength: c.bearing.N, fastened: c.bearing.fastened, flange: c.bearing.flange, overhang: c.bearing.overhang, boxAsSingleWebs: form.boxAsSingleWebs })
     recomputed.webCrippling = s.Pn
     const k = s.coefficients
-    add(c.load ? m('Bẹp bụng dưới tải tập trung', 'Web crippling under a concentrated load') : m('Bẹp bụng tại gối', 'Web crippling at supports'), at(c), calc(m('Trường hợp', 'Load case'), `C = ${k.C}; C_{R} = ${k.CR}; C_{N} = ${k.CN}; C_{h} = ${k.Ch}`, c.loadCase, s.clause.replace('G5-1, ', '')),
-      calc('P_{n}', 'C t^{2} F_{y} sin θ [1 − C_{R} √(R/t)] [1 + C_{N} √(N/t)] [1 − C_{h} √(h/t)]' + (s.webs > 1 ? m('; hai bụng', '; two webs') : ''), kN(s.Pn), 'G5-1', `${s.webs > 1 ? '2 × ' : ''}${k.C} × ${n(sections[c.member].input.thickness)}² × ${n(material.Fy, 0)} × [1 − ${k.CR} √(${n(sections[c.member].input.insideRadius, 1)}/t)] × [1 + ${k.CN} √(${n(c.bearing.N, 0)}/t)] × [1 − ${k.Ch} √(h/t)]`.replace(/(?<=[ ×])(\d)\.(?=\d)/g, locale === 'vi' ? '$1,' : '$1.')), design('P', s.Pn, s.factor, kN), calc(c.load ? m('Tải tập trung yêu cầu', 'Required concentrated load') : m('Phản lực yêu cầu', 'Required reaction'), m('từ phân tích nội lực', 'from the analysis'), kN(c.demand)), share(c.demand, c.capacity, kN, 'G5'),
+    const webHeight = sections[c.member].elements.find(e => e.role === 'web').length
+    const P1 = s.overhang ? s.overhang.base : s.Pn
+    add(c.load ? m('Bẹp bụng dưới tải tập trung', 'Web crippling under a concentrated load') : m('Bẹp bụng tại gối', 'Web crippling at supports'), at(c), calc(m('Trường hợp', 'Load case'), `C = ${k.C}; C_{R} = ${k.CR}; C_{N} = ${k.CN}; C_{h} = ${k.Ch}`, c.loadCase, s.clause.replace(/G5-\d, /, '')),
+      c.bearing.overhang > 0 && text(m(`Thanh kết thúc cách mép diện tựa ${n(c.bearing.overhang, 0)} mm, không quá 1,5h = ${n(1.5 * webHeight, 0)} mm, nên tính như đầu thanh (EOF).`, `The member ends ${n(c.bearing.overhang, 0)} mm past the bearing edge, not more than 1.5h = ${n(1.5 * webHeight, 0)} mm, so the end case (EOF) applies.`)),
+      calc('P_{n}', 'C t^{2} F_{y} sin θ [1 − C_{R} √(R/t)] [1 + C_{N} √(N/t)] [1 − C_{h} √(h/t)]' + (s.webs > 1 ? m('; hai bụng', '; two webs') : ''), kN(P1), 'G5-1', `${s.webs > 1 ? '2 × ' : ''}${k.C} × ${n(sections[c.member].input.thickness)}² × ${n(material.Fy, 0)} × [1 − ${k.CR} √(${n(sections[c.member].input.insideRadius, 1)}/t)] × [1 + ${k.CN} √(${n(c.bearing.N, 0)}/t)] × [1 − ${k.Ch} √(h/t)]`.replace(/(?<=[ ×])(\d)\.(?=\d)/g, locale === 'vi' ? '$1,' : '$1.')),
+      s.overhang && [calc('α', '1.34 (L_{o}/h)^{0.26} / [0.009 (h/t) + 0.3] ≥ 1', n(s.overhang.alpha, 3), 'G5-3', `L_{o}/h = ${n(s.overhang.length / webHeight, 3)}; h/t = ${n(webHeight / sections[c.member].input.thickness, 1)}`), calc('P_{nc}', m('α P_{n}, không lớn hơn P_{n} của trường hợp trong thanh (IOF)', 'α P_{n}, not above P_{n} of the interior case (IOF)'), kN(s.Pn), 'G5-2')],
+      design('P', s.Pn, s.factor, kN), calc(c.load ? m('Tải tập trung yêu cầu', 'Required concentrated load') : m('Phản lực yêu cầu', 'Required reaction'), m('từ phân tích nội lực', 'from the analysis'), kN(c.demand)), share(c.demand, c.capacity, kN, 'G5'),
       s.assumption && text(m('Giả thiết: mỗi bụng hộp tính như một bụng C đơn với hệ số A1.2(c).', 'Assumption: each box web is treated as a single C web with the A1.2(c) factors.')))
   }
   if (g.bendingCrippling) {

@@ -456,8 +456,10 @@ const CRIPPLING = Object.freeze({
   },
 });
 
-/** loadCase EOF, IOF, ETF or ITF. BOX needs boxAsSingleWebs: true (an assumption, not a G5 row). */
-export function webCripplingStrength(section, material, { loadCase, bearingLength: N, fastened, flange = 'bottom', boxAsSingleWebs = false } = {}) {
+/**
+ * overhang: length from the edge of the bearing to the end of the member, for G5-2 on an EOF reaction of a C or Z.
+ * loadCase EOF, IOF, ETF or ITF. BOX needs boxAsSingleWebs: true (an assumption, not a G5 row). */
+export function webCripplingStrength(section, material, { loadCase, bearingLength: N, fastened, flange = 'bottom', boxAsSingleWebs = false, overhang = 0 } = {}) {
   if (section?.status !== 'COMPUTED') return missing('a valid section is required');
   if (!['EOF', 'IOF', 'ETF', 'ITF'].includes(loadCase)) return missing('loadCase must be EOF, IOF, ETF or ITF');
   if (typeof fastened !== 'boolean') return missing('state whether the flange is fastened to the support');
@@ -489,6 +491,14 @@ export function webCripplingStrength(section, material, { loadCase, bearingLengt
   if (type !== 'Z' && fastened && loadCase === 'ITF' && depth < 110) bad.push('depth < 110 mm');
   if (bad.length) return outside(bad.join('; '), table);
   const perWeb = C * t * t * material.Fy * (1 - CR * Math.sqrt(R / t)) * (1 + CN * Math.sqrt(N / t)) * (1 - Ch * Math.sqrt(h / t));
+  // G5-2: an overhang raises the end strength, never above the interior one.
+  const ratio = overhang / h;
+  if (loadCase === 'EOF' && type !== 'BOX' && ratio >= 0.5 && ratio <= 1.5 + 1e-9 && h / t <= 154) {
+    const alpha = (1.34 * ratio ** 0.26) / (0.009 * (h / t) + 0.3);
+    const interior = webCripplingStrength(section, material, { loadCase: 'IOF', bearingLength: N, fastened, flange });
+    const Pnc = interior.status === 'COMPUTED' ? Math.min(alpha * perWeb, interior.Pn) : 0;
+    if (Pnc > perWeb) return { status: 'COMPUTED', Pn: Pnc, perWeb: Pnc, webs: 1, loadCase, fastened, coefficients: { C, CR, CN, Ch }, overhang: { length: overhang, alpha, base: perWeb, capped: Pnc < alpha * perWeb - 1e-9 }, factor: { phi, omega }, clause: `G5-2, ${table}` };
+  }
   return { status: 'COMPUTED', Pn: perWeb * webs.length, perWeb, webs: webs.length, loadCase, fastened, coefficients: { C, CR, CN, Ch }, factor: { phi, omega }, clause: `G5-1, ${table}`, ...(assumption && { assumption }) };
 }
 

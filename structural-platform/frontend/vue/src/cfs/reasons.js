@@ -29,7 +29,7 @@ const RULES = [
 const PHRASES = [
   [/ for an unreinforced web/g, ' (bụng không sườn)'],
   [/ with a lip that is too small \(Is < Ia\)/g, ' vì mép cứng quá nhỏ (Is < Ia)'],
-  [/flange w\/t/g, 'cánh w/t'], [/lip\/flange/g, 'mép/cánh'], [/depth </g, 'chiều cao <'], [/thickness ratio/g, 'tỉ số chiều dày'],
+  [/flange w\/t/g, 'cánh w/t'], [/lip\/flange/g, 'mép/cánh'], [/depth </g, 'chiều cao <'], [/thickness ratio/g, 'tỉ số chiều dày'], [/flanges not fastened to the support/g, 'cánh không bắt vào gối'],
 ]
 export function reasonText(reason, vi) {
   if (!vi || !reason) return reason

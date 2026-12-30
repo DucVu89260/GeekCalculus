@@ -37,3 +37,13 @@ test('hand check of the elastic buckling lines: Mcr = sqrt(T Pe) when beta = 0',
   assert.match(lines.find(l => l.label === 'T').value, / N·m²$/); assert.equal(value('β'), 0)
   assert.ok(Math.abs(Math.sqrt(value('T') * 1e6 * value('P_{e}') * 1e3) / 1e6 / value('M_{cr}') - 1) < 1e-3)
 })
+test('web crippling at a short lap shows the end case and the overhang factor', () => {
+  const form = F.defaultForm()
+  form.laps = form.laps.map(() => ({ left: 300, right: 300 }))
+  const result = F.calculate(form, [])
+  const c = result.LRFD.governing.webCrippling
+  assert.equal(c.loadCase, 'EOF'); assert.match(c.clause, /G5-2/)
+  const report = buildReport({ form, library: [], result, method: 'LRFD', locale: 'vi' })
+  assert.ok(Math.abs(report.recomputed.webCrippling / c.nominal - 1) < 1e-9)
+  assert.match(JSON.stringify(report.blocks), /G5-3/); assert.match(JSON.stringify(report.blocks), /không quá 1,5h/)
+})

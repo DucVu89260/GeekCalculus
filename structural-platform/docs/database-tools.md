@@ -83,8 +83,8 @@ docker compose -f compose.db-tools.yaml down
 
 Chỉ bind `127.0.0.1`; không xuất database quản trị lên GitHub Pages/public web.
 Đổi cổng: đặt `DB_TOOLS_PORT=8081` trong `.env` ở `structural-platform` hoặc
-biến môi trường. Mật khẩu tùy chọn: `DB_TOOLS_PASSWORD` trong `.env` riêng
-(không commit); khi đặt, UI yêu cầu đăng nhập. Linux/macOS dùng LOCAL_UID/GID
+biến môi trường. UI luôn yêu cầu mật khẩu: `DB_TOOLS_PASSWORD` trong `.env` riêng
+(không commit). Nếu chưa có, script khởi động tự tạo và ghi vào file đó. Linux/macOS dùng LOCAL_UID/GID
 của tài khoản đang chạy, giống cấu hình website. Khởi động qua các script trên
 để tạo thư mục backup với quyền phù hợp trước khi Docker mount.
 

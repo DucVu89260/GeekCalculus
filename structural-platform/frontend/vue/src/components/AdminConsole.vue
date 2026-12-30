@@ -18,6 +18,7 @@ const formOpen = ref(false)
 const saving = ref(false)
 const deletingId = ref(null)
 const editUser = reactive({ id: null, name: '', email: '', role: 'user', password: '' })
+let savedUser = null
 let usersRequestId = 0
 
 const adminCount = computed(() => users.value.filter((item) => item.role === 'admin').length)
@@ -46,12 +47,14 @@ async function loadUsers() {
 
 function setTab(tab) {
   activeTab.value = tab
-  if (tab === 'users' && !users.value.length && !usersLoading.value) loadUsers()
+  // Always reload: another administrator may have changed roles since the last visit.
+  if (tab === 'users' && !usersLoading.value) loadUsers()
 }
 
 function openUserForm(user = null) {
   userMessageKey.value = ''
   userErrorKey.value = ''
+  savedUser = user && { name: user.name, email: user.email, role: user.role }
   Object.assign(editUser, {
     id: user?.id ?? null,
     name: user?.name ?? '',
@@ -71,6 +74,8 @@ async function saveUser() {
   }
   const editing = editUser.id !== null
   const body = { name: editUser.name.trim(), email: editUser.email.trim(), role: editUser.role }
+  // Send only what was edited, so an outdated list cannot restore a role someone else changed.
+  if (editing) for (const field of ['name', 'email', 'role']) if (body[field] === savedUser[field]) delete body[field]
   if (editUser.password) body.password = editUser.password
   saving.value = true
   try {

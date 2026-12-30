@@ -316,6 +316,7 @@ export async function demoRequest(path, options = {}) {
   }
   let record
   if (resource === 'users') {
+    if (old) for (const field of ['name', 'email', 'role']) body[field] ??= old[field]
     if (!body.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email || '') || !['admin', 'user'].includes(body.role)) fail(422, 'Name, email and role are required.')
     if (db.users.some(row => row.email.toLowerCase() === body.email.toLowerCase() && row.id !== old?.id)) fail(422, 'Email already in use.', { email: ['Email already in use.'] })
     if ((!old || body.password) && (typeof body.password !== 'string' || body.password.length < 12)) fail(422, 'Password must contain at least 12 characters.', { password: ['Password must contain at least 12 characters.'] })

@@ -110,7 +110,7 @@ async function loadHistory() {
       </div>
     </form>
     <p v-if="error" role="alert">{{ error }}</p>
-    <ol><li v-for="event in history" :key="event.id">{{ event.created_at }} · {{ event.reviewer_name || 'Import' }} · {{ event.from_status }} → {{ event.to_status }}<p>{{ event.notes }}</p></li></ol>
+    <ol><li v-for="event in history" :key="event.id">{{ event.created_at }} · {{ event.reviewer_name || (event.reviewed_by_person ? (vi ? 'Tài khoản đã xóa' : 'Deleted account') : 'Import') }} · {{ event.from_status }} → {{ event.to_status }}<p>{{ event.notes }}</p></li></ol>
   </section>
 </template>
 

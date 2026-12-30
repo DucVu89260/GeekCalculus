@@ -12,6 +12,8 @@ BACKUPS = Path('/backups')
 
 
 def main():
+    if not os.environ.get('SQLITE_WEB_PASSWORD'):
+        raise SystemExit('DB_TOOLS_PASSWORD is required: this UI can change accounts and roles.')
     if not DATABASE.is_file() or DATABASE.stat().st_size == 0:
         raise SystemExit('Existing database.sqlite is missing or empty. Run the application setup first; no new database was created.')
     with DATABASE.open('rb') as stream:
@@ -50,8 +52,9 @@ def main():
 
     web.SqliteDatabase = ManagedDatabase
     sys.argv = ['sqlite_web', str(DATABASE), '--host', '0.0.0.0', '--port', '8080', '--no-browser']
-    if os.environ.get('SQLITE_WEB_PASSWORD'):
-        sys.argv.append('--password')
+    sys.argv.append('--password')
+    # Other websites must not be able to submit forms with this session.
+    web.app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     web.main()
 
 

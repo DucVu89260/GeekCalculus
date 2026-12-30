@@ -44,7 +44,7 @@ class StandardsFormulaCandidateService
                 if (!$row) { $report['unmatched']++; continue; }
                 $metadata = json_encode($candidate, JSON_THROW_ON_ERROR);
                 if (json_decode($row->source_metadata ?? 'null', true) == $candidate) { $report['unchanged']++; continue; }
-                $manuallyEdited = DB::table('standard_review_history')->where('record_type', 'equations')->where('record_id', $row->id)->whereNotNull('reviewer_id')->exists();
+                $manuallyEdited = DB::table('standard_review_history')->where('record_type', 'equations')->where('record_id', $row->id)->where('reviewed_by_person', true)->exists();
                 if (!in_array($row->verification_status, ['candidate', 'needs_review'], true) || trim((string) $row->latex) !== '' || $manuallyEdited ||
                     in_array($doc->verification_status, ['verified', 'published', 'deprecated'], true)) {
                     $report['protected']++; continue;

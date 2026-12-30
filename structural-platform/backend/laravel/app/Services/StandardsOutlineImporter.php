@@ -127,7 +127,7 @@ class StandardsOutlineImporter
                 $identity = ['clause_id'=>$ids['normative|'.$eq['clause_code']], 'label'=>$eq['label']];
                 $prior = DB::table('standard_equations')->where($identity)->first();
                 if ($prior && ($prior->verification_status !== 'candidate' || trim((string) $prior->latex) !== '' ||
-                    DB::table('standard_review_history')->where('record_type', 'equations')->where('record_id', $prior->id)->whereNotNull('reviewer_id')->exists())) continue;
+                    DB::table('standard_review_history')->where('record_type', 'equations')->where('record_id', $prior->id)->where('reviewed_by_person', true)->exists())) continue;
                 if ($prior) DB::table('standard_equations')->where('id',$prior->id)->update(['pdf_page'=>$eq['pdf_page'],'updated_at'=>now()]);
                 else DB::table('standard_equations')->insert($identity + ['pdf_page'=>$eq['pdf_page'],'verification_status'=>'candidate','created_at'=>now(),'updated_at'=>now()]);
             }

@@ -72,16 +72,25 @@ export function roofPlan(layout, L, B, a) {
   if (layout === 'sawtooth') return [all, ...edges(0, B), ...ends, ...[0, B - a].flatMap(y => mirror('3', y, 2 * a, a))]
   return [all, ...edges(0, B), ...ends, ...[0, B - a].flatMap(y => mirror('3', y, a, a))]
 }
+/** Hip roof in plan: strips a wide on both sides of the ridge and of the four hips, the corner zones, and the lines of the hips and the ridge. */
+export function hipStrips(L, B, a) {
+  if (L < B) { const t = hipStrips(B, L, a); const turn = list => list.map(p => p.map(([u, v]) => [v, u])); return { strips: turn(t.strips), corners: turn(t.corners), ridges: turn(t.ridges) } }
+  const r = B / 2; const d = a * Math.SQRT2; const out = { strips: [], corners: [], ridges: [[[r, r], [L - r, r]]] }
+  for (const mx of [0, 1]) for (const my of [0, 1]) {
+    const at = ([u, v]) => [mx ? L - u : u, my ? B - v : v]
+    out.strips.push([[0, 0], [d, 0], [r - a + d, r - a], [L / 2, r - a], [L / 2, r], [r - d, r], [0, d]].map(at)); out.corners.push([[0, 0], [a, 0], [a, a], [0, a]].map(at)); out.ridges.push([[0, 0], [r, r]].map(at))
+  }
+  return out
+}
 const FILL = { 1: '#e4edf5', 2: '#b9cfe2', "2'": '#8fb0cf', 3: '#dba878', "3'": '#c98a52' }
 function planFigure(vi, L, B, a, layout, where) {
   const f = canvas(760, 350); const k = Math.min(420 / L, 220 / B); const x = 330 - L * k / 2; const y = 36; const w = L * k; const h = B * k; const plan = roofPlan(layout, L, B, a)
   for (const [name, u, v, s, t] of plan) if (s > 0 && t > 0) f.rect(x + u * k, y + v * k, s * k, t * k, FILL[name], { 'stroke-width': 0.5 })
   if (layout === 'hip') {
-    // Strips a wide on both sides of the ridge and of the four hips, drawn under the corner zones.
-    const r = Math.min(B / 2, L / 2); const d = a * Math.SQRT2; const at = (u, v, mx, my) => [x + (mx ? L - u : u) * k, y + (my ? B - v : v) * k]
-    for (const mx of [0, 1]) for (const my of [0, 1]) f.poly([[0, 0], [d, 0], [r - a + d, r - a], [L / 2, r - a], [L / 2, r], [r - d, r], [0, d]].map(([u, v]) => at(u, v, mx, my)), FILL[2], { 'stroke-width': 0.5 })
-    for (const mx of [0, 1]) { for (const my of [0, 1]) { f.path([at(0, 0, mx, my), at(r, r, mx, my)], { stroke: '#50627a' }); f.rect(mx ? x + w - a * k : x, my ? y + h - a * k : y, a * k, a * k, FILL[3], { 'stroke-width': 0.5 }) } }
-    f.path([at(r, r), at(L - r, r)], { stroke: '#50627a' })
+    const at = ([u, v]) => [x + u * k, y + v * k]; const { strips, corners, ridges } = hipStrips(L, B, a)
+    for (const p of strips) f.poly(p.map(at), FILL[2], { 'stroke-width': 0.5 })
+    for (const p of ridges) f.path(p.map(at), { stroke: '#50627a' })
+    for (const p of corners) f.poly(p.map(at), FILL[3], { 'stroke-width': 0.5 })
   }
   if (layout === 'gable') f.path([[x, y + h / 2], [x + w, y + h / 2]], { stroke: '#50627a' })
   f.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], 'none', { 'stroke-width': 1.4 })
@@ -92,7 +101,7 @@ function planFigure(vi, L, B, a, layout, where) {
 }
 const WALLS = (vi, ref) => (vi ? ` theo ${ref}. Tường: vùng 5 rộng a tại góc nhà, còn lại vùng 4` : ` of ${ref}. Walls: zone 5 is a wide at the building corners, zone 4 elsewhere`)
 /** Plan layout for a figure of 30.4. */
-const layoutOf = (type, set) => (set === LOW_ROOFS.a ? 'edge' : set === LOW_ROOFS.mono10 ? 'mono10' : set === LOW_ROOFS.mono30 ? 'mono30' : set === LOW_ROOFS.sawtooth ? 'sawtooth' : type === 'hip' ? 'hip' : 'gable')
+export const layoutOf = (type, set) => (set === LOW_ROOFS.a ? 'edge' : set === LOW_ROOFS.mono10 ? 'mono10' : set === LOW_ROOFS.mono30 ? 'mono30' : set === LOW_ROOFS.sawtooth ? 'sawtooth' : type === 'hip' ? 'hip' : 'gable')
 
 // ---- Part 1 ----
 const ROOF_OPTIONS = [['gable', 'Bằng, hai dốc', 'Flat or gable'], ['hip', 'Bốn dốc', 'Hip'], ['mono', 'Một dốc', 'Monoslope'], ['multispan', 'Hai dốc nhiều nhịp', 'Multispan gable'], ['sawtooth', 'Răng cưa', 'Sawtooth'], ['stepped', 'Giật cấp (bằng)', 'Stepped (flat)']]

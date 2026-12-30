@@ -59,6 +59,12 @@ Judged from the same table's V² scaling and from the formulas. Check the publis
 - `ctx.limit` checks a condition of use and lists it in the report; `parameterTable` in `frontend/vue/src/wind/report.js` collects the derived values.
 - `sap-areas.mjs`: area loads for the low-rise envelope method, flat and gable roofs, 18 areas and 8 or 16 patterns, plus toward the surface along local axis 3. Torsional cases and the minimum load of 28.4.4 are not in this table. It has not been imported into SAP2000 yet.
 
+## 3D figures
+
+`scene.mjs` is a small parallel-projection engine (BSP tree for hidden surfaces) that writes SVG shapes; `models.mjs` builds one or more figures per calculator from the input and the computed geometry, to scale. `WindFigure3d.vue` turns them; the report prints them in the view chosen on the page. Dimensions the standard does not need (spans of multispan roofs, mansard strips and slopes in the tabulated methods, sign position, members of lattices) are indicative and the caption says so.
+
+Correction found while drawing Fig. 28.4-1 and 28.6-1: the end-wall edge zones 5E, 6E and A (case B) are a wide, not 2a. The base force parallel to the ridge used 2a and was a few percent too high; pressures were not affected.
+
 ## Not covered
 
 Slopes from 9.5° to 14° in the simplified directional table (not tabulated); vertical uplift on rooftop equipment above h = 18.3 m (no rule in 29.5.1); ice on open structures; across-wind response, vortex shedding, galloping; irregular shapes and shielding; tower appurtenances other than an area times Cf.

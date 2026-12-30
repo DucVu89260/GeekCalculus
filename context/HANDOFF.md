@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Winload 3D figures, 2026-12-31
+
+Every wind calculator draws its building or structure in 3D to scale (`standards/wind/scene.mjs`, `models.mjs`, `WindFigure3d.vue`), on the page and in the report; the illustrated low-rise workspace shows the same figure. A new calculator needs an entry in `MODELS`. Details: `structural-platform/standards/ASCE7-10-WIND-MODULES.md`.
+
 ## Winload input and output additions, 2026-12-30
 
 Ridge height or percent slope input, members by span and spacing with kN/m loads, derived-parameter and condition tables, SAP2000 area loads for the low-rise envelope method, converted speed passed to the calculators, input kept while the page is open. Details: `structural-platform/standards/ASCE7-10-WIND-MODULES.md`. Next: import the area table in SAP2000 to confirm its columns; the same table for the directional method.

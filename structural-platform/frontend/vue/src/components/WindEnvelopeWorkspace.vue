@@ -3,6 +3,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { calculateEnvelope710 } from '../../../../standards/asce7-10-envelope.mjs'
 import { moduleHref } from '../modules'
 import WindBuildingSketch from './WindBuildingSketch.vue'
+import WindFigure3d from './WindFigure3d.vue'
+import { MODELS } from '../../../../standards/wind/index.mjs'
 import WindPressureTable from './WindPressureTable.vue'
 const props = defineProps({locale:{type:String,default:'vi'}})
 const en = computed(()=>props.locale === 'en')
@@ -11,6 +13,9 @@ const input = reactive({project:'',windSpeed:196,speedUnit:'km/h',exposure:'B',r
 const result = computed(()=>{try{return {value:calculateEnvelope710({...input}),error:''}}catch(e){return {value:null,error:e.message}}})
 const r = computed(()=>result.value.value)
 const d = computed(()=>r.value?.derived)
+// The drawing uses the zones of the gable roof figure; the monoslope option has no verified zones.
+const models = computed(()=>d.value && input.roofType==='GABLE' && r.value.transverse?.length ? MODELS['low-rise-envelope']({roof:'gable',D:input.width,W:input.length,he:input.eaveHeight},{q:d.value.qh,theta:d.value.theta,h:d.value.h,a:d.value.a},!en.value) : null)
+const view = reactive({})
 const f = (value,digits=3)=>typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
 const notice = ref('')
 const links = computed(()=>[
@@ -64,6 +69,7 @@ const pdf = page=>`${import.meta.env.BASE_URL}standards/asce7-10.pdf#page=${page
             </div>
             <div class="dimension-sketches"><figure><WindBuildingSketch mode="plan" /><figcaption>{{ t('Mặt bằng · Hai phương gió','Plan · Two wind directions') }}</figcaption></figure><figure><WindBuildingSketch :roof="input.roofType" /><figcaption>{{ t('Mặt đứng ngang nhà · Ký hiệu và kích thước','Transverse elevation · Symbols & dimensions') }}</figcaption></figure></div>
           </div>
+          <WindFigure3d v-if="models" :models="models" :view="view" :locale="locale" />
           <label class="conditions-check"><input v-model="input.conditionsConfirmed" type="checkbox" name="conditionsConfirmed" />{{ t('Đã kiểm tra dạng công trình đều, đặc tính đáp ứng và điều kiện §28.1.2, cấp rủi ro và phân loại độ kín.','Regular shape, response characteristics and §28.1.2 conditions, risk category and enclosure classification have been checked.') }}</label>
           <p v-if="!input.conditionsConfirmed" class="report-note">{{ t('Chưa xác nhận điều kiện áp dụng; bảng dưới là bản xem trước để rà soát.','Applicability is not yet confirmed; the following tables are a review preview.') }}</p>
           <p v-if="result.error" role="alert" class="input-error">{{ t('Dữ liệu chưa hợp lệ','Invalid input') }}: {{ result.error }}</p>

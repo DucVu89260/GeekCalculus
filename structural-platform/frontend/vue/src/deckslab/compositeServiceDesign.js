@@ -7,26 +7,33 @@
  * are ALTERNATIVE pathways; NEVER add their resistance values.
  */
 import {sdiPrequalifiedPositiveMoment,sdiNegativeMomentTopRebar} from './sdiCompositeMoment.js'
-import {sdiStrengthFc,sdiBeta1} from './lrfdResistanceFactors.js'
+import {sdiStrengthFc,sdiBeta1,sdiDeckDesignFy} from './lrfdResistanceFactors.js'
 import {parseRebarDesignation} from './sdiServiceLimitStates.js'
 
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const review=(reason,extra={})=>({status:'REVIEW_REQUIRED',reason,...extra});
 /** A2-5/6 and A3-3/4 distinguish under- vs over-reinforced composite deck. */
-export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa}={}){
+export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation}={}){
  const As=geometry?.gross?.areaMm2M,d=Number(profile?.slabTotalDepthMm)-geometry?.gross?.centroidYmm,
   h=Number(profile?.slabTotalDepthMm),dd=Number(profile?.deckDepthMm),
   Es=Number(profile?.steelModulusMpa??203000);
  if(![As,d,h,dd,fcMPa,FyMPa,Es].every(positive)||h-dd<50)
   return review('Require verified steel/concrete geometry and ≥50 mm concrete topping above flute crest.');
+ const FyDesign=sdiDeckDesignFy(FyMPa,elongation);
  const b=1000,fcDesign=sdiStrengthFc(fcMPa),bet=sdiBeta1(fcDesign);
- const ratio=As*FyMPa/(.85*fcDesign*d*b*bet);
- const balanced=.003*(h-dd)/( (FyMPa/Es+.003)*d );
+ const ratio=As*FyDesign/(.85*fcDesign*d*b*bet);
+ const balanced=.003*(h-dd)/( (FyDesign/Es+.003)*d );
  return {status:'CALCULATED',compressionRatio:ratio,balancedRatio:balanced,
   classification:ratio<balanced?'UNDER_REINFORCED':'OVER_REINFORCED',
   dMm:d,beta1:bet,fcDesignMPa:fcDesign,toppingMm:h-dd,
   clauses:['ANSI/SDI C-2017 A2-5/A2-6','A3-3/A3-4']};
+}
+/** Appendix 2 §A2.1.2: web 55° to 90° from horizontal, deck depth up to 3 in. */
+export function appendix2Geometry(profile){
+ const offset=(Number(profile?.pitchMm)-Number(profile?.topFlatMm)-Number(profile?.bottomFlatMm))/2,h=Number(profile?.deckDepthMm);
+ const webAngleDeg=Math.atan2(h,offset)*180/Math.PI;
+ return {webAngleDeg,ok:h<=76.2&&webAngleDeg>=55&&webAngleDeg<=90};
 }
 /** SDI A3-1a Vr=0.75Vt, tested Vt from T-CD.
  * Beam span is NOT silently used as a universal transferable test shear span.
@@ -48,14 +55,15 @@ export function qualifiedSdiShearBond({
 }
 export function compositePositiveStrength({geometry,profile,method='prequalified',input={}}={}){
  const classification=classifyCompositePositiveSection(geometry,profile,{
-  fcMPa:input.fcMPa,FyMPa:input.FyMPa
+  fcMPa:input.fcMPa,FyMPa:input.FyMPa,elongation:input.elongation
  });
  if(classification.status!=='CALCULATED')return review(classification.reason,{classification});
  if(classification.classification!=='UNDER_REINFORCED')
   return review('Over-reinforced section: A2/A3 concrete-controlled flexure requires separate calculation; do not use the under-reinforced KMy or My formula.',{classification});
  if(method==='prequalified'){
+  if(!appendix2Geometry(profile).ok)return review('Outside SDI C-2017 Appendix 2 limits: web angle 55 to 90 degrees and deck depth up to 76 mm.',{classification});
   const r=sdiPrequalifiedPositiveMoment(geometry,profile,{
-   K:input.K,FyMPa:input.FyMPa,fcMPa:input.fcMPa,
+   K:input.K,FyMPa:input.FyMPa,elongation:input.elongation,fcMPa:input.fcMPa,
    EcMPa:input.EcMPa,qualifiedK:input.qualifiedK,
    qualifiedProfile:input.qualifiedProfile,sourceReference:input.sourceReference
   });
@@ -70,7 +78,7 @@ export function compositePositiveStrength({geometry,profile,method='prequalified
   // SDI A3-5a: under-reinforced positive moment = .85 My.
   // Use same cracked-section algebra with K=1 ONLY to calculate My.
   const r=sdiPrequalifiedPositiveMoment(geometry,profile,{
-   K:1,FyMPa:input.FyMPa,fcMPa:input.fcMPa,EcMPa:input.EcMPa,
+   K:1,FyMPa:input.FyMPa,elongation:input.elongation,fcMPa:input.fcMPa,EcMPa:input.EcMPa,
    qualifiedK:true,qualifiedProfile:true,
    sourceReference:input.sourceReference
   });

@@ -93,8 +93,8 @@ export function solveDeckBeam({spansM, loadsKnM, pointLoad=null, relativeEI=1}) 
       'Support width is not included; beam nodes are ideal zero-width supports.']};
 }
 /**
- * Quick-reference coefficients based on published SDI/ANSI NC-2010 Appendix 1
- * construction loading diagrams (not certified as FDDM2 or C-2017 coefficients).
+ * Quick-reference coefficients of ANSI/SDI C-2017 Appendix 1, Figures 1 and 2
+ * (construction loading diagrams, uniform load part).
  * Applies only to equal spans, uniform loading on all spans, no point/line load.
  * C2, C3 positive moments are envelope coefficients; may exceed full-load stiffness result.
  */
@@ -119,7 +119,7 @@ export function quickDeckMoments({spansM,loadsKnM}) {
     approximateInteriorReactionKn:c.reactionInterior*w*L,
     VmaxAbsKn:null,
     coefficients:{...c},
-    source:'ANSI/SDI NC-2010 Appendix 1, Figure 1/2 — construction load envelopes; FDDM2/C-2017 verification pending.',
+    source:'ANSI/SDI C-2017 Appendix 1, Figures 1 and 2: construction load envelopes.',
     warnings:['Reference envelope coefficients may reflect patterned construction loading; do not expect equality to a solver with uniform full loading.',
       'No complete shear envelope/diagram is provided by this quick mode.',
       'Do not use coefficients for 4–6 spans, unequal lengths, distinct per-span loading or service composite slab design.']};

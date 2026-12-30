@@ -9,11 +9,11 @@
  */
 import {crackedSteelTransformedSlabSection} from './crackedCompositeSection.js'
 import {classifyCompositePositiveSection} from './compositeServiceDesign.js'
-import {DECK_PHI,sdiStrengthFc,SDI_FC_MIN_MPA} from './lrfdResistanceFactors.js'
+import {DECK_PHI,sdiStrengthFc,sdiDeckDesignFy,sdiConcreteModulus,SDI_FC_MIN_MPA} from './lrfdResistanceFactors.js'
 
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0
 export function trialPositiveFlexure({
- geometry,profile,fcMPa,FyMPa,K,demandKnMPerM,
+ geometry,profile,fcMPa,FyMPa,elongation,K,demandKnMPerM,
  confirmedConcrete=false,qualifiedK=false,qualifiedProfile=false,
  sourceReference=''
 }={}){
@@ -23,13 +23,13 @@ export function trialPositiveFlexure({
  })
  if(!geometry||!profile||![fcMPa,FyMPa,K].every(positive)||K>1)
   return unavailable('Enter geometry, concrete f_c, steel Fy and an explicit trial K in (0,1].')
- const classification=classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa})
+ const classification=classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation})
  if(classification.status!=='CALCULATED')
   return unavailable(classification.reason||'Composite geometry classification unavailable.',{classification})
  if(classification.classification!=='UNDER_REINFORCED')
   return unavailable('Over-reinforced deck: under-reinforced KMy preview is not valid.',{classification})
  const Es=Number(profile.steelModulusMpa??203000)
- const Ec=4700*Math.sqrt(sdiStrengthFc(fcMPa))
+ const Ec=sdiConcreteModulus(sdiStrengthFc(fcMPa),Number(profile.concreteUnitWeightKnM3))
  const H=Number(profile.slabTotalDepthMm),hDeck=Number(profile.deckDepthMm)
  const cover=H-hDeck,d=H-geometry.gross.centroidYmm
  if(![Es,Ec,cover,d].every(positive))
@@ -47,7 +47,7 @@ export function trialPositiveFlexure({
   return unavailable(section.reason||'Compression neutral axis enters steel deck ribs; use rib-aware composite analysis.',{classification})
  const y=H-section.neutralAxisFromTop
  if(!positive(y))return unavailable('Invalid distance from steel deck bottom to neutral axis.',{classification})
- const My=FyMPa*section.crackedInertiaTransformedToSteel/y/1e6
+ const My=sdiDeckDesignFy(FyMPa,elongation)*section.crackedInertiaTransformedToSteel/y/1e6
  const trialPhiMnKnMPerM=DECK_PHI.sdiPrequalifiedCompositeFlexure*K*My
  const demand=Number(demandKnMPerM)
  const trialRatio=positive(trialPhiMnKnMPerM)&&Number.isFinite(demand)&&demand>=0

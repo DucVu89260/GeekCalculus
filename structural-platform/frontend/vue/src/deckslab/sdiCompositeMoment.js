@@ -1,10 +1,10 @@
-import {DECK_PHI,sdiStrengthFc} from './lrfdResistanceFactors.js'
+import {DECK_PHI,sdiStrengthFc,sdiDeckDesignFy,sdiConcreteModulus} from './lrfdResistanceFactors.js'
 import {crackedSteelTransformedSlabSection} from './crackedCompositeSection.js'
 
 /**
  * ANSI/SDI C-2017 Appendix 2, prequalified positive flexure:
  * My = Fy Icr/(h-ycc) (Eq A2-9), nominal Mno = K My,
- * LRFD phi_s = 0.85, only when profile-specific embossment K is qualified.
+ * Fy limited by §2.1.C.2, LRFD phi_s = 0.85 (Eq A2-16), only when profile-specific embossment K is qualified.
  * This is NOT a general composite shear-bond design.
  *
  * Concrete topping-only compression NA accepted by the cracked section
@@ -20,7 +20,7 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  if(input.fcMPa<21)return {status:'NOT_APPLICABLE',reason:'Minimum specified concrete strength 21 MPa per SDI C-2017.'};
  const Es=Number(profile.steelModulusMpa??203000);
  const fcDesign=sdiStrengthFc(input.fcMPa);
- const Ec=Number(input.EcMPa??4700*Math.sqrt(fcDesign));
+ const Ec=Number(input.EcMPa??sdiConcreteModulus(fcDesign,Number(profile.concreteUnitWeightKnM3)));
  const H=Number(profile.slabTotalDepthMm),hDeck=Number(profile.deckDepthMm);
  const ycSteel=geometry.gross.centroidYmm;
  const d=H-ycSteel;
@@ -34,12 +34,13 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  if(cr.status!=='COMPUTED')return {status:'NOT_APPLICABLE',reason:cr.reason||'Topping-only cracked-section model unavailable.'};
  const steelDistance=H-cr.neutralAxisFromTop;
  if(!valid(steelDistance))return {status:'INVALID_INPUT'};
- const MyNmmPerM=input.FyMPa*cr.crackedInertiaTransformedToSteel/steelDistance;
+ const FyDesign=sdiDeckDesignFy(input.FyMPa,input.elongation);
+ const MyNmmPerM=FyDesign*cr.crackedInertiaTransformedToSteel/steelDistance;
  const phi=DECK_PHI.sdiPrequalifiedCompositeFlexure;
  const nominalKnMPerM=input.K*MyNmmPerM/1e6;
  return {status:'QUALIFIED_PREQUALIFIED_SECTION',method:'ANSI/SDI C-2017 Appendix 2',
   K:input.K,crackedNeutralAxisFromTopMm:cr.neutralAxisFromTop,
-  IcrMm4M:cr.crackedInertiaTransformedToSteel,Es,Ec,fcDesignMPa:fcDesign,modularRatio:cr.modularRatio,steelDistanceMm:steelDistance,
+  IcrMm4M:cr.crackedInertiaTransformedToSteel,Es,Ec,fcDesignMPa:fcDesign,FyDesignMPa:FyDesign,modularRatio:cr.modularRatio,steelDistanceMm:steelDistance,
   MyKnMPerM:MyNmmPerM/1e6,nominalKnMPerM,phi,
   availableKnMPerM:phi*nominalKnMPerM,
   sourceReference:input.sourceReference,

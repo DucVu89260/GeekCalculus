@@ -18,11 +18,11 @@ export function example({spansM=[2.25,2.25,2.25],profile:p={},service={},constru
 }
 const byId=(r,id)=>r.rows.find(x=>x.id===id)
 
-test('uncracked inertia matches an independent slice integration',()=>{
+test('uncracked inertia matches an independent slice integration of the Appendix 5 section',()=>{
  const {profile:p,geometry}=example(),r=compositeSlabStiffness(geometry,p,{fcMPa:24})
  let A=0,Q=0,I=0;const N=160000,dy=p.slabTotalDepthMm/N
  for(let i=0;i<N;i++){
-  const y=(i+.5)*dy,b=y>50?1000:(135+(1000/3-270)*y/50)*3
+  const y=(i+.5)*dy,b=y>50?1000:(135+(1000/3-135))/2*3 // average rib width Wr
   A+=b*dy/r.n;Q+=b*dy*y/r.n;I+=b*dy*y*y/r.n
  }
  const g=geometry.gross;A+=g.areaMm2M;Q+=g.areaMm2M*g.centroidYmm;I+=g.inertiaMm4M+g.areaMm2M*g.centroidYmm**2
@@ -47,9 +47,14 @@ test('every in-scope check gets a ratio once K is entered; open confirmations st
 })
 test('SDI one-way shear equals the hand calculation and its cap',()=>{
  const r=byId(deckCompleteChecks(example({service:{K:.8}})),'S4'),d=r.data
- near(d.Ac,135*160*3)
- const sum=.75*.166*Math.sqrt(24)*64800/1000+.85*d.VD,cap=.75*.332*Math.sqrt(24)*64800/1000
- near(r.capacity,Math.min(sum,cap));near(cap,79.05,1e-3)
+ // Figure 2-1: web lines reach 198.33+2*0.63333*110 = 337.67 mm at the surface, so the pitch limits b3.
+ const Ac=((135+1000/3-135)/2*50+(1000/3-135+1000/3)/2*110)*3
+ near(Ac,112725,1e-6);near(d.Ac,Ac)
+ const sum=.75*.166*Math.sqrt(24)*Ac/1000+.85*d.VD,cap=.75*.332*Math.sqrt(24)*Ac/1000
+ near(r.capacity,Math.min(sum,cap));near(cap,137.51,1e-3)
+ assert.ok(!r.conditions.includes('SHEAR_AREA'))
+ const own=byId(deckCompleteChecks(example({service:{K:.8,shearAreaMm2M:60000}})),'S4')
+ assert.equal(own.data.Ac,60000);assert.ok(own.conditions.includes('SHEAR_AREA'))
 })
 test('construction deflection uses unfactored slab weight, clear span/180 and 19 mm',()=>{
  const input=example({spansM:[2.25]}),r=byId(deckCompleteChecks(input),'C8')
@@ -76,7 +81,7 @@ test('overload is NG and lowered load factors are flagged',()=>{
 })
 test('OK is reachable only with every confirmation supplied',()=>{
  const construction={localFlexureVerified:true,globalFlexureVerified:true,distortionalVerified:true,shearVerified:true,aisiB4Verified:true,independentUnreinforcedWebsVerified:true}
- const service={K:.8,qualifiedK:true,qualifiedProfile:true,positiveSource:'Test report',confirmedCylinderFcMPa:24,shearAreaVerified:true,
+ const service={K:.8,qualifiedK:true,qualifiedProfile:true,positiveSource:'Test report',confirmedCylinderFcMPa:24,deckElongation:'atLeast10',
   supportContinuity:{2:true,3:true},supportAnchorage:{2:true,3:true}}
  const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],construction,service}))
  assert.deepEqual(r.rows.filter(x=>!['OK','NOT_APPLICABLE'].includes(x.status)).map(x=>[x.id,x.status,x.ratio]),[])

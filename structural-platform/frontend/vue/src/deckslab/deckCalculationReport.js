@@ -4,6 +4,7 @@
  * HTML page. Every number is read from deckCompleteChecks(), not recomputed.
  */
 import {aisiEffectiveWidth} from './aisiDeckEffectiveWidth.js'
+import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
 import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeExclusion,completeWarning} from './deckReportText.js'
@@ -71,9 +72,10 @@ export function checkEquations(r,input,locale){
   dc('\\Delta','\\Delta_{lim}')
  }
  if(r.id==='S1'){
-  add(`E_c=4700\\sqrt{f'_c}=${f(d.Ec,0)}\\ \\text{MPa};\\quad n=\\frac{E_s}{E_c}=${f(d.modularRatio)}`,L(`f'c dùng để tính = ${f(d.fcDesignMPa,1)} MPa (tối đa 42 MPa)`,`f'c used = ${f(d.fcDesignMPa,1)} MPa (42 MPa maximum)`))
+  add(`f_{yd}=${d.elongation==='below10'?`\\min(345,\\ 0.75F_y)=\\min(345,\\ 0.75\\cdot${f(p.steelFyMPa,0)})`:`\\min(345,\\ F_y)=\\min(345,\\ ${f(p.steelFyMPa,0)})`}=${f(d.FyDesignMPa,1)}\\ \\text{MPa}`,L('Giới hạn chảy tính toán của tôn khi làm cốt thép sàn (SDI C-2017 §2.1.C.2).','Design yield stress of the deck as slab reinforcement (SDI C-2017 §2.1.C.2).'))
+  add(`E_c=${sdiLambda(Number(p.concreteUnitWeightKnM3))<1?`0.043\\cdot${f(concreteDensityKgM3(Number(p.concreteUnitWeightKnM3)),0)}^{1.5}`:'4700'}\\sqrt{f'_c}=${f(d.Ec,0)}\\ \\text{MPa};\\quad n=\\frac{E_s}{E_c}=${f(d.modularRatio)}`,L(`f'c dùng để tính = ${f(d.fcDesignMPa,1)} MPa (tối đa 42 MPa)`,`f'c used = ${f(d.fcDesignMPa,1)} MPa (42 MPa maximum)`))
   add(`y_{cc}=${f(d.crackedNeutralAxisFromTopMm,1)}\\ \\text{mm};\\quad I_{cr}=\\frac{b\\,y_{cc}^3}{3n}+I_s+A_s(d-y_{cc})^2=${big(d.IcrMm4M)}\\ \\text{mm}^4/\\text{m}`)
-  add(`M_y=\\frac{F_yI_{cr}}{h-y_{cc}}=\\frac{${f(p.steelFyMPa,0)}\\cdot${big(d.IcrMm4M)}}{${f(d.steelDistanceMm,1)}}\\cdot10^{-6}=${f(d.MyKnMPerM)}\\ \\text{kN·m/m}`)
+  add(`M_y=\\frac{f_{yd}I_{cr}}{h-y_{cc}}=\\frac{${f(d.FyDesignMPa,1)}\\cdot${big(d.IcrMm4M)}}{${f(d.steelDistanceMm,1)}}\\cdot10^{-6}=${f(d.MyKnMPerM)}\\ \\text{kN·m/m}`)
   if(finite(r.ratio)){
    add(d.tested?`\\phi_sM_n=\\phi_sM_y=0.85\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`:`\\phi_sM_n=\\phi_sKM_y=${f(d.phi)}\\cdot${f(d.K,3)}\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`)
    dc('M_u','\\phi_sM_n')
@@ -89,16 +91,16 @@ export function checkEquations(r,input,locale){
   }
  }
  if(r.id==='S4'){
-  add(d.autoAc?`A_c=\\frac{1000}{s_r}\\,b_{min}\\,h=\\frac{1000}{${f(d.pitch,1)}}\\cdot${f(d.ribMm,1)}\\cdot${f(d.H,0)}=${big(d.Ac)}\\ \\text{mm}^2/\\text{m}`:`A_c=${big(d.Ac)}\\ \\text{mm}^2/\\text{m}`,
-   d.autoAc?L('Giả thiết thiên về an toàn: chỉ lấy dải thẳng đứng hẹp nhất của sóng.','Conservative assumption: only the narrowest vertical strip of each rib.'):L('Ac do kỹ sư nhập.','Ac entered by the engineer.'))
-  add(`V_c=0.166\\lambda\\sqrt{f'_c}A_c=0.166\\cdot${f(d.lambda)}\\sqrt{${f(d.fc,1)}}\\cdot${big(d.Ac)}\\cdot10^{-3}=${f(d.Vc)}\\ \\text{kN/m};\\quad V_D=${f(d.VD)}\\ \\text{kN/m}`,L('V_D là sức kháng cắt danh nghĩa của tôn theo AISI G2.','V_D is the nominal deck shear strength per AISI G2.'))
+  add(d.autoAc?`A_c=\\frac{1000}{s_r}\\left(\\frac{b_1+b_2}2h_d+\\frac{b_2+b_3}2h_c\\right)=\\frac{1000}{${f(d.pitch,1)}}\\left(\\frac{${f(d.wb,1)}+${f(d.area.crestMm,1)}}2\\cdot${f(d.h,0)}+\\frac{${f(d.area.crestMm,1)}+${f(d.area.topMm,1)}}2\\cdot${f(d.H-d.h,0)}\\right)=${big(d.Ac)}\\ \\text{mm}^2/\\text{m}`:`A_c=${big(d.Ac)}\\ \\text{mm}^2/\\text{m}`,
+   d.autoAc?L('Theo Hình 2-1: b1, b2, b3 là bề rộng bê tông tại đáy sóng, đỉnh sóng và mặt sàn. Cạnh trên kéo dài theo phương bụng tôn, b3 không lớn hơn bước sóng.','Per Figure 2-1: b1, b2, b3 are the concrete widths at the rib bottom, deck crest and slab surface. The upper sides continue the web lines and b3 is limited to the pitch.'):L('Ac do kỹ sư nhập.','Ac entered by the engineer.'))
+  add(`V_c=0.166\\lambda\\sqrt{f'_c}A_c=0.166\\cdot${f(d.lambda)}\\sqrt{${f(d.fc,1)}}\\cdot${big(d.Ac)}\\cdot10^{-3}=${f(d.Vc)}\\ \\text{kN/m};\\quad V_D=${f(d.VD)}\\ \\text{kN/m}`,L(`V_D là sức kháng cắt danh nghĩa của tôn theo AISI G2 với fyd = ${f(d.FyDesign,1)} MPa.`,`V_D is the nominal deck shear strength per AISI G2 with fyd = ${f(d.FyDesign,1)} MPa.`))
   add(`\\phi V_n=\\phi_cV_c+\\phi_sV_D=${f(d.phiC)}\\cdot${f(d.Vc)}+${f(d.phiS)}\\cdot${f(d.VD)}=${f(d.sum)}\\ \\text{kN/m}`)
   add(`\\phi V_n\\le\\phi_c\\,0.332\\sqrt{f'_c}A_c=${f(d.cap)}\\ \\text{kN/m}\\Rightarrow\\phi V_n=${f(r.capacity)}\\ \\text{kN/m}`)
   dc('V_u','\\phi V_n')
  }
  if(r.id==='S5'||r.id==='S6'){
   const s=d.stiffness
-  add(d.entered?`EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`:`I_d=\\frac{I_u+I_{cr}}2=\\frac{${big(s.IuMm4M)}+${big(s.IcrMm4M)}}2=${big(s.IdMm4M)}\\ \\text{mm}^4/\\text{m};\\quad EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`,d.entered?L('EI do kỹ sư nhập.','EI entered by the engineer.'):L('Quy đổi về thép.','Transformed to steel.'))
+  add(d.entered?`EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`:`I_d=\\frac{I_u+I_{cr}}2=\\frac{${big(s.IuMm4M)}+${big(s.IcrMm4M)}}2=${big(s.IdMm4M)}\\ \\text{mm}^4/\\text{m};\\quad EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`,d.entered?L('EI do kỹ sư nhập.','EI entered by the engineer.'):L('Quy đổi về thép, phương trình A5-1 đến A5-5.','Transformed to steel, Eqs. A5-1 to A5-5.'))
   if(r.id==='S5')add(`\\Delta_L=${f(d.live)}\\ \\text{mm};\\quad\\Delta_{lim}=\\frac L{${f(d.liveRatio,0)}}=${f(r.capacity)}\\ \\text{mm}`,L(`q = ${f(d.qLive)} kN/m², cách đặt hoạt tải bất lợi nhất.`,`q = ${f(d.qLive)} kN/m², worst live-load pattern.`))
   else{
    add(`\\Delta=\\Delta_L(1+\\xi\\psi)+\\Delta_{sus}(1+\\xi)=${f(d.live,3)}(1+${d.xi}\\cdot${f(d.psi)})+${f(d.sustained,3)}(1+${d.xi})=${f(d.total,3)}\\ \\text{mm}`,L(`Tải dài hạn ${f(d.qSus)} kN/m², ρ' = 0 nên λΔ = ξ = ${d.xi}.`,`Sustained load ${f(d.qSus)} kN/m², ρ' = 0 so λΔ = ξ = ${d.xi}.`))
@@ -178,12 +180,12 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [L('Tải treo','Suspended dead load'),f(v.col),'—',f(F.service.col,1)],[L('Tĩnh tải hoàn thiện','Superimposed dead load'),f(v.otherDead),'—',f(F.service.otherDead,1)],
    [L('Hoạt tải sử dụng','Service live load'),f(v.mell),'—',f(F.service.live,1)]]),
   list([
-   L('C-WET: tôn + bê tông ướt + hoạt tải khi đổ bê tông (SDI C-2017 §2.4.A).','C-WET: deck + wet concrete + live load during placement (SDI C-2017 §2.4.A).'),
-   L('C-BARE: tôn + hoạt tải trên tôn trần (SDI C-2017 §2.4.A).','C-BARE: deck + live load on bare deck (SDI C-2017 §2.4.A).'),
-   ...(c.point>0?[L('C-POINT: tôn + bê tông ướt + tải tập trung P, không cộng hoạt tải phân bố khi đổ bê tông (SDI C-2017 §2.4.A, nguồn gián tiếp).','C-POINT: deck + wet concrete + concentrated load P, without the uniform live load during placement (SDI C-2017 §2.4.A, indirect source).')]:[]),
+   L('C-WET: tôn + bê tông ướt + hoạt tải khi đổ bê tông (SDI C-2017 §2.4.A.2.b, pt. 2.4.4).','C-WET: deck + wet concrete + live load during placement (SDI C-2017 §2.4.A.2.b, Eq. 2.4.4).'),
+   L('C-BARE: tôn + hoạt tải trên tôn trần (SDI C-2017 §2.4.A.2.b, pt. 2.4.6).','C-BARE: deck + live load on bare deck (SDI C-2017 §2.4.A.2.b, Eq. 2.4.6).'),
+   ...(c.point>0?[L('C-POINT: tôn + bê tông ướt + tải tập trung P, không cộng hoạt tải phân bố khi đổ bê tông (SDI C-2017 §2.4.A.2.b, pt. 2.4.5).','C-POINT: deck + wet concrete + concentrated load P, without the uniform live load during placement (SDI C-2017 §2.4.A.2.b, Eq. 2.4.5).')]:[]),
    L('S-D: 1.4D (ASCE 7-16 §2.3.1).','S-D: 1.4D (ASCE 7-16 §2.3.1).'),L('S-DL: tĩnh tải + hoạt tải với hệ số trong bảng (ASCE 7-16 §2.3.1).','S-DL: dead + live with the tabulated factors (ASCE 7-16 §2.3.1).')]),
   c.point>0?para(L('Vị trí P được xét tại mỗi 1/20 chiều dài của từng nhịp, kể cả sát hai mép gối. Ký hiệu C-POINT:P06@L3:0.55 là cách chất tải 6, P đặt tại 0.55L của nhịp 3.','P is placed at every 1/20 of each span, including just beside both supports. C-POINT:P06@L3:0.55 means load pattern 6 with P at 0.55L of span 3.')):null,
-  c.point>0?para(L('Lưu ý: giá trị P = 2.19 kN trên 1 m (150 lb/ft), hệ số 1.4 và số điều khoản của C-POINT lấy từ nguồn gián tiếp, chưa đối chiếu với bản gốc SDI C-2017.','Note: the value P = 2.19 kN per 1 m (150 lb/ft), the factor 1.4 and the clause number of C-POINT come from an indirect source and have not been checked against the SDI C-2017 text.')):para(L('Tải tập trung khi thi công được nhập bằng 0 nên tổ hợp C-POINT không được tính.','The concentrated construction load was entered as zero, so combination C-POINT is not calculated.')),
+  c.point>0?null:para(L('Tải tập trung khi thi công được nhập bằng 0 nên tổ hợp C-POINT không được tính.','The concentrated construction load was entered as zero, so combination C-POINT is not calculated.')),
   checks.warnings.length?list(checks.warnings.map(w=>completeWarning(locale,w))):null)
  const forces=[]
  for(const [stage,name] of [['construction',L('Thi công','Construction')],['service',L('Sử dụng','Service')]]){
@@ -213,8 +215,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   failed.length?para(L('Kiểm tra không đạt: ','Checks not satisfied: ')+failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)})`).join(', ')+'.'):null,
   blocked.length?para(L('Kiểm tra chưa có kết quả:','Checks without a result:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
   used.length?para(L('Điều kiện cần xác nhận trước khi nộp:','Confirmations needed before submission:')):null,used.length?list(used):null,
-  para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')),
-  para(L('Lưu ý: các giá trị, công thức và số điều khoản lấy theo SDI C-2017 trong thuyết minh này chưa được đối chiếu xong với bản gốc tiêu chuẩn.','Note: the SDI C-2017 values, formulas and clause numbers in this report have not yet been confirmed against the original standard.')))
+  para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
  return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
   meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),
   verdict:{status:o.status,text:completeStatusLabel(locale,o.status),ratio:f(o.maxRatio,3)},sections}

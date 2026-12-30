@@ -43,11 +43,11 @@ function validateInputs(stage,dead,loads,spansM){
 const comboDetails={
  construction:[
    {id:'C-WET',label:'C-WET · 1.6D_wet + 1.2D_deck + 1.4L_CONST (+ project extras)',mode:'wet',
-     ref:'ANSI/SDI C-2017 §2.4, LRFD wet-concrete uniform construction load'},
+     ref:'ANSI/SDI C-2017 §2.4.A.2.b, Eq. 2.4.4, LRFD wet-concrete uniform construction load'},
    {id:'C-BARE',label:'C-BARE · 1.2D_deck + 1.4L_PREPOUR (+ project extras)',mode:'bare',
-     ref:'ANSI/SDI C-2017 §2.4, LRFD bare steel deck working platform'},
+     ref:'ANSI/SDI C-2017 §2.4.A.2.b, Eq. 2.4.6, LRFD bare steel deck working platform'},
    {id:'C-POINT',label:'C-POINT · 1.6D_wet + 1.2D_deck + 1.4P_CONST (+ project extras)',mode:'point',
-     ref:'ANSI/SDI C-2017 §2.4, LRFD wet concrete with the concentrated construction load instead of the uniform one'},
+     ref:'ANSI/SDI C-2017 §2.4.A.2.b, Eq. 2.4.5, LRFD wet concrete with the concentrated construction load instead of the uniform one'},
  ],
  service:[
    {id:'S-D',label:'S-D · 1.4(D + COL + SDL)',mode:'dead',

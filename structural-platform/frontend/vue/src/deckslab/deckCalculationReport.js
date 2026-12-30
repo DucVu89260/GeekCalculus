@@ -7,7 +7,7 @@ import {aisiEffectiveWidth} from './aisiDeckEffectiveWidth.js'
 import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
-import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeExclusion,completeWarning} from './deckReportText.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning} from './deckReportText.js'
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const f=(x,d=2)=>finite(x)?x.toFixed(d):'—'
@@ -37,6 +37,9 @@ export function checkEquations(r,input,locale){
    add(`F_{cr}=k\\frac{\\pi^2E}{12(1-\\mu^2)}\\left(\\frac{t}{w}\\right)^2=4\\cdot\\frac{\\pi^2\\cdot${f(p.steelModulusMpa,0)}}{12(1-${p.steelPoissonRatio}^2)}\\left(\\frac{${f(t)}}{${f(w,1)}}\\right)^2=${f(e.FcrMPa,1)}\\ \\text{MPa}`,L('Cánh chịu nén, k = 4','Compression flange, k = 4'))
    add(`\\lambda=\\sqrt{\\frac{F_y}{F_{cr}}}=${f(e.lambda,3)};\\quad \\rho=${e.lambda<=.673?'1':`\\frac{1-0.22/\\lambda}{\\lambda}=${f(e.rho,3)}`};\\quad b_e=\\rho w=${f(e.effectiveWidthMm,1)}\\ \\text{mm}`)
    add(`I_e=${big(s.inertiaMm4M)}\\ \\text{mm}^4/\\text{m};\\quad S_e=${big(s.effectiveSectionModulusMm3M)}\\ \\text{mm}^3/\\text{m}`,L('Lặp trục trung hòa, có xét phần bụng nén theo §1.1.2.','Neutral axis iterated, web compression per §1.1.2.'))
+   const m=d.limits
+   add(`\\frac wt=${f(m.wt,1)}\\le500;\\quad\\frac ht=${f(m.ht,1)}<200${m.hasRadius?`;\\quad\\frac Rt=${f(m.rt,1)}\\le10`:''};\\quad F_y=${f(m.Fy,0)}<552\\ \\text{MPa}`,L('Trong giới hạn Bảng B4.1-1.','Within the limits of Table B4.1-1.'))
+   add(`F_n=F_y=${f(d.Fy,0)}\\ \\text{MPa}`,L('Tôn nhiều bụng uốn quanh trục song song với cánh nên không oằn ngang (F2.1). Cánh nén có bụng giữ hai bên, không có gân mép nên F4 không áp dụng.','A deck with many webs bent about the axis parallel to its flanges does not buckle laterally (F2.1). The compression flange has a web on both sides and no edge stiffener, so F4 does not apply.'))
    add(`\\phi_bM_n=\\phi_bS_eF_y=${f(d.phi)}\\cdot${big(s.effectiveSectionModulusMm3M)}\\cdot${f(d.Fy,0)}\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
   }
   dc('M_u','\\phi_bM_n')
@@ -62,7 +65,7 @@ export function checkEquations(r,input,locale){
  if(r.id==='C6')add(`\\sqrt{\\left(\\frac{M_u}{\\phi_bM_n}\\right)^2+\\left(\\frac{V_u}{\\phi_vV_n}\\right)^2}=\\sqrt{\\left(\\frac{${f(d.M)}}{${f(d.Ma)}}\\right)^2+\\left(\\frac{${f(d.V)}}{${f(d.Va)}}\\right)^2}=${f(r.ratio,3)}\\ ${r.ratio>1?'>':'\\le'}\\ 1`,L('M và V lấy cùng tiết diện, cùng tổ hợp.','M and V from the same section and combination.'))
  if(r.id==='C7'){
   add(`\\frac{P_u}{\\phi_wP_n}=\\frac{${f(d.PuPerWebKn,3)}}{${f(d.phiW)}\\cdot${f(d.Pn,3)}}=${f(d.individualP,3)};\\quad\\frac{M_u}{\\phi_bM_{n\\ell o}}=\\frac{${f(d.MuPerWebKnM,3)}}{${f(d.phiB)}\\cdot${f(d.Mnlo,3)}}=${f(d.individualM,3)}`,L('Giá trị cho một bụng tôn','Values for one web'))
-  if(d.exemptFromH3)add(`D/C=\\max(${f(d.individualP,3)},${f(d.individualM,3)})=${f(r.ratio,3)}`,L('Gối giữa, cánh nén được giữ và khoảng cách bụng ≤ 254 mm: miễn kiểm tra tương tác.','Interior support with braced compression flange and web spacing ≤ 254 mm: interaction exempt.'))
+  if(d.exemptFromH3)add(`D/C=\\max(${f(d.individualP,3)},${f(d.individualM,3)})=${f(r.ratio,3)}`,L(`Gối giữa: cánh nén nối hai bụng kề nhau, khoảng cách bụng lớn nhất ${f(d.webSpacingMm,0)} mm ≤ 254 mm nên không cần pt. H3-1 (AISI H3).`,`Interior support: the compression flange connects adjacent webs and the widest web spacing is ${f(d.webSpacingMm,0)} mm ≤ 254 mm, so Eq. H3-1 is not required (AISI H3).`))
   else add(`\\frac{0.91\\,P_u/P_n+M_u/M_{n\\ell o}}{1.33\\,\\phi}=\\frac{0.91\\cdot${f(d.PuPerWebKn/d.Pn,3)}+${f(d.MuPerWebKnM/d.Mnlo,3)}}{1.33\\cdot0.90}=${f(d.interaction,3)};\\quad D/C=${f(r.ratio,3)}`)
  }
  if(r.id==='C8'){
@@ -74,10 +77,27 @@ export function checkEquations(r,input,locale){
  if(r.id==='S1'){
   add(`f_{yd}=${d.elongation==='below10'?`\\min(345,\\ 0.75F_y)=\\min(345,\\ 0.75\\cdot${f(p.steelFyMPa,0)})`:`\\min(345,\\ F_y)=\\min(345,\\ ${f(p.steelFyMPa,0)})`}=${f(d.FyDesignMPa,1)}\\ \\text{MPa}`,L('Giới hạn chảy tính toán của tôn khi làm cốt thép sàn (SDI C-2017 §2.1.C.2).','Design yield stress of the deck as slab reinforcement (SDI C-2017 §2.1.C.2).'))
   add(`E_c=${sdiLambda(Number(p.concreteUnitWeightKnM3))<1?`0.043\\cdot${f(concreteDensityKgM3(Number(p.concreteUnitWeightKnM3)),0)}^{1.5}`:'4700'}\\sqrt{f'_c}=${f(d.Ec,0)}\\ \\text{MPa};\\quad n=\\frac{E_s}{E_c}=${f(d.modularRatio)}`,L(`f'c dùng để tính = ${f(d.fcDesignMPa,1)} MPa (tối đa 42 MPa)`,`f'c used = ${f(d.fcDesignMPa,1)} MPa (42 MPa maximum)`))
-  add(`y_{cc}=${f(d.crackedNeutralAxisFromTopMm,1)}\\ \\text{mm};\\quad I_{cr}=\\frac{b\\,y_{cc}^3}{3n}+I_s+A_s(d-y_{cc})^2=${big(d.IcrMm4M)}\\ \\text{mm}^4/\\text{m}`)
+  if(!finite(d.MyKnMPerM))return eq
+  add(`y_{cc}=${d.limitedToTopping?'h_c=':''}${f(d.crackedNeutralAxisFromTopMm,1)}\\ \\text{mm};\\quad I_{cr}=\\frac{b\\,y_{cc}^3}{3n}+I_s+A_s(d-y_{cc})^2=${big(d.IcrMm4M)}\\ \\text{mm}^4/\\text{m}`,d.limitedToTopping?L('ycc lấy bằng chiều dày bê tông trên sóng (pt. A5-1).','ycc is limited to the concrete above the deck (Eq. A5-1).'):'')
   add(`M_y=\\frac{f_{yd}I_{cr}}{h-y_{cc}}=\\frac{${f(d.FyDesignMPa,1)}\\cdot${big(d.IcrMm4M)}}{${f(d.steelDistanceMm,1)}}\\cdot10^{-6}=${f(d.MyKnMPerM)}\\ \\text{kN·m/m}`)
+  const q=d.classification,o=d.over,e=d.emboss
+  if(finite(q?.compressionRatio))add(`\\frac cd=${f(q.compressionRatio,3)}\\ ${o||q.classification==='OVER_REINFORCED'?'\\ge':'<'}\\ \\left(\\frac cd\\right)_b=${f(q.balancedRatio,3)}`,q.classification==='OVER_REINFORCED'?L('Tiết diện nhiều thép, bê tông khống chế (pt. A3-6a).','Over-reinforced section, concrete governs (Eq. A3-6a).'):L('Tiết diện ít thép, tôn chảy trước (pt. A3-5a).','Under-reinforced section, the deck yields first (Eq. A3-5a).'))
+  if(e&&finite(e.K1)){
+   const parts=[e.ps1!==null?`p_{s1}=${f(e.ps1,1)}`:'',e.ps2!==null?`p_{s2}=${f(e.ps2,1)}`:''].filter(Boolean).join(';\\ ')
+   add(`${parts};\\quad p_s=${f(e.ps,1)}${finite(e.psMin)?`\\ ${e.ps<e.psMin?'<':'\\ge'}\\ ${f(e.psMin,1)}`:''};\\quad p_h=${f(e.ph)}\\ \\text{mm};\\quad D_w=${f(e.Dw,1)}\\ \\text{mm}`,L(`Gân dập loại ${e.type}, pt. A2-1 đến A2-4 và Bảng A2-1.`,`Type ${e.type} embossment, Eqs. A2-1 to A2-4 and Table A2-1.`))
+   if(e.type!==2)add(`K_{1}${e.type===3?"'":''}=\\min\\left(1.55,\\frac{0.07\\sqrt{D_w}}{p_h}\\right)=${f(e.K11,3)}`,L('Dw, ph tính bằng inch (pt. A2-12).','Dw and ph in inches (Eq. A2-12).'))
+   if(e.type!==1)add(`K_{1}${e.type===3?"''":''}=\\frac{15t}{D_w\\sqrt{p_h}}=${f(e.K12,3)}`,L('t, Dw, ph tính bằng inch (pt. A2-13).','t, Dw and ph in inches (Eq. A2-13).'))
+   if(e.type===3)add(`K_1=\\frac{K_1'p_{s1}+K_1''p_{s2}}{p_{s1}+p_{s2}}=${f(e.K1,3)}`,L('Pt. A2-14.','Eq. A2-14.'))
+   if(e.status==='COMPUTED')add(`K=\\frac{K_3}{K_1}=\\frac{1.4}{${f(e.K1,3)}}\\le1\\Rightarrow K=${f(e.K,3)}`,L('Pt. A2-10, K3 = 1.4 cho dải sàn có nhiều sóng tôn kề nhau.','Eq. A2-10, K3 = 1.4 for a slab with many adjacent ribs.'))
+  }
+  if(o){
+   add(`c=d\\left[\\sqrt{\\rho m+\\left(\\tfrac{\\rho m}2\\right)^2}-\\tfrac{\\rho m}2\\right]=${f(o.cMm,1)}\\ \\text{mm};\\quad\\rho=${f(o.rho,4)};\\quad m=${f(o.m,2)}`,L('Pt. A3-7 đến A3-9.','Eqs. A3-7 to A3-9.'))
+   add(`\\varepsilon_{bot}=0.003\\frac{h-c}c=${f(o.bottomStrain,5)}\\ ${o.bottomStrain<=o.yieldStrain?'\\le':'>'}\\ \\frac{f_{yd}}{E_s}=${f(o.yieldStrain,5)}`,L('Biến dạng ở đáy tôn.','Strain at the bottom of the deck.'))
+   if(finite(r.ratio))add(`\\phi_cf'_cb\\beta_1c\\left(d-\\tfrac{\\beta_1c}2\\right)=0.65\\cdot${f(o.concreteKnMPerM)}=${f(o.phiC*o.concreteKnMPerM)}\\ \\text{kN·m/m}`)
+  }
   if(finite(r.ratio)){
-   add(d.tested?`\\phi_sM_n=\\phi_sM_y=0.85\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`:`\\phi_sM_n=\\phi_sKM_y=${f(d.phi)}\\cdot${f(d.K,3)}\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+   if(o)add(`\\phi M_n=\\min(${f(o.phiC*o.concreteKnMPerM)},\\ ${d.tested?'\\phi_sM_y':'\\phi_sKM_y'}=${f(o.limitKnMPerM)})=${f(r.capacity)}\\ \\text{kN·m/m}`)
+   else add(d.tested?`\\phi_sM_n=\\phi_sM_y=0.85\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`:`\\phi_sM_n=\\phi_sKM_y=${f(d.phi)}\\cdot${f(d.K,3)}\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`)
    dc('M_u','\\phi_sM_n')
   }
  }
@@ -88,6 +108,8 @@ export function checkEquations(r,input,locale){
   if(finite(r.ratio)){
    add(`\\phi M_n=\\phi A_sf_y(d-y_c)=0.90\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
    dc('M_u','\\phi M_n')
+   const v=d.development
+   if(v)add(`\\ell_d=\\frac{f_y\\psi_t\\psi_e\\psi_g}{${v.coefficient}\\lambda\\sqrt{f'_c}}d_b\\ge300\\Rightarrow\\ell_d=${f(v.ldMm,0)}\\ \\text{mm};\\quad\\ell_{st}=1.3\\ell_d=${f(v.lapMm,0)}\\ \\text{mm}`,L(`Chiều dài neo và nối chồng lớp B của thép lớp trên, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`,`Development and Class B lap length of the top bars, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`))
   }
  }
  if(r.id==='S4'){
@@ -162,7 +184,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [L("Bê tông f'c","Concrete f'c"),f(s.fcMPa,1)+(s.confirmedCylinderFcMPa?'':L(` (quy đổi từ ${s.concreteClass||'cấp B'})`,` (converted from ${s.concreteClass||'class B'})`)),'MPa'],
    [L('Thép lớp trên','Top bars'),`D${s.topBarDiameterMm}a${s.topBarSpacingMm}, fy ${f(s.rebarFyMPa,0)} MPa`,''],
    [L('Thép phân bố','Distribution bars'),`D${s.tempBarDiameterMm}a${s.tempBarSpacingMm}`,''],[L('Lớp bảo vệ trên','Top cover'),f(s.topCoverMm,0),'mm'],
-   s.compositeMethod==='testedShearBond'?[L('Vt thí nghiệm / nguồn','Tested Vt / source'),`${f(s.testedVtKnPerM)} kN/m / ${s.testSource||'—'}`,'']:[L('Hệ số K / nguồn','K factor / source'),`${f(s.K,3)} / ${s.positiveSource||'—'}`,''],
+   s.compositeMethod==='testedShearBond'?[L('Vt thí nghiệm / nguồn','Tested Vt / source'),`${f(s.testedVtKnPerM)} kN/m / ${s.testSource||'—'}`,'']:s.kMethod==='embossment'?[L('Gân dập','Embossment'),L(`Loại ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`,`Type ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`),'mm']:[L('Hệ số K / nguồn','K factor / source'),`${f(s.K,3)} / ${s.positiveSource||'—'}`,''],
    [L('Các nhịp','Spans'),input.spansM.map(x=>f(x)).join(' / '),'m'],[L('Bề rộng gối','Support width'),f(input.supportWidthMm,0),'mm'],
    [L('Chống tạm khi thi công','Temporary shoring'),input.shored?L('Có','Yes'):L('Không','No'),''],
   ],false))
@@ -214,7 +236,8 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Kết quả: ${completeStatusLabel(locale,o.status)}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Result: ${completeStatusLabel(locale,o.status)}.`):completeStatusLabel(locale,o.status)),
   failed.length?para(L('Kiểm tra không đạt: ','Checks not satisfied: ')+failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)})`).join(', ')+'.'):null,
   blocked.length?para(L('Kiểm tra chưa có kết quả:','Checks without a result:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
-  used.length?para(L('Điều kiện cần xác nhận trước khi nộp:','Confirmations needed before submission:')):null,used.length?list(used):null,
+  used.length?para(L('Hồ sơ cần bổ sung trước khi nộp:','Documents needed before submission:')):null,used.length?list(used):null,
+  o.basis.length?para(L('Giả thiết tính toán phải ghi trên bản vẽ:','Design basis to be stated on the drawings:')):null,o.basis.length?list(o.basis.map(x=>completeBasis(locale,x))):null,
   para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
  return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
   meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),

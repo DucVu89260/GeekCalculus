@@ -19,13 +19,13 @@ test('SDI C-2017 Appendix 5: independent Seattle W2 cracked NA and Icr',()=>{
  near(r.neutralAxisFromTop,1.16,.01) // source rounded to 2 decimals
  near(r.crackedInertiaTransformedToSteel,3.03,.02) // source rounded
 })
-test('NA outside topping explicitly refuses thin top-rectangle method',()=>{
+test('NA below the topping is limited to the topping depth, Eq. A5-1',()=>{
  const r=crackedSteelTransformedSlabSection({
   steelAreaPerWidth:.557,fullSteelInertiaPerWidth:.434,
   stripWidth:12,deckCentroidDepth:2.97,concreteCover:.5,
   steelModulus:29500,concreteModulus:3644
  })
- assert.equal(r.status,'OUTSIDE_TOPPING')
+ assert.equal(r.limitedToTopping,true)
 })
 test('invalid geometry and materials cannot silently pass',()=>{
  assert.throws(()=>crackedSteelTransformedSlabSection({

@@ -42,7 +42,9 @@ test('every in-scope check gets a ratio once K is entered; open confirmations st
  const r=deckCompleteChecks(example({service:{K:.8}}))
  for(const x of r.rows)assert.ok(x.status==='NOT_APPLICABLE'||Number.isFinite(x.ratio),`${x.id} ${x.status} ${x.reasonCode}`)
  assert.equal(byId(r,'S1').status,'OK_CONDITIONAL')
- for(const c of ['K_CERT','PROFILE_MATCH','FC_CONFIRM'])assert.ok(byId(r,'S1').conditions.includes(c))
+ for(const c of ['K_CERT','PROFILE_MATCH'])assert.ok(byId(r,'S1').conditions.includes(c))
+ // Construction needs no confirmation; the assumptions go to the design basis.
+ assert.deepEqual(r.construction.summary.conditions,[]);assert.ok(r.overall.basis.includes('FC_SPECIFIED'))
  assert.notEqual(r.overall.status,'OK')
 })
 test('SDI one-way shear equals the hand calculation and its cap',()=>{
@@ -67,7 +69,8 @@ test('total deflection adds creep on sustained load only',()=>{
  near(creep.demand-base.demand,2*creep.data.sustained,1e-6)
 })
 test('blocked branches stay blocked',()=>{
- assert.equal(byId(deckCompleteChecks(example({service:{K:.8,fcMPa:18}})),'S1').reasonCode,'FC_BELOW_SDI')
+ const low=byId(deckCompleteChecks(example({service:{K:.8,fcMPa:18}})),'S1')
+ assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'NG')
  const heavy=byId(deckCompleteChecks(example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}})),'S3')
  assert.equal(heavy.status,'NG');assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
  assert.ok(deckCompleteChecks(example({shored:true})).construction.rows.every(x=>x.status==='NOT_APPLICABLE'))
@@ -79,11 +82,9 @@ test('overload is NG and lowered load factors are flagged',()=>{
  const factors={...defaultDesignFactors,service:{...defaultDesignFactors.service,live:1.2}}
  assert.ok(deckCompleteChecks(example({factors})).warnings.includes('FACTOR_LOW'))
 })
-test('OK is reachable only with every confirmation supplied',()=>{
- const construction={localFlexureVerified:true,globalFlexureVerified:true,distortionalVerified:true,shearVerified:true,aisiB4Verified:true,independentUnreinforcedWebsVerified:true}
- const service={K:.8,qualifiedK:true,qualifiedProfile:true,positiveSource:'Test report',confirmedCylinderFcMPa:24,deckElongation:'atLeast10',
-  supportContinuity:{2:true,3:true},supportAnchorage:{2:true,3:true}}
- const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],construction,service}))
+test('OK is reached once the K source and the steel elongation are supplied',()=>{
+ const service={K:.8,qualifiedK:true,qualifiedProfile:true,positiveSource:'Test report',deckElongation:'atLeast10'}
+ const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],service}))
  assert.deepEqual(r.rows.filter(x=>!['OK','NOT_APPLICABLE'].includes(x.status)).map(x=>[x.id,x.status,x.ratio]),[])
  assert.equal(r.overall.status,'OK')
 })

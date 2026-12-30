@@ -12,8 +12,8 @@ const CHECKS={
  S9:['Chiều dày bê tông trên sóng và lớp bảo vệ','Concrete topping and cover'],
 }
 const STATUS={
- OK:['Đạt','OK'],OK_CONDITIONAL:['Đạt, còn điều kiện cần xác nhận','OK, confirmations open'],NG:['Không đạt','Not OK'],
- INPUT_REQUIRED:['Thiếu số liệu','Input required'],REVIEW_REQUIRED:['Cần kỹ sư xem xét','Engineer review required'],
+ OK:['Đạt','OK'],OK_CONDITIONAL:['Đạt, còn chờ hồ sơ','OK, documents pending'],NG:['Không đạt','Not OK'],
+ INPUT_REQUIRED:['Thiếu số liệu','Input required'],REVIEW_REQUIRED:['Ngoài phạm vi công thức','Outside the formula limits'],
  NOT_APPLICABLE:['Không áp dụng','Not applicable'],INCOMPLETE:['Chưa đủ kiểm tra','Incomplete'],
 }
 const REASONS={
@@ -23,7 +23,6 @@ const REASONS={
  SIMPLE_SPAN:['Sơ đồ một nhịp, không có gối giữa.','Single span, no interior support.'],
  SHEAR_INPUT:['Số liệu để tính sức kháng cắt không hợp lệ.','Shear strength input is invalid.'],
  RADIUS:['Nhập bán kính uốn trong R của tôn.','Enter the inside bend radius R of the deck.'],
- FASTENER_SPACING:['Bước liên kết phải ≤ 460 mm mới được dùng hệ số "có liên kết" của Bảng G5-5.','Fastener spacing must be ≤ 460 mm to use the fastened coefficients of Table G5-5.'],
  G5_LIMITS:['Ngoài phạm vi Bảng G5-5: h/t ≤ 200, N/t ≤ 210, N/h ≤ 3, 45° ≤ θ ≤ 90°, N ≥ 19 mm hoặc giới hạn R/t.','Outside Table G5-5: h/t ≤ 200, N/t ≤ 210, N/h ≤ 3, 45° ≤ θ ≤ 90°, N ≥ 19 mm or the R/t limit.'],
  COMPONENT_STRENGTH:['Thiếu sức kháng thành phần để tính tương tác.','A component strength needed for the interaction is missing.'],
  FC:["Nhập f'c của bê tông.","Enter the concrete f'c."],
@@ -31,9 +30,13 @@ const REASONS={
  FY_BELOW_SDI:['Fy của tôn nhỏ hơn mức tối thiểu 230 MPa của SDI C-2017 §2.1.C.','The deck Fy is below the 230 MPa minimum of SDI C-2017 §2.1.C.'],
  APP2_LIMITS:['Ngoài phạm vi Phụ lục 2 của SDI C-2017: góc bụng 55° đến 90°, chiều cao sóng ≤ 76 mm. Dùng kết quả thí nghiệm theo Phụ lục 3.','Outside SDI C-2017 Appendix 2: web angle 55° to 90°, deck depth ≤ 76 mm. Use test results with Appendix 3.'],
  TOPPING:['Bê tông trên đỉnh sóng phải ≥ 50 mm.','Concrete above the deck must be ≥ 50 mm.'],
- OVER_REINFORCED:['Tiết diện quá nhiều thép, công thức K·My không áp dụng.','Over-reinforced section, K·My does not apply.'],
- NA_IN_RIB:['Trục trung hòa nằm trong sóng tôn, mô hình tiết diện nứt này không áp dụng.','The neutral axis falls in the ribs, outside this cracked-section model.'],
- K:['Nhập hệ số K của đúng loại tôn theo hồ sơ nhà sản xuất.','Enter the K factor of this deck from the manufacturer documents.'],
+ OVER_REINFORCED_YIELDS:['Tiết diện quá nhiều thép nhưng một phần tôn đã chảy, ngoài điều kiện của pt. A3-6a. Tăng chiều dày sàn, tăng f\'c hoặc giảm chiều dày tôn.','Over-reinforced section with part of the deck yielding, outside Eq. A3-6a. Use a thicker slab, a higher f\'c or a thinner deck.'],
+ B4_LIMITS:['Tôn ngoài giới hạn Bảng B4.1-1 của AISI S100: w/t ≤ 500, h/t < 200, R/t ≤ 10, Fy < 552 MPa.','The deck is outside AISI S100 Table B4.1-1: w/t ≤ 500, h/t < 200, R/t ≤ 10, Fy < 552 MPa.'],
+ EMBOSSMENT_INPUT:['Nhập đủ kiểu, chiều cao, chiều dài và bước gân dập theo bản vẽ tôn.','Enter the embossment type, height, lengths and spacing from the deck drawing.'],
+ EMBOSSMENT_HEIGHT:['Chiều cao gân dập phải từ 0.89 đến 2.67 mm (SDI C-2017 Phụ lục 2). Nếu khác, dùng kết quả thí nghiệm theo Phụ lục 3.','The embossment height must be 0.89 to 2.67 mm (SDI C-2017 Appendix 2). Otherwise use test results with Appendix 3.'],
+ EMBOSSMENT_FACTOR:['Hệ số gân dập ps nhỏ hơn mức tối thiểu của Bảng A2-1. Dùng kết quả thí nghiệm theo Phụ lục 3.','The embossment factor ps is below the Table A2-1 minimum. Use test results with Appendix 3.'],
+ STIFFNESS_INPUT:['Không tính được độ cứng tiết diện liên hợp. Kiểm tra hình học sàn và vật liệu.','The composite stiffness could not be calculated. Check the slab geometry and materials.'],
+ K:['Nhập kích thước gân dập để tính K theo Phụ lục 2, hoặc nhập K của nhà sản xuất.','Enter the embossment dimensions to calculate K per Appendix 2, or enter the manufacturer K.'],
  BOND_BY_K:['Đang dùng phương pháp Phụ lục 2 (hệ số K), không cộng thêm kiểm tra Phụ lục 3.','The Appendix 2 (K factor) method is used, so Appendix 3 is not checked.'],
  VT:['Nhập Vt từ báo cáo thí nghiệm.','Enter Vt from the test report.'],
  TOP_BAR:['Nhập đường kính và bước thép lớp trên.','Enter the top bar diameter and spacing.'],
@@ -44,24 +47,24 @@ const REASONS={
  COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
 }
 const CONDITIONS={
- LOCAL_F3:['Xác nhận sức kháng uốn có xét mất ổn định cục bộ (AISI F3) cho đúng hình dạng tôn.','Confirm local-buckling flexural strength (AISI F3) for the actual deck shape.'],
- GLOBAL_F2:['Xác nhận mất ổn định tổng thể/xoắn ngang (AISI F2) không khống chế.','Confirm that global/lateral-torsional buckling (AISI F2) does not govern.'],
- DISTORTIONAL_F4:['Xác nhận mất ổn định biến dạng (AISI F4) không khống chế.','Confirm that distortional buckling (AISI F4) does not govern.'],
- B4:['Xác nhận tôn nằm trong giới hạn áp dụng AISI B4 để dùng φv = 0.90.','Confirm that the deck is within the AISI B4 limits for φv = 0.90.'],
- SHEAR_G2:['Xác nhận sức kháng cắt G2 cho tiết diện thực tế.','Confirm the G2 shear strength for the actual section.'],
- FASTENING:['Xác nhận liên kết tôn vào gối đúng bản vẽ.','Confirm the deck-to-support fastening against the drawings.'],
- WEBS_H3:['Xác nhận các bụng tôn đơn, không gia cường và liên kết tại gối (AISI H3).','Confirm single unreinforced webs and their support connection (AISI H3).'],
- FC_CONFIRM:["Xác nhận f'c mẫu trụ bằng hồ sơ dự án; giá trị hiện tại chỉ quy đổi 0.8 × cấp B.","Confirm the cylinder f'c from project records; the current value is only 0.8 × class B."],
+ ENTERED_STRENGTH:['Kèm tài liệu nguồn của sức kháng tôn do kỹ sư nhập thay cho giá trị tự tính.','Attach the source of the deck strengths entered in place of the calculated values.'],
  K_CERT:['Xác nhận hệ số K và kiểu, chiều cao gân dập (SDI C-2017 Phụ lục 2) bằng hồ sơ nhà sản xuất và ghi nguồn.','Confirm K and the embossment type and height (SDI C-2017 Appendix 2) with manufacturer documents and record the source.'],
  PROFILE_MATCH:['Xác nhận gân dập, hình dạng và chiều dày tôn trùng với hồ sơ.','Confirm that embossments, shape and thickness match the documents.'],
  TEST_REPORT:['Xác nhận báo cáo thí nghiệm liên kết trượt và ghi nguồn.','Confirm the shear-bond test report and record the source.'],
  TEST_MATERIAL:['Xác nhận vật liệu trùng với thí nghiệm.','Confirm that the materials match the test.'],
  TEST_SPAN:['Xác nhận nhịp cắt và cách đặt tải trùng với thí nghiệm.','Confirm that shear span and loading match the test.'],
  TEST_ANCHORAGE:['Xác nhận neo đầu tôn trùng với thí nghiệm.','Confirm that end anchorage matches the test.'],
- BAR_CONTINUITY:['Xác nhận thép lớp trên liên tục qua mọi gối giữa.','Confirm that the top bars are continuous over every interior support.'],
- BAR_ANCHORAGE:['Xác nhận chiều dài neo thép lớp trên (ACI 318-19 Chương 25).','Confirm top bar development (ACI 318-19 Chapter 25).'],
  SHEAR_AREA:['Xác nhận diện tích cắt Ac tự nhập theo Hình 2-1 của SDI C-2017.','Confirm the entered shear area Ac against SDI C-2017 Figure 2-1.'],
  DECK_ELONGATION:['Xác nhận độ giãn dài của thép tôn trên 50 mm bằng chứng chỉ vật liệu (SDI C-2017 §2.1.C.2). Hiện đang tính với giả thiết ≥ 10%.','Confirm the deck steel elongation over 50 mm from the mill certificate (SDI C-2017 §2.1.C.2). The calculation currently assumes ≥ 10%.'],
+}
+/** Assumptions of the calculation that the drawings must state. */
+const BASIS={
+ FASTENED:['Ép bụng tính theo trường hợp tôn có liên kết vào gối, bước liên kết ≤ 460 mm (AISI Bảng G5-5).','Web crippling uses the fastened case, with support fasteners at ≤ 460 mm (AISI Table G5-5).'],
+ UNFASTENED:['Ép bụng tính theo trường hợp tôn không liên kết vào gối (AISI Bảng G5-5).','Web crippling uses the unfastened case (AISI Table G5-5).'],
+ SUPPORT_ATTACHMENT:['Liên kết tôn vào gối với bước trung bình ≤ 400 mm và lớn nhất ≤ 460 mm (SDI C-2017 §3.1.B).','Attach the deck to the supports at ≤ 400 mm average and ≤ 460 mm maximum spacing (SDI C-2017 §3.1.B).'],
+ FC_SPECIFIED:["Bê tông có f'c mẫu trụ không nhỏ hơn giá trị dùng trong bản tính.","The specified cylinder f'c is not less than the value used in this calculation."],
+ EMBOSSMENT_DRAWING:['Gân dập đúng kích thước đã nhập và chiều cao thực tế ≥ 90% chiều cao thiết kế (SDI C-2017 Phụ lục 2).','Embossments follow the entered dimensions, with a measured height ≥ 90% of the design height (SDI C-2017 Appendix 2).'],
+ BAR_CONTINUITY:['Thép lớp trên chạy liên tục suốt chiều dài sàn, nối chồng không nhỏ hơn chiều dài nối tính ở mục S3.','The top bars run continuously over the full slab length, lapped by at least the length calculated in check S3.'],
 }
 const EXCLUSIONS={
  CONCENTRATED:['Tải tập trung và tải đường trên sàn ở giai đoạn sử dụng. Tải tập trung khi thi công có kiểm tra (tổ hợp C-POINT).','Concentrated and line loads on the slab in service. The concentrated construction load is checked (combination C-POINT).'],
@@ -80,6 +83,7 @@ export const completeCheckLabel=lookup(CHECKS)
 export const completeStatusLabel=lookup(STATUS)
 export const completeReason=lookup(REASONS)
 export const completeCondition=lookup(CONDITIONS)
+export const completeBasis=lookup(BASIS)
 export const completeExclusion=lookup(EXCLUSIONS)
 export const completeWarning=lookup(WARNINGS)
-export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,EXCLUSIONS,WARNINGS}
+export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,BASIS,EXCLUSIONS,WARNINGS}

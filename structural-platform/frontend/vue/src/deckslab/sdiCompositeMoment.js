@@ -7,8 +7,7 @@ import {crackedSteelTransformedSlabSection} from './crackedCompositeSection.js'
  * Fy limited by §2.1.C.2, LRFD phi_s = 0.85 (Eq A2-16), only when profile-specific embossment K is qualified.
  * This is NOT a general composite shear-bond design.
  *
- * Concrete topping-only compression NA accepted by the cracked section
- * routine; if NA falls below the crest, a rib-aware solution is required.
+ * The cracked neutral axis is limited to the topping thickness (Eq. A5-1).
  */
 export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
@@ -39,7 +38,7 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  const phi=DECK_PHI.sdiPrequalifiedCompositeFlexure;
  const nominalKnMPerM=input.K*MyNmmPerM/1e6;
  return {status:'QUALIFIED_PREQUALIFIED_SECTION',method:'ANSI/SDI C-2017 Appendix 2',
-  K:input.K,crackedNeutralAxisFromTopMm:cr.neutralAxisFromTop,
+  K:input.K,crackedNeutralAxisFromTopMm:cr.neutralAxisFromTop,limitedToTopping:cr.limitedToTopping,
   IcrMm4M:cr.crackedInertiaTransformedToSteel,Es,Ec,fcDesignMPa:fcDesign,FyDesignMPa:FyDesign,modularRatio:cr.modularRatio,steelDistanceMm:steelDistance,
   MyKnMPerM:MyNmmPerM/1e6,nominalKnMPerM,phi,
   availableKnMPerM:phi*nominalKnMPerM,

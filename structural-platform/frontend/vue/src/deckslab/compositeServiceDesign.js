@@ -29,6 +29,22 @@ export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,e
   dMm:d,beta1:bet,fcDesignMPa:fcDesign,toppingMm:h-dd,
   clauses:['ANSI/SDI C-2017 A2-5/A2-6','A3-3/A3-4']};
 }
+/**
+ * Over-reinforced positive moment, Eqs. A3-6a to A3-9 (repeated in A2.2.2):
+ * phi_c f'c b beta1 c (d - beta1 c/2) <= phi_s K My. The equation holds only while
+ * no part of the deck yields, so the bottom fibre strain is checked as well.
+ */
+export function sdiOverReinforcedMoment(geometry,profile,{fcMPa,FyMPa,elongation,K=1,MyKnMPerM}={}){
+ const c0=classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation});
+ if(c0.status!=='CALCULATED'||!positive(MyKnMPerM)||!positive(K))return review('Section data required.');
+ const Es=Number(profile.steelModulusMpa??203000),d=c0.dMm,fc=c0.fcDesignMPa,b1=c0.beta1,ecu=.003,b=1000;
+ const rho=geometry.gross.areaMm2M/(b*d),m=Es*ecu/(fc*b1),h=Number(profile.slabTotalDepthMm);
+ const c=d*(Math.sqrt(rho*m+(rho*m/2)**2)-rho*m/2),bottomStrain=ecu*(h-c)/c;
+ const yieldStrain=sdiDeckDesignFy(FyMPa,elongation)/Es,phiC=.65,phiS=.85;
+ const concreteKnMPerM=fc*b*b1*c*(d-b1*c/2)/1e6,limitKnMPerM=phiS*K*MyKnMPerM;
+ return {status:bottomStrain<=yieldStrain?'CALCULATED':'DECK_YIELDS',rho,m,cMm:c,bottomStrain,yieldStrain,phiC,phiS,
+  concreteKnMPerM,limitKnMPerM,availableKnMPerM:Math.min(phiC*concreteKnMPerM,limitKnMPerM)};
+}
 /** Appendix 2 §A2.1.2: web 55° to 90° from horizontal, deck depth up to 3 in. */
 export function appendix2Geometry(profile){
  const offset=(Number(profile?.pitchMm)-Number(profile?.topFlatMm)-Number(profile?.bottomFlatMm))/2,h=Number(profile?.deckDepthMm);

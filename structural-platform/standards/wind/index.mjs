@@ -8,7 +8,7 @@ import { arched, dome, freeRoof } from './roofs.mjs'
 import { siteParameters } from './site.mjs'
 export const GROUPS = [
   ['envelope', 'Nhà thấp tầng, phương pháp đường bao (Chương 28)', 'Low-rise buildings, envelope procedure (Chapter 28)'],
-  ['directional', 'Nhà mọi chiều cao, phương pháp theo hướng gió (Chương 27)', 'Buildings of all heights, directional procedure (Chapter 27)'],
+  ['directional', 'Nhà mọi chiều cao, phương pháp hướng gió (Chương 27)', 'Buildings of all heights, directional procedure (Chapter 27)'],
   ['other', 'Kết cấu khác và thiết bị trên mái (Chương 29)', 'Other structures and rooftop equipment (Chapter 29)'],
   ['cladding', 'Cấu kiện và bao che (Chương 30)', 'Components and cladding (Chapter 30)'],
   ['site', 'Thông số gió chung (Chương 26)', 'General wind parameters (Chapter 26)'],

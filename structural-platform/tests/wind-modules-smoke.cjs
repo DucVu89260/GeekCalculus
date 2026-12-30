@@ -24,7 +24,7 @@ const wanted = process.argv.slice(2)
       await page.goto(new URL('#/modules/loads/wind', base).href)
       await page.locator('.wind-standards button').first().click()
       const chapter = { envelope: 28, directional: 27, other: 29, cladding: 30, site: 26 }[c.group]
-      await page.locator('.wind-procedures button').filter({ hasText: `CHAPTER ${chapter}` }).click()
+      await page.locator('.wind-procedures button').filter({ hasText: `CHƯƠNG ${chapter}` }).click()
       if (out && c === list.find(k => k.group === c.group)) await page.screenshot({ path: path.join(out, `cards-${c.group}.png`), fullPage: true })
       await page.locator(`[data-wind-building="${c.id}"]`).click()
       await page.locator(`[data-wind-module="${c.id}"]`).waitFor()

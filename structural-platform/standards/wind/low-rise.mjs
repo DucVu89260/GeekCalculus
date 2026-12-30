@@ -27,14 +27,14 @@ function geometry(ctx, i, clause, limit = 10) {
 
 export const envelopeFull = {
   id: 'low-rise-envelope', group: 'envelope', ref: 'Fig. 28.4-1', shape: 'gable', editions: ['7-10'],
-  title: ['Nhà thấp tầng: đủ parapet, mái đua, địa hình', 'Low-rise buildings with parapets, overhangs and topography'],
-  scope: ['MWFRS của nhà thấp tầng (h ≤ 18,3 m và không lớn hơn cạnh nhỏ nhất) kín hoặc kín một phần: trường hợp A, B, xoắn, parapet, mái đua, lực đáy và tải tối thiểu.', 'MWFRS of enclosed or partially enclosed low-rise buildings (h ≤ 18.3 m and not above the least plan dimension): load cases A and B, torsion, parapets, overhangs, base forces and the minimum load.'],
+  title: ['Nhà thấp tầng: đủ tường chắn mái, mái đua, địa hình', 'Low-rise buildings with parapets, overhangs and topography'],
+  scope: ['MWFRS của nhà thấp tầng (h ≤ 18,3 m và không lớn hơn cạnh nhỏ nhất) kín hoặc kín một phần: trường hợp A, B, xoắn, tường chắn mái, mái đua, lực đáy và tải tối thiểu.', 'MWFRS of enclosed or partially enclosed low-rise buildings (h ≤ 18.3 m and not above the least plan dimension): load cases A and B, torsion, parapets, overhangs, base forces and the minimum load.'],
   basis: ['ASCE/SEI 7-10, Chương 26 và Chương 28 Phần 1 (phương pháp đường bao).', 'ASCE/SEI 7-10, Chapter 26 and Chapter 28 Part 1 (Envelope Procedure).'],
-  sections: [geometrySection([tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 9, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false)]), siteSection(), enclosureSection(),
+  sections: [geometrySection([tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false), num('hp', 'Cao độ đỉnh tường chắn mái h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 9, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false)]), siteSection(), enclosureSection(),
     { title: ['Tải nhập SAP2000', 'SAP2000 loads'], fields: [tick('sap', 'Lập bảng tải lên phần tử tấm (mái bằng, hai dốc)', 'Tabulate the area loads (flat and gable roofs)', false, { show: i => i.roof !== 'hip' }), pick('sapCorners', 'Dải mép E', 'Edge strips E', 'both', [['both', 'Đặt ở cả hai góc, 8 trường hợp', 'At both corners, 8 patterns'], ['each', 'Lần lượt từng góc, 16 trường hợp', 'Each corner in turn, 16 patterns']], { show: i => i.roof !== 'hip' && i.sap })] }],
   derive: deriveSlope,
   run(ctx, i) {
-    if (i.hasParapet) require(i.hp >= i.he, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
+    if (i.hasParapet) require(i.hp >= i.he, 'Đỉnh tường chắn mái phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
     ctx.block('Kích thước, áp lực vận tốc, áp lực trong', 'Geometry, velocity pressure, internal pressure')
     const { theta, rise, h, a } = geometry(ctx, i, 'Fig. 28.4-1'); const options = { floor30: true, table: '28.3-1', equation: '28.3-1' }
     const { q } = velocityAt(ctx, i, h, { ...options, name: 'h' }); const { GCpi } = internalPressure(ctx, i)
@@ -52,7 +52,7 @@ export const envelopeFull = {
     ctx.note(torsion ? 'Miễn trường hợp xoắn: nhà một tầng h ≤ 9,1 m; nhà khung nhẹ đến hai tầng; nhà đến hai tầng có sàn mềm (chú thích 5).' : 'Nhà một tầng h ≤ 9,1 m được miễn trường hợp xoắn (Hình 28.4-1, chú thích 5).', torsion ? 'Exempt from torsion: one-storey buildings with h ≤ 9.1 m; light-frame buildings up to two storeys; buildings up to two storeys with flexible diaphragms (note 5).' : 'One-storey buildings with h ≤ 9.1 m are exempt from the torsional cases (Fig. 28.4-1, note 5).')
     let pw = 0
     if (i.hasParapet || i.overhang) {
-      ctx.block('Parapet và mái đua', 'Parapets and overhangs')
+      ctx.block('Tường chắn mái và mái đua', 'Parapets and overhangs')
       if (i.hasParapet) { const { q: qp } = velocityAt(ctx, i, i.hp, { ...options, name: 'p' }); pw = ctx.calc(['p_{p}, đón gió', 'p_{p}, windward'], '1.5q_{p}', '1.5 · [q]', { q: qp }, 'kPa', 'Eq. 28.4-2'); ctx.calc(['p_{p}, khuất gió', 'p_{p}, leeward'], '−1.0q_{p}', '−1 · [q]', { q: qp }, 'kPa', 'Eq. 28.4-2') }
       if (i.overhang) ctx.calc(['Mặt dưới mái đua đón gió', 'Underside of the windward overhang'], '0.7q_{h}', '0.7 · [q]', { q }, 'kPa', '28.4.3')
     }
@@ -100,7 +100,7 @@ export function ps30(zone, load, theta) {
   return linear(rows, theta)
 }
 export const lambda = (exposure, h) => linear(LAMBDA.map(r => [r[0], r[1 + 'BCD'.indexOf(exposure)]]), h / FT)
-export const SPEED_NOTE = ['Bảng của tiêu chuẩn tỉ lệ đúng với V^{2}; module dùng cột V = 200 mph (89,4 m/s, nhiều chữ số nhất) nhân (V/89,4)^{2}, trùng các cột khác tới sai số làm tròn 0,1 psf.', 'The printed table is proportional to V^{2}; the module takes the 200 mph (89.4 m/s) column, which carries the most digits, times (V/89.4)^{2}. This reproduces the other columns within the 0.1 psf rounding.']
+export const SPEED_NOTE = ['Bảng của tiêu chuẩn tỉ lệ đúng với V^{2}; mô-đun dùng cột V = 200 mph (89,4 m/s, nhiều chữ số nhất) nhân (V/89,4)^{2}, trùng các cột khác tới sai số làm tròn 0,1 psf.', 'The printed table is proportional to V^{2}; the module takes the 200 mph (89.4 m/s) column, which carries the most digits, times (V/89.4)^{2}. This reproduces the other columns within the 0.1 psf rounding.']
 /** Prints Kzt at 0.33h and λ, and returns λ·Kzt·(V/89.408)²·0.0479. */
 export function simplifiedFactor(ctx, i, h, figure) {
   const z = i.topography === 'none' ? 0 : ctx.calc('z', '0.33h', '0.33 · [h]', { h }, 'm', figure === '28.6-1' ? '28.6.3' : '30.5.2'); const Kzt = topographic(ctx, i, z)
@@ -136,7 +136,7 @@ export const envelopeSimplified = {
     }
     force(['Vuông góc đỉnh mái', 'Normal to the ridge'], A, i.W * i.he, 2 * a * i.he, roofA, edgeA); const gable = i.roof === 'gable'
     force(['Song song đỉnh mái', 'Parallel to the ridge'], B, i.D * i.he + (gable ? i.D * rise / 2 : 0), a * i.he + (gable ? a * a * Math.tan(theta * Math.PI / 180) / 2 : 0), 0, 0)
-    ctx.note(...SPEED_NOTE); ctx.note('Người thiết kế phải xác nhận các điều kiện của 28.6.2: nhà simple diaphragm, kín, đều đặn, không mềm, và trường hợp xoắn không chi phối.', 'The designer must confirm the conditions of 28.6.2: simple diaphragm, enclosed, regular, not flexible, and torsion not governing.'); ctx.note('Vùng A đến D: áp lực ngang trên hình chiếu đứng; E đến H: áp lực đứng trên hình chiếu bằng, dấu âm là hút lên. W ở mức tới hạn: 1,0W với LRFD, 0,6W với ASD.', 'Zones A to D: horizontal pressures on the vertical projection; E to H: vertical pressures on the plan, minus is uplift. W is strength level: 1.0W in LRFD, 0.6W in ASD.')
+    ctx.note(...SPEED_NOTE); ctx.note('Người thiết kế phải xác nhận các điều kiện của 28.6.2: nhà truyền lực gió qua sàn, mái cứng (simple diaphragm), kín, đều đặn, không mềm, và trường hợp xoắn không chi phối.', 'The designer must confirm the conditions of 28.6.2: simple diaphragm, enclosed, regular, not flexible, and torsion not governing.'); ctx.note('Vùng A đến D: áp lực ngang trên hình chiếu đứng; E đến H: áp lực đứng trên hình chiếu bằng, dấu âm là hút lên. W ở mức tới hạn: 1,0W với LRFD, 0,6W với ASD.', 'Zones A to D: horizontal pressures on the vertical projection; E to H: vertical pressures on the plan, minus is uplift. W is strength level: 1.0W in LRFD, 0.6W in ASD.')
     return { theta, rise, h, a, A }
   },
   figure(i, { geometry: g }, vi) {

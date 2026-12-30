@@ -87,7 +87,7 @@ const labels = {
    copy: 'Sao chép JSON đầu vào', copied: 'Đã sao chép JSON', copyFail: 'Không thể sao chép — kiểm tra trình duyệt.',
    analysis: '05 · Nội lực đàn hồi M, N, V', solver: 'Phương pháp độ cứng',
    run: 'Hiển thị nội lực sơ bộ', active: 'Phân tích đang bật', unsupported: 'Không phù hợp chế độ công thức nhanh',
-   warningAnalysis: 'Hệ số tải trọng có thể sửa. Tải thay đổi được đặt bất lợi trên 1–6 nhịp. Chưa xét trình tự đổ bê tông thực tế và gối đàn hồi.',
+   warningAnalysis: 'Hệ số tải trọng có thể sửa. Tải thay đổi được đặt bất lợi trên 1–6 nhịp. Chưa xét trình tự đổ bê tông thực tế, gối đàn hồi và các tổ hợp tải khác.',
    noAxial: 'N = 0 kN vì mô hình dầm 1D chỉ có tải trọng đứng; nếu có tải dọc thì phải dùng mô hình khác.',
    selectedCase: 'Trường hợp tải', stageAll: 'Toàn bộ tải phân bố của giai đoạn', onlyDead: 'D tự tính', onlyLive: 'MELL / Hoạt tải',
    forceNote: 'Quy ước: M dương võng xuống (sagging), V lấy dấu tại đầu trái nhịp, R hướng lên. Đơn vị nội lực tính cho dải sàn rộng 1 m.',
@@ -113,7 +113,7 @@ const labels = {
    copy: 'Copy input JSON', copied: 'Input JSON copied', copyFail: 'Clipboard unavailable.',
    analysis: '05 · Elastic internal actions M, N, V', solver: 'Solver · Stiffness method',
    run: 'Show preliminary analysis', active: 'Analysis enabled', unsupported: 'Quick reference not applicable',
-   warningAnalysis: 'Editable LRFD factors with 1–6 span ON/OFF variable-load envelope. Construction patterns approximate staged wet concrete; true sequential pouring, support flexibility and other load combinations remain unverified.',
+   warningAnalysis: 'The load factors can be edited. Variable loads are placed in the worst pattern over 1–6 spans. The actual pouring sequence, flexible supports and other load combinations are not considered.',
    noAxial: 'N = 0 kN because the 1D model has vertical loads only.',
    selectedCase: 'Load case', stageAll: 'All uniform stage loads', onlyDead: 'Calculated D', onlyLive: 'MELL / Live',
    forceNote: 'Positive M is sagging; V uses left-end span sign; reactions are upward. Values are for a 1 m slab strip.',
@@ -172,8 +172,8 @@ const factorReference=computed(()=>vi.value?{
  construction:'ANSI/SDI C-2017 §2.4.A: 1.6 bê tông ướt + 1.2 tôn + 1.4 hoạt tải thi công (phân bố hoặc tập trung P); 1.2 tôn + 1.4 hoạt tải trên tôn trần.',
  service:'ASCE 7-16 §2.3.1: 1.4D và 1.2D + 1.6L. Tải treo và hoàn thiện thuộc D.',
 }:{
- construction:'ANSI/SDI C-2017 §2.4: 1.6 wet concrete + 1.2 steel deck + 1.4 construction live (uniform, or concentrated P); 1.2 deck + 1.4 bare-deck live. Additional dead/mesh/equipment require project review.',
- service:'ASCE 7-16 §2.3.1 gravity template: 1.2D + 1.6L. COL and SDL are classified as D. This is not the full load-combination envelope.',
+ construction:'ANSI/SDI C-2017 §2.4: 1.6 wet concrete + 1.2 steel deck + 1.4 construction live (uniform, or concentrated P); 1.2 deck + 1.4 bare-deck live.',
+ service:'ASCE 7-16 §2.3.1: 1.4D and 1.2D + 1.6L. Suspended (COL) and superimposed (SDL) dead loads belong to D.',
 })
 function setFactor(stageKey,key,raw) {
   designFactors[stageKey][key]=raw===''?NaN:Number(raw)
@@ -396,7 +396,7 @@ async function copyInput() {
             <p><template v-if="vi"><strong>Tải tập trung (chưa tính):</strong> cần vị trí, diện truyền tải và bề rộng phân bố.</template><template v-else><strong>CONCEN (future):</strong> Point/line loads from equipment, partitions or other concentrated actions require position along span, footprint, line orientation and effective transverse load distribution. No default midspan or line orientation is assumed.</template></p>
           </section>
         </div>
-        <p class="explanation-disclaimer"><template v-if="vi">Mục 05 dùng các giá trị này với hệ số tải trọng LRFD hiển thị tại đó.</template><template v-else>The current 05.1 / 05.2 results are preliminary unfactored elastic analyses of uniform loads, not SDI/ASCE 7 strength combinations or complete deck-slab design checks.</template></p>
+        <p class="explanation-disclaimer"><template v-if="vi">Mục 05 dùng các giá trị này với hệ số tải trọng LRFD hiển thị tại đó.</template><template v-else>Section 05 uses these values with the LRFD load factors shown there.</template></p>
       </details>
       <div class="footer-actions"><button type="button" :disabled="!validDead || !validSpans || !loadsValid" @click="copyInput">{{t('copy')}}</button><span role="status">{{copyStatus}}</span></div>
     </section>
@@ -466,7 +466,7 @@ async function copyInput() {
       <details class="analysis-info">
         <summary><template v-if="vi">Giả thiết và giới hạn tính toán</template><template v-else>Analysis assumptions, SDI/ASCE notes &amp; limitations</template></summary>
         <p class="notice">{{t('warningAnalysis')}}</p>
-        <p class="notice"><template v-if="vi">Nội lực có hệ số và biểu đồ bao đã được tính. D/C xem ở mục 07.</template><template v-else>Factored actions and span-pattern envelopes are calculated. Capacity screening stays REVIEW_REQUIRED until qualified LRFD resistances are supplied.</template></p>
+        <p class="notice"><template v-if="vi">Nội lực có hệ số và biểu đồ bao đã được tính. D/C xem ở mục 07.</template><template v-else>Factored actions and envelopes have been calculated. For D/C, see section 07.</template></p>
         <p class="notice">{{t('forceNote')}}</p>
         <p class="notice"><template v-if="vi">Chưa tính tải đường và tải tập trung khi sử dụng.</template><template v-else>Line loads and service point loads are not analyzed.</template></p>
       </details>
@@ -594,7 +594,7 @@ async function copyInput() {
         <h3><template v-if="vi">06 · Số liệu và kiểm tra độ bền, biến dạng</template><template v-else>06 · Strength &amp; Serviceability Checks</template></h3>
         <span class="design-review-tag"><template v-if="vi">CẦN KỸ SƯ XEM XÉT</template><template v-else>DESIGN REVIEW REQUIRED</template></span>
       </div>
-      <p class="design-intro"><template v-if="vi">Độ bền dùng nội lực LRFD ở mục 05, độ võng dùng tải tiêu chuẩn. Nhập số liệu và xác nhận tại đây, kết quả D/C đầy đủ ở mục 07.</template><template v-else>Design checks use the factored LRFD envelopes from 05 for strength and nominal service-stage actions for deflection. Results marked preliminary or screening-only are not a final SDI/AISI/ACI compliance approval.</template></p>
+      <p class="design-intro"><template v-if="vi">Độ bền dùng nội lực LRFD ở mục 05, độ võng dùng tải tiêu chuẩn. Nhập số liệu và xác nhận tại đây, kết quả D/C đầy đủ ở mục 07.</template><template v-else>Strength uses the LRFD actions of section 05; deflection uses nominal loads. Enter and confirm the data here; the full D/C results are in section 07.</template></p>
       <div class="design-stage-tabs" role="group" :aria-label="L('Chọn giai đoạn kiểm tra','Choose design verification stage')">
         <button type="button" :class="{active:designStage==='construction'}"
           :aria-pressed="designStage==='construction'" @click="designStage='construction'">
@@ -631,7 +631,7 @@ async function copyInput() {
               <span><template v-if="vi">Liên kết trượt dọc · số liệu thí nghiệm</template><template v-else>Longitudinal shear bond · qualified strength</template></span>
               <span><template v-if="vi">Cắt một phương · SDI</template><template v-else>One-way shear · SDI</template></span>
               <span><template v-if="vi">Độ võng do hoạt tải và dài hạn</template><template v-else>Live-load and long-term deflection</template></span>
-              <span><template v-if="vi">Cốt thép tối thiểu, bước thép, lớp bảo vệ</template><template v-else>Reinforcement input: D10A200 format</template></span>
+              <span><template v-if="vi">Cốt thép tối thiểu, bước thép, lớp bảo vệ (nhập dạng D10A200)</template><template v-else>Minimum reinforcement, bar spacing and cover (D10A200 format)</template></span>
             </div>
           </div>
           <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
@@ -641,7 +641,7 @@ async function copyInput() {
             :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
           <details class="qualified-screen-details" :open="showQualifiedManual" @toggle="showQualifiedManual=$event.target.open">
             <summary><template v-if="vi">Nhập sức kháng đã chứng nhận và kiểm tra D/C thủ công</template><template v-else>Additional qualified-resistance input and manual D/C screening</template></summary>
-            <p class="design-intro"><template v-if="vi">Tùy chọn, dùng số liệu của nhà sản xuất để đối chiếu. Không đưa vào thuyết minh.</template><template v-else>Optional manufacturer-qualified strengths. This is an alternative screening workflow, not an additional load case and not a substitute for all required limit-state checks.</template></p>
+            <p class="design-intro"><template v-if="vi">Tùy chọn, dùng số liệu của nhà sản xuất để đối chiếu. Không đưa vào thuyết minh.</template><template v-else>Optional, for comparison with manufacturer data. Not included in the report.</template></p>
             <DeckStageStrengthChecks :locale="locale" :stage="key" :envelope="stageResults[key].envelope"
               v-model="stageStrengthInputs[key]"/>
           </details>

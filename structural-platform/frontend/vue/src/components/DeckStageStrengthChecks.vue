@@ -43,9 +43,9 @@ const labels=computed(()=>vi.value?{
 <template>
   <section class="stage-strength-panel">
     <h4>{{construction?L('06.1 · Sức kháng tôn khi thi công','06.1 · Construction Steel Deck Strength'):L('06.2 · Sức kháng sàn liên hợp khi sử dụng','06.2 · Composite Deck-Slab Service Strength')}}</h4>
-    <p class="explanation" v-if="construction"><template v-if="vi">Sức kháng tính từ S<sub>p</sub>, S<sub>n</sub> hữu hiệu đã chứng nhận của đúng loại tôn. Không dùng mô đun tiết diện nguyên.</template><template v-else>AISI S100 / SDI FDDM2 · Design resistance from qualified effective S<sub>p</sub> and S<sub>n</sub> for the actual deck profile and steel grade. Gross sectional modulus is NOT a design strength. Flexural strengths are computed after qualification; web crippling and other checks remain independent.</template></p>
-    <p class="explanation" v-else><template v-if="vi">Nhập sức kháng thiết kế LRFD từ nhà sản xuất, thí nghiệm hoặc bản tính đã kiểm tra. Uốn âm cần thép lớp trên liên tục.</template><template v-else>SDI C-2017 / SD-2022 · Composite resistance requires qualified deck–concrete interaction. Enter actual LRFD available strengths from qualified manufacturer/test or separately validated calculations. Negative moment requires verified top reinforcement and continuity.</template></p>
-    <p class="explanation"><template v-if="vi">Các giá trị φM<sub>n</sub>, φV<sub>n</sub> nhập vào <strong>đã nhân φ</strong>, không nhân thêm lần nữa.</template><template v-else>All entered φM<sub>n</sub> and φV<sub>n</sub> are already <strong>LRFD available strengths</strong>. Do not multiply them by φ again. For an override to the code-default φ, record and verify the adopted standard basis.</template></p>
+    <p class="explanation" v-if="construction"><template v-if="vi">Sức kháng tính từ S<sub>p</sub>, S<sub>n</sub> hữu hiệu đã chứng nhận của đúng loại tôn. Không dùng mô men kháng uốn của tiết diện nguyên.</template><template v-else>Strengths are calculated from the qualified effective S<sub>p</sub> and S<sub>n</sub> of the actual deck. The gross section modulus is not used.</template></p>
+    <p class="explanation" v-else><template v-if="vi">Nhập sức kháng thiết kế LRFD từ nhà sản xuất, thí nghiệm hoặc bản tính đã kiểm tra. Uốn âm cần thép lớp trên liên tục.</template><template v-else>Enter LRFD available strengths from the manufacturer, tests or a checked calculation. Negative moment requires continuous top reinforcement.</template></p>
+    <p class="explanation"><template v-if="vi">Các giá trị φM<sub>n</sub>, φV<sub>n</sub> nhập vào <strong>đã nhân φ</strong>, không nhân thêm lần nữa.</template><template v-else>The entered φM<sub>n</sub> and φV<sub>n</sub> <strong>already include φ</strong>; do not multiply by it again.</template></p>
     <div class="strength-fields">
       <template v-if="construction">
         <label>F<sub>y</sub> (MPa)
@@ -60,19 +60,19 @@ const labels=computed(()=>vi.value?{
         <label>φ<sub>b</sub> <template v-if="vi">(AISI LRFD, mặc định 0.900)</template><template v-else>(AISI LRFD, default 0.900)</template>
           <input type="number" min="0" max="1" step="0.001" :value="modelValue.phiB??DECK_PHI.aisiNonBoxFlexure" @input="setNumber('phiB',$event.target.value)"/>
         </label>
-        <label><template v-if="vi">Đã chứng nhận φ</template><template v-else>Qualified φ</template>V<sub>n</sub> (kN/m)
+        <label>φV<sub>n</sub> (kN/m) · <template v-if="vi">đã chứng nhận</template><template v-else>qualified</template>
           <input type="number" min="0" step="0.001" :value="modelValue.shearAvailableKnPerM??''" :placeholder="L('Nhà sản xuất / AISI','Manufacturer / AISI')" @input="setNumber('shearAvailableKnPerM',$event.target.value)"/>
         </label>
         <label class="strength-confirm"><input type="checkbox" :checked="modelValue.shearResistanceQualified===true" @change="change('shearResistanceQualified',$event.target.checked)"/> <template v-if="vi">Sức kháng cắt đã được kiểm tra độc lập</template><template v-else>Shear resistance independently verified</template></label>
       </template>
       <template v-else>
-        <label><template v-if="vi">Đã chứng nhận φ</template><template v-else>Qualified φ</template>M<sub>n,+</sub> (kN·m/m)
+        <label>φM<sub>n,+</sub> (kN·m/m) · <template v-if="vi">đã chứng nhận</template><template v-else>qualified</template>
           <input type="number" min="0" step="0.001" :value="modelValue.positiveMomentKnMPerM??''" @input="setNumber('positiveMomentKnMPerM',$event.target.value)"/>
         </label>
-        <label><template v-if="vi">Đã chứng nhận φ</template><template v-else>Qualified φ</template>M<sub>n,−</sub> (kN·m/m)
+        <label>φM<sub>n,−</sub> (kN·m/m) · <template v-if="vi">đã chứng nhận</template><template v-else>qualified</template>
           <input type="number" min="0" step="0.001" :value="modelValue.negativeMomentKnMPerM??''" @input="setNumber('negativeMomentKnMPerM',$event.target.value)"/>
         </label>
-        <label><template v-if="vi">Đã chứng nhận φ</template><template v-else>Qualified φ</template>V<sub>n</sub> (kN/m)
+        <label>φV<sub>n</sub> (kN/m) · <template v-if="vi">đã chứng nhận</template><template v-else>qualified</template>
           <input type="number" min="0" step="0.001" :value="modelValue.shearKnPerM??''" @input="setNumber('shearKnPerM',$event.target.value)"/>
         </label>
         <label class="strength-confirm"><input type="checkbox" :checked="modelValue.negativeMomentRebarVerified===true" @change="change('negativeMomentRebarVerified',$event.target.checked)"/> <template v-if="vi">Đã xác nhận thép lớp trên liên tục</template><template v-else>Top reinforcement / continuity verified for negative moment</template></label>
@@ -84,7 +84,7 @@ const labels=computed(()=>vi.value?{
     <label class="strength-confirm"><input type="checkbox" :checked="modelValue.confirmed===true" @change="change('confirmed',$event.target.checked)"/> <template v-if="vi">Tôi xác nhận các giá trị trên đúng cho loại tôn này và theo LRFD, không phải giá trị tiết diện nguyên.</template><template v-else>I confirm that the properties/capacities above are qualified for this exact deck system and adopted LRFD standard, not gross geometric values.</template></label>
     <div class="strength-table-wrap">
       <table class="strength-table">
-        <thead><tr><template v-if="vi"><th>Kiểm tra</th></template><template v-else><th>Limit state</th></template><template v-if="vi"><th>Nhu cầu</th></template><template v-else><th>Demand</th></template><template v-if="vi"><th>Khả năng</th></template><template v-else><th>Available</th></template><th>D/C</th><template v-if="vi"><th>Trạng thái</th></template><template v-else><th>Status</th></template></tr></thead>
+        <thead><tr><template v-if="vi"><th>Kiểm tra</th></template><template v-else><th>Limit state</th></template><template v-if="vi"><th>Yêu cầu</th></template><template v-else><th>Demand</th></template><template v-if="vi"><th>Sức kháng</th></template><template v-else><th>Available</th></template><th>D/C</th><template v-if="vi"><th>Trạng thái</th></template><template v-else><th>Status</th></template></tr></thead>
         <tbody>
           <tr v-for="item in results.checks||[]" :key="item.key">
             <td>{{labels[item.key]||item.key}}</td>
@@ -96,8 +96,8 @@ const labels=computed(()=>vi.value?{
       </table>
     </div>
     <p class="strength-status"><strong>{{deckStatus(locale,results.status)}}</strong> · {{L('D/C lớn nhất đã kiểm tra','Maximum reviewed D/C')}}: {{format(results.strongestReviewedRatio)}}.
-      <strong>{{L('Bảng này không phải kết luận thiết kế.','Final design approval: NOT AVAILABLE.')}}</strong></p>
-    <p class="explanation"><template v-if="vi">D/C nhỏ hơn 1.000 ở bảng này chưa phải kết luận thiết kế. Xem bảng D/C đầy đủ ở mục 07.</template><template v-else>Do not treat a numeric D/C below 1.000 as full code compliance until all relevant checks, load cases, and qualification evidence are verified. Unshored deck construction still needs web crippling, ponding/deflection and SDI concentrated-load case; service still needs bonded composite verification, negative reinforcement, shear, serviceability and any concentrated loads.</template></p>
+      <strong>{{L('Bảng này không phải kết luận thiết kế.','This table is not a design conclusion.')}}</strong></p>
+    <p class="explanation"><template v-if="vi">D/C nhỏ hơn 1.000 ở bảng này chưa phải kết luận thiết kế. Xem bảng D/C đầy đủ ở mục 07.</template><template v-else>A D/C below 1.000 in this table is not a design conclusion. For the full D/C table, see section 07.</template></p>
   </section>
 </template>
 <style scoped>

@@ -37,7 +37,7 @@ export function boltedBeamEnd(ctx, i, b, V, { reach, columns = 1, gauge = 0 }) {
     const lv = beam.top - beam.dct + (rows - 1) * pitch
     const wide = beam.leh - 6 + (columns - 1) * gauge
     ctx.check('webBlock', 'beam', named(T.web, P.blockShear({ Agv: lv * beam.tw, Anv: (lv - (rows - 0.5) * dn) * beam.tw, Ant: (wide - (columns - 0.5) * dn) * beam.tw, Ubs: columns > 1 ? 0.5 : 1, Fy: beam.Fy, Fu: beam.Fu })), V)
-    ctx.note('Khoảng cách mép ngang ở bụng dầm được trừ 6 mm khi tính phá hoại khối, xét dung sai chiều dài dầm.', 'The horizontal edge distance in the beam web is reduced by 6 mm in block shear to allow for beam length tolerance.')
+    ctx.note('Khoảng cách mép ngang ở bụng dầm được trừ 6 mm khi tính phá hoại cắt khối, xét dung sai chiều dài dầm.', 'The horizontal edge distance in the beam web is reduced by 6 mm in block shear to allow for beam length tolerance.')
     const M = V * (reach + beam.c)
     ctx.check('cope', 'beam', P.copedBeam({ ...beam }), M, [step(ctx.lrfd ? 'M_{u}' : 'M_{a}', 'V(a_{0} + c)', '[V] · ([a] + [c])', { V, a: reach, c: beam.c }, M, 'kN·m', 'AISC Manual Part 9')])
     ctx.rule('copeLength', ['Chiều dài khoét không quá 2d', 'Cope length within 2d'], beam.c, 2 * beam.d, 'max', 'AISC Manual Part 9')
@@ -187,7 +187,7 @@ function angleShear(ctx, id, V, { L, t, Fy, Fu, rows, pitch, lev, leh, dn, bolte
     ctx.check(`${id}Block`, 'plate', named(T.angle, P.blockShear({ Agv: (L - lev) * t, Anv: (L - lev - (rows - 0.5) * dn) * t, Ant: (leh - 0.5 * dn) * t, Fy, Fu })), V)
   }
 }
-const angleFields = (more = []) => [num('angle.L', 'Chiều dài thép góc L', 'Angle length L', 300), num('angle.t', 'Dày t', 'Thickness t', 10), num('angle.b1', 'Cánh vào bụng dầm', 'Leg on the beam web', 90), num('angle.b2', 'Cánh vào gối', 'Leg on the support', 90), num('angle.g1', 'Gờ g_{1}: lưng góc đến bu lông, cánh dầm', 'Gage g_{1}: heel to bolts, beam leg', 50), num('angle.g2', 'Gờ g_{2}: lưng góc đến bu lông, cánh gối', 'Gage g_{2}: heel to bolts, support leg', 55), num('angle.gap', 'Khe hở đầu dầm', 'Beam setback', 12), ...F.steelFields('angle', { Fy: 245, Fu: 400 }), ...more]
+const angleFields = (more = []) => [num('angle.L', 'Chiều dài thép góc L', 'Angle length L', 300), num('angle.t', 'Dày t', 'Thickness t', 10), num('angle.b1', 'Cánh vào bụng dầm', 'Leg on the beam web', 90), num('angle.b2', 'Cánh vào gối', 'Leg on the support', 90), num('angle.g1', 'g_{1}: khoảng cách từ lưng thép góc đến bu lông, cánh nối dầm', 'Gage g_{1}: heel to bolts, beam leg', 50), num('angle.g2', 'g_{2}: khoảng cách từ lưng thép góc đến bu lông, cánh nối gối', 'Gage g_{2}: heel to bolts, support leg', 55), num('angle.gap', 'Khe hở đầu dầm', 'Beam setback', 12), ...F.steelFields('angle', { Fy: 245, Fu: 400 }), ...more]
 const attach = (key, vi, en, v = 'BOLT') => pick(key, vi, en, v, [['BOLT', 'Bu lông', 'Bolted'], ['WELD', 'Hàn', 'Welded']])
 const angleSections = (single) => [
   { title: ['Dầm', 'Beam'], fields: [...beamWeb({}), ...copeFields] },

@@ -8,7 +8,7 @@ import { LAMBDA, PS30_200 } from './tables.mjs'
 /** Fig. 28.4-1. Load case A by θ: zones 1, 2, 3, 4, 1E, 2E, 3E, 4E. */
 const CASE_A = [[5, [0.4, -0.69, -0.37, -0.29, 0.61, -1.07, -0.53, -0.43]], [20, [0.53, -0.69, -0.48, -0.43, 0.8, -1.07, -0.69, -0.64]], [30, [0.56, 0.21, -0.43, -0.37, 0.69, 0.27, -0.53, -0.48]], [45, [0.56, 0.21, -0.43, -0.37, 0.69, 0.27, -0.53, -0.48]], [90, [0.56, 0.56, -0.37, -0.37, 0.69, 0.69, -0.48, -0.48]]]
 const NAMES_A = ['1', '2', '3', '4', '1E', '2E', '3E', '4E']
-const CASE_B = { 1: -0.45, 2: -0.69, 3: -0.37, 4: -0.45, 5: 0.4, 6: -0.29, '1E': -0.48, '2E': -1.07, '3E': -0.53, '4E': -0.48, '5E': 0.61, '6E': -0.43 }
+export const CASE_B = { 1: -0.45, 2: -0.69, 3: -0.37, 4: -0.45, 5: 0.4, 6: -0.29, '1E': -0.48, '2E': -1.07, '3E': -0.53, '4E': -0.48, '5E': 0.61, '6E': -0.43 }
 export const caseA = theta => Object.fromEntries(NAMES_A.map((z, k) => [z, linear(CASE_A.map(([t, v]) => [t, v[k]]), theta)]))
 export { CASE_B as caseB }
 
@@ -66,7 +66,7 @@ export const envelopeFull = {
     }
     const roofA = i.roof === 'hip' ? (2 * i.W - i.D) / 2 * rise : i.W * rise; const tan = Math.tan(theta * Math.PI / 180)
     forces(['Vuông góc đỉnh mái', 'Normal to the ridge'], i.W, A[1] - A[4], A['1E'] - A['4E'], A[2] - A[3], A['2E'] - A['3E'], i.W * i.he, 2 * a * i.he, roofA, i.roof === 'hip' ? 0 : 2 * a * rise)
-    const end = i.D * i.he + (i.roof === 'gable' ? i.D * rise / 2 : 0); const endEdge = 2 * a * i.he + (i.roof === 'gable' ? 2 * a * a * tan : 0)
+    const end = i.D * i.he + (i.roof === 'gable' ? i.D * rise / 2 : 0); const endEdge = a * i.he + (i.roof === 'gable' ? a * a * tan / 2 : 0) // zones 5E, 6E are a wide, not 2a
     forces(['Song song đỉnh mái', 'Parallel to the ridge'], i.D, CASE_B[5] - CASE_B[6], CASE_B['5E'] - CASE_B['6E'], 0, 0, end, endEdge, 0, 0)
     if (i.roof === 'hip') ctx.note('Hình 28.4-1 vẽ cho mái hai dốc; mái bốn dốc áp dụng theo hướng dẫn của Hình C28.4-1. Lực ngang mái dùng hệ số vùng trong cho cả dải mép.', 'Fig. 28.4-1 is drawn for gable roofs; hip roofs follow the guidance of Fig. C28.4-1. The roof force uses the interior-zone coefficients along the whole length.')
     ctx.result(['Áp lực lớn nhất, vùng 1E', 'Largest pressure, zone 1E'], q * (A['1E'] + GCpi), 'kPa'); ctx.result(['Hút lớn nhất, vùng 2E', 'Largest suction, zone 2E'], q * (Math.min(A['2E'], CASE_B['2E']) - GCpi), 'kPa'); ctx.note(...SURFACE_NOTE)
@@ -135,7 +135,7 @@ export const envelopeSimplified = {
       const M = ctx.calc([`${name[0]}: tối thiểu`, `${name[1]}: minimum`], '0.77A_{w} + 0.38A_{r}', '0.77 · [w] + 0.38 · [r]', { w: wall, r: roof }, 'kN', '28.6.4'); ctx.result([`${name[0]}: lực ngang F`, `${name[1]}: horizontal force F`], ctx.calc([`${name[0]}: F thiết kế`, `${name[1]}: design F`], '', 'max([f]; [m])', { f: F, m: M }, 'kN'), 'kN')
     }
     force(['Vuông góc đỉnh mái', 'Normal to the ridge'], A, i.W * i.he, 2 * a * i.he, roofA, edgeA); const gable = i.roof === 'gable'
-    force(['Song song đỉnh mái', 'Parallel to the ridge'], B, i.D * i.he + (gable ? i.D * rise / 2 : 0), 2 * a * i.he + (gable ? 2 * a * a * Math.tan(theta * Math.PI / 180) : 0), 0, 0)
+    force(['Song song đỉnh mái', 'Parallel to the ridge'], B, i.D * i.he + (gable ? i.D * rise / 2 : 0), a * i.he + (gable ? a * a * Math.tan(theta * Math.PI / 180) / 2 : 0), 0, 0)
     ctx.note(...SPEED_NOTE); ctx.note('Người thiết kế phải xác nhận các điều kiện của 28.6.2: nhà simple diaphragm, kín, đều đặn, không mềm, và trường hợp xoắn không chi phối.', 'The designer must confirm the conditions of 28.6.2: simple diaphragm, enclosed, regular, not flexible, and torsion not governing.'); ctx.note('Vùng A đến D: áp lực ngang trên hình chiếu đứng; E đến H: áp lực đứng trên hình chiếu bằng, dấu âm là hút lên. W ở mức tới hạn: 1,0W với LRFD, 0,6W với ASD.', 'Zones A to D: horizontal pressures on the vertical projection; E to H: vertical pressures on the plan, minus is uplift. W is strength level: 1.0W in LRFD, 0.6W in ASD.')
     return { theta, rise, h, a, A }
   },

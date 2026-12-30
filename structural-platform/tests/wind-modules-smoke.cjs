@@ -38,6 +38,10 @@ const wanted = process.argv.slice(2)
       assert.notEqual(await main.innerText(), before, c.id)
       await speed.fill(old)
       assert.equal(await main.innerText(), before, c.id)
+      const model = page.locator('.figure3d svg'); const drawing = () => model.innerHTML(); const start = await drawing(); assert.ok(!/NaN|undefined/.test(start), c.id)
+      await model.focus(); await page.keyboard.press('ArrowLeft'); assert.notEqual(await drawing(), start, `${c.id}: arrow keys turn the figure`)
+      await page.locator('[data-view="3d"]').click(); assert.equal(await drawing(), start, c.id)
+      const box = await model.boundingBox(); await page.mouse.move(box.x + 200, box.y + 150); await page.mouse.down(); await page.mouse.move(box.x + 260, box.y + 170); await page.mouse.up(); assert.notEqual(await drawing(), start, `${c.id}: dragging turns the figure`); await page.locator('[data-view="3d"]').click()
       if (out) await page.screenshot({ path: path.join(out, `${c.id}.png`), fullPage: true })
       await page.locator('#wm-results .primary').click()
       for (const code of ['VI', 'EN']) {
@@ -52,6 +56,7 @@ const wanted = process.argv.slice(2)
       await page.setViewportSize({ width: 390, height: 844 })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${c.id}: no horizontal scroll on a phone`)
       if (out) await page.screenshot({ path: path.join(out, `${c.id}-phone.png`) })
+      if (out) await page.locator('.figure3d').screenshot({ path: path.join(out, `${c.id}-phone-3d.png`) })
       await page.setViewportSize({ width: 1440, height: 1000 })
     }
     if (list.some(c => c.id === 'low-rise-envelope')) {

@@ -5,9 +5,11 @@ import { CALCULATORS, GROUPS, compute, defaults, fieldsOf, sapText, toInput } fr
 import { gust, velocityQuiet } from '../../../../standards/wind/common.mjs'
 import { evaluate } from '../../../../standards/wind/expression.mjs'
 import { GCp, HIGH, LOW_ROOFS, LOW_WALL } from '../../../../standards/wind/cladding-data.mjs'
-import { claddingLow, openCN, reductionFor, roofPlan } from '../../../../standards/wind/cladding.mjs'
+import { claddingLow, hipStrips, openCN, reductionFor, roofPlan } from '../../../../standards/wind/cladding.mjs'
 import { caseA } from '../../../../standards/wind/low-rise.mjs'
 import { AREAS, zoneOn } from '../../../../standards/wind/sap-areas.mjs'
+import { MODELS } from '../../../../standards/wind/models.mjs'
+import { render, scene } from '../../../../standards/wind/scene.mjs'
 import { leewardRoof, windwardRoof } from '../../../../standards/wind/directional.mjs'
 import { wallTable } from '../../../../standards/wind/directional-simplified.mjs'
 import { obliqueRegions, openCf, signCf, slender, towerCf } from '../../../../standards/wind/other-structures.mjs'
@@ -155,4 +157,32 @@ test('SAP2000 areas: zones by wind direction, internal pressure sign and symmetr
     assert.match(sapText(loads).split('\n')[2], /^A\tWX1\+B?\tLocal\t3\t-?\d+\.\d{4}\tOne way$/)
   }
   assert.equal(c.sap(toInput(c, defaults(c)), {}), null)
+})
+test('3D figures: every shape option in both languages gives finite drawings to scale from any side', () => {
+  for (const c of Object.values(CALCULATORS)) {
+    const roof = fieldsOf(c).find(f => ['roof', 'section'].includes(f.key))
+    for (const option of roof ? roof.options.map(o => o[0]) : [null]) for (const parapet of [false, true]) {
+      const form = { ...defaults(c), ...(option && { [roof.key]: option }), hasParapet: parapet, ...(option === 'stepped' && { theta: 0, h: 10, h1: 4 }), ...(option === 'mansard' && { theta: 30 }) }; const r = compute(c, form); if (r.status !== 'COMPUTED') continue
+      for (const vi of [true, false]) for (const k of MODELS[c.id](toInput(c, form), r.geometry, vi)) for (const [az, el] of [[-55, 24], [0, 6], [130, 50], [-90, 89]]) {
+        const f = render(k.scene, { az, el }); const text = JSON.stringify(f.shapes) + k.title
+        assert.ok(f.shapes.length > 12 && !/NaN|null|undefined|Infinity/.test(text), `${c.id} ${option} ${az}`); if (!vi) assert.doesNotMatch(text, /[ăđơưạảấầẩậắềểệỉịọỏốồổộớờởợụủứừửựỳ]/i, c.id)
+      }
+    }
+  }
+})
+test('3D engine: hidden surfaces are painted from back to front on both sides', () => {
+  for (const az of [-60, 30, 120, -150]) for (const first of [true, false]) {
+    const eye = [Math.cos(az * Math.PI / 180), Math.sin(az * Math.PI / 180)]; const s = scene(); const near = () => s.box(4 * eye[0], 4 * eye[1], 0, 1, 1, 3, '#ff0000'); if (first) near(); s.box(0, 0, 0, 1, 1, 3, '#00ff00'); if (!first) near()
+    const fills = render(s, { az, el: 10 }).shapes.filter(k => k[0] === 'path' && /^#/.test(k[1].fill)).map(k => k[1].fill); const at = (name, pick) => fills[pick](f => (name === 'red' ? /^#[c-f].0000$/ : /^#00[c-f].00$/).test(f))
+    assert.ok(at('red', 'findLastIndex') > at('green', 'findLastIndex'), `${az} ${first}`)
+  }
+})
+test('envelope figure: 2a strips on the long sides, a on the end walls, areas used in the base force', () => {
+  const c = CALCULATORS['low-rise-envelope']; const form = { ...defaults(c), roof: 'flat' }; const r = compute(c, form); const a = r.geometry.a; const find = l => r.blocks.flatMap(b => b.items).find(k => k.kind === 'calc' && k.label[1] === l)
+  assert.ok(Math.abs(find('Parallel to the ridge: walls').vars.E - a * form.he) < 1e-9); assert.ok(Math.abs(find('Normal to the ridge: walls').vars.E - 2 * a * form.he) < 1e-9)
+  const [, B] = MODELS['low-rise-envelope'](toInput(c, form), r.geometry, false); const width = (color, k) => { const p = B.scene.items.filter(i => i.fill === color).map(i => i.points.map(q => q[k])); return p.map(q => Math.max(...q) - Math.min(...q)) }
+  assert.ok(width('#e09a84', 1).some(w => Math.abs(w - a) < 1e-9)); assert.ok(width('#e09a84', 0).some(w => Math.abs(w - 2 * a) < 1e-9))
+})
+test('hip roof strips: a wide in plan for either orientation', () => {
+  for (const [L, B] of [[40, 20], [20, 40]]) { const h = hipStrips(L, B, 2); assert.equal(h.strips.length, 4); assert.ok(h.strips.concat(h.corners).flat().every(([u, v]) => u > -1e-9 && u < L + 1e-9 && v > -1e-9 && v < B + 1e-9)) }
 })

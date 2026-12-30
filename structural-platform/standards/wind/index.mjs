@@ -16,3 +16,5 @@ export const GROUPS = [
 export const CALCULATORS = Object.fromEntries([envelopeFull, envelopeSimplified, directional, directionalSimplified, dome, arched, freeRoof, solidSign, attachedSign, chimney, openSign, tower, rooftop, claddingLow, claddingLowSimplified, claddingHigh, claddingTable, claddingOpen, siteParameters].map(c => [c.id, c]))
 export { compute, defaults, fieldsOf, missingFields, toInput, visible } from './core.mjs'
 export { sapText } from './sap-areas.mjs'
+export { MODELS } from './models.mjs'
+export { VIEW, render } from './scene.mjs'

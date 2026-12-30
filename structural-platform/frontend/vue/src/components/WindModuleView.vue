@@ -1,9 +1,10 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
+import WindFigure3d from './WindFigure3d.vue'
 import RichText from './RichText.vue'
 import { CALCULATORS, compute, defaults, fieldsOf, sapText, toInput, visible } from '../../../../standards/wind/index.mjs'
-import { buildWindReport, checkTable, figureOf, formats, parameterTable, say as pick } from '../wind/report.js'
+import { buildWindReport, checkTable, figureOf, formats, modelsOf, parameterTable, say as pick } from '../wind/report.js'
 import { makeProject, openProject, parseProject, readProjects, writeProjects } from '../wind/projects.js'
 import { initialForm, keepForm } from '../wind/site-data.js'
 import { moduleHref } from '../modules.js'
@@ -22,6 +23,8 @@ const result = computed(() => compute(calculator, form))
 const done = computed(() => result.value.status === 'COMPUTED')
 const show = computed(() => formats(props.locale))
 const figure = computed(() => (done.value ? figureOf(calculator, form, result.value, props.locale) : null))
+const models = shallowRef(null)
+watch([result, () => props.locale], () => { if (done.value) models.value = modelsOf(calculator, form, result.value, props.locale) }, { immediate: true })
 const blocks = computed(() => (done.value ? result.value.blocks.map(b => ({ title: say(b.title), tables: b.items.filter(k => k.kind === 'table').map(show.value.table), lines: b.items.filter(k => k.kind !== 'table').map(k => (k.kind === 'text' ? { text: say(k.text) } : show.value.line(k))) })) : []))
 const summary = computed(() => (done.value ? [['wm-parameters', m('Thông số tính được', 'Derived parameters'), parameterTable(result.value, props.locale)], ['wm-checks', m('Kiểm tra điều kiện áp dụng', 'Conditions of use'), checkTable(result.value, props.locale)]].filter(k => k[2]) : []))
 const sap = computed(() => (done.value ? calculator.sap?.(toInput(calculator, form), result.value) ?? null : null))
@@ -59,7 +62,8 @@ const sections = computed(() => calculator.sections.filter(s => s.fields.some(f 
 const index = i => String(i + 1).padStart(2, '0')
 const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ...sections.value.map((s, i) => [`wm-s${i}`, say(s.title)]), ...summary.value.map(([id, title]) => [id, title]), ['wm-results', m('Kết quả chính', 'Main results')], ...blocks.value.map((b, i) => [`wm-b${i}`, b.title])])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
-const report = { calculator, form }
+const view = reactive({})
+const report = { calculator, form, view }
 </script>
 
 <template>
@@ -88,7 +92,8 @@ const report = { calculator, form }
           <select v-if="f.kind === 'select'" v-model="form[f.key]" :data-field="f.key" :aria-invalid="missing(f.key)"><option v-for="o in f.options" :key="o[0]" :value="o[0]">{{ plain(m(o[1], o[2])) }}</option></select>
           <input v-else :value="form[f.key]" type="number" step="any" :data-field="f.key" :aria-invalid="missing(f.key)" @input="form[f.key] = number($event.target.value)"></label></template></div>
         <p v-if="s.fields.some(f => f.key === 'V')" class="hint"><a :href="moduleHref('loads/wind/speed-conversion')">{{ m('Quy đổi V từ QCVN 02:2022 hoặc cơ sở khác', 'Convert V from QCVN 02:2022 or another basis') }} →</a></p>
-        <template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input v-model="form[f.key]" type="checkbox" :data-field="f.key"><RichText :value="say(f.label)" /></label></template></section>
+        <template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input v-model="form[f.key]" type="checkbox" :data-field="f.key"><RichText :value="say(f.label)" /></label></template>
+        <WindFigure3d v-if="i === 0 && models" class="model" :models="models" :view="view" :locale="locale" :stale="!done" /></section>
 
       <section v-if="figure" class="panel"><figure><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="plain(figure.title)"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption><RichText :value="figure.title" /></figcaption></figure></section>
 
@@ -119,7 +124,7 @@ const report = { calculator, form }
 .outline{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;padding:14px 10px;border:1px solid var(--surface-border);border-radius:10px;background:var(--navigation-bg)}.outline h3{margin:0 0 10px;padding:0 8px;font-size:16px}
 .outline nav button{display:flex;gap:8px;width:100%;padding:7px 8px;border:0;background:transparent;font-size:15px;line-height:1.4;text-align:left}.outline nav button:hover{background:#dfe9f2}.index{flex:0 0 24px;font-weight:700;font-variant-numeric:tabular-nums}.outline>.primary{width:100%;margin-top:10px}.outline a{display:block;margin-top:12px;padding:0 8px;color:#355e86;font-size:14px}
 .scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}.saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
-@media(min-width:601px){.fields .wide{grid-column:span 2}}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}.panel{scroll-margin-top:16px}
+@media(min-width:601px){.fields .wide{grid-column:span 2}}.model{margin-top:14px;padding-top:14px;border-top:1px solid var(--surface-border)}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}.panel{scroll-margin-top:16px}
 .main{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:0 0 12px}.main div{padding:10px 12px;border-radius:8px;background:var(--soft-bg)}.main dt{font-size:14px;line-height:1.4}.main dd{margin:4px 0 0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
 .table-wrap h4{margin:12px 0 6px;font-size:15px}.table-wrap small{color:var(--muted-ink);font-weight:400}.results td{font-variant-numeric:tabular-nums}details{margin-top:12px}summary{padding:6px 0;font-weight:600;cursor:pointer}
 .step{display:grid;grid-template-columns:150px minmax(0,1fr) 120px 150px;gap:10px;padding:6px 0;border-bottom:1px dotted #c6d0db;overflow-wrap:anywhere}.step.plain{grid-template-columns:minmax(0,1fr)}.step small{display:block;color:var(--muted-ink)}.step>span:nth-child(3){font-weight:600}.step:not(.plain)>span:last-child{color:var(--muted-ink);font-size:13px}

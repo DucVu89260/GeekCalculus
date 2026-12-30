@@ -20,7 +20,7 @@ watch(calculator,id=>{const item=WIND_BUILDINGS.find(b=>b.id===id);if(item) grou
 <template>
   <WindEnvelopeWorkspace v-if="workspace === 'envelope'" :locale="locale" />
   <div v-else-if="workspace === 'directional'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Loại công trình','Building types') }}</a><WindDirectionalView :locale="locale" /></div>
-  <div v-else-if="workspace === 'speed'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Tải trọng gió','Wind loads') }}</a><WindSpeedConversionView :locale="locale" /></div>
+  <div v-else-if="workspace === 'speed'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Tải trọng gió','Wind loads') }}</a><WindSpeedConversionView :locale="locale" :user="user" /></div>
   <WindModuleView v-else-if="calculator" :key="calculator" :calculator="calculator" :locale="locale" :user="user" />
   <section v-else class="wind-picker" aria-label="Wind Load Generator">
     <header><span class="wind-eyebrow">LOADING / WIND LOAD GENERATOR</span><h2>{{ t('Tải trọng gió','Wind Load Generator') }}</h2><p>{{ t('Chọn tiêu chuẩn, phương pháp và loại công trình để bắt đầu.','Choose a standard, procedure and building type to begin.') }}</p></header>

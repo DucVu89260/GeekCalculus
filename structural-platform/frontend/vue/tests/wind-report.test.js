@@ -4,6 +4,7 @@ import { WIND_BUILDINGS, WIND_GROUPS } from '../../../standards/asce7-10-wind-ca
 import { CALCULATORS, defaults } from '../../../standards/wind/index.mjs'
 import { buildWindReport, formats } from '../src/wind/report.js'
 import { makeProject, openProject, parseProject } from '../src/wind/projects.js'
+import { initialForm, keepForm, shareSpeed } from '../src/wind/site-data.js'
 import { resolveModuleRoute } from '../src/modules.js'
 
 test('every calculator has a card, a route and a complete report in both languages', () => {
@@ -28,4 +29,16 @@ test('projects: round trip, foreign and edited files', () => {
   const file = JSON.stringify(makeProject({ calculator, name: ' A ', form, savedAt: '' }))
   assert.deepEqual(parseProject(calculator, file), { name: 'A', form }); assert.equal(parseProject(CALCULATORS['open-sign'], file), null); assert.equal(parseProject(calculator, '{'), null)
   const p = JSON.parse(file); Object.assign(p.form, { edition: '7-22', exposure: '<b>', B: 'x' }); const q = openProject(calculator, p).form; assert.equal(q.edition, '7-10'); assert.equal(q.exposure, 'C'); assert.equal(q.B, defaults(calculator).B)
+})
+test('derived parameters, conditions of use and SAP2000 loads are in the report', () => {
+  const calculator = CALCULATORS['low-rise-envelope']; const form = { ...defaults(calculator), roof: 'gable', slopeBy: 'ridge', hr: 9, sap: true, sapCorners: 'each' }
+  const vi = buildWindReport({ calculator, form, locale: 'vi' }); const en = buildWindReport({ calculator, form, locale: 'en' })
+  const block = (r, heading) => r.blocks.find(b => b.heading === heading)
+  assert.ok(block(vi, 'Thông số tính được').lines[0].rows.some(r => r[0] === 'q_{h}' && /kPa$/.test(r[2]))); assert.ok(block(en, 'Derived parameters').lines[0].rows.some(r => r[0] === 'GC_{pi}' && r[2] === '±0.180'))
+  assert.ok(block(vi, 'Kiểm tra điều kiện áp dụng').lines[0].rows.every(r => r[4] === 'Đạt')); assert.equal(block(en, 'SAP2000 area loads').lines.filter(k => k.kind === 'table').length, 2)
+  assert.doesNotMatch(JSON.stringify(en), /[ăđơưạảấầẩậắếềểệỉịọỏốồổộớờởợụủứừửựỳỵỷ]/i)
+})
+test('input is kept per user while the page is open, and a converted speed reaches the calculators', () => {
+  const user = { id: 'a' }; keepForm(user, 'x', { V: 50, D: 12 }); assert.deepEqual(initialForm(user, 'x', { V: 1, D: 2 }), { V: 50, D: 12 }); assert.deepEqual(initialForm({ id: 'b' }, 'x', { V: 1, D: 2 }), { V: 1, D: 2 })
+  shareSpeed(user, 54.12345); assert.deepEqual(initialForm(user, 'x', { V: 1, D: 2 }), { V: 54.123, D: 12 }); assert.deepEqual(initialForm(user, 'y', { D: 2 }), { D: 2 })
 })

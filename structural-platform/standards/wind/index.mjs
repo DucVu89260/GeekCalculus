@@ -14,4 +14,5 @@ export const GROUPS = [
   ['site', 'Thông số gió chung (Chương 26)', 'General wind parameters (Chapter 26)'],
 ]
 export const CALCULATORS = Object.fromEntries([envelopeFull, envelopeSimplified, directional, directionalSimplified, dome, arched, freeRoof, solidSign, attachedSign, chimney, openSign, tower, rooftop, claddingLow, claddingLowSimplified, claddingHigh, claddingTable, claddingOpen, siteParameters].map(c => [c.id, c]))
-export { compute, defaults, fieldsOf, missingFields, visible } from './core.mjs'
+export { compute, defaults, fieldsOf, missingFields, toInput, visible } from './core.mjs'
+export { sapText } from './sap-areas.mjs'

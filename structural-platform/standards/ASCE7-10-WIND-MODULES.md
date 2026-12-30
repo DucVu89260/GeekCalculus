@@ -52,6 +52,13 @@ Judged from the same table's V² scaling and from the formulas. Check the publis
 - A structure is rigid (G = 0.85) unless a frequency is entered; the user confirms n1 ≥ 1 Hz.
 - Kd for rooftop equipment defaults to 0.90.
 
+## Input helpers and extra output
+
+- Roof slope by angle, ridge height or percent (`slopeFields`, `deriveSlope`, `slopeLines` in `common.mjs`); θ is printed as a calculation line. Cladding also derives h from the eave and ridge heights.
+- Cladding members by span and spacing: A = l·max(s; l/3) (26.2) and line loads p·s in kN/m per zone.
+- `ctx.limit` checks a condition of use and lists it in the report; `parameterTable` in `frontend/vue/src/wind/report.js` collects the derived values.
+- `sap-areas.mjs`: area loads for the low-rise envelope method, flat and gable roofs, 18 areas and 8 or 16 patterns, plus toward the surface along local axis 3. Torsional cases and the minimum load of 28.4.4 are not in this table. It has not been imported into SAP2000 yet.
+
 ## Not covered
 
 Slopes from 9.5° to 14° in the simplified directional table (not tabulated); vertical uplift on rooftop equipment above h = 18.3 m (no rule in 29.5.1); ice on open structures; across-wind response, vortex shedding, galloping; irregular shapes and shielding; tower appurtenances other than an area times Cf.

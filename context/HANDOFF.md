@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Winload input and output additions, 2026-12-30
+
+Ridge height or percent slope input, members by span and spacing with kN/m loads, derived-parameter and condition tables, SAP2000 area loads for the low-rise envelope method, converted speed passed to the calculators, input kept while the page is open. Details: `structural-platform/standards/ASCE7-10-WIND-MODULES.md`. Next: import the area table in SAP2000 to confirm its columns; the same table for the directional method.
+
 ## ASCE 7-10 wind modules
 `structural-platform/standards/wind/`: 19 calculators for Chapters 26 to 30, same object shape as the connection modules (sections of fields, `run`, `figure`). `WindModuleView.vue`, `src/wind/report.js` and `projects.js` give the page, VI/EN report and saved projects; cards come from `asce7-10-wind-catalog.mjs`. Printed substitutions are evaluated by `expression.mjs`, so text and result cannot differ. Coverage, misprints in the source tables, interpretations and exclusions: `standards/ASCE7-10-WIND-MODULES.md`. Checks: `wind-modules.test.js`, `wind-report.test.js`, `wind-reference.py` (second program), `tests/wind-modules-smoke.cjs`, `tests/wind-envelope-smoke.cjs` on the demo build. Next: ASCE 7-16, then 7-22 (Ke, new roof zones and GCp, tornado), kept hidden until checked. The old `directional-walls` page has no card.
 

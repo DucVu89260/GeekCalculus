@@ -1,15 +1,11 @@
-<script>
-/** Site data typed once and offered to the next wind calculator opened in the same visit. */
-const SITE = ['V', 'exposure', 'topography', 'Kzt', 'hillH', 'hillL', 'hillX', 'hillSide']
-const site = {}
-</script>
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 import RichText from './RichText.vue'
-import { CALCULATORS, compute, defaults, fieldsOf, visible } from '../../../../standards/wind/index.mjs'
-import { buildWindReport, figureOf, formats, say as pick } from '../wind/report.js'
+import { CALCULATORS, compute, defaults, fieldsOf, sapText, toInput, visible } from '../../../../standards/wind/index.mjs'
+import { buildWindReport, checkTable, figureOf, formats, parameterTable, say as pick } from '../wind/report.js'
 import { makeProject, openProject, parseProject, readProjects, writeProjects } from '../wind/projects.js'
+import { initialForm, keepForm } from '../wind/site-data.js'
 import { moduleHref } from '../modules.js'
 
 /** One page for every calculator of standards/wind: inputs, results and report follow the calculator's description. */
@@ -18,15 +14,20 @@ const calculator = CALCULATORS[props.calculator]
 const vi = computed(() => props.locale === 'vi')
 const m = (a, b) => (vi.value ? a : b)
 const say = value => pick(value, vi.value)
-const form = reactive({ ...defaults(calculator), ...site })
+const form = reactive(initialForm(props.user, calculator.id, defaults(calculator)))
 const projectName = ref(''); const message = ref(''); const problem = ref(''); const showReport = ref(false)
-watch(form, () => { for (const k of SITE) if (k in form) site[k] = form[k] }, { deep: true })
+watch(form, () => keepForm(props.user, calculator.id, form), { deep: true })
 
 const result = computed(() => compute(calculator, form))
 const done = computed(() => result.value.status === 'COMPUTED')
 const show = computed(() => formats(props.locale))
 const figure = computed(() => (done.value ? figureOf(calculator, form, result.value, props.locale) : null))
 const blocks = computed(() => (done.value ? result.value.blocks.map(b => ({ title: say(b.title), tables: b.items.filter(k => k.kind === 'table').map(show.value.table), lines: b.items.filter(k => k.kind !== 'table').map(k => (k.kind === 'text' ? { text: say(k.text) } : show.value.line(k))) })) : []))
+const summary = computed(() => (done.value ? [['wm-parameters', m('Thông số tính được', 'Derived parameters'), parameterTable(result.value, props.locale)], ['wm-checks', m('Kiểm tra điều kiện áp dụng', 'Conditions of use'), checkTable(result.value, props.locale)]].filter(k => k[2]) : []))
+const sap = computed(() => (done.value ? calculator.sap?.(toInput(calculator, form), result.value) ?? null : null))
+const copied = ref('')
+watch(form, () => { copied.value = '' }, { deep: true })
+async function copySap() { try { await navigator.clipboard.writeText(sapText(sap.value)); copied.value = m('Đã chép. Dán vào Excel hoặc bảng Interactive Database của SAP2000.', 'Copied. Paste into Excel or the SAP2000 Interactive Database.') } catch { copied.value = m('Trình duyệt không cho chép.', 'The browser refused to copy.') } }
 const missing = key => result.value.status === 'INPUT_REQUIRED' && result.value.missing.includes(key)
 const missingText = computed(() => fieldsOf(calculator).filter(f => missing(f.key)).map(f => say(f.label)).join('; '))
 const number = value => (value === '' ? null : Number(value))
@@ -56,7 +57,7 @@ async function pickFile(event) { const [file] = event.target.files; event.target
 /** Sections with at least one visible field. */
 const sections = computed(() => calculator.sections.filter(s => s.fields.some(f => visible(f, form))))
 const index = i => String(i + 1).padStart(2, '0')
-const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ...sections.value.map((s, i) => [`wm-s${i}`, say(s.title)]), ['wm-results', m('Kết quả chính', 'Main results')], ...blocks.value.map((b, i) => [`wm-b${i}`, b.title])])
+const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ...sections.value.map((s, i) => [`wm-s${i}`, say(s.title)]), ...summary.value.map(([id, title]) => [id, title]), ['wm-results', m('Kết quả chính', 'Main results')], ...blocks.value.map((b, i) => [`wm-b${i}`, b.title])])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const report = { calculator, form }
 </script>
@@ -86,11 +87,15 @@ const report = { calculator, form }
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)" :class="{ wide: f.kind === 'select' }"><RichText :value="say(f.label)" />
           <select v-if="f.kind === 'select'" v-model="form[f.key]" :data-field="f.key" :aria-invalid="missing(f.key)"><option v-for="o in f.options" :key="o[0]" :value="o[0]">{{ plain(m(o[1], o[2])) }}</option></select>
           <input v-else :value="form[f.key]" type="number" step="any" :data-field="f.key" :aria-invalid="missing(f.key)" @input="form[f.key] = number($event.target.value)"></label></template></div>
+        <p v-if="s.fields.some(f => f.key === 'V')" class="hint"><a :href="moduleHref('loads/wind/speed-conversion')">{{ m('Quy đổi V từ QCVN 02:2022 hoặc cơ sở khác', 'Convert V from QCVN 02:2022 or another basis') }} →</a></p>
         <template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input v-model="form[f.key]" type="checkbox" :data-field="f.key"><RichText :value="say(f.label)" /></label></template></section>
 
       <section v-if="figure" class="panel"><figure><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="plain(figure.title)"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption><RichText :value="figure.title" /></figcaption></figure></section>
 
-      <section id="wm-results" class="panel"><h3>{{ index(sections.length + 1) }} · {{ m('Kết quả chính', 'Main results') }}</h3>
+      <section v-for="([id, title, t], i) in summary" :id="id" :key="id" class="panel"><h3>{{ index(sections.length + 1 + i) }} · {{ title }}</h3>
+        <div class="table-wrap"><table class="results"><thead><tr><th v-for="h in t.head" :key="h">{{ h }}</th></tr></thead><tbody><tr v-for="(row, q) in t.rows" :key="q"><td v-for="(c, z) in row" :key="z"><RichText :value="c" /></td></tr></tbody></table></div></section>
+
+      <section id="wm-results" class="panel"><h3>{{ index(sections.length + summary.length + 1) }} · {{ m('Kết quả chính', 'Main results') }}</h3>
         <p v-if="result.status === 'INPUT_REQUIRED'" class="alert" role="alert">{{ m('Còn thiếu hoặc sai số liệu', 'Missing or invalid input') }}: <RichText :value="missingText" />.</p>
         <p v-else-if="!done" class="alert" role="alert">{{ m('Chưa tính được', 'Not calculated') }}: <RichText :value="say(result.reason)" /></p>
         <template v-else>
@@ -99,9 +104,10 @@ const report = { calculator, form }
           <button type="button" class="primary" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
         </template></section>
 
-      <section v-for="(b, i) in blocks" :id="`wm-b${i}`" :key="i" class="panel"><h3>{{ index(sections.length + 2 + i) }} · <RichText :value="b.title" /></h3>
+      <section v-for="(b, i) in blocks" :id="`wm-b${i}`" :key="i" class="panel"><h3>{{ index(sections.length + summary.length + 2 + i) }} · <RichText :value="b.title" /></h3>
+        <p v-if="sap && i === blocks.length - 1" class="line"><button type="button" data-copy-sap @click="copySap">{{ m('Chép bảng cho SAP2000', 'Copy table for SAP2000') }}</button><span role="status">{{ copied }}</span></p>
         <div v-for="(t, k) in b.tables" :key="k" class="table-wrap"><h4><RichText :value="t.title" /><small v-if="t.clause"> · {{ t.clause }}</small></h4><table class="results"><thead><tr><th v-for="(h, q) in t.head" :key="q"><RichText :value="h" /></th></tr></thead><tbody><tr v-for="(row, q) in t.rows" :key="q"><td v-for="(c, z) in row" :key="z"><RichText :value="c" /></td></tr></tbody></table></div>
-        <details v-if="b.lines.length" :open="!b.tables.length"><summary>{{ m('Công thức và thế số', 'Formulas and numbers') }}</summary><div v-for="(s, k) in b.lines" :key="k" class="step" :class="{ plain: s.text }"><RichText v-if="s.text" :value="s.text" /><template v-else><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></template></div></details></section>
+        <details v-if="b.lines.length" :open="!b.tables.length || Boolean(sap && i === blocks.length - 1)"><summary>{{ m('Công thức và thế số', 'Formulas and numbers') }}</summary><div v-for="(s, k) in b.lines" :key="k" class="step" :class="{ plain: s.text }"><RichText v-if="s.text" :value="s.text" /><template v-else><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></template></div></details></section>
     </div>
     <CfsBeamReport v-if="showReport && done" :source="report" :build="buildWindReport" :locale="locale" :name="projectName" @close="showReport = false" />
   </section>

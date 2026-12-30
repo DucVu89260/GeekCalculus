@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CALCULATORS, GROUPS, compute, defaults, fieldsOf } from '../../../../standards/wind/index.mjs'
+import { CALCULATORS, GROUPS, compute, defaults, fieldsOf, sapText, toInput } from '../../../../standards/wind/index.mjs'
 import { gust, velocityQuiet } from '../../../../standards/wind/common.mjs'
 import { evaluate } from '../../../../standards/wind/expression.mjs'
 import { GCp, HIGH, LOW_ROOFS, LOW_WALL } from '../../../../standards/wind/cladding-data.mjs'
 import { claddingLow, openCN, reductionFor, roofPlan } from '../../../../standards/wind/cladding.mjs'
 import { caseA } from '../../../../standards/wind/low-rise.mjs'
+import { AREAS, zoneOn } from '../../../../standards/wind/sap-areas.mjs'
 import { leewardRoof, windwardRoof } from '../../../../standards/wind/directional.mjs'
 import { wallTable } from '../../../../standards/wind/directional-simplified.mjs'
 import { obliqueRegions, openCf, signCf, slender, towerCf } from '../../../../standards/wind/other-structures.mjs'
@@ -121,4 +122,37 @@ test('roof plans place the zones of the figures', () => {
   assert.deepEqual([at('mono10', 7, 3), at('mono10', 9, 3), at('mono10', 3, 10), at('mono10', 3, 17), at('mono10', 20, 19), at('mono10', 20, 10)], ["3'", "2'", "2'", '3', '2', '1']) // Fig. 30.4-5A
   assert.deepEqual([at('mono30', 7, 3), at('mono30', 20, 3), at('mono30', 1, 19), at('mono30', 3, 10)], ['3', '2', '2', '1']) // Fig. 30.4-5B
   assert.deepEqual([at('rings', 20, 1), at('rings', 20, 3), at('rings', 20, 5)], ['3', '2', '1']) // Fig. 30.8-1
+})
+test('roof slope by ridge height or percent gives the same result as the angle', () => {
+  for (const id of ['low-rise-envelope', 'low-rise-simplified', 'directional-building', 'cladding-low-rise', 'cladding-low-rise-simplified']) {
+    const c = CALCULATORS[id]; const base = { ...defaults(c), roof: 'gable', D: 20, W: 40, he: 6 }
+    for (const rise of [1, 3]) {
+      const theta = Math.atan(rise / 10) * 180 / Math.PI; const h = theta <= 10 ? 6 : 6 + rise / 2
+      const byAngle = compute(c, { ...base, theta, h }); const byRidge = compute(c, { ...base, slopeBy: 'ridge', hr: 6 + rise }); const byPercent = compute(c, { ...base, h, slopeBy: 'percent', percent: rise * 10 })
+      assert.equal(byAngle.status, 'COMPUTED', id)
+      for (const other of [byRidge, byPercent]) byAngle.main.forEach((k, n) => assert.ok(Math.abs(k.value - other.main[n].value) < 1e-9, `${id} ${k.label}`))
+    }
+    assert.equal(compute(c, { ...base, slopeBy: 'ridge', hr: 5 }).status, 'OUTSIDE_SCOPE', id)
+  }
+})
+test('members by span and spacing: area l·max(s; l/3) and line load p·s', () => {
+  const c = CALCULATORS['cladding-low-rise']; const base = defaults(c)
+  const member = compute(c, { ...base, roofBy: 'member', roofSpan: 6, roofSpacing: 1.5 }); const area = compute(c, { ...base, roofArea: 12 })
+  const suction = area.main.find(k => k.label[1].startsWith('Roof, largest suction')).value
+  assert.ok(Math.abs(member.main.find(k => k.label[1].startsWith('Roof member')).value - suction * 1.5) < 1e-9)
+  assert.equal(compute(c, { ...base, roofBy: 'member', roofSpan: null }).status, 'INPUT_REQUIRED')
+})
+test('SAP2000 areas: zones by wind direction, internal pressure sign and symmetry', () => {
+  const area = id => AREAS.find(a => a.id === id); assert.equal(AREAS.length, 18)
+  const zones = (axis, cx, cy, both) => Object.fromEntries(AREAS.map(a => [a.id, zoneOn(a, axis, cx, cy, both)]))
+  const y = zones('Y', 'A', 'B', true); assert.deepEqual([y.B, y.M2, y.M1, y.D, y.A, y['1E1'], y['1E2'], y['4E2'], y['5E1']], ['1', '2', '3', '4', null, '1E', '1E', '4E', null])
+  const x = zones('X', 'A', 'B', true); assert.deepEqual([x.A, x.C, x['5E1'], x['5E2'], x['6E1'], x['1E1'], x['1E2'], x['4E1']], ['5', '6', '5E', '5E', '6E', '1E', '1', '4E'])
+  const one = zones('Y', 'C', 'D', false); assert.deepEqual([one.D, one['4E2'], one['4E1'], one['1E2']], ['1', '1E', '1', '4E']); assert.equal(zoneOn(area('5E2'), 'X', 'A', 'B', false), '5')
+  const c = CALCULATORS['low-rise-envelope']
+  for (const [sapCorners, count] of [['both', 8], ['each', 16]]) {
+    const form = { ...defaults(c), roof: 'gable', sap: true, sapCorners }; const r = compute(c, form); const loads = c.sap(toInput(c, form), r); assert.equal(loads.patterns.length, count); assert.equal(new Set(loads.patterns).size, count)
+    for (const row of loads.rows) for (let k = 0; k < count / 2; k++) if (row.values[k] !== null) assert.ok(Math.abs(row.values[k + count / 2] - row.values[k] - 2 * r.geometry.q * r.geometry.GCpi) < 1e-12)
+    assert.match(sapText(loads).split('\n')[2], /^A\tWX1\+B?\tLocal\t3\t-?\d+\.\d{4}\tOne way$/)
+  }
+  assert.equal(c.sap(toInput(c, defaults(c)), {}), null)
 })

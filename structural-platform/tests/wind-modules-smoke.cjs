@@ -13,6 +13,8 @@ const wanted = process.argv.slice(2)
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ['--no-sandbox'] })
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+    const url = id => new URL(`#/modules/loads/wind/${id}`, base).href
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await page.addInitScript(() => localStorage.setItem('geekcalculus-locale', 'vi'))
@@ -51,6 +53,17 @@ const wanted = process.argv.slice(2)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${c.id}: no horizontal scroll on a phone`)
       if (out) await page.screenshot({ path: path.join(out, `${c.id}-phone.png`) })
       await page.setViewportSize({ width: 1440, height: 1000 })
+    }
+    if (list.some(c => c.id === 'low-rise-envelope')) {
+      await page.goto(url('low-rise-envelope')); await page.locator('[data-field=slopeBy]').selectOption('ridge'); await page.locator('[data-field=hr]').fill('9'); await page.locator('[data-field=sap]').check()
+      await page.locator('[data-copy-sap]').click(); await page.getByText(/^Đã chép/).waitFor(); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /\nA\tWX1\+\tLocal\t3\t/)
+      if (out) await page.screenshot({ path: path.join(out, 'low-rise-sap.png'), fullPage: true })
+      await page.locator('#wm-results .primary').click(); await page.locator('.cfs-report-page').waitFor()
+      if (out) await page.pdf({ path: path.join(out, 'low-rise-sap.pdf'), preferCSSPageSize: true })
+      await page.keyboard.press('Escape')
+      await page.goto(url('speed-conversion')); await page.locator('[data-share-speed]').click(); const speed = Number((await page.locator('[data-result=speed]').innerText()).split(' ')[0])
+      await page.locator('.answer a').click(); await page.goto(url('low-rise-envelope')); await page.locator('[data-field=V]').waitFor()
+      assert.ok(Math.abs(Number(await page.locator('[data-field=V]').inputValue()) - speed) < 0.01, 'converted speed'); assert.equal(await page.locator('[data-field=hr]').inputValue(), '9')
     }
     await page.locator('#wm-project input[type=text]').fill('Building A')
     await page.getByRole('button', { name: 'Lưu', exact: true }).click()

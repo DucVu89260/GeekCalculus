@@ -1,5 +1,5 @@
 /** Chapter 27 Part 1: enclosed and partially enclosed buildings of all heights. */
-import { SURFACE_NOTE, bandPressure, enclosureSection, gust, gustSection, internalPressure, levels, profile, siteSection, velocityAt, velocityQuiet } from './common.mjs'
+import { SURFACE_NOTE, bandPressure, deriveSlope, enclosureSection, gust, gustSection, internalPressure, levels, profile, siteSection, slopeFields, slopeLines, velocityAt, velocityQuiet } from './common.mjs'
 import { FT, any, bilinear, linear, num, pick, require, tick, zero } from './core.mjs'
 import { canvas, local } from './figure.mjs'
 
@@ -72,17 +72,19 @@ export const directional = {
     { title: ['Hình dạng nhà', 'Building geometry'], fields: [
       pick('roof', 'Dạng mái', 'Roof', 'gable', [['gable', 'Hai dốc', 'Gable'], ['hip', 'Bốn dốc', 'Hip'], ['mono', 'Một dốc', 'Monoslope'], ['flat', 'Bằng', 'Flat'], ['mansard', 'Mansard', 'Mansard']]),
       num('D', 'Bề rộng D, vuông góc đỉnh mái (m)', 'Width D, normal to the ridge (m)', 24), num('W', 'Chiều dài W, dọc đỉnh mái (m)', 'Length W, along the ridge (m)', 48),
-      num('he', 'Chiều cao mép mái (thấp) h_{e} (m)', 'Eave height (low side) h_{e} (m)', 9), num('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 15, { max: 85, show: i => i.roof !== 'flat' }),
+      num('he', 'Chiều cao mép mái (thấp) h_{e} (m)', 'Eave height (low side) h_{e} (m)', 9), ...slopeFields(num('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 15, { max: 85 }), { show: i => i.roof !== 'flat' }),
       num('run', 'Bề rộng ngang của phần dốc (m)', 'Horizontal width of the sloped strips (m)', 4, { show: i => i.roof === 'mansard' }),
       tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false, { show: i => ['flat', 'gable', 'hip'].includes(i.roof) }), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 10, { show: i => i.hasParapet && ['flat', 'gable', 'hip'].includes(i.roof) }),
       tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false), tick('reduce', 'Giảm C_{p} = −1,3 theo diện tích', 'Reduce C_{p} = −1.3 with area', false)] },
     siteSection(), gustSection(), enclosureSection(),
     { title: ['Trường hợp tải', 'Load cases'], fields: [any('eR', 'e_{R}, tâm cứng tới tâm khối lượng (m), công trình mềm', 'e_{R}, shear centre to mass centre (m), flexible buildings', 0, { show: i => i.gust === 'flexible' })] },
   ],
+  derive: deriveSlope,
   run(ctx, i) {
     const s = shape(i); const parapet = i.hasParapet && ['flat', 'gable', 'hip'].includes(i.roof)
     if (parapet) require(i.hp >= i.he, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
     ctx.block('Áp lực vận tốc và áp lực trong', 'Velocity pressure and internal pressure')
+    if (i.roof !== 'flat') slopeLines(ctx, i)
     if (s.theta > 10) ctx.calc('h', ['h_{e} + chiều cao mái/2', 'h_{e} + rise/2'], '[e] + [r] / 2', { e: i.he, r: s.rise }, 'm', '26.2')
     else ctx.given('h', s.h, 'm', '26.2', ['cao độ mép mái (θ ≤ 10°)', 'eave height (θ ≤ 10°)'])
     const { q: qh } = velocityAt(ctx, i, s.h, { name: 'h' })

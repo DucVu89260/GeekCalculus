@@ -16,7 +16,7 @@ class BootstrapAdminSeeder extends Seeder
     public function run(): void
     {
         $data = [
-            'email' => mb_strtolower(trim((string) config('auth.bootstrap_admin.email'))),
+            'email' => User::normalizeEmail((string) config('auth.bootstrap_admin.email')),
             'name' => trim((string) config('auth.bootstrap_admin.name')) ?: 'Administrator',
             'password' => (string) config('auth.bootstrap_admin.password'),
         ];

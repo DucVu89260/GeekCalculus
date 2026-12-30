@@ -16,7 +16,7 @@ class CreateUser extends Command
     public function handle(): int
     {
         $password = $this->secret('Password (at least 12 characters)');
-        $data = ['email' => $this->argument('email'), 'name' => $this->option('name') ?: $this->argument('email'), 'role' => $this->option('role'), 'password' => $password];
+        $data = ['email' => User::normalizeEmail($this->argument('email')), 'name' => $this->option('name') ?: $this->argument('email'), 'role' => $this->option('role'), 'password' => $password];
         $v = Validator::make($data, ['email' => 'required|email|unique:users,email', 'name' => 'required|string|max:160', 'role' => 'required|in:admin,user', 'password' => ['required', 'string', 'min:12', 'max:72', new PasswordByteLimit]]);
         if ($v->fails()) {
             foreach ($v->errors()->all() as $message) {

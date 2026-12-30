@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Rules\PasswordByteLimit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +23,11 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => ['required', 'string', new PasswordByteLimit]]);
+        // Addresses are stored in lowercase. Prefer an exact match so that older accounts
+        // differing only by case, which the migration leaves unchanged, stay reachable.
+        if (! User::where('email', $credentials['email'])->exists()) {
+            $credentials['email'] = User::normalizeEmail($credentials['email']);
+        }
         if (! Auth::attempt($credentials)) {
             throw ValidationException::withMessages(['email' => ['Invalid email or password.']]);
         }

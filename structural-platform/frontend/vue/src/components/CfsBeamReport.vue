@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { buildReport, markup } from '../cfs/beam-report.js'
 
-const props = defineProps({ source: { type: Object, required: true }, locale: { type: String, required: true }, name: { type: String, default: '' } })
+const props = defineProps({ source: { type: Object, required: true }, locale: { type: String, required: true }, name: { type: String, default: '' }, build: { type: Function, default: buildReport } })
 const emit = defineEmits(['close'])
 const language = ref(props.locale)
 const title = ref(props.name)
@@ -10,7 +10,7 @@ const author = ref('')
 const sheet = ref(null)
 const m = (vi, en) => (language.value === 'vi' ? vi : en)
 const today = new Date()
-const report = computed(() => buildReport({ ...props.source, locale: language.value, title: title.value, author: author.value, date: today.toLocaleDateString(language.value === 'vi' ? 'vi-VN' : 'en-GB') }))
+const report = computed(() => props.build({ ...props.source, locale: language.value, title: title.value, author: author.value, date: today.toLocaleDateString(language.value === 'vi' ? 'vi-VN' : 'en-GB') }))
 const print = () => window.print()
 const onKey = event => { if (event.key === 'Escape') emit('close') }
 onMounted(() => { document.addEventListener('keydown', onKey); sheet.value?.focus() })

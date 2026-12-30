@@ -882,3 +882,7 @@ Removed sample sign-in controls and demo notices, kept the browser-only project 
 ## Steel menu icons (main, base 4702030)
 
 SteelComponentMenu uses SteelProfileIcon for nine extruded schematic profiles and two WebP illustrations. ConnectionThumbnail and SteelConnectionMenu distinguish the twelve anchorage details and family headings. No engineering calculations or catalog records changed. Vue compile and isolated SSR render of 11 components and 53 connection types passed, inspected profile and anchorage contact sheets. Verify Pages after push.
+
+## Structural connection illustrations (main, base 91922a7)
+
+SteelJointIcon renders schematic steel connections via ConnectionThumbnail. Updated group and family previews in SteelConnectionMenu. Isolated Vue compile and Vite production build passed. SSR and SVG rasterization produced 41 visually distinct steel connection thumbnails across seven families. No design or routing changes. Verify published Steel Design tabs.

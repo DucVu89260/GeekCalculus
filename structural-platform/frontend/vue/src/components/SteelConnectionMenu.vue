@@ -54,13 +54,13 @@ function label(entry) {
 function groupLabel(group) {
   return t(group.id) || label(group)
 }
+const familyIcons = {
+  anchor_fasteners: 'headed_anchor', column_bases: 'base', embedded_interfaces: 'embedded_plate',
+  simple_shear: 'shear_tab', moment: 'extended_end_plate', splices: 'bolted_beam_splice',
+  bracing_trusses: 'truss_node', hss: 'hss_k_n', seismic: 'rbs', secondary: 'crane_rail_attachment',
+}
 function familyThumbnail(family) {
-  if (family.id === 'anchor_fasteners') return 'headed_anchor'
-  if (family.id === 'embedded_interfaces') return 'embedded_plate'
-  if (family.group === 'anchorage') return 'base'
-  if (family.id === 'moment' || family.id === 'seismic') return 'moment'
-  if (family.id === 'simple_shear') return 'shear'
-  return 'simple'
+  return familyIcons[family.id] ?? (family.group === 'anchorage' ? 'base' : 'shear_tab')
 }
 function selectConnection(connection) {
   selectedByGroup[connection.group] = connection.id
@@ -96,7 +96,7 @@ function matchesSearch(query, fields) {
         :aria-pressed="activeGroupId === group.id"
         @click="selectGroup(group.id)"
       >
-        <ConnectionThumbnail :thumbnail="group.id === 'anchorage' ? 'base' : 'simple'" :group="group.id" :label="groupLabel(group)" />
+        <ConnectionThumbnail :thumbnail="group.id === 'anchorage' ? 'base' : 'bolted_flange_plate'" :group="group.id" :label="groupLabel(group)" />
         <span class="connection-group-copy"><strong>{{ groupLabel(group) }}</strong><small>{{ CONNECTION_TYPES.filter(connection => connection.group === group.id).length }}</small></span>
       </button>
     </div>

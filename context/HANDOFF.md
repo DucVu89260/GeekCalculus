@@ -863,3 +863,7 @@ main based on 7e1ba67. SteelComponentMenu opens the shared report in HssDesign.v
 ## SAP V2 for tube, pipe, circular and angle members
 
 feature/member-sap-rhs-chs-d-v from 6bd5808. SteelComponentMenu, HssDesign, MemberSap and memberSap use the existing V2 panel and signed single-station input review. The shared HssDesign layout also covers channel, tee and double angle. No change to strength rules. In frontend/vue, npm run typecheck, npm test (270 passed) and VITE_DEMO_MODE=true npm run build passed. Chromium demo passed hss-smoke.cjs and open-member-smoke.cjs. Synthetic V2 postMessage smoke exercised 4 profiles × LRFD/ASD including method change and PDF. Next compare a Windows SAP2000 26.2.0 export for each family with the reviewed dimensions, axes, lengths and station forces. CHS Lv needs manual entry. Unsupported checks remain under review.
+
+## Workspace illustrations (main, base 386fc96)
+
+StructureIllustration.vue uses steel.webp and rc.webp for the two structural cards. Loading keeps its SVG. Isolated Vite 6 build and Chromium smoke passed at 976 and 320 px viewport widths. Check the Pages build after push. Full application suite not run.

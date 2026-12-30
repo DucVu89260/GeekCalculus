@@ -3,7 +3,7 @@ export const REASONS_VI={
   // Chapter C, applicability
   'This gross-member workflow uses external Direct Analysis with C3 K=1.':'Quy trình này dùng phân tích trực tiếp bên ngoài với K = 1 theo C3.',
   'AISC 360-10 C3: use Kx=Ky=Kz=1 for the external Direct Analysis basis.':'AISC 360-10 C3: dùng Kx = Ky = Kz = 1 khi nội lực lấy từ phân tích trực tiếp.',
-  'Use nominal AISC E=200,000 MPa and G=77,200 MPa in member resistance checks.':'Dùng E = 200 000 MPa và G = 77 200 MPa danh định của AISC khi tính sức kháng.',
+  'Use nominal AISC E=200,000 MPa and G=77,200 MPa in member resistance checks.':'Dùng E = 200 000 MPa và G = 77 200 MPa danh nghĩa của AISC khi tính sức kháng.',
   'SAP2000 integration is pending; supply manual forces using the selected ASD/LRFD method.':'Chưa xác nhận nguồn nội lực SAP2000; cần nhập nội lực theo phương pháp ASD/LRFD đã chọn.',
   'C2/C3 Direct Analysis prerequisites must be confirmed before using K=1 for member compression.':'Phải xác nhận các điều kiện phân tích trực tiếp C2/C3 trước khi dùng K = 1 cho cấu kiện nén.',
   'Rolled fillets and actual catalogue properties are not represented by the sharp-corner geometric model; use an independently verified catalogue geometry before member approval.':'Mô hình góc vuông không xét góc lượn thép cán; cần dùng đặc trưng hình học theo catalogue đã kiểm chứng.',

@@ -164,7 +164,7 @@ const geometry = [
  ['Ip, IpSC','mm⁴','Polar inertia at centroid and shear center','Mô men quán tính cực tại trọng tâm và tâm cắt'],
  ['rp, r0','mm','Polar radii at centroid and shear center','Bán kính quán tính cực tại trọng tâm và tâm cắt'],
  ['ex, ey','mm','Shear center offsets from centroid','Độ lệch tâm cắt so với trọng tâm'],
- ['H, B','mm','Overall depth and width in elastic section moduli','Chiều cao và bề rộng trong công thức mô đun chống uốn đàn hồi'],
+ ['H, B','mm','Overall depth and width in elastic section moduli','Chiều cao và bề rộng trong công thức mô men kháng uốn đàn hồi'],
  ['H','—','Flexural constant (stability)','Hằng số uốn trong kiểm tra ổn định'],
  ['u, v','mm','Principal coordinates','Tọa độ theo trục chính'],
  ['cmajor, cminor','mm','Extreme fiber coordinates','Tọa độ thớ biên theo trục chính'],
@@ -177,17 +177,17 @@ const geometry = [
  ['Ax, Ay','mm²','Shear areas from unit shear flow','Diện tích chịu cắt từ dòng cắt đơn vị'],
  ['S_mx, S_my','mm³','Section moduli for applied bending moments','Mô men kháng uốn theo mô men tác dụng'],
  ['tau, T','MPa, N·mm','Shear stress and torque','Ứng suất tiếp và mô men xoắn'],
- ['Wt','mm³','Torsional section modulus','Mô đun chống xoắn'],
- ['Wvx, Wvy','mm²','Shear section moduli','Mô đun chịu cắt'],
+ ['Wt','mm³','Torsional section modulus','Mô men kháng xoắn'],
+ ['Wvx, Wvy','mm²','Shear section moduli','Đặc trưng chịu cắt của tiết diện'],
  ['Cxx, Cxy, Cyy','mm⁻²','Shear energy coefficients','Hệ số năng lượng biến dạng cắt'],
  ['omega','mm²','Normalized sectorial coordinate','Tọa độ quạt chuẩn hóa'],
- ['Womega','mm⁴','Warping section modulus','Mô đun chống vênh']
+ ['Womega','mm⁴','Warping section modulus','Mô men kháng quạt (vênh)']
 ]
 const legacy = [
  ['Mmax','kN·m','Maximum absolute moment over Lb','Mô men lớn nhất theo trị tuyệt đối trên Lb'],
  ['MA, MB, MC','kN·m','Moments at quarter points of Lb','Mô men tại ¼, ½ và ¾ đoạn Lb'],
  ['Mcr','kN·m','Elastic critical moment','Mô men tới hạn đàn hồi'],
- ['Pn, Vn','kN','Nominal axial and shear strengths','Sức kháng dọc trục và cắt danh định'],
+ ['Pn, Vn','kN','Nominal axial and shear strengths','Sức kháng dọc trục và cắt danh nghĩa'],
  ['Ω','—','Safety factor (ASD)','Hệ số an toàn (ASD)'],
  ['CFY, FLB','—','Compression flange yielding and flange local buckling','Chảy dẻo cánh nén và mất ổn định cục bộ cánh'],
  ['LTB','—','Lateral-torsional buckling','Mất ổn định uốn xoắn'],
@@ -199,7 +199,7 @@ const legacy = [
  ['Fe, Fcr','MPa','Elastic buckling stress, critical stress','Ứng suất mất ổn định đàn hồi, ứng suất tới hạn'],
  ['Q, Qs, Qa','—','Slender element reduction factors','Hệ số giảm do bản mảnh'],
  ['Pr, Pc','kN','Required and available axial strengths','Lực dọc yêu cầu và sức kháng dọc trục khả dụng'],
- ['Mp, Mn','kN·m','Plastic and nominal moments','Mô men dẻo và mô men danh định'],
+ ['Mp, Mn','kN·m','Plastic and nominal moments','Mô men dẻo và mô men danh nghĩa'],
  ['φ','—','Resistance factor','Hệ số sức kháng'],
  ['η','—','Axial and bending interaction ratio','Tỷ số tương tác lực dọc và mô men'],
  ['kv, Cv','—','Shear buckling and shear strength coefficients','Hệ số ổn định cắt và sức kháng cắt']

@@ -99,4 +99,48 @@ class UserAccountSecurityTest extends TestCase
         $this->login('Twin@example.com')->assertOk()->assertJsonPath('data.id', $ids[1]);
         $this->login('twin@example.com')->assertOk()->assertJsonPath('data.id', $ids[2]);
     }
+
+    public function test_an_update_without_a_role_keeps_the_current_role(): void
+    {
+        $this->actingAs($this->user('a@example.com'));
+        $other = $this->user('b@example.com', 'user');
+        $this->patchJson('/api/admin/users/'.$other->id, ['name' => 'New name'])->assertOk()->assertJsonPath('data.role', 'user');
+        $this->assertSame('New name', $other->fresh()->name);
+        $this->patchJson('/api/admin/users/'.$other->id, ['role' => null])->assertStatus(422);
+        $this->postJson('/api/admin/users', ['name' => 'C', 'email' => 'c@example.com', 'password' => self::PASSWORD])->assertStatus(422);
+    }
+
+    public function test_failed_logins_block_only_the_same_account(): void
+    {
+        $this->user('a@example.com');
+        $this->user('b@example.com');
+        foreach (range(1, 10) as $_) {
+            $this->login('a@example.com', 'wrong-password')->assertStatus(422);
+        }
+        $this->login('A@example.com')->assertStatus(429);
+        $this->login('b@example.com')->assertOk();
+    }
+
+    public function test_throttled_routes_do_not_share_one_counter(): void
+    {
+        $this->actingAs($this->user('a@example.com'));
+        foreach (range(1, 20) as $_) {
+            $this->getJson('/api/v1/section-types');
+        }
+        $this->assertNotSame(429, $this->postJson('/api/library/import', [])->status());
+    }
+
+    public function test_deleting_a_user_removes_only_their_private_notes(): void
+    {
+        $this->seed(\Database\Seeders\StandardsSeeder::class);
+        $clause = DB::table('standard_clauses')->insertGetId(['edition_id' => DB::table('standard_editions')->value('id'), 'code' => 'T1', 'title' => 'Test', 'kind' => 'normative']);
+        $owner = $this->user('a@example.com', 'user');
+        $other = $this->user('b@example.com');
+        foreach ([$owner, $other] as $user) {
+            DB::table('standard_notes')->insert(['clause_id' => $clause, 'user_id' => $user->id, 'kind' => 'personal_note', 'body' => 'Private']);
+        }
+        $this->actingAs($other)->deleteJson('/api/admin/users/'.$owner->id)->assertOk();
+        $this->assertSame([$other->id], DB::table('standard_notes')->pluck('user_id')->all());
+        $this->assertDatabaseHas('standard_clauses', ['id' => $clause]);
+    }
 }

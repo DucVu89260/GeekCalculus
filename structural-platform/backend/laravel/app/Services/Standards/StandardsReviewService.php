@@ -127,7 +127,7 @@ class StandardsReviewService
         if (!in_array($row->verification_status, ['verified', 'published'], true)) { return false; }
         $event = DB::table('standard_review_history')->where('edition_id', $editionId)
             ->where('record_type', 'equations')->where('record_id', $row->id)
-            ->where('to_status', $row->verification_status)->whereNotNull('reviewer_id')->orderByDesc('id')->first();
+            ->where('to_status', $row->verification_status)->where('reviewed_by_person', true)->orderByDesc('id')->first();
         $snapshot = $this->decode($event->content_snapshot ?? null);
         // Query consumers may join display-only clause/document columns. Fingerprint the stored record.
         $stored = $this->find($editionId, 'equations', (int) $row->id);
@@ -156,9 +156,10 @@ class StandardsReviewService
             ->where('h.record_id', $recordId)
             ->orderByDesc('h.id')
             ->limit(max(1, min((int) $limit, 200)))
-            ->get(['h.id', 'h.from_status', 'h.to_status', 'h.notes', 'h.content_snapshot', 'h.created_at', 'u.id as reviewer_id', 'u.name as reviewer_name'])
+            ->get(['h.id', 'h.from_status', 'h.to_status', 'h.notes', 'h.content_snapshot', 'h.created_at', 'h.reviewed_by_person', 'u.id as reviewer_id', DB::raw('coalesce(u.name, h.reviewer_name) as reviewer_name')])
             ->map(function ($event) {
                 $event->content_snapshot = $this->decode($event->content_snapshot);
+                $event->reviewed_by_person = (bool) $event->reviewed_by_person;
                 return $event;
             })->all();
     }
@@ -440,6 +441,9 @@ class StandardsReviewService
             'edition_id' => $editionId,
             'document_id' => $documentId,
             'reviewer_id' => $reviewerId,
+            // Kept on the event itself: reviewer_id becomes null when the account is deleted.
+            'reviewed_by_person' => true,
+            'reviewer_name' => DB::table('users')->where('id', $reviewerId)->value('name'),
             'record_type' => $resource,
             'record_id' => $recordId,
             'from_status' => $from,

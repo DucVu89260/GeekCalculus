@@ -13,30 +13,31 @@ use App\Http\Controllers\SectionalCalculationController;
 use App\Http\Controllers\UserAdminController;
 use Illuminate\Support\Facades\Route;
 
+// Each throttle has its own prefix; without one, all routes share a single counter per user.
 Route::get('/health', [EngineeringController::class, 'health']);
 Route::middleware('web')->group(function () {
     Route::get('/auth/csrf', [AuthController::class, 'csrf']);
     Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth.session');
-    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     // auth.session ends sessions opened before the account's password was changed.
     Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::prefix('v1/personal-pdf-notes')->group(function () {
             Route::get('/', [PersonalPdfNoteController::class, 'index']);
-            Route::post('/', [PersonalPdfNoteController::class, 'store'])->middleware('throttle:20,1');
+            Route::post('/', [PersonalPdfNoteController::class, 'store'])->middleware('throttle:20,1,pdf-notes');
             Route::get('/{id}/file', [PersonalPdfNoteController::class, 'file'])->whereUuid('id');
             Route::patch('/{id}', [PersonalPdfNoteController::class, 'update'])->whereUuid('id');
             Route::delete('/{id}', [PersonalPdfNoteController::class, 'destroy'])->whereUuid('id');
         });
         Route::post('/API_IF_SAP26.2.0_V1/{operation}', [MemberForceController::class, 'process'])
-            ->whereIn('operation', ['extremes', 'connection-export'])->middleware('throttle:30,1');
+            ->whereIn('operation', ['extremes', 'connection-export'])->middleware('throttle:30,1,member-forces');
         Route::prefix('v1')->group(function () {
-            Route::post('/sections/calculate', [SectionalCalculationController::class, 'calculate'])->middleware('throttle:60,1');
-            Route::get('/section-types', [SectionalCalculationController::class, 'sectionTypes'])->middleware('throttle:60,1');
+            Route::post('/sections/calculate', [SectionalCalculationController::class, 'calculate'])->middleware('throttle:60,1,section-calculate');
+            Route::get('/section-types', [SectionalCalculationController::class, 'sectionTypes'])->middleware('throttle:60,1,section-types');
             Route::get('/combo-generator/workspace', [ComboGeneratorWorkspaceController::class, 'show']);
-            Route::put('/combo-generator/workspace', [ComboGeneratorWorkspaceController::class, 'update'])->middleware('throttle:20,1');
+            Route::put('/combo-generator/workspace', [ComboGeneratorWorkspaceController::class, 'update'])->middleware('throttle:20,1,combo-workspace');
         });
-        Route::prefix('v1/seismic')->middleware('throttle:30,1')->group(function () {
+        Route::prefix('v1/seismic')->middleware('throttle:30,1,seismic')->group(function () {
             Route::get('/coefficients', [\App\Http\Controllers\SeismicController::class, 'coefficients']);
             Route::post('/imports/preview', [\App\Http\Controllers\SeismicController::class, 'preview']);
             Route::post('/imports/{id}/confirm', [\App\Http\Controllers\SeismicController::class, 'confirm'])->whereNumber('id');
@@ -57,9 +58,9 @@ Route::middleware('web')->group(function () {
         Route::get('/v1/standards/{code}/search', [StandardsController::class, 'search']);
         Route::get('/v1/standards/{code}/rules', [StandardsController::class, 'approvedRules']);
         Route::get('/v1/standards/{code}/notes', [StandardsController::class, 'notes']);
-        Route::post('/v1/standards/{code}/notes', [StandardsController::class, 'createNote'])->middleware('throttle:30,1');
+        Route::post('/v1/standards/{code}/notes', [StandardsController::class, 'createNote'])->middleware('throttle:30,1,standard-notes');
         Route::get('/v1/standards/{code}/documents/{id}/file', [StandardsController::class, 'document'])->whereNumber('id');
-        Route::post('/v1/standards/{code}/documents', [StandardsController::class, 'upload'])->middleware(['admin','throttle:10,1']);
+        Route::post('/v1/standards/{code}/documents', [StandardsController::class, 'upload'])->middleware(['admin','throttle:10,1,standard-documents']);
         Route::prefix('v1/admin/standards/{code}')->middleware('admin')->group(function () {
             Route::patch('/{resource}/{id}', [StandardsReviewController::class, 'edit'])
                 ->whereIn('resource', ['clauses', 'equations', 'parameters', 'tables'])->whereNumber('id');
@@ -70,11 +71,11 @@ Route::middleware('web')->group(function () {
         });
         Route::get('/catalog', [EngineeringController::class, 'catalog']);
         Route::get('/projects', [EngineeringController::class, 'index']);
-        Route::post('/projects', [EngineeringController::class, 'store'])->middleware('throttle:60,1');
+        Route::post('/projects', [EngineeringController::class, 'store'])->middleware('throttle:60,1,projects');
         Route::get('/library/schema', [LibraryController::class, 'schema']);
         Route::middleware('admin')->group(function () {
             Route::get('/library/export', [LibraryTransferController::class, 'export']);
-            Route::post('/library/import', [LibraryTransferController::class, 'import'])->middleware('throttle:10,1');
+            Route::post('/library/import', [LibraryTransferController::class, 'import'])->middleware('throttle:10,1,library-import');
         });
         foreach (['materials', 'section-types', 'sections'] as $resource) {
             Route::get('/'.$resource, [LibraryController::class, 'index'])->defaults('resource', $resource);

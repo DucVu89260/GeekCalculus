@@ -2,7 +2,7 @@ import { demoRequest } from './demo-api'
 export const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 let csrfToken = null
 export function clearSessionToken() { csrfToken = null }
-export async function request(path, options = {}) {
+export async function request(path, options = {}, retried = false) {
   if (demoMode) {
     try { return await demoRequest(path, options) } catch (error) {
       if (error.status === 401) window.dispatchEvent(new Event('geekcalculus-session-expired'))
@@ -23,6 +23,8 @@ export async function request(path, options = {}) {
   if (payload.csrf_token) csrfToken = payload.csrf_token
   if (!response.ok) {
     if ([419, 401].includes(response.status)) csrfToken = null
+    // 419: the token expired and the server did not run the request. Get a new token and retry once.
+    if (response.status === 419 && !retried) return request(path, options, true)
     const error = new Error(payload.message || `HTTP ${response.status}`)
     error.status = response.status; error.code = payload.code; error.errors = payload.errors || {}; error.data = payload.data
     if (response.status === 401) window.dispatchEvent(new Event('geekcalculus-session-expired'))

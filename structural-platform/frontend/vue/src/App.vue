@@ -54,8 +54,8 @@ function authErrorKeyFor(error) {
   }
   if (error?.status === 429) return 'authTooManyAttempts'
   if (error?.status === 401 || error?.status === 403) return 'authInvalidCredentials'
-  if (error?.status >= 500) return 'authServerError'
-  return 'authInvalidCredentials'
+  // Network failures and unknown errors say nothing about the password.
+  return 'authServerError'
 }
 
 async function restoreSession() {
@@ -162,6 +162,7 @@ onUnmounted(() => {
   <main v-if="authLoading" class="auth-loading" role="status" :aria-label="t('loading')">
     <span class="auth-spinner"></span><span>{{ t('loading') }}</span>
   </main>
+  <!-- :key="user.id" remounts a view for another account, so it never saves one user's data as another's. -->
   <LoginView
     v-else-if="!user"
     :locale="locale"
@@ -181,6 +182,7 @@ onUnmounted(() => {
   />
   <AdminConsole
     v-else-if="surface === 'admin' && isAdmin"
+    :key="user.id"
     v-model:locale="locale"
     :user="user"
     @usage="selectInterface('usage')"
@@ -189,11 +191,13 @@ onUnmounted(() => {
   />
   <CraneBeamWorkspace
     v-else-if="surface === 'module' && craneWorkspace"
+    :key="user.id"
     v-model:locale="locale"
     @sign-out="signOut"
   />
   <ModuleHub
     v-else-if="surface === 'module' && moduleCode"
+    :key="user.id"
     v-model:locale="locale"
     :module-code="moduleCode"
     :user="user"
@@ -204,6 +208,7 @@ onUnmounted(() => {
   />
   <WorkspaceView
     v-else
+    :key="user.id"
     v-model:locale="locale"
     :user="user"
     :is-admin="isAdmin"

@@ -156,4 +156,45 @@ class StandardsFormulaVerificationTest extends TestCase
         $this->assertSame(1, $report['approved_equations']);
         $this->assertTrue($report['source_available']);
     }
+
+    public function test_approved_equation_survives_deletion_of_the_reviewer_account(): void
+    {
+        $lookup = '/api/v1/standards/AISC360-10/rules?equation_id='.$this->eq;
+        $reviewer = User::factory()->create(['role' => 'admin', 'name' => 'Reviewer B']);
+        $this->actingAs($reviewer)->postJson($this->url().'/review', $this->approval())->assertOk();
+        $before = DB::table('standard_equations')->where('id', $this->eq)->first();
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->deleteJson('/api/admin/users/'.$reviewer->id)->assertOk();
+        $this->assertDatabaseHas('standard_review_history', ['record_id' => $this->eq, 'reviewer_id' => null, 'reviewed_by_person' => true]);
+        $this->assertEquals($before, DB::table('standard_equations')->where('id', $this->eq)->first());
+        $this->getJson($lookup)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson($this->url().'/history')->assertOk()->assertJsonPath('data.0.reviewer_name', 'Reviewer B');
+    }
+
+    public function test_manual_edit_stays_protected_after_the_editor_account_is_deleted(): void
+    {
+        $editor = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($editor)->patchJson($this->url(), ['notes' => 'Synthetic edit', 'expected_version' => 1, 'data' => ['source_notes' => 'Checked']])->assertOk();
+        DB::table('standard_equations')->where('id', $this->eq)->update(['latex' => null]);
+        $editor->delete();
+        $this->assertSame(1, app(StandardsFormulaCandidateService::class)->import($this->edition, $this->doc, $this->candidate())['protected']);
+    }
+
+    public function test_migration_restores_approvals_lost_to_an_earlier_account_deletion(): void
+    {
+        $lookup = '/api/v1/standards/AISC360-10/rules?equation_id='.$this->eq;
+        $this->postJson($this->url().'/review', $this->approval())->assertOk();
+        $import = (array) DB::table('standard_review_history')->first();
+        unset($import['id']);
+        $import['notes'] = 'Imported source-transcribed content; independent review is still required.';
+        $import['to_status'] = 'needs_review';
+        $importId = DB::table('standard_review_history')->insertGetId($import);
+        $migration = require database_path('migrations/2026_12_30_190000_keep_standard_review_evidence_after_account_deletion.php');
+        $migration->down();
+        DB::table('standard_review_history')->update(['reviewer_id' => null]);
+        $migration->up();
+        $this->getJson($lookup)->assertOk()->assertJsonCount(1, 'data');
+        $this->assertDatabaseHas('standard_review_history', ['id' => $importId, 'reviewed_by_person' => false]);
+    }
 }

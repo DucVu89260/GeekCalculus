@@ -6,7 +6,7 @@ services:
     working_dir: /data
     entrypoint: ["python", "/config/launch.py"]
     environment:
-      SQLITE_WEB_PASSWORD: "${DB_TOOLS_PASSWORD:-}"
+      SQLITE_WEB_PASSWORD: "${DB_TOOLS_PASSWORD:?Start with scripts/start-db-tools, which creates DB_TOOLS_PASSWORD in .env}"
     volumes:
       - ./backend/laravel/database:/data
       - ./backend/laravel/storage/app/private/database-backups:/backups

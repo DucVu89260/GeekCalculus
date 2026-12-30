@@ -37,10 +37,17 @@ class UserAdminController extends Controller
         if (is_string($r->input('email'))) {
             $r->merge(['email' => User::normalizeEmail($r->input('email'))]);
         }
-        $data = $r->validate(['name' => 'required|string|max:160|regex:/\S/u', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)], 'role' => ['required', Rule::in(['admin', 'user'])], 'password' => [$user->exists ? 'sometimes' : 'required', 'string', 'min:12', 'max:72', new PasswordByteLimit]]);
+        // Updates may send only the changed fields, so an outdated list cannot restore an old role.
+        $presence = $user->exists ? 'sometimes' : 'required';
+        $data = $r->validate([
+            'name' => [$presence, 'required', 'string', 'max:160', 'regex:/\S/u'],
+            'email' => [$presence, 'required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'role' => [$presence, 'required', Rule::in(['admin', 'user'])],
+            'password' => [$presence, 'string', 'min:12', 'max:72', new PasswordByteLimit],
+        ]);
 
         return DB::transaction(function () use ($r, $user, $data) {
-            if ($user->exists && $user->role === 'admin' && $data['role'] !== 'admin') {
+            if ($user->exists && $user->role === 'admin' && ($data['role'] ?? 'admin') !== 'admin') {
                 abort_if($r->user()->id === $user->id, 409, 'You cannot demote your own account.');
                 abort_if($this->lockedAdminCount() <= 1, 409, 'The last administrator must remain.');
             }

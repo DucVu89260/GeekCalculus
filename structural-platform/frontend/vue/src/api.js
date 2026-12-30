@@ -1,18 +1,20 @@
 import { demoRequest } from './demo-api'
+import { localizeServerError } from './server-messages'
 export const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 let csrfToken = null
+const currentLocale = () => localStorage.getItem('geekcalculus-locale') === 'en' ? 'en' : 'vi'
 export function clearSessionToken() { csrfToken = null }
 export async function request(path, options = {}, retried = false) {
   if (demoMode) {
     try { return await demoRequest(path, options) } catch (error) {
       if (error.status === 401) window.dispatchEvent(new Event('geekcalculus-session-expired'))
-      throw error
+      throw localizeServerError(error, currentLocale())
     }
   }
   const method = options.method || 'GET'
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !csrfToken) {
     const response = await fetch('/api/auth/csrf', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-    if (!response.ok) throw new Error('Cannot initialize session')
+    if (!response.ok) throw localizeServerError(new Error('Cannot initialize session'), currentLocale())
     csrfToken = (await response.json()).csrf_token
   }
   // Let the browser provide the multipart boundary when uploading a private PDF.
@@ -28,7 +30,7 @@ export async function request(path, options = {}, retried = false) {
     const error = new Error(payload.message || `HTTP ${response.status}`)
     error.status = response.status; error.code = payload.code; error.errors = payload.errors || {}; error.data = payload.data
     if (response.status === 401) window.dispatchEvent(new Event('geekcalculus-session-expired'))
-    throw error
+    throw localizeServerError(error, currentLocale())
   }
   return payload
 }

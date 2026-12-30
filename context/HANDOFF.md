@@ -1,5 +1,9 @@
 # Repository handoff
 
+## GitHub Pages without a backend, 2026-12-30
+
+In demo mode `demo-api.js` returns a guest user, so every calculator opens directly; sign-in stays as an optional button and native mode is unchanged. The seismic page used to need Laravel: `standards/asce7-10-seismic.mjs` and `asce7-10-seismic-import.mjs` now run the same rules in the browser (demo mode only, through `seismic-local.js`). `backend/laravel/app/Services/Seismic` stays the reference: after changing it, change the browser files and run `php scripts/seismic-parity-cases.php > tests/fixtures/seismic-parity.json`. The Pages workflow now also starts for changes in cold-formed, steel-connections, connection-catalog, seeds and the SAP2000 V2 web files. Checks: `npm test`; `tests/demo-smoke.cjs` on the demo build opens 77 pages as a guest.
+
 ## Winload input and output additions, 2026-12-30
 
 Ridge height or percent slope input, members by span and spacing with kN/m loads, derived-parameter and condition tables, SAP2000 area loads for the low-rise envelope method, converted speed passed to the calculators, input kept while the page is open. Details: `structural-platform/standards/ASCE7-10-WIND-MODULES.md`. Next: import the area table in SAP2000 to confirm its columns; the same table for the directional method.

@@ -7,8 +7,9 @@ const props = defineProps({
   errorKey: { type: String, default: '' },
   loading: { type: Boolean, default: false },
   demoMode: { type: Boolean, default: false },
+  guest: { type: Boolean, default: false },
 })
-const emit = defineEmits(['submit', 'change-locale'])
+const emit = defineEmits(['submit', 'change-locale', 'continue-as-guest'])
 // The demo keeps accounts in the browser; real accounts live at the deployed app's own address.
 const appUrl = props.demoMode && /^https:\/\//.test(import.meta.env.VITE_APP_URL || '') ? import.meta.env.VITE_APP_URL : ''
 const email = ref('')
@@ -68,6 +69,7 @@ function submit() {
             <span v-if="!loading" aria-hidden="true">↗</span>
           </button>
         </form>
+        <button v-if="guest" type="button" class="quiet-button" @click="emit('continue-as-guest')">{{ t('authContinueAsGuest') }}</button>
 
         <p v-if="appUrl" class="auth-account-setup">{{ t('authDemoNotice') }} <a :href="appUrl">{{ t('authOpenApp') }}</a></p>
         <p v-if="!demoMode" class="auth-account-setup">{{ t('authAccountSetup') }}</p>

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const { signIn } = require('./browser-auth.cjs')
 const base = process.env.STANDARDS_BASE_URL || 'http://127.0.0.1:5174/GeekCalculus/'
 ;(async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] })
@@ -15,10 +16,7 @@ const base = process.env.STANDARDS_BASE_URL || 'http://127.0.0.1:5174/GeekCalcul
       try { window.localStorage?.setItem('geekcalculus-locale', 'en') } catch {}
     })
     await page.goto(base)
-    await page.locator('input[name="email"]').fill('user@demo.geekcalculus.test')
-    await page.locator('input[name="password"]').fill('demo')
-    await page.locator('.login-form button[type="submit"]').click()
-    await page.getByRole('heading', { name: 'GeekCalculus', exact: true }).waitFor()
+    await signIn(page, { demo: true })
     await page.goto(base + '#/modules/steel/library')
     await page.locator('.std-nav summary').click()
     const link = page.locator('.std-nav-links a').filter({ hasText: 'ASCE 7-10' })

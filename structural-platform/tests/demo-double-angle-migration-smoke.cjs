@@ -82,7 +82,7 @@ const legacyDb = {
       localStorage.removeItem(storageKey)
     }, { databaseKey: dbKey, storageKey: sessionKey })
     await page.reload()
-    await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
     const freshDb = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), dbKey)
     assert.ok(freshDb.migrations.includes(migration), 'Fresh demo databases start with the migration marked complete')
     assert.equal(freshDb.section_types.filter(row => row.shape === 'double_angle').length, 1, 'Fresh seeded libraries contain exactly one double-angle type')

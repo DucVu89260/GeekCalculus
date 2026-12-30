@@ -61,7 +61,7 @@ async function assertProfileOptions(panel) {
   try {
     await page.addInitScript(() => localStorage.setItem('geekcalculus-locale', 'en'))
     await page.goto(base)
-    await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+    if (!demo) await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
     await signIn(page, { demo, role: 'user' })
 
     await page.goto(new URL('#/modules/analysis', base).href)

@@ -2,6 +2,9 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import CraneBeamView from './CraneBeamView.vue'
 import { moduleHref } from '../modules'
+import { copy } from '../i18n'
+
+defineProps({ user: { type: Object, required: true } })
 
 const locale = defineModel('locale', { type: String, required: true })
 const emit = defineEmits(['sign-out'])
@@ -64,7 +67,7 @@ onUnmounted(() => observer?.disconnect())
         <a :href="moduleHref('steel')">{{ t('steel') }} › {{ t('component') }} › <strong>Crane Beam</strong></a>
         <div class="member-actions">
           <div class="language-switch" role="group" :aria-label="t('language')"><button type="button" :aria-pressed="locale === 'vi'" @click="locale = 'vi'">VI</button><button type="button" :aria-pressed="locale === 'en'" @click="locale = 'en'">EN</button></div>
-          <button type="button" class="quiet-button" @click="emit('sign-out')">{{ t('signOut') }}</button>
+          <button type="button" class="quiet-button" @click="emit('sign-out')">{{ user.guest ? copy[locale].authSignIn : t('signOut') }}</button>
         </div>
       </header>
       <div class="member-page">

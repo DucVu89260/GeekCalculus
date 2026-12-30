@@ -114,4 +114,20 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bootstrap Administrator
+    |--------------------------------------------------------------------------
+    |
+    | Optional administrator created by the database seeder when it is missing.
+    | Set these only in the private .env file; never commit real values.
+    |
+    */
+
+    'bootstrap_admin' => [
+        'email' => env('BOOTSTRAP_ADMIN_EMAIL'),
+        'name' => env('BOOTSTRAP_ADMIN_NAME'),
+        'password' => env('BOOTSTRAP_ADMIN_PASSWORD'),
+    ],
+
 ];

@@ -9,6 +9,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(BootstrapAdminSeeder::class);
         $this->call(EngineeringSeeder::class);
         $this->call(StandardsSeeder::class);
         $catalog = json_decode(file_get_contents(base_path('../../database/seeds/catalog.json')), true, 512, JSON_THROW_ON_ERROR);

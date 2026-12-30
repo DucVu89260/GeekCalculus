@@ -68,11 +68,14 @@ export function resolveMaterial({ Fy, Fu, ductilityTests }) {
 }
 
 /** What a "pass" does not cover, shown with the result and in the report: ids for the page and report texts. */
-export const uncheckedItems = (result, form) => ['torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), ...(form?.loadItems.some(l => l.type === 'POINT' && blank(l.bearing)) ? ['pointBearing'] : []), ...(form?.spans.length > 1 && form.cases.some(k => ['L', 'P', 'Lr', 'S'].includes(k)) ? ['partialLoading'] : []), 'connections']
+const flagged = (result, check) => ['LRFD', 'ASD'].some(g => result?.[g]?.checks?.some(c => c.check === check))
+export const uncheckedItems = (result, form) => [...(flagged(result, 'lapLength') ? ['shortLap'] : []), 'torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), ...(form?.loadItems.some(l => l.type === 'POINT' && blank(l.bearing)) ? ['pointBearing'] : []), ...(flagged(result, 'shearLag') ? ['shearLag'] : []), ...(form?.spans.length > 1 && form.cases.some(k => ['L', 'P', 'Lr', 'S'].includes(k)) ? ['partialLoading'] : []), 'connections']
 export const uncheckedText = (id, vi) => ({
   torsion: vi ? 'Xoắn do tải không đi qua tâm cắt.' : 'Torsion from loads away from the shear centre.',
   lateralDeflection: vi ? 'Độ võng theo phương ngang bản bụng.' : 'Deflection across the web.',
   pointBearing: vi ? 'Liên kết của tải tập trung truyền vào bản bụng.' : 'Connections of concentrated loads that enter through the web.',
+  shortLap: vi ? 'Đoạn nối ngắn hơn 1,5 lần chiều cao tiết diện về mỗi phía gối: kết quả vẫn giả thiết dầm liên tục hoàn toàn, liên kết đoạn nối phải được chứng minh riêng.' : 'Laps shorter than 1.5 times the section depth each side of the support: the result still assumes full continuity, which the lap connection must be shown to provide.',
+  shearLag: vi ? 'Cánh rộng trên đoạn ngắn (B4.3): có vị trí mà tỉ số uốn vượt hệ số giảm bề rộng, cần kiểm tra riêng.' : 'Wide flange over a short length (B4.3): at some place the flexure ratio is above the width reduction factor, which needs its own check.',
   partialLoading: vi ? 'Hoạt tải đặt cách nhịp, trừ khi đã nhập thành tải theo đoạn.' : 'Live load on some spans only, unless entered as loads over part of the beam.',
   connections: vi ? 'Lực dọc, lỗ khoét, bu lông đoạn nối, liên kết tại gối và hệ giằng.' : 'Axial force, holes, lap bolts, support connections and the bracing itself.',
 })[id]

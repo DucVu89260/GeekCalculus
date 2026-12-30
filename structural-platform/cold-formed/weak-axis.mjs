@@ -14,7 +14,7 @@
  * - lip: unstiffened element, k = 0.43, at its largest stress.
  */
 import { grossProperties } from './geometry.mjs';
-import { FACTORS, columnCurve, elasticBucklingMoments, gradientWidths, lippedFlange, slenderness, widthLimits, winter } from './strength.mjs';
+import { FACTORS, columnCurve, elasticBucklingMoments, gradientWidths, lippedFlange, slenderness, stiffenerLimit, widthLimits, winter } from './strength.mjs';
 
 const PI2 = Math.PI ** 2;
 const missing = (reason) => ({ status: 'INPUT_REQUIRED', reason });
@@ -48,6 +48,7 @@ export function effectiveSectionY(section, material, f, sign = 'positive') {
   const flat = (w, stress, k) => (stress > 0 ? w * winter(slenderness(w, t, stress, k, material)) : w);
   const lipOf = (flange) => elements.find((e) => e.id === flange.id.replace('flange', 'lip'));
   let xc = grossProperties(section).xc;
+  let weakLip = null;
   let out;
   for (let i = 0; i < 200; i += 1) {
     const c = left ? xc : W - xc;
@@ -55,6 +56,7 @@ export function effectiveSectionY(section, material, f, sign = 'positive') {
     const pieces = [];
     const detail = {};
     const lipFactor = {};
+    weakLip = null;
     for (const e of elements) {
       if (e.kind === 'arc') pieces.push(...arcPieces(e));
       else if (e.role === 'web') {
@@ -80,6 +82,7 @@ export function effectiveSectionY(section, material, f, sign = 'positive') {
           const D = input[e.id === 'flange-top' ? 'lipTop' : 'lipBottom'];
           if (D / w > 0.8) return outside('D/w > 0.8', 'Table 1.3-1');
           const r = lippedFlange(w, t, f1, D, lip.length, theta, lip.length, material);
+          weakLip ??= stiffenerLimit(e, t, r);
           // b1 lies at the lip, b2 at the web.
           const lipAtHigh = Math.abs((startHigh ? e.x1 : e.x2) - (lip.x1 + lip.x2) / 2) < Math.abs((startHigh ? e.x2 : e.x1) - (lip.x1 + lip.x2) / 2);
           pieces.push(...(lipAtHigh ? [part(0, r.b1), part(w - r.b2, w)] : [part(0, r.b2), part(w - r.b1, w)]));
@@ -108,6 +111,7 @@ export function effectiveSectionY(section, material, f, sign = 'positive') {
     if (Math.abs(x - xc) < 1e-9 * W) break;
     xc = x;
   }
+  if (weakLip) return outside(weakLip, 'Table B4.1-1');
   const comp = left ? out.xc : W - out.xc;
   return { status: 'COMPUTED', f, sign, ...out, Se: out.Iy / comp, Set: out.Iy / (W - comp), clause: 'Appendix 1: 1.1, 1.1.2, 1.3' };
 }

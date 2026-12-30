@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { buildSection, defaultSection, grossProperties, saveSection, suggestedName } from '../cfs/beam-form.js'
+import { reasonText } from '../cfs/reasons.js'
 import { ownSections, validAssumptions } from '../cfs/standard-sections.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, assumed: { type: Object, required: true }, message: { type: String, default: '' }, f: { type: Function, required: true } })
@@ -72,7 +73,7 @@ function assume() {
       <div>
         <div class="fields"><label v-for="[key, label] in dimensions" :key="key">{{ label }}<input v-model.number="form.section[key]" type="number" step="any" min="0"></label></div>
         <p class="hint">{{ m('Kích thước ngoài, mm. Muốn dùng bán kính uốn khác cho một nhịp, sửa ở đây, lưu vào thư viện rồi chọn tên đó cho nhịp.', 'Out-to-out dimensions, mm. To use another bend radius in one span, change it here, save the section to the library and pick that name for the span.') }}</p>
-        <p v-if="section.status !== 'COMPUTED'" class="alert" role="alert">{{ section.reason }}</p>
+        <p v-if="section.status !== 'COMPUTED'" class="alert" role="alert">{{ reasonText(section.reason, locale === 'vi') }}</p>
       </div>
       <figure><svg v-if="outline" :viewBox="viewBox" role="img" :aria-label="m('Hình tiết diện', 'Section outline')"><path :d="outline" fill="none" stroke="#355e86" :stroke-width="form.section.thickness" /></svg></figure>
       <dl v-if="properties" class="properties">

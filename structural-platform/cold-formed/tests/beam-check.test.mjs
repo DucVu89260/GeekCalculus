@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSection, grossProperties } from '../geometry.mjs';
 import * as S from '../strength.mjs';
-import { checkBeam, serviceInertia, upliftFactor } from '../beam-check.mjs';
+import { checkBeam, serviceInertia, shearLagRatio, upliftFactor } from '../beam-check.mjs';
 
 const make = (type, t = 2, depth = 200) => buildSection({ type, depth, flangeTop: 65, flangeBottom: 65, lipTop: 20, lipBottom: 20, thickness: t, insideRadius: 3, lipAngleDeg: 90 });
 const material = S.designMaterial({ Fy: 350, Fu: 420, ductilityPath: 'A3.1.1' });
@@ -139,4 +139,23 @@ test('point loads in a lap are shared; at the end of a lap one member takes all'
   const at = (x) => checkBeam(setup('CONTINUOUS_LAPPED', [L, L], { beam: { laps, loadCases: { D: { loads: [{ type: 'point', P: 3000, x, bearingLength: 50 }] } } } })).ASD.checks.filter((c) => c.load && c.check === 'webCrippling');
   assert.deepEqual(at(5500).map((c) => [c.member, Math.round(c.demand), c.loadCase]), [[0, 1500, 'IOF'], [1, 1500, 'IOF']]);
   assert.deepEqual(at(5100).map((c) => [c.member, Math.round(c.demand)]), [[0, 3000]]);
+});
+
+test('fastened two-flange loading between 1.5h and 2.5h from the end uses the end row', () => {
+  const h = make('Z').elements.find((e) => e.role === 'web').length;
+  const at = (x, fastened) => checkBeam(setup('SIMPLE', [3000], { beam: { loadCases: { D: { loads: [{ type: 'point', P: 3000, x, bearingLength: 50, fastened }] } } } })).ASD.checks.find((c) => c.load && c.check === 'webCrippling').loadCase;
+  // Clear distance to the support stays below 1.5h.
+  const x = 1.5 * h + 70;
+  assert.equal(at(x, true), 'ETF'); assert.equal(at(x, false), 'ITF'); assert.equal(at(1500, true), 'IOF');
+});
+
+test('shear lag, B4.3, and short laps are reported and do not change the ratios', () => {
+  near(shearLagRatio(30), 1); near(shearLagRatio(40), 1); near(shearLagRatio(22.5), 0.935); near(shearLagRatio(3), 0.55);
+  const beam = (P) => setup('SIMPLE', [1200], { beam: { loadCases: { D: { loads: [{ type: 'point', P, x: 600 }] } } } });
+  const noted = (r) => r.ASD.checks.filter((c) => c.check === 'shearLag');
+  const small = checkBeam(beam(3000)); assert.equal(noted(small).length, 0);
+  const full = checkBeam(beam((3000 * 0.98) / small.ASD.governing.flexure.ratio));
+  assert.equal(noted(full).length, 1); near(noted(full)[0].limit, shearLagRatio(1200 / 63)); near(full.ASD.governing.flexure.ratio, 0.98);
+  const laps = (v) => checkBeam(setup('CONTINUOUS_LAPPED', [6000, 6000], { beam: { laps: [{ support: 1, left: v, right: v }] } })).ASD.checks.filter((c) => c.check === 'lapLength');
+  assert.equal(laps(299).length, 1); assert.equal(laps(300).length, 0);
 });

@@ -68,7 +68,7 @@ export function gradientWidths(h, t, f1, f2, ratio, m) {
     const k = 4 + 2 * (1 + psi) ** 3 + 2 * (1 + psi);
     const be = h * winter(slenderness(h, t, f1, k, m));
     const b1 = be / (3 + psi);
-    const b2 = ratio <= 4 ? (psi > 0.236 ? be / 2 : be - b1) : be / (1 + psi) - b1;
+    const b2 = ratio <= 4 + 1e-6 ? (psi > 0.236 ? be / 2 : be - b1) : be / (1 + psi) - b1;
     return { k, be, b1, b2, compression: h / (1 + psi) };
   }
   const k = 4 + 2 * (1 - psi) ** 3 + 2 * (1 - psi);
@@ -122,7 +122,10 @@ const flatPiece = (e, a, b) => {
   return { A: L * e.thickness, y: (u(a) + u(b)) / 2, own: (L * e.thickness * (dy * dy + e.thickness ** 2 * cos2)) / 12 };
 };
 
-/** B4.1 limits for the effective width method. Returns null when all are met. */
+/** Table B4.1-1: an edge-stiffened flange may exceed w/t = 60 only when the lip is stiff enough, Is >= Ia. Null when met. */
+export const stiffenerLimit = (e, t, { RI }) => (e.length / t > 60 && RI < 1 - 1e-9 ? `flange w/t = ${(e.length / t).toFixed(0)} > 60 with a lip that is too small (Is < Ia)` : null);
+
+/** B4.1 limits for the effective width method that need no stress. Returns null when all are met. */
 export function widthLimits(section) {
   const { input, elements, closed } = section;
   const t = input.thickness;
@@ -168,6 +171,7 @@ export function effectiveSection(section, material, f, sign = 'positive') {
     if (D / flange.length > 0.8) return outside('D/w > 0.8', 'Table 1.3-1');
   }
   let yc = gross.yc;
+  let weakLip = null;
   let out;
   for (let i = 0; i < 200; i += 1) {
     const c = up ? H - yc : yc; // extreme compression fibre distance
@@ -203,6 +207,7 @@ export function effectiveSection(section, material, f, sign = 'positive') {
           const [yCorner, yTip] = Math.abs(lip.y1 - flange.y1) < Math.abs(lip.y2 - flange.y1) ? [lip.y1, lip.y2] : [lip.y2, lip.y1];
           const l = lipWidth(lip.length, t, stress(yCorner), stress(yTip), material);
           const r = lippedFlange(e.length, t, fe, input[`lip${Side}`], lip.length, theta, l.ds, material);
+          weakLip = stiffenerLimit(e, t, r);
           pieces.push(flatPiece(e, 0, r.b1), flatPiece(e, e.length - r.b2, e.length));
           const nearStart = yCorner === lip.y1;
           pieces.push(nearStart ? flatPiece(lip, 0, r.ds) : flatPiece(lip, lip.length - r.ds, lip.length));
@@ -218,6 +223,7 @@ export function effectiveSection(section, material, f, sign = 'positive') {
     if (Math.abs(y - yc) < 1e-9 * H) break;
     yc = y;
   }
+  if (weakLip) return outside(weakLip, 'Table B4.1-1');
   const comp = up ? H - out.yc : out.yc;
   return { status: 'COMPUTED', f, sign, ...out, Se: out.Ix / comp, Set: out.Ix / (H - comp), clause: 'Appendix 1: 1.1, 1.1.2, 1.2, 1.3' };
 }

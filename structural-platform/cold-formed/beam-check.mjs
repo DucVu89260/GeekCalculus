@@ -328,8 +328,12 @@ function checkCombination(ctx) {
     ...c.reactions.filter((r) => r.R > 0 && supports[r.support]?.webBolted !== true).map((r) => ({ x: r.x, N: supports[r.support]?.bearingLength ?? 0, flange: 'bottom' })),
     ...loads.filter((l) => l.N > 0).map((l) => ({ x: l.x, N: l.N, flange: l.flange })),
   ];
-  // G5: two-flange loading when bearings on opposite flanges are no more than 1.5h apart, clear distance.
-  const caseOf = ({ x, N, flange, free, h }) => `${free <= 1.5 * h ? 'E' : 'I'}${faces.some((q) => q.flange !== flange && Math.abs(q.x - x) - (q.N + N) / 2 <= 1.5 * h) ? 'TF' : 'OF'}`;
+  // G5: two-flange loading when bearings on opposite flanges are no more than 1.5h apart, clear distance. The interior
+  // two-flange rows need 2.5h to the member end when fastened, 1.5h otherwise; nearer than that the lower end row is used.
+  const caseOf = ({ x, N, flange, free, h, fastened }) => {
+    const two = faces.some((q) => q.flange !== flange && Math.abs(q.x - x) - (q.N + N) / 2 <= 1.5 * h);
+    return `${free <= (two && fastened ? 2.5 : 1.5) * h ? 'E' : 'I'}${two ? 'TF' : 'OF'}`;
+  };
 
   for (const r of c.reactions) {
     const at = { combination: c.id, support: r.support, x: r.x };
@@ -342,7 +346,7 @@ function checkCombination(ctx) {
     const N = detail?.bearingLength;
     const free = Math.min(r.x, geometry.length - r.x) - (N ?? 0) / 2;
     const flange = 'bottom';
-    const loadCase = caseOf({ x: r.x, N: N ?? 0, flange, free, h });
+    const loadCase = caseOf({ x: r.x, N: N ?? 0, flange, free, h, fastened: detail?.fastened });
     const bearing = { N, fastened: detail?.fastened, flange };
     const parts = present.map((i) => ({ member: i, w: webCripplingStrength(members[i].section, material, { loadCase, bearingLength: N, fastened: detail?.fastened, flange, boxAsSingleWebs: input.boxAsSingleWebs }) }));
     const bad = parts.find((p) => p.w.status !== 'COMPUTED');
@@ -389,7 +393,7 @@ function checkCombination(ctx) {
       const h = members[member].section.elements.find((e) => e.role === 'web').length;
       const own = segments.filter((s) => s.members.includes(member));
       const free = Math.min(l.x - own[0].x1, own.at(-1).x2 - l.x) - l.N / 2;
-      const loadCase = caseOf({ x: l.x, N: l.N, flange: l.flange, free, h });
+      const loadCase = caseOf({ x: l.x, N: l.N, flange: l.flange, free, h, fastened: l.fastened });
       const w = webCripplingStrength(members[member].section, material, { loadCase, bearingLength: l.N, fastened: l.fastened, flange: l.flange, boxAsSingleWebs: input.boxAsSingleWebs });
       if (w.status !== 'COMPUTED') { out.push({ check: 'webCrippling', ...at, member, status: w.status, reason: w.reason }); continue; }
       const P = Math.abs(l.P) * share;
@@ -401,7 +405,44 @@ function checkCombination(ctx) {
       out.push({ check: 'bendingCrippling', ...at, member, ...bendingCrippling({ M: Math.abs(M), P, Mno: f.Mno, Pn: w.Pn, method }), nominal: { Mno: f.Mno, Pn: w.Pn }, demand: { M, P } });
     }
   }
+  // Full continuity over a lap is assumed; I6.2.1 (g) asks for at least 1.5 d each side, so shorter laps are flagged.
+  const short = geometry.laps.find((l) => Math.min(l.left, l.right) < 1.5 * members[l.support].section.input.depth - TOL);
+  if (short) out.push({ check: 'lapLength', combination: c.id, support: short.support, x: geometry.supports[short.support], status: 'NOTE', clause: 'I6.2.1 (g)', reason: 'Laps shorter than 1.5 times the section depth each side of the support: full continuity is still assumed and the lap connection must be shown to provide it.' });
+  // Interior reactions and point loads; the ends of the beam carry no moment.
+  out.push(...(shearLag(c, out.filter((q) => q.check === 'flexure' && q.status === 'COMPUTED'), [...geometry.supports, ...loads.map((l) => l.x)], geometry, members) ?? []));
   return out;
+}
+
+/** Table B4.3-1: largest effective width ratio of a short, wide flange. */
+const SHEAR_LAG = [[6, 0.55], [8, 0.67], [10, 0.73], [12, 0.78], [14, 0.82], [16, 0.86], [18, 0.89], [20, 0.91], [25, 0.96], [30, 1]];
+export function shearLagRatio(lengthOverWidth) {
+  const i = SHEAR_LAG.findIndex(([x]) => x >= lengthOverWidth);
+  if (i < 0) return 1;
+  if (i === 0) return SHEAR_LAG[0][1];
+  const [[a, p], [b, q]] = [SHEAR_LAG[i - 1], SHEAR_LAG[i]];
+  return p + ((q - p) * (lengthOverWidth - a)) / (b - a);
+}
+
+/**
+ * B4.3 for flanges near a concentrated force: the length is that between zero moments. Limiting the width of both flanges
+ * to a part r of the full width cannot lower the strength by more than about r, so it only matters where the flexure
+ * ratio is above r. Those places are reported, not recomputed.
+ */
+function shearLag(c, flexure, forces, geometry, members) {
+  const zeros = [0, ...c.inflectionPoints, geometry.length].sort((a, b) => a - b);
+  let worst = null;
+  zeros.slice(1).forEach((x2, i) => {
+    const x1 = zeros[i];
+    if (!forces.some((x) => x > x1 + 1 && x < x2 - 1)) return;
+    for (const q of flexure) {
+      if (q.x < x1 - TOL || q.x > x2 + TOL) continue;
+      const { type, width, thickness, flangeTop, flangeBottom } = members[q.member].section.input;
+      const wf = type === 'BOX' ? (width - thickness) / 2 : Math.max(flangeTop, flangeBottom) - thickness;
+      const limit = shearLagRatio((x2 - x1) / wf);
+      if (q.ratio > limit && !(worst?.limit <= limit)) worst = { limit, x: q.x, member: q.member, length: x2 - x1, wf };
+    }
+  });
+  return worst && [{ check: 'shearLag', combination: c.id, x: worst.x, member: worst.member, status: 'NOTE', limit: worst.limit, length: worst.length, wf: worst.wf, clause: 'B4.3', reason: 'Shear lag, B4.3: a flange is wide for the distance between zero moments and the flexure ratio is close to 1; the reduced flange width needs its own check.' }];
 }
 
 /** Factored concentrated loads of one combination, added up where they share a position: [{x, P (N, down positive), N, flange, fastened}]. */

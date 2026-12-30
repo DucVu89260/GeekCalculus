@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, setBraceMode, spanBraces, uncheckedItems, uncheckedText, writeLibrary } from '../cfs/beam-form.js'
+import { reasonText } from '../cfs/reasons.js'
 import { allSections, ownSections, readAssumptions, writeAssumptions } from '../cfs/standard-sections.js'
 import CfsBeamImport from './CfsBeamImport.vue'
 import CfsBeamProjects from './CfsBeamProjects.vue'
@@ -115,9 +116,9 @@ const rows = computed(() => {
 const problems = computed(() => {
   if (!result.value) return []
   if (inputProblem.value) return [inputProblem.value]
-  if (result.value.status !== 'COMPUTED') return [result.value.reason]
+  if (result.value.status !== 'COMPUTED') return [reasonText(result.value.reason, props.locale === 'vi')]
   const out = []
-  for (const g of [group.value, result.value.deflection]) { if (g.status !== 'COMPUTED') out.push(g.reason); else for (const c of g.notComputed) out.push(`${checkNames.value[c.check]}: ${c.reason}`) }
+  for (const g of [group.value, result.value.deflection]) { if (g.status !== 'COMPUTED') out.push(reasonText(g.reason, props.locale === 'vi')); else for (const c of g.notComputed) out.push(`${checkNames.value[c.check]}: ${reasonText(c.reason, props.locale === 'vi')}`) }
   return out
 })
 const verdict = computed(() => {
@@ -175,7 +176,7 @@ const diagram = computed(() => {
       <div class="fields"><label>{{ m('Mác thép', 'Grade') }}<select :value="form.material.grade" @change="changeGrade($event.target.value)"><option>G350</option><option>G450</option></select></label>
         <label>Fy (MPa)<input v-model.number="form.material.Fy" type="number" min="0" step="any"></label><label>Fu (MPa)<input v-model.number="form.material.Fu" type="number" min="0" step="any"></label></div>
       <div v-if="lowRatio" class="fields wide-fields"><label>{{ m('Cách lấy Fy, Fu cho dự án này (Fu/Fy dưới 1,08)', 'Fy and Fu for this project (Fu/Fy below 1.08)') }}<select v-model="form.material.ductilityTests"><option :value="false">{{ m('90 % Fy và Fu, A3.1.2', '90 % of Fy and Fu, A3.1.2') }}</option><option :value="true">{{ m('Đủ Fy và Fu, có thí nghiệm độ dẻo A3.2.1 (chỉ xà gồ, dầm tường)', 'Full Fy and Fu with A3.2.1 ductility tests (purlins and girts only)') }}</option></select></label></div>
-      <p class="hint">{{ material.status === 'COMPUTED' ? m(`Tính với Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`, `Design values Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`) : material.reason }}
+      <p class="hint">{{ material.status === 'COMPUTED' ? m(`Tính với Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`, `Design values Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`) : reasonText(material.reason, locale === 'vi') }}
         {{ m('Giá trị danh nghĩa; hãy sửa theo chứng chỉ thép nếu khác.', 'Nominal values; change them if the mill certificate differs.') }}</p>
     </section>
 
@@ -234,13 +235,13 @@ const diagram = computed(() => {
         <CfsBeamReport v-if="showReport" :source="{ form, library: sections, result, method }" :name="projectName" :locale="locale" @close="showReport = false" />
         <ul v-if="problems.length" class="alert"><li v-for="p in problems" :key="p">{{ p }}</li></ul>
         <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
-          <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.clause }}</td></tr></tbody></table></div>
+          <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.check === 'deflection' ? m('theo dự án', 'project limit') : m(c.clause.replace('Table', 'Bảng'), c.clause) }}</td></tr></tbody></table></div>
         <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}</option></select></label>
           <svg class="diagram" viewBox="0 0 800 270" role="img" :aria-label="m('Biểu đồ mô men và lực cắt', 'Moment and shear diagrams')">
             <rect v-for="(l, i) in diagram.laps" :key="`l${i}`" :x="l[0]" y="20" :width="l[1] - l[0]" height="240" fill="#80a4bd" opacity=".18" />
             <g v-for="(d, k) in { M: diagram.M, V: diagram.V }" :key="k"><path :d="d.path" :fill="k === 'M' ? '#355e86' : '#b0673a'" fill-opacity=".25" :stroke="k === 'M' ? '#355e86' : '#b0673a'" stroke-width="1.5" /><text x="30" :y="k === 'M' ? 14 : 146">{{ k }}: {{ f(d.min / (k === 'M' ? 1e6 : 1e3)) }} … {{ f(d.max / (k === 'M' ? 1e6 : 1e3)) }} {{ k === 'M' ? 'kN·m' : 'kN' }}</text></g>
             <path v-for="(x, i) in diagram.supports" :key="`s${i}`" :d="`M${x} 205l-6 10h12z M${x} 75l-6 10h12z`" fill="#23395d" /></svg></template>
-        <ul v-if="group?.notes?.length" class="hint"><li v-for="n in group.notes" :key="n">{{ n }}</li></ul>
+        <ul v-if="group?.notes?.length" class="hint"><li v-for="n in group.notes" :key="n">{{ reasonText(n, locale === 'vi') }}</li></ul>
       </template>
       <p v-else class="hint">{{ m('Bấm Tính toán để xem kết quả. Sửa số liệu sẽ xóa kết quả cũ.', 'Press Calculate to see results. Editing an input clears the previous results.') }}</p>
     </section>

@@ -1,5 +1,8 @@
 # Repository handoff
 
+## GitHub Pages without a backend, 2026-12-30
+
+In demo mode `demo-api.js` returns a guest user, so every calculator opens directly; sign-in stays as an optional button and native mode is unchanged. The seismic page used to need Laravel: `standards/asce7-10-seismic.mjs` and `asce7-10-seismic-import.mjs` now run the same rules in the browser (demo mode only, through `seismic-local.js`). `backend/laravel/app/Services/Seismic` stays the reference: after changing it, change the browser files and run `php scripts/seismic-parity-cases.php > tests/fixtures/seismic-parity.json`. The Pages workflow now also starts for changes in cold-formed, steel-connections, connection-catalog, seeds and the SAP2000 V2 web files. Checks: `npm test`; `tests/demo-smoke.cjs` on the demo build opens 77 pages as a guest.
 ## Winload 3D figures, 2026-12-31
 
 Every wind calculator draws its building or structure in 3D to scale (`standards/wind/scene.mjs`, `models.mjs`, `WindFigure3d.vue`), on the page and in the report; the illustrated low-rise workspace shows the same figure. A new calculator needs an entry in `MODELS`. Details: `structural-platform/standards/ASCE7-10-WIND-MODULES.md`.

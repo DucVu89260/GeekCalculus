@@ -63,7 +63,6 @@ async function verifySharedCalculator(page, route) {
 
   try {
     await page.goto(base)
-    await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
     await signIn(page, { demo: true })
     await page.getByRole('heading', { name: 'GeekCalculus', exact: true }).waitFor()
     assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true)

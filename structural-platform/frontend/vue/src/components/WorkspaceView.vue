@@ -31,8 +31,8 @@ async function showProjects() {
           <button type="button" :aria-pressed="locale === 'vi'" @click="locale = 'vi'">VI</button>
           <button type="button" :aria-pressed="locale === 'en'" @click="locale = 'en'">EN</button>
         </div>
-        <span class="signed-in-label">{{ user.name || user.email }}</span>
-        <button class="quiet-button sign-out-button" type="button" @click="emit('sign-out')">{{ t('signOut') }}</button>
+        <span v-if="!user.guest" class="signed-in-label">{{ user.name || user.email }}</span>
+        <button class="quiet-button sign-out-button" type="button" @click="emit('sign-out')">{{ t(user.guest ? 'authSignIn' : 'signOut') }}</button>
       </div>
     </header>
 

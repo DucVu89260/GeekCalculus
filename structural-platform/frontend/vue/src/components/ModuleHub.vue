@@ -51,7 +51,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
         <button type="button" class="quiet-button" @click="emit('home')">{{ t('home') }}</button>
         <button v-if="isAdmin" type="button" class="quiet-button" @click="emit('open-admin')">{{ t('openAdmin') }}</button>
         <div class="language-switch" role="group" :aria-label="t('language')"><button type="button" :aria-pressed="locale === 'vi'" @click="locale = 'vi'">VI</button><button type="button" :aria-pressed="locale === 'en'" @click="locale = 'en'">EN</button></div>
-        <button type="button" class="quiet-button" @click="emit('sign-out')">{{ t('signOut') }}</button>
+        <button type="button" class="quiet-button" @click="emit('sign-out')">{{ t(user.guest ? 'authSignIn' : 'signOut') }}</button>
       </div>
     </header>
     <nav class="workspace-group-navigation" :aria-label="t('structureNavigation')">

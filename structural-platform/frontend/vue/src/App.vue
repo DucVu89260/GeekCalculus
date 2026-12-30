@@ -28,6 +28,8 @@ watch([surface, user, authLoading], ([view, account, loading]) => {
 onUnmounted(() => document.documentElement.style.removeProperty('--user-font-increase'))
 
 const signingIn = ref(false)
+// Pages only: a guest opened the sign-in page, which is optional there.
+const signInOpen = ref(false)
 const authErrorKey = ref('')
 const t = (key) => copy[locale.value]?.[key] ?? copy.en[key] ?? key
 const isAdmin = computed(() => user.value?.role === 'admin')
@@ -39,6 +41,7 @@ function readUser(payload) {
 function setSession(sessionUser) {
   const sameAccount = user.value?.id === sessionUser.id
   user.value = sessionUser
+  signInOpen.value = false
   authErrorKey.value = ''
   if (moduleCode.value) surface.value = 'module'
   else if (!sameAccount || (surface.value === 'admin' && sessionUser.role !== 'admin')) surface.value = sessionUser.role === 'admin' ? 'chooser' : 'usage'
@@ -100,6 +103,7 @@ async function signIn(credentials) {
 }
 
 async function signOut() {
+  if (user.value?.guest) { signInOpen.value = true; return }
   try {
     await request('/api/auth/logout', { method: 'POST' })
   } catch (error) {
@@ -109,6 +113,12 @@ async function signOut() {
   surface.value = 'chooser'
   authErrorKey.value = ''
   localStorage.setItem('geekcalculus-logout', String(Date.now()))
+  if (demoMode) await restoreSession()
+}
+
+function continueAsGuest() {
+  signInOpen.value = false
+  authErrorKey.value = ''
 }
 
 function syncModuleRoute() {
@@ -120,7 +130,7 @@ function syncModuleRoute() {
 }
 
 function handleStorage(event) {
-  if (event.key === 'geekcalculus-logout') { clearSessionToken(); user.value = null; surface.value = 'chooser'; authErrorKey.value = '' }
+  if (event.key === 'geekcalculus-logout') { clearSessionToken(); user.value = null; surface.value = 'chooser'; authErrorKey.value = ''; if (demoMode) restoreSession() }
   else if (event.key === 'geekcalculus-login' || (demoMode && event.key === 'geekcalculus-demo-session-v1')) { clearSessionToken(); restoreSession() }
 }
 
@@ -158,17 +168,19 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <p v-if="user && authErrorKey" class="auth-error" role="alert">{{ t(authErrorKey) }}</p>
+  <p v-if="user && !signInOpen && authErrorKey" class="auth-error" role="alert">{{ t(authErrorKey) }}</p>
   <main v-if="authLoading" class="auth-loading" role="status" :aria-label="t('loading')">
     <span class="auth-spinner"></span><span>{{ t('loading') }}</span>
   </main>
   <!-- :key="user.id" remounts a view for another account, so it never saves one user's data as another's. -->
   <LoginView
-    v-else-if="!user"
+    v-else-if="!user || signInOpen"
     :locale="locale"
     :demo-mode="demoMode"
     :loading="signingIn"
     :error-key="authErrorKey"
+    :guest="Boolean(user?.guest)"
+    @continue-as-guest="continueAsGuest"
     @change-locale="changeLocale"
     @submit="signIn"
   />
@@ -193,6 +205,7 @@ onUnmounted(() => {
     v-else-if="surface === 'module' && craneWorkspace"
     :key="user.id"
     v-model:locale="locale"
+    :user="user"
     @sign-out="signOut"
   />
   <ModuleHub

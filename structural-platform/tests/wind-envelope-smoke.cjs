@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict')
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const { signIn } = require('./browser-auth.cjs')
 const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
 ;(async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',headless:true,args:['--no-sandbox']})
@@ -8,10 +9,7 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
   try{
     await context.addInitScript(()=>{if(['http:','https:'].includes(location.protocol))localStorage.setItem('geekcalculus-locale','en')})
     await page.goto(base)
-    await page.locator('input[name=email]').fill('user@demo.geekcalculus.test')
-    await page.locator('input[name=password]').fill('demo')
-    await page.locator('.login-form button[type=submit]').click()
-    await page.getByRole('heading',{name:'GeekCalculus',exact:true}).waitFor()
+    await signIn(page, { demo: true })
     await page.goto(base+'#/modules/loads/wind')
     await page.getByRole('button',{name:/ASCE 7-10/}).click()
     await page.locator('[data-wind-building=envelope-low-rise]').waitFor()

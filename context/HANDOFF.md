@@ -1,5 +1,8 @@
 # Repository handoff
 
+## ASCE 7-10 wind modules
+`structural-platform/standards/wind/`: 19 calculators for Chapters 26 to 30, same object shape as the connection modules (sections of fields, `run`, `figure`). `WindModuleView.vue`, `src/wind/report.js` and `projects.js` give the page, VI/EN report and saved projects; cards come from `asce7-10-wind-catalog.mjs`. Printed substitutions are evaluated by `expression.mjs`, so text and result cannot differ. Coverage, misprints in the source tables, interpretations and exclusions: `standards/ASCE7-10-WIND-MODULES.md`. Checks: `wind-modules.test.js`, `wind-report.test.js`, `wind-reference.py` (second program), `tests/wind-modules-smoke.cjs`, `tests/wind-envelope-smoke.cjs` on the demo build. Next: ASCE 7-16, then 7-22 (Ke, new roof zones and GCp, tornado), kept hidden until checked. The old `directional-walls` page has no card.
+
 ## Steel connection modules
 A calculator is one object: title, scope, sections of fields, loads, `run(ctx, input, load)`, `figure`. `ConnectionModuleView.vue`, `module-report.js` and `module-projects.js` build the page, the VI/EN report and saved projects from it, so a new type needs a calculator, an entry in `modules/index.mjs` and status `calculation_available` in the catalogue. `modules/library.mjs` fills shapes and grades into any section whose fields match, `modules/autosize.mjs` proposes sizes; both work from field names, so new calculators get them without extra code. Checks: `npm test`; `tests/connection-modules-smoke.cjs` on the demo build opens every module and both reports.
 

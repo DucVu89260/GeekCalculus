@@ -42,6 +42,11 @@ const marker = 'wind-arrow-' + useId().replace(/[^a-z0-9-]/gi,'')
     </g>
     <g v-else>
       <g v-if="shape === 'sign'"><path d="M170 70H430V190H170ZM220 190V260M380 190V260" fill="#dceaf1" stroke="#23395d" stroke-width="3" /></g>
+      <g v-else-if="shape === 'tank'"><path d="M200 90V240H290V90Z" fill="#d2e5ef" stroke="#23395d" stroke-width="2" /><path d="M200 90Q245 62 290 90" fill="#edf3f8" stroke="#23395d" stroke-width="2" /><path d="M380 45 372 240H412L404 45Z" fill="#d2e5ef" stroke="#23395d" stroke-width="2" /></g>
+      <g v-else-if="shape === 'tower'" fill="none" stroke="#23395d"><path d="M250 240 285 40H315L350 240" stroke-width="3" /><path d="M250 240 341 190 268 140 325 96 281 64 317 48M350 240 259 190 332 140 275 96 319 64 283 48" stroke-width="1.6" /></g>
+      <g v-else-if="shape === 'lattice'" fill="none" stroke="#23395d"><path d="M150 70H450V170H150Z" stroke-width="3" /><path d="M150 170 200 70 250 170 300 70 350 170 400 70 450 170" stroke-width="1.6" /><path d="M200 170V245M400 170V245" stroke-width="3" /></g>
+      <g v-else-if="shape === 'equipment'"><path d="M150 240V135H450V240Z" fill="#edf3f8" stroke="#23395d" stroke-width="2" /><path d="M255 130V85H335V130Z" fill="#dba878" stroke="#23395d" stroke-width="2" /><path d="M295 78V42" stroke="#2f6b99" stroke-width="3" :marker-end="`url(#${marker})`" /></g>
+      <g v-else-if="shape === 'profile'"><path d="M180 240V45H400Q385 120 330 180 300 210 290 240Z" fill="#d2e5ef" stroke="#23395d" stroke-width="2" /><path d="M180 75H375M180 115H355M180 155H330M180 195H295" stroke="#2f6b99" stroke-width="2" :marker-end="`url(#${marker})`" /></g>
       <g v-else>
         <path d="M150 235V135H450V235Z" fill="#edf3f8" stroke="#23395d" stroke-width="2" />
         <path v-if="shape === 'dome' || shape === 'arch'" d="M150 135Q300 -10 450 135Z" fill="#d2e5ef" stroke="#23395d" stroke-width="2" />

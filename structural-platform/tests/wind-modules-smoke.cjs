@@ -1,0 +1,61 @@
+// Wind calculators: cards, results, invalid input, projects, VI/EN report, phone. Usage: EP_BASE_URL=… TEST_DEMO=1 node tests/wind-modules-smoke.cjs [id …]
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const { signIn } = require('./browser-auth.cjs')
+const base = process.env.EP_BASE_URL || 'http://127.0.0.1:5173/'
+const out = process.env.EP_OUTPUT
+const wanted = process.argv.slice(2)
+
+;(async () => {
+  const { CALCULATORS } = await import('../standards/wind/index.mjs')
+  const list = Object.values(CALCULATORS).filter(c => !wanted.length || wanted.includes(c.id))
+  const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ['--no-sandbox'] })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.addInitScript(() => localStorage.setItem('geekcalculus-locale', 'vi'))
+    await page.goto(base)
+    await signIn(page, { demo: process.env.TEST_DEMO === '1' })
+    for (const c of list) {
+      await page.goto(new URL('#/modules/loads/wind', base).href)
+      await page.locator('.wind-standards button').first().click()
+      const chapter = { envelope: 28, directional: 27, other: 29, cladding: 30, site: 26 }[c.group]
+      await page.locator('.wind-procedures button').filter({ hasText: `CHAPTER ${chapter}` }).click()
+      if (out && c === list.find(k => k.group === c.group)) await page.screenshot({ path: path.join(out, `cards-${c.group}.png`), fullPage: true })
+      await page.locator(`[data-wind-building="${c.id}"]`).click()
+      await page.locator(`[data-wind-module="${c.id}"]`).waitFor()
+      const results = page.locator('#wm-results .main > div')
+      assert.ok(await results.count() > 0, c.id)
+      const speed = page.locator('[data-field=V]'); const main = page.locator('#wm-results .main'); const before = await main.innerText(); const old = await speed.inputValue()
+      await speed.fill('')
+      await page.locator('#wm-results .alert').waitFor()
+      assert.equal(await page.locator('.outline .primary').isDisabled(), true)
+      await speed.fill('60')
+      assert.notEqual(await main.innerText(), before, c.id)
+      await speed.fill(old)
+      assert.equal(await main.innerText(), before, c.id)
+      if (out) await page.screenshot({ path: path.join(out, `${c.id}.png`), fullPage: true })
+      await page.locator('#wm-results .primary').click()
+      for (const code of ['VI', 'EN']) {
+        await page.locator('.cfs-report-bar').getByRole('button', { name: code, exact: true }).click()
+        await page.locator('.cfs-report h2').first().filter({ hasText: code === 'VI' ? 'Kết quả chính' : 'Main results' }).waitFor()
+        const text = await page.locator('.cfs-report-page').innerText()
+        assert.ok(!/undefined|NaN|\[object|Infinity|_\{/.test(text), `${c.id} ${code}`)
+        if (code === 'EN') { const found = text.match(/.{0,40}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,40}/i); assert.equal(found, null, `${c.id}: Vietnamese in the English report: ${found}`) }
+        if (out) await page.pdf({ path: path.join(out, `${c.id}-${code.toLowerCase()}.pdf`), preferCSSPageSize: true })
+      }
+      await page.keyboard.press('Escape')
+      await page.setViewportSize({ width: 390, height: 844 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${c.id}: no horizontal scroll on a phone`)
+      if (out) await page.screenshot({ path: path.join(out, `${c.id}-phone.png`) })
+      await page.setViewportSize({ width: 1440, height: 1000 })
+    }
+    await page.locator('#wm-project input[type=text]').fill('Building A')
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+    await page.locator('.saved').getByRole('button', { name: 'Building A', exact: true }).waitFor()
+    assert.deepEqual(errors, [])
+    console.log(`wind modules smoke passed: ${list.map(c => c.id).join(', ')}`)
+  } finally { await browser.close() }
+})().catch(e => { console.error(e); process.exit(1) })

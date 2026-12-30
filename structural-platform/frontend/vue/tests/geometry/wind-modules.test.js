@@ -1,0 +1,124 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { CALCULATORS, GROUPS, compute, defaults, fieldsOf } from '../../../../standards/wind/index.mjs'
+import { gust, velocityQuiet } from '../../../../standards/wind/common.mjs'
+import { evaluate } from '../../../../standards/wind/expression.mjs'
+import { GCp, HIGH, LOW_ROOFS, LOW_WALL } from '../../../../standards/wind/cladding-data.mjs'
+import { claddingLow, openCN, reductionFor, roofPlan } from '../../../../standards/wind/cladding.mjs'
+import { caseA } from '../../../../standards/wind/low-rise.mjs'
+import { leewardRoof, windwardRoof } from '../../../../standards/wind/directional.mjs'
+import { wallTable } from '../../../../standards/wind/directional-simplified.mjs'
+import { obliqueRegions, openCf, signCf, slender, towerCf } from '../../../../standards/wind/other-structures.mjs'
+import { CLADDING_200, PNET30_200, PS30_200, ROOFS_200, ROOF_SLOPES } from '../../../../standards/wind/tables.mjs'
+
+const reference = JSON.parse(readFileSync(new URL('./wind-reference.json', import.meta.url)))
+const near = (a, b, relative = 1e-6, name = '') => assert.ok(Math.abs(a - b) <= Math.abs(b) * relative + 1e-12, `${name} ${a} != ${b}`)
+const run = (id, form = {}) => compute(CALCULATORS[id], { ...defaults(CALCULATORS[id]), ...form })
+const value = (r, label) => { const m = r.main.find(k => (Array.isArray(k.label) ? k.label[1] : k.label) === label); assert.ok(m, `${label} in ${r.main.map(k => k.label).join('; ')}`); return m.value }
+const tables = r => r.blocks.flatMap(b => b.items).filter(k => k.type === 'table' || k.rows)
+const q200 = (hft, exposure, floor30) => velocityQuiet({ V: 200 * 0.44704, exposure, Kd: 0.85, topography: 'none' }, hft * 0.3048, { floor30 }).q / 0.04788026
+
+test('independent reference program: directional and envelope procedures', () => {
+  let r = run('directional-building'); const g = reference.gable
+  near(value(r, 'Wind normal to the ridge: F'), g.F); near(value(r, 'Wind normal to the ridge: uplift'), g.uplift); near(value(r, 'Wind parallel to the ridge: F'), g.along, 1e-5)
+  r = run('low-rise-envelope'); const e = reference.envelope
+  near(value(r, 'Normal to the ridge: horizontal force F'), e.normal); near(value(r, 'Parallel to the ridge: horizontal force F'), e.parallel); near(value(r, 'Largest pressure, zone 1E'), e.maxPressure); near(value(r, 'Largest suction, zone 2E'), e.maxSuction)
+})
+test('independent reference program: components and cladding', () => {
+  let r = run('cladding-low-rise', { h: 7, V: 50, exposure: 'B', theta: 20, enclosure: 'partial', roofArea: 5, wallArea: 3 }); const c = reference.cladding
+  near(value(r, 'Roof, largest suction (zone 3)'), c.roof3); near(value(r, 'Roof, largest pressure (zone 1)'), c.roofPlus); near(value(r, 'Walls, largest suction (zone 5)'), c.wall5); near(value(r, 'Walls, largest pressure (zone 4)'), c.wallPlus)
+  r = run('cladding-high-rise', { h: 75, V: 48, exposure: 'B', roofArea: 4, wallArea: 4 }); const h = reference.high
+  near(value(r, 'Walls, largest suction (zone 5)'), h.wall5); near(value(r, 'Roof, largest suction (zone 3)'), h.roof3); near(value(r, 'Walls, largest pressure (zone 4, 5)'), h.plusTop)
+})
+test('independent reference program: other structures and special roofs', () => {
+  let r = run('solid-sign', { B: 24, s: 3, h: 10 }); let e = reference.sign
+  near(value(r, 'F, cases A and B'), e.F); near(value(r, 'M at the base'), e.M); near(value(r, 'T, case B'), e.T); near(value(r, 'ΣF, case C'), e.C)
+  r = run('solid-sign', { B: 15, s: 3, h: 3, eps: 0.8, corner: true, Lr: 3 }); e = reference.wall
+  near(value(r, 'F, cases A and B'), e.F); near(value(r, 'M at the base'), e.M); near(value(r, 'ΣF, case C'), e.C)
+  r = run('chimney-tank', { D: 3, top: 2, h: 30, surface: 'rough', exposure: 'D' }); near(value(r, 'Total horizontal force F'), reference.chimney.F); near(value(r, 'M at ground level'), reference.chimney.M)
+  r = run('trussed-tower', { section: 'triangle', h: 45, w: 5, top: 1, eps: 0.2, epsTop: 0.2, round: true }); near(value(r, 'F, wind normal to a face'), reference.tower.F); near(value(r, 'M at the base, wind normal to a face'), reference.tower.M)
+  r = run('rooftop-equipment', { h: 6, B: 12, L: 15, b: 5, l: 6, t: 3 }); near(value(r, 'Lateral force F_{h}'), reference.rooftop.Fh); near(value(r, 'Uplift F_{v}'), reference.rooftop.Fv)
+  r = run('free-roof', { theta: 15 }); near(value(r, 'Wind toward the low edge, γ = 180°: largest downward force'), reference.freeRoof.down)
+  r = run('domed-roof'); near(value(r, 'Case A: uplift'), reference.dome.upliftA, 1e-3)
+})
+test('topographic factor, flexible gust effect and the commentary example (Tables C26.9-1 and C26.9-2)', () => {
+  const quiet = { calc: (l, f, t, v) => evaluate(t, v), note() {}, text() {}, given: (l, v) => v }
+  const s = reference.site
+  const v = velocityQuiet({ V: 40, exposure: 'C', Kd: 0.85, topography: 'hill', hillH: 40, hillL: 160, hillX: 30, hillSide: 'up' }, 20); near(v.Kzt, s.Kzt); near(v.q, s.q)
+  const G = (o, i) => gust(quiet, { gust: 'flexible', frequency: 'known', ...i }, o).G
+  near(G({ h: 120, B: 40, L: 25 }, { V: 40, exposure: 'B', n1: 0.3, beta: 0.015 }), s.Gf, 2e-3)
+  near(G({ h: 182.88, B: 30.48, L: 30.48 }, { V: 40.23, exposure: 'B', n1: 0.2, beta: 0.01 }), 1.062, 2e-3)
+})
+test('Table 27.3-1 exposure coefficients', () => {
+  for (const [z, ...k] of [[15, 0.57, 0.85, 1.03], [30, 0.7, 0.98, 1.16], [60, 0.85, 1.13, 1.31], [100, 0.99, 1.26, 1.43], [200, 1.2, 1.46, 1.61], [500, 1.56, 1.77, 1.89]]) 'BCD'.split('').forEach((exposure, n) => assert.ok(Math.abs(velocityQuiet({ V: 40, exposure, Kd: 0.85, topography: 'none' }, z * 0.3048).K - k[n]) < 0.0085))
+})
+// Zone 1 takes the suction for h/L ≥ 1 and the pressure for h/L ≤ 0.25, the worst rows of Fig. 27.4-1.
+test('Table 27.6-2 roof pressures reproduce Part 1 with G = 0.85 and GCpi = ±0.18', () => {
+  for (const h of [15, 60, 100, 160]) {
+    const q = q200(h, 'C'); const t = ROOFS_200[h]; [0.85 * -1.3 * 0.8 - 0.18, 0.85 * -0.9 - 0.18, 0.85 * -0.7 - 0.18].forEach((c, k) => near(t.edge[k] / q, c, 4e-3))
+    ROOF_SLOPES.slice(2).forEach((theta, n) => { const minus = Math.min(windwardRoof(theta, 1)[0], 0); const plus = windwardRoof(theta, 0.25).at(-1); const [z1, z2] = t.case1[n + 2]; near(z1 / q, 0.85 * minus - 0.18, 0.01, `${h} ${theta}`); near(z2 / q, 0.85 * leewardRoof(theta, 1) - 0.18, 2e-3); near(t.case2[n + 2][0] / q, 0.85 * plus + 0.18, 0.01, `${h} ${theta} +`) })
+  }
+})
+test('Table 27.6-1 net wall pressure at the top equals 1.3 G_f q_h within 3.5% for a 24 m wide building', () => {
+  const quiet = { calc: (l, f, t, v) => evaluate(t, v), note() {}, text() {}, given: (l, v) => v }
+  for (const exposure of ['B', 'C', 'D']) for (const h of [80, 100, 120, 160]) for (const V of [110, 200]) { const i = { V: V * 0.44704, exposure, Kd: 0.85, topography: 'none', gust: 'flexible', frequency: 'known', n1: 75 / h, beta: 0.015 }; const G = gust(quiet, i, { h: h * 0.3048, B: 24.384, L: 24.384 }).G; near(1.3 * G * velocityQuiet(i, h * 0.3048).q / 0.04788026, wallTable(exposure, h, V, 1)[0], 0.035, `${exposure} ${h} ${V}`) }
+})
+test('Fig. 28.6-1 pressures equal differences of the Part 1 coefficients', () => {
+  const q = q200(30, 'B', true); const flat = PS30_200[0][1]; const c = caseA(0)
+  const expected = [c['1E'] - c['4E'], c['2E'] - c['3E'], c[1] - c[4], c[2] - c[3], -1.07 - 0.18, c['3E'] - 0.18, c[2] - 0.18, c[3] - 0.18]
+  expected.forEach((v, k) => near(flat[k] / q, v, 5e-3, `zone ${'ABCDEFGH'[k]}`))
+})
+test('Fig. 30.5-1 net pressures equal GCp ± 0.18 of Figs. 30.4-1 and 30.4-2 for every zone and area', () => {
+  const q = q200(30, 'B', true)
+  for (const [key, zones] of [...['a', 'b', 'c'].map(k => [k, LOW_ROOFS[k].zones]), ['wall', LOW_WALL.zones]]) for (const [zone, rows] of Object.entries(PNET30_200[key])) for (const [area, plus, minus] of rows) { near(plus / q, GCp(zones[zone].plus, area) + 0.18, 4e-3, `${key}${zone} ${area}`); near(minus / q, GCp(zones[zone].minus, area) - 0.18, 4e-3, `${key}${zone} ${area}`) }
+})
+test('Table 30.7-2 equals GCp ± 0.18 at 10 ft² for every height', () => {
+  for (const [h, t] of Object.entries(CLADDING_200)) { const q = q200(+h, 'C'); [1, 2, 3].forEach((z, k) => near(t.flat[0][k] / q, GCp(HIGH.roof.zones[z].minus, 10) - 0.18, 3e-3)); [4, 5].forEach(z => near(t.flat[0][z - 1] / q, GCp(HIGH.wall.zones[z].minus, 10) - 0.18, 3e-3)); [1, 2, 3].forEach((z, k) => near(t.hip[0][k] / q, GCp(LOW_ROOFS.b.zones[z].minus, 10) - 0.18, 3e-3)) }
+})
+test('Fig. 29.4-1, 29.5-1, 29.5-2 and 29.5-3 printed values and interpolation', () => {
+  for (const [s, b, c] of [[1, 0.05, 1.8], [1, 45, 1.3], [0.9, 2, 1.5], [0.5, 45, 1.75], [0.1, 0.01, 1.95], [0.7, 5, 1.55], [0.8, 5, 1.5]]) near(signCf(s, b), c)
+  assert.deepEqual(obliqueRegions(2).map(r => +r.Cf.toFixed(3)), [2.25, 1.5]); assert.deepEqual(obliqueRegions(45).map(r => +r.Cf.toFixed(3)), [4.3, 2.55, 1.95, 1.85, 1.85, 1.1, 0.55]); near(obliqueRegions(8.5)[0].Cf, 3.6)
+  near(slender([1.3, 1.4, 2], 16), 1.7); assert.equal(openCf(0.09, 'flat'), 2); assert.equal(openCf(0.1, 'fast'), 0.9); assert.equal(openCf(0.3, 'slow'), 1.5)
+  near(towerCf('square', 0.2, false, false), 2.98); near(towerCf('square', 0.5, false, true), 2.05 * 1.2); near(towerCf('triangle', 0.2, true, true), 2.596 * 0.5904)
+})
+test('Chapter 30 figure notes and area steps', () => {
+  assert.deepEqual(openCN('mono', 'clear', 7.5, 3, 1, 1), [3.2, -4.2]); assert.deepEqual(openCN('mono', 'clear', 7.5, 3, 3, 1), [2.4, -2.1]); assert.deepEqual(openCN('mono', 'clear', 7.5, 3, 5, 1), [1.6, -1.4])
+  near(reductionFor('flat', 5, '−', 500), 0.6); near(reductionFor('flat', 1, '−', 10), 1); near(reductionFor('gable', 1, '−', 70.71), 0.95, 1e-4)
+  const zone = (form, z) => tables(run('cladding-low-rise', form)).find(t => /design pressures/.test(t.title?.[1] ?? '') && t.title[1].startsWith('Roof')).rows.find(r => r[1] === z)[5]
+  assert.equal(zone({ theta: 5, hasParapet: true, hp: 9 }, '3'), zone({ theta: 5, hasParapet: true, hp: 9 }, '2')); assert.notEqual(zone({ theta: 5, hasParapet: true, hp: 8.5 }, '3'), zone({ theta: 5 }, '2'))
+  assert.equal(zone({ roof: 'hip', theta: 20 }, '3'), zone({ roof: 'hip', theta: 20 }, '2')); assert.ok(claddingLow.editions.includes('7-10'))
+})
+test('published worked example: SkyCiv, plant building in open terrain, V = 120 mph, partially enclosed', () => {
+  // 64 ft × 104 ft, eave 30 ft, 3:16 slope, h = 33 ft. Published values in psf, read on 2026-12-30.
+  const form = { D: 64 * 0.3048, W: 104 * 0.3048, he: 30 * 0.3048, theta: 10.62, V: 120 * 0.44704, enclosure: 'partial' }; const t = tables(run('directional-building', form)).filter(k => k.title[1] === 'Design pressures (kPa)'); const psf = v => v / 0.04788026
+  const row = (n, name) => t[n].rows.find(r => r[0][1] === name)
+  near(psf(row(0, 'Leeward wall')[5]), -30.55, 5e-3); near(psf(row(0, 'Side walls')[5]), -35.88, 5e-3); near(psf(row(0, 'Windward wall')[6]), 35.35, 5e-3); near(psf(row(0, 'Windward roof')[5]), -40.87, 0.02)
+  const c = tables(run('cladding-low-rise', { D: form.D, W: form.W, h: 33 * 0.3048, theta: 10.62, V: form.V, enclosure: 'partial', wallArea: 33.3 * 0.092903, roofArea: 225.33 * 0.092903 })); const roof = c.find(k => k.title[1].startsWith('Roof')); const wall = c.find(k => k.title[1].startsWith('Walls'))
+  const p = (table, zone, sign) => psf(table.rows.find(r => r[1] === zone && Math.sign(r[4]) === sign)[4]); near(p(roof, '1', 1), 26.63, 5e-3); near(p(roof, '1', -1), -42.3, 5e-3); near(p(roof, '2', -1), -54.83, 5e-3); near(p(roof, '3', -1), -79.89, 5e-3); near(p(wall, '4', -1), -48.56, 0.01); near(p(wall, '5', -1), -54.83, 0.012)
+})
+test('every calculator computes from its defaults and from every option, draws its figure and has both languages', () => {
+  const groups = GROUPS.map(g => g[0]); let count = 0
+  for (const c of Object.values(CALCULATORS)) {
+    assert.ok(groups.includes(c.group)); const base = defaults(c); const forms = [base]
+    for (const f of fieldsOf(c)) { if (f.kind === 'select') for (const o of f.options) forms.push({ ...base, [f.key]: o[0] }); if (f.kind === 'check') forms.push({ ...base, [f.key]: !base[f.key] }) }
+    for (const form of forms) { const r = compute(c, form); count += 1; if (r.status === 'OUTSIDE_SCOPE') { assert.ok(r.reason[0] && r.reason[1]); assert.notEqual(form, base, c.id); continue }
+      assert.equal(r.status, 'COMPUTED', `${c.id} ${JSON.stringify(r)}`); for (const m of r.main) assert.ok(Number.isFinite(m.value), `${c.id} ${m.label}`); for (const vi of [true, false]) { const f = c.figure(form2(c, form), r, vi); assert.ok(f.title && !/NaN|undefined/.test(JSON.stringify(f)), `${c.id} figure`) }
+      assert.ok(!/NaN|undefined/.test(JSON.stringify(r.blocks)), `${c.id} blocks`) }
+  }
+  assert.ok(count > 100)
+})
+const form2 = (c, form) => Object.fromEntries(fieldsOf(c).map(f => [f.key, f.kind === 'num' ? Number(form[f.key]) : form[f.key]]))
+test('missing input and cases outside the figures are reported, not computed', () => {
+  assert.equal(run('directional-building', { V: '' }).status, 'INPUT_REQUIRED'); assert.equal(compute(CALCULATORS['solid-sign'], { ...defaults(CALCULATORS['solid-sign']), edition: '7-16' }).status, 'OUTSIDE_SCOPE')
+  for (const [id, form] of [['cladding-low-rise', { h: 19 }], ['cladding-high-rise', { h: 18 }], ['directional-simplified', { roof: 'gable', theta: 12 }], ['directional-simplified', { h: 49 }], ['directional-simplified', { n1: 0.5 }], ['solid-sign', { eps: 0.6 }], ['open-sign', { eps: 0.8 }], ['free-roof', { h: 20 }], ['domed-roof', { f: 1 }], ['low-rise-envelope', { D: 6 }], ['cladding-low-rise', { roof: 'hip', theta: 35 }], ['trussed-tower', { frequency: 'known', n1: 0.5 }], ['directional-simplified', { Kd: 0.9 }]]) assert.equal(run(id, form).status, 'OUTSIDE_SCOPE', `${id} ${JSON.stringify(form)}`)
+})
+test('roof plans place the zones of the figures', () => {
+  const at = (layout, x, y) => roofPlan(layout, 40, 20, 2).filter(([, u, v, w, d]) => x > u && x < u + w && y > v && y < v + d).at(-1)[0]
+  assert.deepEqual([at('edge', 1, 1), at('edge', 3, 1), at('edge', 20, 10)], ['3', '2', '1']) // Fig. 30.4-2A
+  assert.deepEqual([at('gable', 1, 9), at('gable', 20, 9), at('gable', 1, 5), at('gable', 20, 5)], ['3', '2', '2', '1']) // Fig. 30.4-2B
+  assert.deepEqual([at('high', 3, 1), at('high', 1, 3), at('high', 3, 3), at('high', 5, 1)], ['3', '3', '1', '2']) // Fig. 30.6-1
+  assert.deepEqual([at('mono10', 7, 3), at('mono10', 9, 3), at('mono10', 3, 10), at('mono10', 3, 17), at('mono10', 20, 19), at('mono10', 20, 10)], ["3'", "2'", "2'", '3', '2', '1']) // Fig. 30.4-5A
+  assert.deepEqual([at('mono30', 7, 3), at('mono30', 20, 3), at('mono30', 1, 19), at('mono30', 3, 10)], ['3', '2', '2', '1']) // Fig. 30.4-5B
+  assert.deepEqual([at('rings', 20, 1), at('rings', 20, 3), at('rings', 20, 5)], ['3', '2', '1']) // Fig. 30.8-1
+})

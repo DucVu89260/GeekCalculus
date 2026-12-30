@@ -59,5 +59,5 @@ test('units, pressure signs, invalid inputs and source-specific catalog grouping
   i.windSpeed=40;i.ridgeHeight=9;assert.throws(()=>calculateEnvelope710(i));
   assert.equal(new Set(WIND_BUILDINGS.map(x=>x.id)).size,WIND_BUILDINGS.length);
   assert.equal(WIND_GROUPS.find(x=>x.id==='directional').chapter,27);
-  assert.equal(WIND_BUILDINGS.find(x=>x.id==='signs').group,'other');
+  assert.equal(WIND_BUILDINGS.find(x=>x.id==='solid-sign').group,'other');
 });

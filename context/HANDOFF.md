@@ -1,5 +1,8 @@
 # Repository handoff
 
+## Extended end-plate connection
+`structural-platform/steel-connections/extended-end-plate.mjs` (core), `src/connections/end-plate-form.js`, `end-plate-report.js`, `EndPlateView.vue`; opened from the connection catalogue or `#/modules/steel/end-plate`. Each calculated line carries a template of its numbers; the page and the report print it and a test evaluates it. The report reuses `CfsBeamReport.vue` through its `build` property. Checks: `npm test`, `npm run typecheck`, `tests/end-plate-smoke.cjs` on the demo build. No full published design example has been compared, and Design Guide 39 was not available. Projects are kept in the browser, not in Laravel.
+
 ## I/H AISC 360-10 calculation report
 
 Branch claude/project-thread-88rmad. New hi-aisc-report.mjs (pure builder), hi-aisc-report-view.mjs (A4 pages, VI/EN toggle, print), hi-report-tex.mjs, hi-report-reasons.mjs and a bundled STIX math font. Formula and substituted values come from one template; tests evaluate every printed substitution against its result. hi-report.mjs now serves only the legacy 360-05 report. No resistance rules changed. Mirrors rebuilt with scripts/build-sap2000-web.cjs. Checks: from frontend/vue, node --test tests/geometry/hi-*.test.js; tests/hi-report-smoke.cjs in Chromium. Already failing on main: tests/hi-bilingual-smoke.cjs (legacy percentage wait) and tests/sap2000-component-picker.test.cjs. Next check Pages after release.

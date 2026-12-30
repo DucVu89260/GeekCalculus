@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import ConnectionThumbnail from './ConnectionThumbnail.vue'
+import { moduleHref } from '../modules.js'
 import { CONNECTION_FAMILIES, CONNECTION_GROUPS, CONNECTION_TYPES } from '../connections/catalog.js'
 
 const props = defineProps({ locale: { type: String, required: true } })
@@ -11,17 +12,19 @@ const words = {
     groupLabel: 'Connection groups', searchLabel: 'Search connections', searchPlaceholder: 'Search by connection name',
     families: 'Connection families', workspace: 'Prepared workspace', pending: 'This illustrative workspace is prepared for future connection design tools.',
     noResults: 'No connection types match this search.',
-    prepared: 'Illustrative catalog entry', types: 'connection types', anchorage: 'Anchorage & column bases', steel: 'Structural steel connections',
+    prepared: 'Illustrative catalog entry', available: 'Calculation available · AISC', open: 'Open the calculation', types: 'connection types', anchorage: 'Anchorage & column bases', steel: 'Structural steel connections',
   },
   vi: {
     title: 'Danh mục liên kết thép', description: 'Chọn nhóm liên kết, sau đó chọn loại liên kết minh họa.',
     groupLabel: 'Nhóm liên kết', searchLabel: 'Tìm liên kết', searchPlaceholder: 'Tìm theo tên liên kết',
     families: 'Họ liên kết', workspace: 'Không gian làm việc đã chuẩn bị', pending: 'Không gian minh họa này được chuẩn bị cho các công cụ thiết kế liên kết trong tương lai.',
     noResults: 'Không tìm thấy loại liên kết phù hợp.',
-    prepared: 'Mục minh họa trong danh mục', types: 'loại liên kết', anchorage: 'Bu-lông neo & chân cột', steel: 'Liên kết kết cấu thép',
+    prepared: 'Mục minh họa trong danh mục', available: 'Đã có tính toán · AISC', open: 'Mở trang tính toán', types: 'loại liên kết', anchorage: 'Bu-lông neo & chân cột', steel: 'Liên kết kết cấu thép',
   },
 }
 const t = key => words[props.locale]?.[key] ?? words.en[key]
+// Connection types with a calculation page.
+const pages = { extended_end_plate: 'steel/end-plate' }
 const activeGroupId = ref(CONNECTION_GROUPS[0]?.id ?? '')
 const search = ref('')
 const selectedByGroup = reactive(Object.fromEntries(CONNECTION_GROUPS.map(group => [
@@ -59,6 +62,7 @@ function familyThumbnail(family) {
 }
 function selectConnection(connection) {
   selectedByGroup[connection.group] = connection.id
+  if (pages[connection.id]) window.location.hash = new URL(moduleHref(pages[connection.id]), window.location.href).hash
 }
 function selectGroup(groupId) {
   activeGroupId.value = groupId
@@ -133,7 +137,7 @@ function matchesSearch(query, fields) {
             @click="selectConnection(connection)"
           >
             <ConnectionThumbnail :connection="connection" :label="label(connection)" />
-            <span class="connection-type-copy"><strong>{{ label(connection) }}</strong><small>{{ t('prepared') }}</small></span>
+            <span class="connection-type-copy"><strong>{{ label(connection) }}</strong><small>{{ t(pages[connection.id] ? 'available' : 'prepared') }}</small></span>
           </button>
         </div>
       </section>
@@ -144,7 +148,8 @@ function matchesSearch(query, fields) {
       <div class="connection-workspace-copy">
         <span v-if="selectedFamily" class="connection-workspace-family">{{ label(selectedFamily) }}</span>
         <h4>{{ label(selectedConnection) }}</h4>
-        <p>{{ t('pending') }}</p>
+        <a v-if="pages[selectedConnection.id]" class="connection-open" :href="moduleHref(pages[selectedConnection.id])">{{ t('open') }} →</a>
+        <p v-else>{{ t('pending') }}</p>
       </div>
     </section>
   </section>
@@ -187,6 +192,7 @@ function matchesSearch(query, fields) {
 .connection-workspace-copy { min-width: 0; }
 .connection-workspace-family { color: #52738f; font-size: 13px; font-weight: 650; }
 .connection-workspace h4 { margin: 3px 0 5px; color: #203b58; font-size: 19px; }
+.connection-open { display: inline-block; margin-top: 6px; padding: 9px 15px; border-radius: 7px; background: #23395d; color: #fff; text-decoration: none; }
 .connection-workspace p { margin: 0; color: var(--muted-ink); line-height: 1.5; }
 @media (max-width: 1040px) { .connection-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) {

@@ -894,3 +894,7 @@ SteelComponentMenu uses SteelProfileIcon for nine extruded schematic profiles an
 ## Structural connection illustrations (main, base 91922a7)
 
 SteelJointIcon renders schematic steel connections via ConnectionThumbnail. Updated group and family previews in SteelConnectionMenu. Isolated Vue compile and Vite production build passed. SSR and SVG rasterization produced 41 visually distinct steel connection thumbnails across seven families. No design or routing changes. Verify published Steel Design tabs.
+
+## DeckSlab and CFS force diagrams (main, base 7b60172)
+
+Shared ForceDiagram for DeckSlab cases, envelopes and CFS beam station results. Signed fills, extrema labels, support jumps and synchronized inspection. No solver changes. Isolated Vite build and Chromium checks at desktop and mobile widths used DeckSlab uniform, point and envelope results plus a CFS station fixture. Verify published pages after deployment.

@@ -1,4 +1,5 @@
 <script setup>
+import ForceDiagram from './ForceDiagram.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, setBraceMode, spanBraces, uncheckedItems, uncheckedText, writeLibrary } from '../cfs/beam-form.js'
 import { reasonText } from '../cfs/reasons.js'
@@ -143,14 +144,17 @@ const diagram = computed(() => {
   const c = runs.value[chosen.value]
   if (!c) return null
   const { length, supports, laps } = result.value.analysis.geometry
-  const x = v => 30 + 740 * v / length
-  const line = (key, y0, h, flip) => {
-    const values = c.stations.flatMap(s => [[s.x, s.left[key]], [s.x, s.right[key]]])
-    const peak = Math.max(...values.map(v => Math.abs(v[1])), 1e-9)
-    return { path: `M${x(0)} ${y0}` + values.map(([a, v]) => `L${x(a).toFixed(1)} ${(y0 + flip * h * v / peak).toFixed(1)}`).join('') + `L${x(length)} ${y0}Z`, max: Math.max(...values.map(v => v[1])), min: Math.min(...values.map(v => v[1])) }
+  const points = []
+  for (const { x, left, right } of c.stations) {
+    const point = side => ({ x: x / 1000, M: side.M / 1e6, V: side.V / 1000 })
+    points.push(point(left))
+    if (left.M !== right.M || left.V !== right.V) points.push(point(right))
   }
-  // Moment drawn on the tension side; shear positive up.
-  return { M: line('M', 75, 48, 1), V: line('V', 205, 48, -1), supports: supports.map(x), laps: laps.map(l => [x(supports[l.support] - l.left), x(supports[l.support] + l.right)]) }
+  if (!points.length) return null
+  return {
+    length: length / 1000, supports: supports.map(x => x / 1000), traces: [points],
+    laps: laps.map(l => [(supports[l.support] - l.left) / 1000, (supports[l.support] + l.right) / 1000]),
+  }
 })
 </script>
 
@@ -237,10 +241,8 @@ const diagram = computed(() => {
         <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
           <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.check === 'deflection' ? m('theo dự án', 'project limit') : m(c.clause.replace('Table', 'Bảng'), c.clause) }}</td></tr></tbody></table></div>
         <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}</option></select></label>
-          <svg class="diagram" viewBox="0 0 800 270" role="img" :aria-label="m('Biểu đồ mô men và lực cắt', 'Moment and shear diagrams')">
-            <rect v-for="(l, i) in diagram.laps" :key="`l${i}`" :x="l[0]" y="20" :width="l[1] - l[0]" height="240" fill="#80a4bd" opacity=".18" />
-            <g v-for="(d, k) in { M: diagram.M, V: diagram.V }" :key="k"><path :d="d.path" :fill="k === 'M' ? '#355e86' : '#b0673a'" fill-opacity=".25" :stroke="k === 'M' ? '#355e86' : '#b0673a'" stroke-width="1.5" /><text x="30" :y="k === 'M' ? 14 : 146">{{ k }}: {{ f(d.min / (k === 'M' ? 1e6 : 1e3)) }} … {{ f(d.max / (k === 'M' ? 1e6 : 1e3)) }} {{ k === 'M' ? 'kN·m' : 'kN' }}</text></g>
-            <path v-for="(x, i) in diagram.supports" :key="`s${i}`" :d="`M${x} 205l-6 10h12z M${x} 75l-6 10h12z`" fill="#23395d" /></svg></template>
+          <ForceDiagram v-bind="diagram" :locale="locale" />
+          <small>{{ m('M dương vẽ xuống. Nội suy tuyến tính giữa các điểm tính của tổ hợp đã chọn.', 'Positive M plots downward. Values between analysis stations are linearly interpolated for the selected combination.') }}</small></template>
         <ul v-if="group?.notes?.length" class="hint"><li v-for="n in group.notes" :key="n">{{ reasonText(n, locale === 'vi') }}</li></ul>
       </template>
       <p v-else class="hint">{{ m('Bấm Tính toán để xem kết quả. Sửa số liệu sẽ xóa kết quả cũ.', 'Press Calculate to see results. Editing an input clears the previous results.') }}</p>
@@ -260,6 +262,6 @@ const diagram = computed(() => {
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .verdict{display:inline-block;margin:16px 0 4px;padding:7px 14px;border-radius:7px;font-weight:700}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.incomplete{background:#f6ead0;color:#6b4b07}
 .unchecked{margin:12px 0;padding:10px 14px;border-left:3px solid #b0673a;font-size:15px;line-height:1.6}.unchecked ul{margin:4px 0 0;padding-left:20px}
-.run{max-width:360px;margin-top:14px}.diagram{width:100%;margin-top:8px;font-size:12px}.diagram text{fill:#23395d}
+.run{max-width:360px;margin-top:14px}
 @media(max-width:1030px){.cfs-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline .leaf{display:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.outline nav{grid-template-columns:minmax(0,1fr)}}
 </style>

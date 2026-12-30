@@ -1,0 +1,22 @@
+/** Saved projects of the connection modules. Only fields the calculator declares are taken from a file. */
+import { defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
+
+const FORMAT = 'geekcalculus-connection'
+const key = user => `geekcalculus-connections:${user?.id ?? 'local'}`
+export const newCase = (calculator, name) => ({ name, ...Object.fromEntries(calculator.loads.map(([k]) => [k, 0])) })
+export const makeProject = ({ calculator, name, form, savedAt }) => JSON.parse(JSON.stringify({ format: FORMAT, version: 1, connection: calculator.id, name: name.trim(), savedAt, form }))
+const readAll = (storage, user) => { try { const rows = JSON.parse(storage.getItem(key(user)) ?? '[]'); return Array.isArray(rows) ? rows.filter(r => typeof r?.name === 'string' && r.form) : [] } catch { return [] } }
+export const readProjects = (storage, user, calculator) => readAll(storage, user).filter(r => r.connection === calculator.id)
+export function writeProjects(storage, user, calculator, rows) { storage.setItem(key(user), JSON.stringify([...readAll(storage, user).filter(r => r.connection !== calculator.id), ...rows])) }
+export function openProject(calculator, project) {
+  if (project?.format !== FORMAT || project.version !== 1 || project.connection !== calculator.id || typeof project.name !== 'string' || !project.form) return null
+  const form = defaults(calculator); const given = project.form
+  if (['LRFD', 'ASD'].includes(given.method)) form.method = given.method
+  for (const f of fieldsOf(calculator)) {
+    const v = read(given, f.key)
+    if (f.kind === 'num' ? Number.isFinite(v) || v === null : f.kind === 'check' ? typeof v === 'boolean' : f.options.some(o => o[0] === v)) write(form, f.key, v)
+  }
+  if (Array.isArray(given.cases) && given.cases.length) form.cases = given.cases.slice(0, 200).filter(c => c && typeof c === 'object').map((c, i) => ({ name: String(c.name ?? i + 1).slice(0, 60), ...Object.fromEntries(calculator.loads.map(([k]) => [k, Number.isFinite(c[k]) ? c[k] : 0])) }))
+  return { name: project.name.slice(0, 120), form }
+}
+export function parseProject(calculator, text) { try { return openProject(calculator, JSON.parse(text)) } catch { return null } }

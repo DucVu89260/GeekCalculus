@@ -1,5 +1,8 @@
 # Repository handoff
 
+## Steel connection modules
+A calculator is one object: title, scope, sections of fields, loads, `run(ctx, input, load)`, `figure`. `ConnectionModuleView.vue`, `module-report.js` and `module-projects.js` build the page, the VI/EN report and saved projects from it, so a new type needs a calculator, an entry in `modules/index.mjs` and status `calculation_available` in the catalogue. Checks: `npm test`; `tests/connection-modules-smoke.cjs` on the demo build opens every module and both reports.
+
 ## Extended end-plate connection
 `structural-platform/steel-connections/extended-end-plate.mjs` (core), `src/connections/end-plate-form.js`, `end-plate-report.js`, `EndPlateView.vue`; opened from the connection catalogue or `#/modules/steel/end-plate`. Each calculated line carries a template of its numbers; the page and the report print it and a test evaluates it. The report reuses `CfsBeamReport.vue` through its `build` property. Checks: `npm test`, `npm run typecheck`, `tests/end-plate-smoke.cjs` on the demo build. Follows Design Guide 39 (2023) with AISC 360-10; its examples 5.3-1, 5.3-2, 5.3-7, B.3-1, B.3-2 and B.3-7 are reproduced in `steel-connections/tests/dg39-examples.test.mjs`. Values of AISC 360-16/22 are prepared in `EDITIONS` and are not offered in the interface. Projects are kept in the browser, not in Laravel.
 

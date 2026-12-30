@@ -24,7 +24,7 @@ const words = {
 }
 const t = key => words[props.locale]?.[key] ?? words.en[key]
 // Connection types with a calculation page.
-const pages = { extended_end_plate: 'steel/end-plate' }
+const pages = Object.fromEntries(CONNECTION_TYPES.filter(c => c.status === 'calculation_available').map(c => [c.id, c.id === 'extended_end_plate' ? 'steel/end-plate' : `steel/connection/${c.id.replaceAll('_', '-')}`]))
 const activeGroupId = ref(CONNECTION_GROUPS[0]?.id ?? '')
 const search = ref('')
 const selectedByGroup = reactive(Object.fromEntries(CONNECTION_GROUPS.map(group => [
@@ -56,7 +56,7 @@ function groupLabel(group) {
 }
 const familyIcons = {
   anchor_fasteners: 'headed_anchor', column_bases: 'base', embedded_interfaces: 'embedded_plate',
-  simple_shear: 'shear_tab', moment: 'extended_end_plate', splices: 'bolted_beam_splice',
+  fastener_groups: 'support_bracket', simple_shear: 'shear_tab', moment: 'extended_end_plate', splices: 'bolted_beam_splice',
   bracing_trusses: 'truss_node', hss: 'hss_k_n', seismic: 'rbs', secondary: 'crane_rail_attachment',
 }
 function familyThumbnail(family) {

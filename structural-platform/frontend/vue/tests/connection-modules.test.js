@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import registry from '../../../connection-catalog/connection-registry.json' with { type: 'json' }
+import { CALCULATORS } from '../../../steel-connections/modules/index.mjs'
+import { compute, defaults } from '../../../steel-connections/modules/base.mjs'
+import { GROUP_TEXT, buildModuleReport, groupsOf } from '../src/connections/module-report.js'
+import { makeProject, openProject, parseProject } from '../src/connections/module-projects.js'
+
+test('the catalogue and the calculators agree', () => {
+  const listed = registry.connections.filter(c => c.status === 'calculation_available' && c.id !== 'extended_end_plate').map(c => c.id)
+  assert.deepEqual(listed.sort(), Object.keys(CALCULATORS).sort())
+  for (const c of Object.values(CALCULATORS)) assert.ok(groupsOf(compute(c, defaults(c))).every(g => GROUP_TEXT[g]), c.id)
+})
+test('reports are complete in both languages', () => {
+  for (const calculator of Object.values(CALCULATORS)) for (const locale of ['vi', 'en']) {
+    const text = JSON.stringify(buildModuleReport({ calculator, form: defaults(calculator), locale }))
+    assert.ok(text.length > 3000 && !/undefined|NaN|\[object/.test(text), `${calculator.id} ${locale}`)
+    if (locale === 'en') assert.equal(text.match(/.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,30}/i)?.[0], undefined, calculator.id)
+  }
+})
+test('projects: round trip, foreign and edited files', () => {
+  const calculator = CALCULATORS.shear_tab; const form = defaults(calculator); form.method = 'ASD'; form.cases.push({ name: 'x', ...Object.fromEntries(calculator.loads.map(([k]) => [k, 7])) })
+  const file = JSON.stringify(makeProject({ calculator, name: ' A ', form, savedAt: '' }))
+  assert.deepEqual(parseProject(calculator, file), { name: 'A', form }); assert.equal(parseProject(CALCULATORS.double_angle_shear, file), null); assert.equal(parseProject(calculator, '{'), null)
+  const p = JSON.parse(file); p.form.bolt.grade = '<b>'; p.form.edition = '360-22'; p.form.cases[0].V = 'x'
+  const q = openProject(calculator, p); assert.equal(q.form.bolt.grade, form.bolt.grade); assert.equal(q.form.edition, '360-10'); assert.equal(q.form.cases[0].V, 0)
+})

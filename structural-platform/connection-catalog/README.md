@@ -1,6 +1,6 @@
 # Connection catalog — phạm vi và trạng thái rà soát
 
-Giao diện chia thành **Bu-lông neo & chân cột** và **Liên kết kết cấu thép**. Danh mục hiện có **53 workspace dự kiến: 12 neo/chân cột và 41 liên kết thép**. Đây là khung phát triển chức năng; chỉ `extended_end_plate` đã có phép tính (`structural-platform/steel-connections`, trang `steel/end-plate`).
+Giao diện chia thành **Bu-lông neo & chân cột** và **Liên kết kết cấu thép**. Danh mục hiện có **55 mục: 12 neo/chân cột và 43 liên kết thép**. Mục có `status: calculation_available` đã có phép tính (`structural-platform/steel-connections`; trang `steel/end-plate` và `steel/connection/<id>`), các mục khác là dự kiến.
 
 ## Trạng thái nguồn
 

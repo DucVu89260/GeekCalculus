@@ -10,6 +10,7 @@ const title = id => caseName(id, props.locale === 'vi')
 const chosen = ref('D')
 const current = computed(() => (props.form.cases.includes(chosen.value) ? chosen.value : 'D'))
 const rows = computed(() => props.form.loadItems.map((load, index) => ({ load, index })).filter(r => r.load.case === current.value))
+const points = computed(() => rows.value.some(r => r.load.type === 'POINT'))
 const total = computed(() => props.form.spans.reduce((a, b) => a + (Number(b) || 0), 0))
 const types = computed(() => [['UNIFORM', m('Phân bố đều', 'Uniform')], ['LINEAR', m('Phân bố tuyến tính', 'Linear')], ['POINT', m('Tập trung', 'Point')]])
 const number = event => (event.target.value === '' ? null : Number(event.target.value))
@@ -58,7 +59,7 @@ const figure = computed(() => {
         <p class="now"><strong>{{ title(current) }}</strong></p>
         <template v-if="current === 'D'"><label class="check"><input v-model="form.selfWeight" type="checkbox">{{ m('Tự cộng trọng lượng bản thân', 'Add self weight') }}</label>
           <label v-if="form.selfWeight" class="check"><input v-model="form.selfWeightAcross" type="checkbox">{{ m('Trọng lượng bản thân tác dụng ngang bản bụng (dầm tường)', 'Self weight acts across the web (wall girts)') }}</label></template>
-        <div v-if="rows.length" class="table-wrap"><table><thead><tr><th>{{ m('Dạng', 'Type') }}</th><th>{{ m('Hướng', 'Direction') }}</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th>{{ m('Đầu', 'Start') }}</th><th>{{ m('Cuối', 'End') }}</th><th></th></tr></thead><tbody>
+        <div v-if="rows.length" class="table-wrap"><table><thead><tr><th>{{ m('Dạng', 'Type') }}</th><th>{{ m('Hướng', 'Direction') }}</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th>{{ m('Đầu', 'Start') }}</th><th>{{ m('Cuối', 'End') }}</th><th v-if="points">{{ m('Tựa N (mm)', 'Bearing N (mm)') }}</th><th></th></tr></thead><tbody>
           <tr v-for="(r, i) in rows" :key="r.index">
             <td><select :value="r.load.type" :aria-label="`${m('Dạng tải', 'Load type')} ${i + 1}`" @change="changeType(r.load, $event.target.value)"><option v-for="[id, text] in types" :key="id" :value="id">{{ text }}</option></select></td>
             <td><div class="direction"><select :value="[0, 90].includes(r.load.angle) ? r.load.angle : 'OTHER'" :aria-label="`${m('Hướng tải', 'Load direction')} ${i + 1}`" @change="changeDirection(r.load, $event.target.value)"><option :value="0">{{ m('Theo bản bụng ↓', 'Along the web ↓') }}</option><option :value="90">{{ m('Ngang bản bụng →', 'Across the web →') }}</option><option value="OTHER">{{ m('Góc khác (°)', 'Other angle (°)') }}</option></select><input v-if="![0, 90].includes(r.load.angle)" v-model.number="r.load.angle" type="number" step="any" :aria-label="`${m('Góc tải', 'Load angle')} ${i + 1}`"></div></td>
@@ -66,9 +67,11 @@ const figure = computed(() => {
             <td><input v-if="r.load.type !== 'POINT'" :value="r.load.x2" type="number" min="0" step="any" :placeholder="f(total, 0)" :aria-label="`${m('Tải', 'Load')} ${i + 1}, ${m('đến', 'to')}`" @input="r.load.x2 = number($event)"></td>
             <td><input v-model.number="r.load.w" type="number" step="any" :aria-label="`${m('Tải', 'Load')} ${i + 1}, ${m('giá trị đầu', 'start value')}`"></td>
             <td><input v-if="r.load.type === 'LINEAR'" v-model.number="r.load.w2" type="number" step="any" :aria-label="`${m('Tải', 'Load')} ${i + 1}, ${m('giá trị cuối', 'end value')}`"><span v-else>{{ r.load.type === 'POINT' ? 'kN' : 'kN/m' }}</span></td>
+            <td v-if="points"><input v-if="r.load.type === 'POINT'" :value="r.load.bearing" type="number" min="19" step="any" :placeholder="m('vào bụng', 'to web')" :aria-label="`${m('Tải', 'Load')} ${i + 1}, ${m('bề rộng tựa', 'bearing length')}`" @input="r.load.bearing = number($event)"></td>
             <td class="row-tools"><button type="button" :aria-label="m('Nhân đôi tải', 'Duplicate load')" :title="m('Nhân đôi', 'Duplicate')" @click="duplicate(r)">⧉</button><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.loadItems.splice(r.index, 1)">×</button></td></tr></tbody></table></div>
         <p v-else class="hint">{{ m('Chưa có tải trong Load Pattern này.', 'This load pattern has no loads yet.') }}</p>
         <div class="choices"><button v-for="[id, text] in types" :key="id" type="button" @click="add(id)">+ {{ text }}</button></div>
+        <p v-if="points" class="hint">{{ m('Tựa N là chiều dài tải tập trung ép lên cánh, dùng để kiểm tra bẹp bụng (không kể có bắt vít). Để trống nếu tải truyền qua liên kết vào bản bụng.', 'Bearing N is the length over which the point load presses on the flange, used for web crippling (taken as not fastened). Leave it empty when the load is connected to the web.') }}</p>
         <p class="hint">{{ m('Để trống Từ và Đến là tác dụng trên toàn dầm. Vị trí tính từ đầu trái dầm. Tải dương hướng xuống hoặc sang phải trên hình tiết diện; gió bốc nhập số âm.', 'Leave From and To empty to load the whole beam. Positions are measured from the left end. Positive loads act down, or to the right in the section sketch; enter uplift as negative.') }}</p>
       </div>
     </div>

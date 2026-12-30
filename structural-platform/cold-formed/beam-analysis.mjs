@@ -23,7 +23,7 @@
  *   loadCases       {id: {selfWeight?: boolean, loads: [
  *                     {type:'uniform', w, x1?, x2?, span?},
  *                     {type:'trapezoidal', w1, w2, x1, x2, span?},
- *                     {type:'point', P, x, span?}]}}
+ *                     {type:'point', P, x, span?}]}}   (bearingLength and fastened are read by beam-check.mjs)
  *                   With `span`, positions are local to that span.
  *   combinations    {LRFD: [{id, factors:{caseId: factor}, reference?}], ASD: [...], deflection: [...]}
  *   intermediateSupports   more knife-edge supports in mm from the left end, for bending in the plane in which

@@ -1,8 +1,7 @@
 <script setup>
 import { defineAsyncComponent, computed, nextTick, onMounted, ref } from 'vue'
-import SectionGeometrySketch from './SectionGeometrySketch.vue'
+import SteelProfileIcon from './SteelProfileIcon.vue'
 import CraneBeamView from './CraneBeamView.vue'
-import { SECTION_PROFILES } from '../sectional-properties/catalog.js'
 import { moduleHref } from '../modules'
 
 import { openNames } from './memberProfiles'
@@ -88,7 +87,7 @@ const definitions = [
   ['angle', 'Angle'], ['tee', 'Tee'], ['double_angle', 'Double Angle'],
   ['circle', 'Circle'], ['chs', 'CHS'], ['shs_rhs', 'RHS/SHS'],
 ]
-const components = definitions.map(([id, title]) => ({ id, title, profile: SECTION_PROFILES.find(profile => profile.id === (id === 'crane_beam' ? 'asymmetric_i' : id)) }))
+const components = definitions.map(([id, title]) => ({ id, title }))
 const selected = computed(() => components.find(component => component.id === selectedId.value))
 </script>
 
@@ -96,11 +95,11 @@ const selected = computed(() => components.find(component => component.id === se
   <section class="steel-component-menu steel-design-panel" role="tabpanel" :aria-label="t('title')">
     <header v-if="!craneStandalone" class="steel-component-heading"><h3>{{ t('title') }}</h3><p>{{ t('description') }}</p></header>
     <div v-if="!craneStandalone" class="steel-component-grid">
-      <a :href="moduleHref('steel/deckslab')" class="steel-component-card" data-component="deckslab" style="text-decoration:none"><span class="steel-component-image" aria-hidden="true" style="font-weight:800;display:grid;place-items:center;min-height:84px">▤</span><span class="steel-component-copy"><strong>DeckSlab</strong><span>{{ locale==='vi'?'Sàn deck · Thi công & sử dụng · ANSI/SDI':'Steel floor deck · Construction & service · ANSI/SDI' }}</span></span><svg class="steel-component-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></a>
+      <a :href="moduleHref('steel/deckslab')" class="steel-component-card" data-component="deckslab" style="text-decoration:none"><span class="steel-component-image" aria-hidden="true"><SteelProfileIcon kind="deckslab" /></span><span class="steel-component-copy"><strong>DeckSlab</strong><span>{{ locale==='vi'?'Sàn deck · Thi công & sử dụng · ANSI/SDI':'Steel floor deck · Construction & service · ANSI/SDI' }}</span></span><svg class="steel-component-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></a>
       <button v-for="component in components" :key="component.id" type="button" class="steel-component-card"
         :class="{ selected: selectedId === component.id }" :data-component="component.id"
         :aria-label="component.title" :aria-pressed="selectedId === component.id" @click="selectSection(component.id, $event)">
-        <span class="steel-component-image"><SectionGeometrySketch :profile-id="component.id === 'crane_beam' ? 'asymmetric_i' : component.id" :dimensions="component.profile.default_dimensions" :locale="locale" thumbnail /></span>
+        <span class="steel-component-image"><SteelProfileIcon :kind="component.id" /></span>
         <span class="steel-component-copy"><strong>{{ component.title }}</strong><span>{{ t(component.id) }}</span></span>
         <svg class="steel-component-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-5-5 5 5-5 5" /></svg>
       </button>
@@ -127,7 +126,7 @@ const selected = computed(() => components.find(component => component.id === se
       :title="locale === 'vi' ? 'I/H đối xứng · AISC 360-10' : 'Symmetric I/H · AISC 360-10'" />
     <HssDesign v-if="member && memberOpen" :key="selectedId" :profile="selectedId" :locale="locale" />
     <section v-if="!member && selected && selected.id !== 'symmetric_i' && selected.id !== 'crane_beam'" class="steel-component-workspace" :data-component="selected.id" :aria-label="selected.title" aria-live="polite">
-      <span class="steel-component-workspace-image" aria-hidden="true"><SectionGeometrySketch :profile-id="selected.id" :dimensions="selected.profile.default_dimensions" :locale="locale" thumbnail /></span>
+      <span class="steel-component-workspace-image" aria-hidden="true"><SteelProfileIcon :kind="selected.id" /></span>
       <div><h3>{{ selected.title }}</h3><p>{{ t('pending') }}</p></div>
     </section>
   </section>
@@ -168,7 +167,7 @@ const selected = computed(() => components.find(component => component.id === se
 .steel-component-card { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px; min-width: 0; min-height: 148px; border: 1px solid var(--surface-border); border-radius: 12px; background: var(--workspace-bg); color: #23395d; text-align: left; font: inherit; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .steel-component-card:hover, .steel-component-card.selected { background: #23395d; border-color: #23395d; color: white; }
 .steel-component-card:focus-visible { outline: 3px solid #8bb6df; outline-offset: 3px; }
-.steel-component-image, .steel-component-workspace-image { --soft-bg: #f1ede6; display: block; flex: 0 0 100px; border-radius: 9px; background: var(--soft-bg); padding: 5px; }
+.steel-component-image, .steel-component-workspace-image { --soft-bg: #f3f6fa; min-width: 0; display: block; flex: 0 0 100px; border-radius: 9px; background: var(--soft-bg); padding: 3px; }
 .steel-component-copy { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .steel-component-copy strong { font-size: 17px; }
 .steel-component-copy > span { font-size: 14px; line-height: 1.5; opacity: .8; }

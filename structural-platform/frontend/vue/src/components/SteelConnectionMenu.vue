@@ -55,6 +55,8 @@ function groupLabel(group) {
   return t(group.id) || label(group)
 }
 function familyThumbnail(family) {
+  if (family.id === 'anchor_fasteners') return 'headed_anchor'
+  if (family.id === 'embedded_interfaces') return 'embedded_plate'
   if (family.group === 'anchorage') return 'base'
   if (family.id === 'moment' || family.id === 'seismic') return 'moment'
   if (family.id === 'simple_shear') return 'shear'

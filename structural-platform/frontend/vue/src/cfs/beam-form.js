@@ -18,8 +18,8 @@ export const LOAD_TYPES = ['UNIFORM', 'LINEAR', 'POINT']
 export const newLoad = (id, w, more = {}) => ({ case: id, type: 'UNIFORM', angle: 0, w, w2: w, x1: null, x2: null, bearing: 50, ...more })
 
 export const defaultSection = type => type === 'BOX'
-  ? { type, depth: 150, width: 75, thickness: 2, insideRadius: 3 }
-  : { type, depth: 200, flangeTop: 65, flangeBottom: 65, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 3, lipAngleDeg: 90 }
+  ? { type, depth: 150, width: 75, thickness: 2, insideRadius: 2 }
+  : { type, depth: 200, flangeTop: 65, flangeBottom: 65, lipTop: 20, lipBottom: 20, thickness: 2, insideRadius: 2, lipAngleDeg: 90 }
 
 export const defaultForm = () => ({
   section: defaultSection('Z'),
@@ -179,9 +179,8 @@ export function sectionFamilies(library, type) {
   for (const r of library) {
     if (r.section.type !== type || buildSection(r.section).status !== 'COMPUTED') continue
     const { thickness, insideRadius, ...shape } = r.section
-    // Ready-made boxes tie the radius to the thickness, so it does not separate families there.
-    const key = JSON.stringify([Object.entries(shape).sort(), type === 'BOX' ? null : insideRadius])
-    if (!map.has(key)) map.set(key, { id: `${familyName(shape)}${type === 'BOX' ? '' : `, ${shape.lipTop === shape.lipBottom ? shape.lipTop : `${shape.lipTop}/${shape.lipBottom}`} mm / ${shape.lipAngleDeg}°, R${insideRadius}`}`, sections: [] })
+    const key = JSON.stringify([Object.entries(shape).sort(), insideRadius])
+    if (!map.has(key)) map.set(key, { id: `${familyName(shape)}${type === 'BOX' ? `, R${insideRadius}` : `, ${shape.lipTop === shape.lipBottom ? shape.lipTop : `${shape.lipTop}/${shape.lipBottom}`} mm / ${shape.lipAngleDeg}°, R${insideRadius}`}`, sections: [] })
     map.get(key).sections.push({ id: r.name, section: r.section })
   }
   return [...map.values()]
@@ -249,7 +248,8 @@ export function readLibrary(storage, user) {
   } catch { return [] }
 }
 export function writeLibrary(storage, user, rows) { storage.setItem(libraryKey(user), JSON.stringify(rows)) }
-export const suggestedName = s => s.type === 'BOX' ? `BOX${s.depth}x${s.width}x${s.thickness}` : `${familyName(s)}x${s.lipTop}x${s.thickness}`
+/** The radius is part of the name when it is not the usual 2 mm, so variants do not overwrite each other. */
+export const suggestedName = s => (s.type === 'BOX' ? `BOX${s.depth}x${s.width}x${s.thickness}` : `${familyName(s)}x${s.lipTop}x${s.thickness}`) + (s.insideRadius === 2 ? '' : `-R${s.insideRadius}`)
 /** Adds or replaces by name. Returns the new list, or null when the section is not valid. */
 export function saveSection(rows, name, section) {
   const label = String(name ?? '').trim()

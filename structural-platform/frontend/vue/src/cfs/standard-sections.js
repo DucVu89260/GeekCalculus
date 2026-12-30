@@ -1,6 +1,7 @@
 /**
  * Ready-made C, Z and box sections from the dimension lists given by the user of this module. Depth, flanges and thickness
- * are theirs; lips, lip angle and corner radii are assumptions they can change here for the whole list.
+ * are theirs, and so is the default inside radius of 2 mm; lips and lip angle are assumptions. All of these can be changed
+ * for the whole list, or for one section on the page.
  */
 import { buildSection } from '../../../../cold-formed/geometry.mjs'
 
@@ -14,8 +15,8 @@ const SHAPES = [
   ...[[150, 150], [100, 150], [60, 120], [50, 100], [40, 80], [175, 175], [200, 200], [100, 200]].map(([width, depth]) => ({ type: 'BOX', depth, width })),
 ]
 
-/** mm and degrees. Box corners: inside radius = boxRadiusRatio x thickness. */
-export const assumedDimensions = () => ({ lipC: 20, lipZ: 20, lipAngleZ: 45, insideRadius: 4, boxRadiusRatio: 1 })
+/** mm and degrees; the inside radius applies to C, Z and box sections. */
+export const assumedDimensions = () => ({ lipC: 20, lipZ: 20, lipAngleZ: 45, insideRadius: 2 })
 
 export const familyName = s => (s.type === 'BOX' ? `B${s.width}x${s.depth}` : s.type === 'C' && s.flangeTop === s.flangeBottom ? `C${s.depth}x${s.flangeTop}` : `${s.type}${s.depth}x${s.flangeTop}x${s.flangeBottom}`)
 
@@ -25,17 +26,23 @@ export function standardSections(assumed = assumedDimensions()) {
     const { type } = shape
     const lip = type === 'C' ? assumed.lipC : assumed.lipZ
     const section = type === 'BOX'
-      ? { ...shape, thickness, insideRadius: Math.round(assumed.boxRadiusRatio * thickness * 100) / 100 }
+      ? { ...shape, thickness, insideRadius: assumed.insideRadius }
       : { ...shape, lipTop: lip, lipBottom: lip, thickness, insideRadius: assumed.insideRadius, lipAngleDeg: type === 'C' ? 90 : assumed.lipAngleZ }
     return { name: `${familyName(shape)}x${thickness}`, family: familyName(shape), builtIn: true, section }
   })).filter(r => buildSection(r.section).status === 'COMPUTED')
 }
 
 const key = user => `geekcalculus-cfs-standard:${user?.id ?? 'local'}`
-const LIMITS = { lipC: [5, 60], lipZ: [5, 60], lipAngleZ: [30, 90], insideRadius: [0, 15], boxRadiusRatio: [0, 4] }
+const LIMITS = { lipC: [5, 60], lipZ: [5, 60], lipAngleZ: [30, 90], insideRadius: [0, 15] }
 export const validAssumptions = a => Object.entries(LIMITS).every(([k, [low, high]]) => Number.isFinite(a?.[k]) && a[k] >= low && a[k] <= high)
 export function readAssumptions(storage, user) {
-  try { const own = { ...assumedDimensions(), ...JSON.parse(storage.getItem(key(user)) ?? '{}') }; return validAssumptions(own) ? own : assumedDimensions() } catch { return assumedDimensions() }
+  try {
+    const { boxRadiusRatio, ...stored } = JSON.parse(storage.getItem(key(user)) ?? '{}')
+    // Stored before the 2 mm default: an unchanged 4 mm was not the user's choice.
+    if (boxRadiusRatio !== undefined && stored.insideRadius === 4) delete stored.insideRadius
+    const own = { ...assumedDimensions(), ...stored }
+    return validAssumptions(own) ? own : assumedDimensions()
+  } catch { return assumedDimensions() }
 }
 export function writeAssumptions(storage, user, value) { storage.setItem(key(user), JSON.stringify(value)) }
 

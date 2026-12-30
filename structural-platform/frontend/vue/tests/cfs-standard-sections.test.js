@@ -20,6 +20,12 @@ test('assumed dimensions apply to the whole library and are stored per account',
   assert.ok(S.standardSections(S.readAssumptions(storage, { id: 1 })).filter(r => r.section.type === 'Z').every(r => r.section.lipTop === 25))
   S.writeAssumptions(storage, { id: 1 }, { lipZ: 'x' }); assert.deepEqual(S.readAssumptions(storage, { id: 1 }), S.assumedDimensions())
 })
+test('the inside radius is 2 mm for every ready-made section and can be changed', () => {
+  assert.ok(S.standardSections().every(r => r.section.insideRadius === 2)); assert.ok(S.standardSections({ ...S.assumedDimensions(), insideRadius: 3 }).every(r => r.section.insideRadius === 3))
+  const stored = value => S.readAssumptions({ getItem: () => JSON.stringify(value) }, null)
+  assert.deepEqual(stored({ lipC: 25, insideRadius: 4, boxRadiusRatio: 1 }), { ...S.assumedDimensions(), lipC: 25 }); assert.equal(stored({ insideRadius: 4 }).insideRadius, 4)
+  assert.equal(F.suggestedName({ ...F.defaultSection('C'), insideRadius: 3 }), 'C200x65x20x2-R3')
+})
 test('own sections win over a ready-made one of the same name', () => {
   const own = [{ name: 'C200x65x2', section: F.defaultSection('C') }]
   const all = S.allSections(own); assert.equal(all.filter(r => r.name === 'C200x65x2').length, 1); assert.equal(all.length, 152); assert.deepEqual(S.ownSections(all), own)

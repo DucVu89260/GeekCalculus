@@ -1,5 +1,14 @@
 # Repository handoff
 
+## Bilingual review (VI/EN), 2026-12-30
+
+All user-facing Vietnamese and English text was reviewed: main interface, sections, CFS, standards, wind, seismic, load combinations, connections, deck slab, I/H page and the SAP2000 panel. No formula, status code or safety limit changed. Vietnamese is the default language.
+
+- Structural terms: danh nghĩa (nominal), mô đun, mô men kháng uốn (S, Z), thiên về an toàn (conservative), công xôn, bẹp bụng (web crippling), phá hoại cắt khối (block shear), siết chặt vừa (snug-tight), trục mạnh / trục yếu, giới hạn chảy / giới hạn bền, chiều dày, tổ hợp.
+- Engine messages stay in English in the engine and are translated by exact text: `src/cfs/reasons.js`, `src/deckslab/deckMessages.js`, `src/seismic-reasons.js`, `public/hi-report-reasons.mjs`, and now `src/server-messages.js` for Laravel and demo API errors. When an English message changes, change its key too; `tests/server-messages.test.js` fails when an API message has no Vietnamese text.
+- In `sap2000_v2/panel.html` a Vietnamese source string and its key in `words` / `reportWords` must change together. The published Windows connector ZIP still holds the previous panel.
+- `tests/sap2000-component-picker.test.cjs` and `tests/sap2000-v2-smoke.cjs` already fail on main (outdated expectations).
+
 ## GitHub Pages without a backend, 2026-12-30
 
 In demo mode `demo-api.js` returns a guest user, so every calculator opens directly; sign-in stays as an optional button and native mode is unchanged. The seismic page used to need Laravel: `standards/asce7-10-seismic.mjs` and `asce7-10-seismic-import.mjs` now run the same rules in the browser (demo mode only, through `seismic-local.js`). `backend/laravel/app/Services/Seismic` stays the reference: after changing it, change the browser files and run `php scripts/seismic-parity-cases.php > tests/fixtures/seismic-parity.json`. The Pages workflow now also starts for changes in cold-formed, steel-connections, connection-catalog, seeds and the SAP2000 V2 web files. Checks: `npm test`; `tests/demo-smoke.cjs` on the demo build opens 77 pages as a guest.

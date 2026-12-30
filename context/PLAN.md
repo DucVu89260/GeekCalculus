@@ -1,7 +1,7 @@
 # Repository implementation plan
 
-## Extended end-plate moment connection · AISC Design Guide 4 and 16
-Beam to column flange, types 4E, 4ES and 8ES, LRFD and ASD, in `structural-platform/steel-connections/`; page `steel/end-plate`. Sources, checks and open items: `structural-platform/steel-connections/CLAUSES.md`. Next: compare with Design Guide 39, import of end forces from SAP2000, multiple row (MRE) and flush types. Not covered: seismic prequalification, fatigue, slip-critical joints, inclined plates.
+## Extended end-plate moment connection · AISC Design Guide 39
+Beam to column flange, types 4E, 4ES and 8ES, LRFD and ASD, in `structural-platform/steel-connections/`; page `steel/end-plate`. Sources, checks and open items: `structural-platform/steel-connections/CLAUSES.md`. Next: import of end forces from SAP2000, multiple row (MRE) and flush types. Not covered: seismic prequalification, fatigue, slip-critical joints, inclined plates.
 
 ## CFS Design · own AISI calculation core
 Compute C, Z and BOX flexural members in `structural-platform/cold-formed/` to AISI S100-16 with S1-18, LRFD and ASD. This replaces the engine role of CFS 11 in `CFS-11.0.2-INTEGRATION-PLAN.md`; CFS output is used only for comparison. Schemes: simple, continuous, continuous with laps. Clause register and open items: `structural-platform/cold-formed/CLAUSES.md`. Order: core and tests, beam checks, comparison with CFS, section library and beam page in CFS Design, VI/EN report, lightest section and lap search, `.cfsa` import and saved projects. Checks that cannot be computed keep the verdict INCOMPLETE. Not covered: axial force, biaxial bending, torsion, holes, inelastic reserve. No project models or reports in Git.

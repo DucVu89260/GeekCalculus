@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boltRows, checkConnection, columnYieldLine, plateYieldLine, proposeBoltsAndPlate, pryingForce } from '../extended-end-plate.mjs'
+import { BOLT_GRADES, EDITIONS, boltRows, checkConnection, columnYieldLine, plateYieldLine, proposeBoltsAndPlate, pryingForce } from '../extended-end-plate.mjs'
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol * Math.abs(b), `${a} against ${b}`)
 export const sample = (patch = {}) => ({
   method: 'LRFD', type: '4E', plateModel: 'THICK',
-  beam: { d: 600, bf: 200, tf: 12, tw: 8, Fy: 345 },
-  column: { d: 500, bf: 250, tf: 20, tw: 12, k: 28, Fy: 345, Fu: 450, top: null, continuity: false, bs: 110, ts: 12, Fys: 345, P: 300e3, bothSides: false, Mother: 0 },
+  beam: { d: 600, bf: 200, tf: 12, tw: 8, Fy: 345, Fu: 450 },
+  column: { d: 500, bf: 250, tf: 20, tw: 12, k: 28, Fy: 345, Fu: 450, top: null, continuity: false, bs: 110, ts: 12, Fys: 345, clip: null, Ls: null, tdp: null, P: 300e3, bothSides: false, Mother: 0 },
   plate: { bp: 220, tp: 25, Fy: 345, Fu: 450, g: 120, pfi: 40, pfo: 40, de: 40, pb: 75 },
   bolt: { d: 24, grade: '10.9', threads: 'N' },
   stiffener: { ts: 10, L: 270, Fy: 345 },
-  weld: { Fexx: 482, flange: 'FILLET', flangeLeg: 10, webLeg: 6 },
+  weld: { Fexx: 482, flange: 'FILLET', flangeLeg: 10, webLeg: 6, stiffenerLeg: 8, contLeg: 8, contWebLeg: 6 },
   cases: [{ name: '1', M: 350e6, V: 200e3, N: -50e3, Vc: 0 }, { name: '2', M: -250e6, V: 260e3, N: 40e3, Vc: 0 }],
   ...patch,
 })
@@ -70,37 +70,43 @@ test('yield line parameters agree with the internal work of the fold pattern', (
   const outer4E = bp / 2 * h0 / pf - bp / 4 // folds at the flange and the bolts only
   near(plateYieldLine({ type: '4E', bp, g, pfi: pf, pfo: pf, h: [h0, h1] }).Y, inner + outer4E, 1e-9)
   const far = foldWork(bp, g, [[h0 - pf, 0], [h0, h0], [h0 + s, 0]])
-  near(plateYieldLine({ type: '4ES', bp, g, pfi: pf, pfo: pf, de: s + 1, h: [h0, h1] }).Y, inner + far, 1e-9)
-  // For de < s the table has 1/(2s) where the fold model gives 1/(2de): equal at de = s, conservative below.
-  for (const de of [40, 60, s]) {
-    const work = inner + foldWork(bp, g, [[h0 - pf, 0], [h0, h0], [h0 + de, 0]], true)
-    const table = plateYieldLine({ type: '4ES', bp, g, pfi: pf, pfo: pf, de, h: [h0, h1] }).Y
-    assert.ok(table <= work * (1 + 1e-9)); near(table + bp / 2 * h0 * (1 / (2 * de) - 1 / (2 * s)), work, 1e-9)
-  }
+  near(plateYieldLine({ type: '4ES', bp, g, pfi: pf, pfo: pf, de: 3 * s, h: [h0, h1] }).Y, inner + far, 1e-9)
+  for (const de of [40, 60, s]) near(plateYieldLine({ type: '4ES', bp, g, pfi: pf, pfo: pf, de, h: [h0, h1] }).Y, inner + foldWork(bp, g, [[h0 - pf, 0], [h0, h0], [h0 + de, 0]], true), 1e-9)
   const h = [600 + 2 * pb + c, 600 + pb + c, 600 + pb, 600]
   const lower = foldWork(bp, g, [[h[3] - s, 0], [h[3], h[3]], [h[2], h[2]], [h[2] + pf, 0]])
-  for (const de of [45, 70, s + 1]) {
+  for (const de of [45, 70, 3 * s]) {
     const e = Math.min(de, s)
     const upper = foldWork(bp, g, [[h[1] - pf, 0], [h[1], h[1]], [h[0], h[0]], [h[0] + e, 0]], de <= s)
     near(plateYieldLine({ type: '8ES', bp, g, pfi: pf, pfo: pf, pb, de, h }).Y, lower + upper, 0.01)
   }
   near(columnYieldLine({ type: '4E', bcf: bp, g, c, h: [h0, h1] }).Y, foldWork(bp, g, [[h1 - s, 0], [h1, h1], [h0, h0], [h0 + s, 0]]), 0.01)
   near(columnYieldLine({ type: '8ES', bcf: bp, g, c, pb, h }).Y, foldWork(bp, g, [[h[3] - s, 0], [h[3], h[3]], [h[0], h[0]], [h[0] + s, 0]]), 0.01)
-  const ts = 16; const ps = (c - ts) / 2
-  near(columnYieldLine({ type: '4ES', bcf: bp, g, c, ts, h: [h0, h1], stiffened: true }).Y, foldWork(bp, g, [[h1 - s, 0], [h1, h1], [h1 + ps, 0]]) + foldWork(bp, g, [[h0 - ps, 0], [h0, h0], [h0 + s, 0]]), 1e-9)
-  near(columnYieldLine({ type: '8ES', bcf: bp, g, c, pb, ts, h, stiffened: true }).Y, foldWork(bp, g, [[h[3] - s, 0], [h[3], h[3]], [h[2], h[2]], [h[2] + ps, 0]]) + foldWork(bp, g, [[h[1] - ps, 0], [h[1], h[1]], [h[0], h[0]], [h[0] + s, 0]]), 0.01)
+  const pso = 45; const psi = 60
+  near(columnYieldLine({ type: '4ES', bcf: bp, g, c, h: [h0, h1], stiffened: true, pso, psi }).Y, foldWork(bp, g, [[h1 - s, 0], [h1, h1], [h1 + psi, 0]]) + foldWork(bp, g, [[h0 - pso, 0], [h0, h0], [h0 + s, 0]]), 1e-9)
+  near(columnYieldLine({ type: '8ES', bcf: bp, g, c, pb, h, stiffened: true, pso, psi }).Y, foldWork(bp, g, [[h[3] - s, 0], [h[3], h[3]], [h[2], h[2]], [h[2] + psi, 0]]) + foldWork(bp, g, [[h[1] - pso, 0], [h[1], h[1]], [h[0], h[0]], [h[0] + s, 0]]), 0.01)
+  // Column end just above the outer bolts: the flange beyond them turns with the bolts.
+  const dce = 40
+  const free = rows => foldWork(bp, g, rows, true)
+  near(columnYieldLine({ type: '4E', bcf: bp, g, c, h: [h0, h1], dce }).Y, free([[h1 - s, 0], [h1, h1], [h0, h0], [h0 + dce, h0 + dce]]), 0.02)
+  // Table A-5(d) is 5 % below the fold model, on the safe side.
+  const eightEnd = free([[h[3] - s, 0], [h[3], h[3]], [h[0], h[0]], [h[0] + dce, h[0] + dce]])
+  const tableEnd = columnYieldLine({ type: '8ES', bcf: bp, g, c, pb, h, dce }).Y
+  assert.ok(tableEnd < eightEnd && tableEnd > 0.94 * eightEnd)
+  near(columnYieldLine({ type: '4E', bcf: bp, g, c, h: [h0, h1], stiffened: true, pso, psi, dce }).Y, foldWork(bp, g, [[h1 - s, 0], [h1, h1], [h1 + psi, 0]]) + free([[h0 - pso, 0], [h0, h0], [h0 + dce, h0 + dce]]), 0.02)
+  near(columnYieldLine({ type: '8ES', bcf: bp, g, c, pb, h, stiffened: true, pso, psi, dce }).Y, foldWork(bp, g, [[h[3] - s, 0], [h[3], h[3]], [h[2], h[2]], [h[2] + psi, 0]]) + free([[h[1] - pso, 0], [h[1], h[1]], [h[0], h[0]], [h[0] + dce, h[0] + dce]]), 0.02)
 })
 
 test('hand calculation of the 4E sample, LRFD', () => {
   const r = checkConnection(sample())
   const by = Object.fromEntries(r.checks.map(k => [k.id, k]))
-  // h0 = 600 - 6 + 40 = 634, h1 = 600 - 18 - 40 = 542; Pt = 750 · 452.389 = 339.292 kN
+  // h1 = 600 - 6 + 40 = 634, h2 = 600 - 18 - 40 = 542; Pt = 750 · 452.389 = 339.292 kN
   assert.deepEqual(r.geometry.h, [634, 542])
   near(by.boltTension.capacity, 0.75 * 2 * 339292 * 1176, 1e-5)
   near(by.plateBending.demand, 350e6, 1e-9) // case 2: 250e6 + 40e3 · 588 / 2 is smaller
   near(by.boltShear.capacity, 0.75 * 4 * 450 * 452.389, 1e-5)
   near(by.extensionYield.demand, 350e6 / 588 / 2, 1e-9)
   near(by.webYielding.demand, 350e6 / 588 + 25e3, 1e-9)
+  near(by.webTension.demand, 350e6 / 588 / 2, 1e-9); near(by.webTension.capacity, 0.9 * 345 * 8 * 192.4, 1e-9)
   near(by.webYielding.capacity, (6 * 28 + 32 + 50) * 345 * 12, 1e-9)
   near(by.panelZone.demand, 350e6 / 588 + 25e3, 1e-9)
   near(by.panelZone.capacity, 0.9 * 0.6 * 345 * 500 * 12, 1e-9)
@@ -114,7 +120,7 @@ export function evaluate(template, vars) {
 }
 const variants = []
 for (const method of ['LRFD', 'ASD']) for (const type of ['4E', '4ES', '8ES']) for (const continuity of [false, true]) for (const plateModel of ['THICK', 'PRYING']) for (const tp of [16, 20, 25]) for (const tw of [5, 7, 12]) variants.push({ method, type, continuity, plateModel, tp, tw })
-const build = v => { const s = sample({ method: v.method, type: v.type, plateModel: v.plateModel }); s.plate.tp = v.tp; s.column.continuity = v.continuity; s.column.tw = v.tw; s.column.top = v.tw === 5 ? 200 : null; s.column.bothSides = v.tw === 7; s.column.Mother = 100e6; s.column.P = v.tw === 5 ? 3e6 : 0; return s }
+const build = v => { const s = sample({ method: v.method, type: v.type, plateModel: v.plateModel }); s.plate.tp = v.tp; s.column.continuity = v.continuity; s.column.tw = v.tw; s.column.top = v.tw === 5 ? (v.tp === 16 ? 160 : 400) : null; s.column.tdp = v.tw === 7 ? 6 : null; s.column.Ls = v.tw === 7 ? 260 : null; s.column.bothSides = v.tw === 7; s.column.Mother = 100e6; s.column.P = v.tw === 5 ? 3e6 : 0; return s }
 
 test('every printed calculation gives the reported value', () => {
   let lines = 0
@@ -125,11 +131,11 @@ test('every printed calculation gives the reported value', () => {
     for (const k of r.checks) {
       seen.add(k.id)
       for (const s of k.steps) { const x = evaluate(s.template, s.vars); assert.ok(Math.abs(x - s.value) <= 1e-9 * Math.max(1, Math.abs(s.value)), `${k.id} ${s.label}: ${x} ${s.value}`); lines++ }
-      if (k.ratio !== null && !['plateBending', 'columnFlange'].includes(k.id)) near(k.steps.at(-1).value, k.capacity, 1e-9)
+      if (k.ratio !== null && !['plateBending', 'plateYield', 'columnFlange'].includes(k.id)) near(k.steps.at(-1).value, k.capacity, 1e-9)
     }
   }
   assert.ok(lines > 5000)
-  for (const id of ['boltTension', 'plateBending', 'plateYield', 'boltPrying', 'extensionYield', 'extensionRupture', 'boltShear', 'bearingPlate', 'bearingColumn', 'flangeWeld', 'webWeldTension', 'webWeldShear', 'webShear', 'columnFlange', 'webYielding', 'webCrippling', 'webBuckling', 'continuityPlate', 'panelZone']) assert.ok(seen.has(id), id)
+  for (const id of ['boltTension', 'plateBending', 'plateYield', 'boltPrying', 'extensionYield', 'extensionRupture', 'boltShear', 'bearingPlate', 'bearingColumn', 'flangeWeld', 'webWeldTension', 'webTension', 'webWeldShear', 'webShear', 'webShearRupture', 'stiffenerFlangeWeld', 'stiffenerPlateWeld', 'continuityFlangeWeld', 'continuityWebWeld', 'continuityShear', 'columnWebRupture', 'columnFlange', 'webYielding', 'webCrippling', 'webBuckling', 'continuityPlate', 'panelZone']) assert.ok(seen.has(id), id)
 })
 
 test('the required plate thickness is the thickness at which the thick plate check is exactly met', () => {
@@ -149,9 +155,10 @@ test('prying lowers the bolt strength and is used only below the thick plate lim
   const full = checkConnection(sample()).checks.find(c => c.id === 'boltTension').capacity
   assert.ok(k.capacity < full && k.capacity > 0.5 * full)
   assert.ok(checkConnection(sample({ plateModel: 'PRYING' })).checks.some(c => c.id === 'boltTension'))
-  const eight = checkConnection(sample({ type: '8ES', plateModel: 'PRYING' }))
-  assert.ok(eight.notes.includes('NO_PRYING_8ES') && !eight.checks.some(c => c.id === 'boltPrying'))
-  assert.equal(pryingForce({ bp: 220, tp: 5, Fyp: 345, db: 24, Fnt: 750, pf: 40 }).Q, null)
+  assert.equal(pryingForce({ w: 110, b: 40, tp: 5, Fyp: 345, db: 24, dh: 27, Fnt: 750 }).Q, null)
+  // Snug-tight bolts are covered for A325 only.
+  const snug = checkConnection(sample({ bolt: { d: 24, grade: '10.9', threads: 'N', tightening: 'SNUG' } }))
+  assert.equal(snug.checks.find(k => k.id === 'snugTight').status, 'REVIEW')
 })
 
 test('ASD at M/1.5 needs about the same as LRFD at M', () => {
@@ -163,12 +170,15 @@ test('ASD at M/1.5 needs about the same as LRFD at M', () => {
 })
 
 test('cases that are not covered are left open, not passed', () => {
-  const top = sample(); top.column.top = 60
+  const top = sample(); top.column.top = 30
   const r = checkConnection(top)
   assert.equal(r.checks.find(k => k.id === 'columnFlange').status, 'REVIEW')
   assert.notEqual(r.verdict, 'PASS')
-  const pull = checkConnection(sample({ cases: [{ name: 'a', M: 10e6, V: 0, N: 400e3 }] }))
-  assert.ok(pull.checks.some(k => k.reason === 'ALL_TENSION'))
+  // A column that ends 60 mm above the outer bolts is weaker than a continuous one.
+  const capacity = t => { const q = sample(); q.column.top = t; return checkConnection(q).checks.find(k => k.id === 'columnFlange').capacity }
+  assert.ok(capacity(100) < 0.95 * capacity(null)); assert.equal(capacity(900), capacity(null))
+  const pull = checkConnection(sample({ cases: [{ name: 'a', M: 100e6, V: 0, N: 200e3 }] }))
+  assert.ok(pull.checks.some(k => k.reason === 'LARGE_AXIAL'))
   const bad = sample(); bad.beam.tw = null
   assert.deepEqual(checkConnection(bad), { status: 'INPUT_REQUIRED', missing: ['beam.tw'] })
   assert.equal(checkConnection(sample({ cases: [] })).status, 'INPUT_REQUIRED')
@@ -190,4 +200,13 @@ test('the proposal passes its own checks', () => {
     for (const k of r.checks.filter(c => ['bolts', 'plate'].includes(c.group) && c.id !== 'bearingColumn')) assert.equal(k.status, 'PASS', k.id)
     for (const id of ['pfi', 'pfo', 'g', 'de', 'sidePlate']) assert.equal(r.detail.find(k => k.id === id).status, 'PASS')
   }
+})
+
+test('the bolt and web shear data of the later editions are kept apart from AISC 360-10', () => {
+  assert.equal(BOLT_GRADES.A325M.X, 457); assert.equal(BOLT_GRADES.A490M.N, 457)
+  const shear = (edition, threads) => checkConnection({ ...sample({ bolt: { d: 24, grade: 'A325M', threads } }), edition }).checks.find(k => k.id === 'boltShear').capacity
+  near(shear('360-16', 'X') / shear(undefined, 'X'), 469 / 457, 1e-9); assert.equal(shear('360-22', 'N'), shear(undefined, 'N'))
+  const slender = edition => { const s = sample(); Object.assign(s.column, { d: 900, tw: 5, k: 28 }); return checkConnection({ ...s, edition }).checks.find(k => k.id === 'panelZone') }
+  assert.ok(slender('360-16').capacity > slender('360-10').capacity)
+  for (const edition of Object.keys(EDITIONS)) for (const k of checkConnection({ ...sample({ type: '8ES' }), edition }).checks) for (const l of k.steps) near(evaluate(l.template, l.vars), l.value, 1e-9)
 })

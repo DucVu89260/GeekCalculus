@@ -1,7 +1,7 @@
 # Repository handoff
 
 ## Extended end-plate connection
-`structural-platform/steel-connections/extended-end-plate.mjs` (core), `src/connections/end-plate-form.js`, `end-plate-report.js`, `EndPlateView.vue`; opened from the connection catalogue or `#/modules/steel/end-plate`. Each calculated line carries a template of its numbers; the page and the report print it and a test evaluates it. The report reuses `CfsBeamReport.vue` through its `build` property. Checks: `npm test`, `npm run typecheck`, `tests/end-plate-smoke.cjs` on the demo build. No full published design example has been compared, and Design Guide 39 was not available. Projects are kept in the browser, not in Laravel.
+`structural-platform/steel-connections/extended-end-plate.mjs` (core), `src/connections/end-plate-form.js`, `end-plate-report.js`, `EndPlateView.vue`; opened from the connection catalogue or `#/modules/steel/end-plate`. Each calculated line carries a template of its numbers; the page and the report print it and a test evaluates it. The report reuses `CfsBeamReport.vue` through its `build` property. Checks: `npm test`, `npm run typecheck`, `tests/end-plate-smoke.cjs` on the demo build. Follows Design Guide 39 (2023) with AISC 360-10; its examples 5.3-1, 5.3-2, 5.3-7, B.3-1, B.3-2 and B.3-7 are reproduced in `steel-connections/tests/dg39-examples.test.mjs`. Values of AISC 360-16/22 are prepared in `EDITIONS` and are not offered in the interface. Projects are kept in the browser, not in Laravel.
 
 ## I/H AISC 360-10 calculation report
 

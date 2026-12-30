@@ -905,3 +905,7 @@ SteelJointIcon renders schematic steel connections via ConnectionThumbnail. Upda
 ## DeckSlab and CFS force diagrams (main, base 7b60172)
 
 Shared ForceDiagram for DeckSlab cases, envelopes and CFS beam station results. Signed fills, extrema labels, support jumps and synchronized inspection. No solver changes. Isolated Vite build and Chromium checks at desktop and mobile widths used DeckSlab uniform, point and envelope results plus a CFS station fixture. Verify published pages after deployment.
+
+## QCVN 02:2022/BXD illustrations (main, base 58b64e6)
+
+LocationHazardIllustration uses two locally bundled WebP images for wind and ground motion. Preserved VI/EN captions, route, selectors and source data. ImageMagick identify and montage checked both crops. Verify Pages build and emitted images after push.

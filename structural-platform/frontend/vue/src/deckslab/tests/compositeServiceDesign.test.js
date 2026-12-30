@@ -76,3 +76,18 @@ test('Service summary returns only screened governing ratio and never final appr
  assert.ok(r.comparisons.filter(x=>x.status==='SECTION_SCREEN').length===2)
  assert.ok(Number.isFinite(r.governing.ratio))
 })
+test('SDI C-2017 f\'c cap 42 MPa, beta1 bounds and temperature steel minimum',async()=>{
+ const {sdiBeta1,sdiStrengthFc}=await import('../lrfdResistanceFactors.js')
+ const {sdiPrequalifiedPositiveMoment}=await import('../sdiCompositeMoment.js')
+ const {sdiTemperatureSteelMm2M}=await import('../sdiServiceLimitStates.js')
+ const {deckProfileDefaults:p,deckProfileGeometry}=await import('../deckProfileGeometry.js')
+ const near=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<=t,`${a} != ${b}`)
+ near(sdiBeta1(4*6.894757),.85);near(sdiBeta1(6*6.894757),.75);near(sdiBeta1(8*6.894757),.65)
+ for(let fc=20;fc<=80;fc++)assert.ok(sdiBeta1(fc)<=.85&&sdiBeta1(fc)>=.65)
+ assert.equal(sdiStrengthFc(60),42)
+ const at=fcMPa=>sdiPrequalifiedPositiveMoment(deckProfileGeometry(p),p,{K:1,FyMPa:350,fcMPa,
+  qualifiedK:true,qualifiedProfile:true,sourceReference:'Test report'}).availableKnMPerM
+ near(at(60),at(42));assert.ok(at(42)>at(30))
+ near(sdiTemperatureSteelMm2M(110),82.5)      // 0.00075 * 1000 * 110
+ near(sdiTemperatureSteelMm2M(50),59.27,.01)  // mesh floor governs
+})

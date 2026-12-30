@@ -1,6 +1,8 @@
+import {spanSegments,segmentMoment,segmentZeroShear,spanMoment,spanShear} from './beamSpanSegments.js'
 /**
  * One-dimensional Euler–Bernoulli continuous beam, v=0 at each vertical support,
- * freely rotating joints, uniform vertical load on each active span.
+ * freely rotating joints, uniform vertical load on each active span and at most
+ * one vertical point load (kN per 1 m strip) at distance aM from the left end of its span.
  * One-metre strip: input q (kN/m²) is numerically w (kN/m).
  * Positive M = sagging, positive reactions = upward.
  * All results are elastic demand only, not SDI capacity/design compliance.
@@ -12,6 +14,11 @@ function checkLengths(lengths, loads) {
   if (!Array.isArray(loads) || loads.length !== lengths.length ||
     !loads.every(w=>Number.isFinite(w) && w>=0))
     throw Error('Expected one nonnegative uniform load for each span (kN/m).')
+}
+function checkPoint(p,lengths){
+  if(p&&(!Number.isInteger(p.span)||!(p.span>=1&&p.span<=lengths.length)||
+    !Number.isFinite(p.PKn)||p.PKn<0||!Number.isFinite(p.aM)||p.aM<0||p.aM>lengths[p.span-1]))
+    throw Error('Invalid point load: span, nonnegative P (kN) and position inside the span required.')
 }
 function gaussian(A,b) {
   const n=b.length, a=A.map((row,i)=>[...row,b[i]]);
@@ -29,8 +36,15 @@ function gaussian(A,b) {
   }
   return a.map(row=>row[n]);
 }
-export function solveDeckBeam({spansM, loadsKnM, relativeEI=1}) {
+export function solveDeckBeam({spansM, loadsKnM, pointLoad=null, relativeEI=1}) {
   checkLengths(spansM,loadsKnM);
+  checkPoint(pointLoad,spansM);
+  // Fixed-end moments and left shear of the point load in span i.
+  const point=i=>{
+    if(!pointLoad||pointLoad.span!==i+1)return {left:0,right:0,shear:0,P:0};
+    const P=pointLoad.PKn,a=pointLoad.aM,L=spansM[i],b=L-a;
+    return {left:P*a*b*b/(L*L),right:P*a*a*b/(L*L),shear:P*b*b*(3*a+b)/(L**3),P};
+  };
   if(!Number.isFinite(relativeEI)||relativeEI<=0)throw Error('EI must be positive.')
   const n=spansM.length, K=Array.from({length:n+1},()=>Array(n+1).fill(0));
   const F=Array(n+1).fill(0);
@@ -38,42 +52,44 @@ export function solveDeckBeam({spansM, loadsKnM, relativeEI=1}) {
     const L=spansM[i],w=loadsKnM[i],k=2*relativeEI/L;
     K[i][i]+=2*k;K[i][i+1]+=k;
     K[i+1][i]+=k;K[i+1][i+1]+=2*k;
-    F[i]-=w*L*L/12;F[i+1]+=w*L*L/12;
+    const p=point(i);
+    F[i]-=w*L*L/12+p.left;F[i+1]+=w*L*L/12+p.right;
   }
   const rotations=gaussian(K,F);
   const reactions=Array(n+1).fill(0);
   const spans=spansM.map((L,i)=>{
-    const w=loadsKnM[i],E=relativeEI;
-    const momentLeft=4*E/L*rotations[i]+2*E/L*rotations[i+1]+w*L*L/12;
-    const momentRight=2*E/L*rotations[i]+4*E/L*rotations[i+1]-w*L*L/12;
-    const leftShear=6*E/(L*L)*(rotations[i]+rotations[i+1])+w*L/2;
-    const rightShear=w*L-leftShear;
+    const w=loadsKnM[i],E=relativeEI,p=point(i);
+    const momentLeft=4*E/L*rotations[i]+2*E/L*rotations[i+1]+w*L*L/12+p.left;
+    const leftShear=6*E/(L*L)*(rotations[i]+rotations[i+1])+w*L/2+p.shear;
+    const rightShear=w*L+p.P-leftShear;
     reactions[i]+=leftShear;reactions[i+1]+=rightShear;
     const M0=-momentLeft;
-    const moment=x=>M0+leftShear*x-w*x*x/2;
-    const shear=x=>leftShear-w*x;
-    const stationary=w>0?Math.max(0,Math.min(L,leftShear/w)):0;
-    const ms=[moment(0),moment(L),moment(stationary)];
-    const vmax=Math.max(...ms),vmin=Math.min(...ms);
-    return {index:i+1,lengthM:L,uniformLoadKnM:w,
-      MstartKnM:M0,MendKnM:moment(L),
-      VstartKn:leftShear,VendKn:leftShear-w*L,
-      MmaxKnM:vmax,MminKnM:vmin,
-      VmaxAbsKn:Math.max(Math.abs(leftShear),Math.abs(leftShear-w*L)),
-      xPositiveExtremeM:stationary,
-      samples:Array.from({length:25},(_,j)=>({xM:L*j/24,MKnM:moment(L*j/24),VKn:shear(L*j/24),NKn:0}))};
+    const span={index:i+1,lengthM:L,uniformLoadKnM:w,MstartKnM:M0,VstartKn:leftShear,
+      get samples(){return Array.from({length:25},(_,j)=>({xM:L*j/24,MKnM:spanMoment(this,L*j/24),VKn:spanShear(this,L*j/24),NKn:0}))}};
+    if(p.P>0)span.pointLoad={PKn:p.P,aM:pointLoad.aM};
+    const candidates=spanSegments(span).flatMap(s=>[s.from,s.to,segmentZeroShear(s)]
+      .filter(x=>x!==null).map(x=>({x,M:segmentMoment(s,x)})));
+    const top=candidates.reduce((a,b)=>b.M>a.M?b:a);
+    return Object.assign(span,{
+      MendKnM:spanMoment(span,L),
+      VendKn:-rightShear,
+      MmaxKnM:top.M,MminKnM:Math.min(...candidates.map(c=>c.M)),
+      // Shear only falls along the span, so its extremes are at the ends.
+      VmaxAbsKn:Math.max(Math.abs(leftShear),Math.abs(rightShear)),
+      xPositiveExtremeM:p.P>0?top.x:w>0?Math.max(0,Math.min(L,leftShear/w)):0,
+    });
   });
-  const applied=loadsKnM.reduce((sum,w,i)=>sum+w*spansM[i],0), reacted=reactions.reduce((a,b)=>a+b,0);
+  const applied=loadsKnM.reduce((sum,w,i)=>sum+w*spansM[i],0)+(pointLoad?.PKn??0), reacted=reactions.reduce((a,b)=>a+b,0);
   const forceResidual=reacted-applied;
   const moments=spans.flatMap(x=>[x.MmaxKnM,x.MminKnM]);
-  return {mode:'solver',method:'Euler-Bernoulli stiffness (uniform loads, v=0 supports, free rotations)',
+  return {mode:'solver',method:'Euler-Bernoulli stiffness (uniform loads and one point load, v=0 supports, free rotations)',
     spans,reactionsKn:reactions,NKn:0,
     MmaxKnM:Math.max(...moments),MminKnM:Math.min(...moments),
     VmaxAbsKn:Math.max(...spans.map(x=>x.VmaxAbsKn)),
     equilibrium:{appliedKn:applied,reactionKn:reacted,residualKn:forceResidual},
     status:'PRELIMINARY_ANALYSIS',
     warnings:['N=0 applies only to vertical loads in this 1D model; no axial restraints or horizontal actions.',
-      'Shoring removal, partial live-load patterns, point/line loads and support flexibility are outside the model.',
+      'Shoring removal, partial live-load patterns and support flexibility are outside the model.',
       'Support width is not included; beam nodes are ideal zero-width supports.']};
 }
 /**

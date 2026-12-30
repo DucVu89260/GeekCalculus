@@ -9,7 +9,7 @@ const dead={steel:.082,concrete:2.520,reinforcement:.052}
 const close=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<=eps,`${a} !== ${b}`)
 test('Analytical single-span check for both construction and service: M=qL²/8, V=qL/2',()=>{
  for(const stage of ['construction','service']){
-  const env=designDeckComboEnvelope({stage,dead,loads:stage==='construction'?C:S,
+  const env=designDeckComboEnvelope({stage,dead,loads:stage==='construction'?{...C,point:0}:S,
     spansM:[2.5],factors:F[stage]})
   const q=env.combinations.reduce((v,c)=>Math.max(v,c.designKnM2),0)
   close(env.governing.Mmax.value,q*2.5*2.5/8)
@@ -37,7 +37,7 @@ test('Absolute shear per span is nonnegative and retains physically signed sourc
   for(const p of env.perSpan){
    close(p.Vabs.value,Math.max(Math.abs(p.Vmax.value),Math.abs(p.Vmin.value)))
    assert.ok(p.Vabs.value>=0)
-   assert.ok(['C-WET','C-BARE','S-D','S-DL'].includes(p.Vabs.comboId))
+   assert.ok(['C-WET','C-BARE','C-POINT','S-D','S-DL'].includes(p.Vabs.comboId))
   }
   for(const k of ['Mmax','Mmin','Vmax','Vmin']){
    const g=env.governing[k]
@@ -61,9 +61,9 @@ test('Construction and service extremes are reported with governing combo and lo
  }
 })
 
-test('Independent 3×2.5 m LRFD construction & service governing M/V benchmark',()=>{
+test('Independent 3×2.5 m LRFD construction (uniform loads) & service governing M/V benchmark',()=>{
  const fixtures=[
-  {stage:'construction',loads:C,factors:F.construction,
+  {stage:'construction',loads:{...C,point:0},factors:F.construction,
    maxima:{Mmax:3.48993241,Mmin:-4.02700000,Vmax:8.53180000,Vmin:-8.53180000},
    combos:{Mmax:'C-WET',Mmin:'C-WET',Vmax:'C-WET',Vmin:'C-WET'}},
   {stage:'service',loads:S,factors:F.service,

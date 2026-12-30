@@ -1,14 +1,22 @@
 <script setup>
 import {computed,ref} from 'vue'
-import {deckPositionDcMap,buildDeckStageSummary,buildDeckOverallSummary} from '../deckslab/deckDesignReport.js'
+import {deckPositionDcMap,buildDeckStageSummary} from '../deckslab/deckDesignReport.js'
 import {deckText,deckCheckLabel} from '../deckslab/deckI18n.js'
+import {deckStatus,deckMessage,deckGuidance} from '../deckslab/deckMessages.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeWarning} from '../deckslab/deckReportText.js'
+import {locationText} from '../deckslab/deckCalculationReport.js'
+import DeckCalculationReport from './DeckCalculationReport.vue'
 import DeckPositionBeamStrip from './DeckPositionBeamStrip.vue'
 import {deckReadinessDiagnostics} from '../deckslab/deckReadinessDiagnostics.js'
 const props=defineProps({
  locale:{type:String,default:'en'},
  results:{type:Object,required:true},
- reports:{type:Object,default:()=>({})}
+ reports:{type:Object,default:()=>({})},
+ calculation:{type:Object,default:null},
+ calculationInput:{type:Object,default:null}
 })
+const vi=computed(()=>props.locale==='vi')
+const L=(viText,enText)=>vi.value?viText:enText
 const stage=ref('construction')
 const t=k=>deckText(props.locale,k)
 const data=computed(()=>{
@@ -19,7 +27,7 @@ const data=computed(()=>{
  }
  return obj
 })
-const overall=computed(()=>buildDeckOverallSummary(data.value.construction,data.value.service))
+const tone=s=>s==='NG'?'fail':s==='OK'?'pass':s==='OK_CONDITIONAL'?'near':'unknown'
 const active=computed(()=>data.value[stage.value])
 const readiness=computed(()=>deckReadinessDiagnostics(stage.value,active.value.rows,props.reports[stage.value]||{}))
 const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,props.reports[stage.value]||{}))
@@ -31,93 +39,99 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
 <template>
 <section id="deckslab-final-design" class="final-design">
   <div class="final-head">
-    <div><h3>07 · {{t('summary')}}</h3><p>LRFD Strength · Unfactored Serviceability · 1 m strip</p></div>
-    <strong class="overall-tag">{{overall.status}}</strong>
+    <div><h3>07 · {{t('summary')}}</h3><p><template v-if="vi">Độ bền theo LRFD · Biến dạng dùng tải tiêu chuẩn · Dải 1 m</template><template v-else>LRFD Strength · Unfactored Serviceability · 1 m strip</template></p></div>
+    <strong class="overall-tag">{{calculation?completeStatusLabel(locale,calculation.overall.status):t('notReady')}}</strong>
   </div>
   <div class="overview-grid">
     <div v-for="key in ['construction','service']" :key="key" class="overview-tile">
       <small>{{t(key)}} · Max D/C</small>
-      <strong>{{fmt(data[key].maxDC)}}</strong>
-      <span>{{data[key].governing?.id||t('notReady')}} · {{data[key].status}}</span>
+      <strong>{{fmt(calculation?.[key].summary.maxRatio)}}</strong>
+      <span>{{calculation?.[key].summary.governing?.id||'—'}} · {{calculation?completeStatusLabel(locale,calculation[key].summary.status):t('notReady')}}</span>
     </div>
     <div class="overview-tile">
-      <small>Overall / Tổng thể · Max D/C</small>
-      <strong>{{fmt(overall.maxDC)}}</strong>
-      <span>{{overall.status}}</span>
+      <small>{{L('Tổng thể','Overall')}} · Max D/C</small>
+      <strong>{{fmt(calculation?.overall.maxRatio)}}</strong>
+      <span>{{calculation?.overall.governing?.id||'—'}} · {{calculation?completeStatusLabel(locale,calculation.overall.status):t('notReady')}}</span>
     </div>
   </div>
-  <p class="caution">{{t('unresolved')}} {{overall.note}}</p>
+  <p class="caution">{{t('unresolved')}}</p>
+  <template v-if="calculation">
+    <p v-for="w in calculation.warnings" :key="w" class="caution"><strong>{{completeWarning(locale,w)}}</strong></p>
+    <section v-for="key in ['construction','service']" :key="'dc-'+key">
+      <h4>{{key==='construction'?'07.1':'07.2'}} · {{t(key)}} · D/C</h4>
+      <div class="summary-scroll"><table class="summary-table"><thead><tr>
+        <th>{{L('Mục','No.')}}</th><th>{{t('check')}}</th><th>{{t('demand')}}</th><th>{{t('resistance')}}</th><th>{{L('Đơn vị','Unit')}}</th><th>D/C</th><th>{{t('location')}}</th><th>{{t('combo')}}</th><th>{{t('status')}}</th>
+      </tr></thead><tbody><tr v-for="r in calculation[key].rows" :key="r.id">
+        <td>{{r.id}}</td><td>{{completeCheckLabel(locale,r.id)}}<small class="clause">{{r.clause}}</small></td>
+        <td>{{fmt(r.demand)}}</td><td>{{fmt(r.capacity)}}</td><td>{{r.unit}}</td>
+        <td class="dc-value" :class="tone(r.status)">{{fmt(r.ratio)}}</td>
+        <td>{{locationText(r,locale)}}</td><td>{{r.caseId||'—'}}</td>
+        <td>{{completeStatusLabel(locale,r.status)}}<small v-if="r.reasonCode" class="clause">{{completeReason(locale,r.reasonCode)}}</small></td>
+      </tr></tbody></table></div>
+    </section>
+    <details v-if="calculation.overall.conditions.length" class="input-readiness" open>
+      <summary>{{L('Điều kiện cần xác nhận','Confirmations needed')}} ({{calculation.overall.conditions.length}})</summary>
+      <ul><li v-for="c in calculation.overall.conditions" :key="c">{{completeCondition(locale,c)}}</li></ul>
+    </details>
+  </template>
+  <div class="stage-selector">
+    <button v-for="key in ['construction','service']" :key="key" type="button"
+      :class="{active:stage===key}" :aria-pressed="stage===key" @click="stage=key">
+      {{t(key)}}
+    </button>
+  </div>
   <div class="input-readiness" aria-live="polite">
     <strong>{{locale==='vi'?'Tình trạng dữ liệu thiết kế':'Design input readiness'}} · {{t(stage)}}</strong>
     <div class="readiness-stats">
-      <span>Demand: {{readiness.demandCount}} / {{readiness.items.length}}</span>
-      <span>Numerical D/C screens: {{readiness.numericCount}}</span>
-      <span>Outstanding: {{readiness.missingCount}}</span>
+      <span>{{L('Có nội lực','Demand')}}: {{readiness.demandCount}} / {{readiness.items.length}}</span>
+      <span>{{L('Đã có D/C với số liệu xác nhận','D/C from confirmed inputs')}}: {{readiness.numericCount}}</span>
+      <span>{{L('Còn thiếu','Outstanding')}}: {{readiness.missingCount}}</span>
     </div>
     <details>
       <summary>{{locale==='vi'?'Hiển thị từng điều kiện còn thiếu dữ liệu / xác minh':'Show missing input / verification for every design check'}}</summary>
       <table class="readiness-table">
-        <thead><tr><th>No.</th><th>{{t('check')}}</th><th>Demand</th><th>D/C</th><th>{{locale==='vi'?'Bước cần thực hiện':'Required action / evidence'}}</th></tr></thead>
+        <thead><tr><th>{{L('Mục','No.')}}</th><th>{{t('check')}}</th><th>{{t('demand')}}</th><th>D/C</th><th>{{locale==='vi'?'Bước cần thực hiện':'Required action / evidence'}}</th></tr></thead>
         <tbody>
           <tr v-for="item in readiness.items" :key="item.id">
             <td>{{item.id}}</td><td>{{deckCheckLabel(locale,item.check)}}</td>
             <td>{{item.hasDemand?'✓':'—'}}</td>
             <td>{{item.hasDC?'✓':'—'}}</td>
-            <td>{{item.action}}</td>
+            <td>{{deckGuidance(locale,item.id,item.action)}}</td>
           </tr>
         </tbody>
       </table>
-      <p class="caution">{{readiness.warning}}</p>
+      <p class="caution">{{deckMessage(locale,readiness.warning)}}</p>
     </details>
-  </div>
-  <div class="stage-selector">
-    <button v-for="key in ['construction','service']" :key="key" type="button"
-      :class="{active:stage===key}" :aria-pressed="stage===key" @click="stage=key">
-      {{key==='construction'?'07.1':'07.2'}} · {{t(key)}}
-    </button>
-  </div>
-  <h4>{{stage==='construction'?'07.1':'07.2'}} · {{t(stage)}} · D/C</h4>
-  <div class="summary-scroll">
-    <table class="summary-table"><thead><tr>
-      <th>No.</th><th>{{t('check')}}</th><th>{{t('demand')}}</th>
-      <th>{{t('resistance')}}</th><th>D/C</th><th>{{t('location')}}</th>
-      <th>{{t('combo')}}</th><th>{{t('status')}}</th>
-    </tr></thead><tbody><tr v-for="r in active.rows" :key="r.id">
-      <td>{{r.id}}</td><td>{{deckCheckLabel(locale,r.check)}}</td>
-      <td>{{fmt(r.demand)}}</td><td>{{fmt(r.resistance)}}</td>
-      <td class="dc-value" :class="color(r.ratio)">{{dcLabel(r.ratio)}}</td>
-      <td>{{r.location}}</td><td>{{r.combo}}</td><td>{{r.status}}</td>
-    </tr></tbody></table>
   </div>
   <section id="deckslab-position-map" class="position-map">
     <div class="map-head"><h4>07.3 · {{t('posMap')}}</h4>
-      <span>Left / Mid / Right · 1–6 spans · LRFD</span>
+      <span><template v-if="vi">Trái / Giữa / Phải · 1–6 nhịp · LRFD</template><template v-else>Left / Mid / Right · 1–6 spans · LRFD</template></span>
     </div>
-    <p>{{t('noCapacity')}} → —; D/C chỉ là kết quả kiểm tra có điều kiện khi sức kháng đã được xác minh.</p>
+    <p>{{L('Bản đồ chỉ hiện D/C khi sức kháng đã được xác nhận ở mục 06, còn lại hiện dấu —.','The map shows D/C only for strengths confirmed in Section 06, otherwise —.')}}</p>
     <DeckPositionBeamStrip v-if="map.spans.length" :spans="map.spans" :locale="locale"/>
     <div v-if="map.spans.length" class="position-scroll">
       <table class="position-table">
         <thead>
           <tr><th rowspan="2">{{t('check')}}</th><th v-for="span in map.spans" :key="span.span" colspan="3">L{{span.span}} = {{fmt(span.L)}} m</th></tr>
           <tr><template v-for="span in map.spans" :key="span.span">
-            <th>Left / Trái</th><th>Mid / Giữa</th><th>Right / Phải</th>
+            <th>{{L('Trái','Left')}}</th><th>{{L('Giữa','Mid')}}</th><th>{{L('Phải','Right')}}</th>
           </template></tr>
         </thead>
         <tbody>
           <tr v-for="kind in ['minus','plus','shear']" :key="kind">
-            <th>{{kind==='minus'?'FLEXURE M−':kind==='plus'?'FLEXURE M+':'SHEAR V'}}</th>
+            <th>{{kind==='minus'?L('UỐN M−','FLEXURE M−'):kind==='plus'?L('UỐN M+','FLEXURE M+'):L('CẮT V','SHEAR V')}}</th>
             <template v-for="span in map.spans" :key="span.span">
               <td v-for="cell in group(span,kind)" :key="cell.at" :class="['position-value',color(cell.ratio)]">
                 <span class="ratio">{{dcLabel(cell.ratio)}}</span>
-                <span class="location">L{{span.span}} {{cell.at}}</span>
-                <span class="cell-tooltip" tabindex="0" :aria-label="'Details '+cell.location">
+                <span class="location">L{{span.span}} {{cell.at==='LEFT'?L('trái','left'):cell.at==='MID'?L('giữa','mid'):L('phải','right')}}</span>
+                <span class="cell-tooltip" tabindex="0" :aria-label="L('Chi tiết ','Details ')+cell.location">
                   <span>{{t('demand')}}: {{fmt(cell.demand)}} {{kind==='shear'?'kN/m':'kN·m/m'}}</span>
                   <span>{{t('resistance')}}: {{fmt(cell.resistance)}}</span>
                   <span>D/C: {{dcLabel(cell.ratio)}}</span>
                   <span>{{t('combo')}}: {{cell.comboId}}</span>
-                  <span>Pattern: {{cell.caseId}}</span>
-                  <span>Global x: {{fmt(cell.globalXM)}} m</span>
-                  <span>{{cell.status}}</span>
+                  <span>{{L('Cách đặt tải','Pattern')}}: {{cell.caseId}}</span>
+                  <span><template v-if="vi">X toàn cục:</template><template v-else>Global x:</template> {{fmt(cell.globalXM)}} m</span>
+                  <span>{{deckStatus(locale,cell.status)}}</span>
                 </span>
               </td>
             </template>
@@ -125,11 +139,13 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
         </tbody>
       </table>
     </div>
-    <p class="map-note">{{map.caution}}</p>
+    <p class="map-note">{{deckMessage(locale,map.caution)}}</p>
   </section>
+  <DeckCalculationReport v-if="calculation" :locale="locale" :calculation="calculation" :input="calculationInput"/>
 </section>
 </template>
 <style scoped>
+.clause{display:block;font-size:11px;line-height:1.5;color:#5c7285}.dc-value.pass{color:#1c6b36}.input-readiness ul{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.7}
 .final-design{padding:20px;border:1px solid #cad8e5;background:#fff;border-radius:11px;color:#182d41;scroll-margin-top:24px}
 .final-head,.map-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 .final-head h3{font-size:22px;color:#173a59;margin:0}.final-head p{font-size:13px;color:#49657a}

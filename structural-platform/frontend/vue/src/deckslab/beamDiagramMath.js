@@ -1,6 +1,7 @@
+import {spanSegments,segmentMoment,segmentShear,spanMoment,spanShear} from './beamSpanSegments.js'
 /**
- * Exact section force evaluation for the currently supported uniformly loaded,
- * continuous Euler–Bernoulli beam. M: kN·m per 1m strip; V: kN per 1m strip.
+ * Exact section force evaluation for the currently supported uniformly loaded
+ * (plus one point load) continuous Euler–Bernoulli beam. M: kN·m per 1m strip; V: kN per 1m strip.
  * At internal supports, bending is continuous but transverse shear jumps.
  */
 export function sectionAtGlobalX(analysis, xM, side='left') {
@@ -17,8 +18,8 @@ export function sectionAtGlobalX(analysis, xM, side='left') {
     start=end;
   }
   const s=analysis.spans[chosen],x=Math.max(0,Math.min(s.lengthM,xM-start));
-  const moment=s.MstartKnM+s.VstartKn*x-s.uniformLoadKnM*x*x/2;
-  const shear=s.VstartKn-s.uniformLoadKnM*x;
+  // At the right end the side beyond a point load applies, at any other point the side before it.
+  const moment=spanMoment(s,x),shear=spanShear(s,x,x>=s.lengthM?'right':'left');
   const leftBoundary=chosen>0 && x<=1e-10*Math.max(1,total)
   const rightBoundary=chosen<analysis.spans.length-1 && Math.abs(x-s.lengthM)<=1e-10*Math.max(1,total);
   let shearOther=null,otherSide=null;
@@ -34,13 +35,12 @@ export function sampleBeamDiagrams(analysis, samplesPerSpan=64) {
     throw Error('Invalid diagram input')
   let start=0;
   const spans=analysis.spans.map((span,i)=>{
-    const points=Array.from({length:samplesPerSpan+1},(_,j)=>{
-      const localXM=span.lengthM*j/samplesPerSpan;
-      const globalXM=start+localXM;
-      return {xM:globalXM,localXM,
-        MKnM:span.MstartKnM+span.VstartKn*localXM-span.uniformLoadKnM*localXM*localXM/2,
-        VKn:span.VstartKn-span.uniformLoadKnM*localXM,NKn:0};
-    });
+    const parts=spanSegments(span);
+    const at=(part,localXM)=>({xM:start+localXM,localXM,MKnM:segmentMoment(part,localXM),VKn:segmentShear(part,localXM),NKn:0});
+    const stations=Array.from({length:samplesPerSpan+1},(_,j)=>span.lengthM*j/samplesPerSpan);
+    // Both sides of a point load are drawn, so the shear jump is vertical.
+    const points=parts.length===1?stations.map(x=>at(parts[0],x))
+      :parts.flatMap(part=>[part.from,...stations.filter(x=>x>part.from&&x<part.to),part.to].map(x=>at(part,x)));
     start+=span.lengthM;
     return {index:i+1,points};
   });

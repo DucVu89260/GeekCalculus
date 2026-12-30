@@ -46,6 +46,8 @@ const comboDetails={
      ref:'ANSI/SDI C-2017 §2.4, LRFD wet-concrete uniform construction load'},
    {id:'C-BARE',label:'C-BARE · 1.2D_deck + 1.4L_PREPOUR (+ project extras)',mode:'bare',
      ref:'ANSI/SDI C-2017 §2.4, LRFD bare steel deck working platform'},
+   {id:'C-POINT',label:'C-POINT · 1.6D_wet + 1.2D_deck + 1.4P_CONST (+ project extras)',mode:'point',
+     ref:'ANSI/SDI C-2017 §2.4, LRFD wet concrete with the concentrated construction load instead of the uniform one'},
  ],
  service:[
    {id:'S-D',label:'S-D · 1.4(D + COL + SDL)',mode:'dead',
@@ -63,18 +65,26 @@ const best=(prior,newItem,mode)=>{
 const annotation=(item,meta)=>({...item,
   caseId:meta.caseId,comboId:meta.comboId,comboName:meta.comboName,
   patternId:meta.patternId,patternName:meta.patternName,
-  activeSpans:meta.activeSpans})
+  activeSpans:meta.activeSpans,pointLoad:meta.pointLoad})
+const caseMeta=(combo,c)=>{
+  const p=c.pointLoad,spans=c.activeSpans.map((on,i)=>on?'Span '+(i+1):null).filter(Boolean).join(' + ')||'No variable spans'
+  return {comboId:combo.id,comboName:combo.label,patternId:c.mask+1,activeSpans:c.activeSpans,pointLoad:p||null,
+    caseId:combo.id+':P'+String(c.mask+1).padStart(2,'0')+(p?`@L${p.span}:${p.fraction.toFixed(2)}`:''),
+    patternName:spans+(p?`; P at ${p.fraction.toFixed(2)}L of span ${p.span}`:'')}
+}
 /**
  * Governing M+/M−/V+/V− across implemented LRFD gravity combination families
  * and all per-span ON/OFF uniform loading patterns of each family.
- * Unlike old single-case envelopes, Construction includes wet AND bare cases;
+ * Unlike old single-case envelopes, Construction includes wet, bare AND point-load cases;
  * Service includes 1.4D AND 1.2D+1.6L.
  */
 export function designDeckComboEnvelope({stage,dead,loads,spansM,factors}){
   validateInputs(stage,dead,loads,spansM)
   if(stage==='construction' && loads.line>0 || stage==='service' && (loads.line>0||loads.point>0))
     return {status:'NOT_APPLICABLE',reason:'Concentrated/line load solver not implemented.'}
-  const templates=comboDetails[stage]
+  const templates=comboDetails[stage].filter(t=>t.mode!=='point'||loads.point>0)
+  // Point-load cases are numerous: lists show the uniform cases and every governing point case.
+  const listed=new Set()
   const combinations=[]
   const cases=[]
   const governing={Mmax:null,Mmin:null,Vmax:null,Vmin:null,Vabs:null}
@@ -86,15 +96,15 @@ export function designDeckComboEnvelope({stage,dead,loads,spansM,factors}){
     const design=calculateFactoredStageLoad(stage,combo.mode,dead,loads,custom)
     if(design.status!=='SUPPORTED')return design
     const envelope=envelopeDeckStage({spansM,stage,selected:combo.mode,design})
-    const descriptor={...combo,designKnM2:design.designKnM2,parts:design.parts,
+    const descriptor={...combo,designKnM2:design.designKnM2,parts:design.parts,pointLoad:design.pointLoad,
       factorBasis:combo.id==='S-D'?'ASCE 7-16 prescribed 1.4D': 'Editable stage factors',
       patternCount:envelope.caseCount}
+    if(design.pointLoad)for(const x of [envelope.governing,...envelope.perSpan].flatMap(o=>[o.Mmax,o.Mmin,o.Vmax,o.Vmin]))
+      listed.add(caseMeta(combo,x).caseId)
     combinations.push(descriptor)
     for(const c of envelope.cases){
-      const id=combo.id+':P'+String(c.caseId).padStart(2,'0')
-      const patternName=c.activeSpans.map((on,i)=>on?'Span '+(i+1):null).filter(Boolean).join(' + ')||'No variable spans'
-      const meta={caseId:id,comboId:combo.id,comboName:combo.label,
-        patternId:c.caseId,patternName,activeSpans:c.activeSpans}
+      const meta=caseMeta(combo,c)
+      if(!c.pointLoad)listed.add(meta.caseId)
       const entry={...c,...meta,
         extrema:Object.fromEntries(['Mmax','Mmin','Vmax','Vmin','Vabs']
           .map(k=>[k,annotation(c.extrema[k],meta)]))}
@@ -108,12 +118,7 @@ export function designDeckComboEnvelope({stage,dead,loads,spansM,factors}){
     for(let i=0;i<spansM.length;i++){
       const p=envelope.perSpan[i]
       for(const k of ['Mmax','Mmin','Vmax','Vmin']){
-        const candidate=annotation(p[k],{
-          caseId:combo.id+':P'+String(p[k].caseId).padStart(2,'0'),
-          comboId:combo.id,comboName:combo.label,patternId:p[k].caseId,
-          patternName:p[k].activeSpans.map((on,j)=>on?'Span '+(j+1):null).filter(Boolean).join(' + ')||'No variable spans',
-          activeSpans:p[k].activeSpans
-        })
+        const candidate=annotation(p[k],caseMeta(combo,p[k]))
         perSpan[i][k]=best(perSpan[i][k],candidate,k==='Mmin'||k==='Vmin'?'min':'max')
       }
     }
@@ -123,10 +128,10 @@ export function designDeckComboEnvelope({stage,dead,loads,spansM,factors}){
     p.Vabs={...source,value:Math.abs(source.value),signedValue:source.value}
   }
   return {status:'ENVELOPE_ANALYSIS',stage,spansM:[...spansM],
-    cases,caseCount:cases.length,combinations,governing,perSpan,
+    cases,listedCases:cases.filter(c=>listed.has(c.caseId)),caseCount:cases.length,combinations,governing,perSpan,
     warnings:[
       'Gravity LRFD subset only, not all ASCE 7/SDI combinations.',
       'ON/OFF span UDL approximation; not actual chronological wet-concrete pouring.',
-      'SDI concentrated 150 lb/ft alternative, shoring, ponding and other limit states remain excluded.',
+      'Service concentrated loads, shoring, ponding and other limit states remain excluded.',
     ]}
 }

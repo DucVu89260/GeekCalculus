@@ -47,7 +47,8 @@ test('G2 independent web shear matches nominal Fy and web elastic buckling equat
  const s=aisiG2UnstiffenedWebShear({webFlatMm:geometry.segments[1].length,
   tMm:geometry.designThicknessMm,FyMPa:profile.steelFyMPa,
   EMPa:profile.steelModulusMpa,nu:profile.steelPoissonRatio,
-  pitchMm:profile.pitchMm,aisib4Verified:false})
+  pitchMm:profile.pitchMm,aisib4Verified:false,
+  webAngleDeg:Math.atan2(profile.deckDepthMm,geometry.webOffsetMm)*180/Math.PI})
  close(row(i,'vnG2').value,s.nominalKnPerM,1e-9)
  assert.equal(s.availableKnPerM,null)
  assert.ok(s.lambdaV>0)

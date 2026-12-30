@@ -23,9 +23,9 @@ export function deckDesignSectionInventory(geometry,profile,{supportWidthMm=null
  const topPlate=aisiEffectiveWidth({widthMm:wt,tMm:t,fMPa:fy,EMPa:E,nu,k:4})
  const bottomPlate=aisiEffectiveWidth({widthMm:wb,tMm:t,fMPa:fy,EMPa:E,nu,k:4})
  const webFlatMm=geometry.segments?.[1]?.length
- const shear=aisiG2UnstiffenedWebShear({webFlatMm,tMm:t,FyMPa:fy,EMPa:E,nu,pitchMm:p,aisib4Verified:false})
- const ewmOk=ew.status==='PRELIMINARY_EWM';
  const webAngleDeg=180/Math.PI*Math.atan2(Number(profile.deckDepthMm),(p-wt-wb)/2)
+ const shear=aisiG2UnstiffenedWebShear({webFlatMm,tMm:t,FyMPa:fy,EMPa:E,nu,pitchMm:p,webAngleDeg,aisib4Verified:false})
+ const ewmOk=ew.status==='PRELIMINARY_EWM';
  // G5 requires actual bearing, one/two-flange loading and fastening.
  // Only present an optional nonbinding EOF sample when a bearing is supplied.
  const sample=pos(supportWidthMm)?aisiDeckWebCrippling({
@@ -67,7 +67,7 @@ export function deckDesignSectionInventory(geometry,profile,{supportWidthMm=null
   mk('distortional','Distortional buckling strength',null,'—','MODEL_REQUIRED',
     'Needs F4 distortion mode/elastic buckling load and longitudinal restraint. Width-based local buckling alone does not determine distortional strength.','AISI S100 Chapter F4'),
   mk('vnG2','Nominal bare-deck web shear Vn (G2)',hasG2?shear.nominalKnPerM:null,'kN/m',hasG2?'PRELIMINARY_G2':'REVIEW_REQUIRED',
-    'Nominal material/web shear. φVn is NOT a qualified resistance until B4 applicability and shear load path verified in Section 06.1.','AISI S100 G2/B4'),
+    'Nominal vertical web shear, Vn·sinθ per inclined web. φVn is NOT a qualified resistance until B4 applicability and shear load path verified in Section 06.1.','AISI S100 G2/B4'),
   mk('phiVnG2','Qualified bare-deck φVn (G2)',null,'kN/m','QUALIFICATION_REQUIRED',
     'AISI B4 applicability confirmation is performed separately in Section 06.1. Never automatically multiply G2 Vn into a design approval.','AISI S100 G2/B4'),
   mk('webCrippling','G5 web crippling strength (support-dependent)',sample?.status==='GEOMETRIC_G5_SCREEN'?sample.availableKnPerM:null,'kN/m',

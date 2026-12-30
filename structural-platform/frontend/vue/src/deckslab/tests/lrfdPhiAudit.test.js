@@ -22,7 +22,7 @@ test('DeckSlab explicitly uses LRFD, with distinct strength versus serviceabilit
  assert.match(panel,/case-specific φ from Table G5-5/)
 })
 test('LRFD resistance factors have distinct qualified limit-state sources',()=>{
- assert.deepEqual(DECK_PHI,{aisiNonBoxFlexure:.90,aisiShearUnstiffened:.95,
+ assert.deepEqual(DECK_PHI,{aisiNonBoxFlexure:.90,aisiShearUnstiffened:.90,
    sdiPrequalifiedCompositeFlexure:.85,aciTensionControlledFlexure:.90,
    aciConcreteShear:.75})
  for(const key of Object.keys(DECK_PHI))assert.ok(DECK_PHI_REFERENCES[key])
@@ -35,10 +35,10 @@ test('AISI bending qualified effective width is reduced only once by phi 0.90',(
  near(x.positiveMomentKnMPerM,.9*300*20000/1e6)
  near(x.negativeMomentKnMPerM,.9*300*18000/1e6)
 })
-test('AISI shear phi=0.95 only when B4 verified; otherwise no usable capacity',()=>{
- const a={webFlatMm:50,tMm:1,FyMPa:300,pitchMm:200,aisib4Verified:true}
+test('AISI S3-22 shear phi=0.90 only when B4 verified; otherwise no usable capacity',()=>{
+ const a={webFlatMm:50,tMm:1,FyMPa:300,pitchMm:200,webAngleDeg:90,aisib4Verified:true}
  const x=aisiG2UnstiffenedWebShear(a)
- near(x.availableKnPerM,.95*x.nominalKnPerM)
+ near(x.availableKnPerM,.90*x.nominalKnPerM)
  assert.equal(aisiG2UnstiffenedWebShear({...a,aisib4Verified:false}).availableKnPerM,null)
 })
 test('ACI one-way and punching phi=0.75, not ASD safety factors',()=>{

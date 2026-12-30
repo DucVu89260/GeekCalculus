@@ -1,4 +1,5 @@
 import {DECK_PHI} from './lrfdResistanceFactors.js'
+import {spanSegments} from './beamSpanSegments.js'
 // Explicit section-local interaction; never combine nonconcurrent envelope peaks.
 const pos=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 export function aisiConstructionInteraction({envelope,momentPlusAvailable,momentMinusAvailable,shearAvailable,globalFlexureVerified=false,localFlexureVerified=false,distortionalVerified=false,shearVerified=false,unreinforcedWeb=true}={}){
@@ -7,24 +8,22 @@ export function aisiConstructionInteraction({envelope,momentPlusAvailable,moment
   return {status:'REVIEW_REQUIRED',reason:'AISI F2/F3/F4 global, local and distortional flexure plus G2 shear must be qualified before H2 interaction.'};
  if(!unreinforcedWeb)return {status:'REVIEW_REQUIRED',reason:'Stiffened webs require AISI H2-2 conditional branch and G4 qualification.'};
  let governing=null;
- for(const c of envelope.cases)for(const s of c.solution.spans){
-  const L=s.lengthM,w=s.uniformLoadKnM,V0=s.VstartKn,M0=s.MstartKnM;
+ for(const c of envelope.cases)for(const s of c.solution.spans)for(const part of spanSegments(s)){
+  const {from,to,w,V0,M0}=part;
   const M=x=>M0+V0*x-w*x*x/2,V=x=>V0-w*x;
   // H2 interaction can peak between stations; dense adaptive station search plus bisection.
   // On any sign-defined interval, stationary point of M²/Ma²+V²/Va²
   // solves M*V/Ma² - w*V/Va² = 0 -> V*(M/Ma²-w/Va²) = 0.
-  const xs=[0,L];
+  const xs=[from,to];
   if(w>0){
-   const vroot=V0/w;if(vroot>0&&vroot<L)xs.push(vroot);
+   const vroot=V0/w;if(vroot>from&&vroot<to)xs.push(vroot);
    for(const Ma of [momentPlusAvailable,momentMinusAvailable]){
     const target=w*Ma*Ma/(shearAvailable*shearAvailable);
     // M(x)=target quadratic
     const disc=V0*V0-2*w*(target-M0);
     if(disc>=0)for(const x of [(V0-Math.sqrt(disc))/w,(V0+Math.sqrt(disc))/w])
-      if(x>0&&x<L)xs.push(x);
+      if(x>from&&x<to)xs.push(x);
    }
-   const root=V0/w;
-   if(root>0&&root<L)xs.push(root);
   }
   for(const x of xs){
    const m=M(x),v=V(x),ma=m>=0?momentPlusAvailable:momentMinusAvailable;

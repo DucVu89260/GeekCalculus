@@ -7,12 +7,12 @@
  * are ALTERNATIVE pathways; NEVER add their resistance values.
  */
 import {sdiPrequalifiedPositiveMoment,sdiNegativeMomentTopRebar} from './sdiCompositeMoment.js'
+import {sdiStrengthFc,sdiBeta1} from './lrfdResistanceFactors.js'
 import {parseRebarDesignation} from './sdiServiceLimitStates.js'
 
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const review=(reason,extra={})=>({status:'REVIEW_REQUIRED',reason,...extra});
-const beta1=fc=>Math.max(.65,fc<=27.58?.85:1.09-.008*fc);
 /** A2-5/6 and A3-3/4 distinguish under- vs over-reinforced composite deck. */
 export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa}={}){
  const As=geometry?.gross?.areaMm2M,d=Number(profile?.slabTotalDepthMm)-geometry?.gross?.centroidYmm,
@@ -20,12 +20,12 @@ export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa}=
   Es=Number(profile?.steelModulusMpa??203000);
  if(![As,d,h,dd,fcMPa,FyMPa,Es].every(positive)||h-dd<50)
   return review('Require verified steel/concrete geometry and ≥50 mm concrete topping above flute crest.');
- const b=1000,bet=beta1(fcMPa);
- const ratio=As*FyMPa/(.85*fcMPa*d*b*bet);
+ const b=1000,fcDesign=sdiStrengthFc(fcMPa),bet=sdiBeta1(fcDesign);
+ const ratio=As*FyMPa/(.85*fcDesign*d*b*bet);
  const balanced=.003*(h-dd)/( (FyMPa/Es+.003)*d );
  return {status:'CALCULATED',compressionRatio:ratio,balancedRatio:balanced,
   classification:ratio<balanced?'UNDER_REINFORCED':'OVER_REINFORCED',
-  dMm:d,beta1:bet,toppingMm:h-dd,
+  dMm:d,beta1:bet,fcDesignMPa:fcDesign,toppingMm:h-dd,
   clauses:['ANSI/SDI C-2017 A2-5/A2-6','A3-3/A3-4']};
 }
 /** SDI A3-1a Vr=0.75Vt, tested Vt from T-CD.

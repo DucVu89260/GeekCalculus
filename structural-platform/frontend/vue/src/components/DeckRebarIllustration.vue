@@ -6,6 +6,8 @@ const props=defineProps({
  spacing:{type:Number,default:200},cover:{type:Number,default:25},
  depth:{type:Number,default:160},ribDepth:{type:Number,default:50}
 })
+const vi=computed(()=>props.locale==='vi')
+const L=(viText,enText)=>vi.value?viText:enText
 const t=key=>deckText(props.locale,key)
 const barLabel=computed(()=>`D${props.diameter}A${props.spacing}`)
 const topY=computed(()=>Math.max(55,Math.min(95,55+Math.max(0,props.cover)*.5)))
@@ -14,8 +16,8 @@ const coverLabel=computed(()=>Number(props.cover).toFixed(3))
 </script>
 <template>
  <figure class="rebar-preview">
-  <figcaption><strong>{{t('upper')}}</strong><span>{{barLabel}} · Top cover {{coverLabel}} mm</span></figcaption>
-  <svg viewBox="0 0 600 340" role="img" :aria-label="'Deck section showing red main top rebar '+barLabel+' for negative bending'">
+  <figcaption><strong>{{t('upper')}}</strong><span>{{barLabel}} · {{L('Lớp bảo vệ trên','Top cover')}} {{coverLabel}} mm</span></figcaption>
+  <svg viewBox="0 0 600 340" role="img" :aria-label="L('Mặt cắt sàn với thép lớp trên ','Slab section with main top rebar ')+barLabel">
    <defs>
     <linearGradient id="slabShade" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#e9edef"/><stop offset="1" stop-color="#bac8d2"/>
@@ -33,18 +35,18 @@ const coverLabel=computed(()=>Number(props.cover).toFixed(3))
    <!-- Distribution steel is shown in neutral gray and NOT designed by the controls -->
    <path :d="`M 56 ${topY+19} H 542`" fill="none" stroke="#425360" stroke-width="5"/>
    <path d="M 320 42 V 16 H 486" stroke="#ab2b30" fill="none" stroke-width="1.5"/>
-   <text x="322" y="12" fill="#a1252b" font-size="14" font-weight="700">MAIN TOP REBAR · {{barLabel}}</text>
+   <text x="322" y="12" fill="#a1252b" font-size="14" font-weight="700">{{L('THÉP LỚP TRÊN','MAIN TOP REBAR')}} · {{barLabel}}</text>
    <path :d="`M 486 ${topY+19} V ${topY+35} H 548`" stroke="#334b58" fill="none" stroke-width="1.4"/>
-   <text x="395" :y="topY+49" fill="#334b58" font-size="13">Distribution steel</text>
-   <text x="40" y="306" fill="#244966" font-size="14" font-weight="700">STEEL DECK</text>
-   <text x="405" y="306" fill="#38556a" font-size="13">CONCRETE SLAB</text>
+   <text x="395" :y="topY+49" fill="#334b58" font-size="13"><template v-if="vi">Thép phân bố</template><template v-else>Distribution steel</template></text>
+   <text x="40" y="306" fill="#244966" font-size="14" font-weight="700"><template v-if="vi">TÔN DECK</template><template v-else>STEEL DECK</template></text>
+   <text x="405" y="306" fill="#38556a" font-size="13"><template v-if="vi">SÀN BÊ TÔNG</template><template v-else>CONCRETE SLAB</template></text>
    <path d="M 132 288 L 146 248" fill="none" stroke="#244966" stroke-width="1.4"/>
    <path d="M 474 288 L 461 186" fill="none" stroke="#38556a" stroke-width="1.4"/>
    <path d="M 570 44 V 215" stroke="#668296" stroke-width="1.4" stroke-dasharray="4 4"/>
    <text x="559" y="33" text-anchor="end" font-size="12" fill="#30495b">h = {{Number(depth).toFixed(3)}} mm</text>
   </svg>
   <p>{{t('topNotice')}}</p>
-  <small>Illustration only · Actual rebar anchorage/placement must follow project drawings.</small>
+  <small><template v-if="vi">Hình minh họa. Bố trí và neo thép theo bản vẽ dự án.</template><template v-else>Illustration only · Actual rebar anchorage/placement must follow project drawings.</template></small>
  </figure>
 </template>
 <style scoped>

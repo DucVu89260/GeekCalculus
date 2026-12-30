@@ -45,8 +45,10 @@ test('Per-position demand is solved from SAME combo-case stiffness state, never 
    assert.ok(actualCase)
    const s=actualCase.solution.spans[span.span-1]
    const x=p.xM
-   const m=s.MstartKnM+s.VstartKn*x-s.uniformLoadKnM*x*x/2
-   const v=s.VstartKn-s.uniformLoadKnM*x
+   const P=s.pointLoad?.PKn??0,a=s.pointLoad?.aM??0
+   const m=s.MstartKnM+s.VstartKn*x-s.uniformLoadKnM*x*x/2-P*Math.max(0,x-a)
+   const q=s.VstartKn-s.uniformLoadKnM*x,before=q-(x>a?P:0),after=q-(x>=a?P:0)
+   const v=Math.abs(after)>Math.abs(before)?after:before
    near(cell.forceMoment,m)
    near(cell.forceShear,v)
    const expected=type==='plus'?Math.max(0,m):type==='minus'?Math.max(0,-m):Math.abs(v)

@@ -9,7 +9,7 @@
  */
 import {crackedSteelTransformedSlabSection} from './crackedCompositeSection.js'
 import {classifyCompositePositiveSection} from './compositeServiceDesign.js'
-import {DECK_PHI} from './lrfdResistanceFactors.js'
+import {DECK_PHI,sdiStrengthFc,SDI_FC_MIN_MPA} from './lrfdResistanceFactors.js'
 
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0
 export function trialPositiveFlexure({
@@ -29,7 +29,7 @@ export function trialPositiveFlexure({
  if(classification.classification!=='UNDER_REINFORCED')
   return unavailable('Over-reinforced deck: under-reinforced KMy preview is not valid.',{classification})
  const Es=Number(profile.steelModulusMpa??203000)
- const Ec=4700*Math.sqrt(fcMPa)
+ const Ec=4700*Math.sqrt(sdiStrengthFc(fcMPa))
  const H=Number(profile.slabTotalDepthMm),hDeck=Number(profile.deckDepthMm)
  const cover=H-hDeck,d=H-geometry.gross.centroidYmm
  if(![Es,Ec,cover,d].every(positive))
@@ -52,7 +52,7 @@ export function trialPositiveFlexure({
  const demand=Number(demandKnMPerM)
  const trialRatio=positive(trialPhiMnKnMPerM)&&Number.isFinite(demand)&&demand>=0
   ?demand/trialPhiMnKnMPerM:null
- const concreteWithinSDI=fcMPa>=21&&fcMPa<=42
+ const concreteWithinSDI=fcMPa>=SDI_FC_MIN_MPA
  const allQualified=concreteWithinSDI&&confirmedConcrete&&qualifiedK&&qualifiedProfile&&
   Boolean(String(sourceReference).trim())
  return {

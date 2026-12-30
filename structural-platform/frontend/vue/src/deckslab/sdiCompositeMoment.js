@@ -1,4 +1,4 @@
-import {DECK_PHI} from './lrfdResistanceFactors.js'
+import {DECK_PHI,sdiStrengthFc} from './lrfdResistanceFactors.js'
 import {crackedSteelTransformedSlabSection} from './crackedCompositeSection.js'
 
 /**
@@ -19,7 +19,8 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  if(input.K>1)return {status:'INVALID_INPUT',reason:'SDI C-2017 A2-10 K ≤ 1.'};
  if(input.fcMPa<21)return {status:'NOT_APPLICABLE',reason:'Minimum specified concrete strength 21 MPa per SDI C-2017.'};
  const Es=Number(profile.steelModulusMpa??203000);
- const Ec=Number(input.EcMPa??4700*Math.sqrt(input.fcMPa));
+ const fcDesign=sdiStrengthFc(input.fcMPa);
+ const Ec=Number(input.EcMPa??4700*Math.sqrt(fcDesign));
  const H=Number(profile.slabTotalDepthMm),hDeck=Number(profile.deckDepthMm);
  const ycSteel=geometry.gross.centroidYmm;
  const d=H-ycSteel;
@@ -38,7 +39,7 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  const nominalKnMPerM=input.K*MyNmmPerM/1e6;
  return {status:'QUALIFIED_PREQUALIFIED_SECTION',method:'ANSI/SDI C-2017 Appendix 2',
   K:input.K,crackedNeutralAxisFromTopMm:cr.neutralAxisFromTop,
-  IcrMm4M:cr.crackedInertiaTransformedToSteel,Es,Ec,steelDistanceMm:steelDistance,
+  IcrMm4M:cr.crackedInertiaTransformedToSteel,Es,Ec,fcDesignMPa:fcDesign,modularRatio:cr.modularRatio,steelDistanceMm:steelDistance,
   MyKnMPerM:MyNmmPerM/1e6,nominalKnMPerM,phi,
   availableKnMPerM:phi*nominalKnMPerM,
   sourceReference:input.sourceReference,
@@ -48,8 +49,10 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
  * ACI 318 rectangular Whitney compression stress 0.85fc applied to
  * actual ribbed concrete width at the BOTTOM compression surface.
  * Negative moment: upper reinforcing bars in tension, concrete at bottom.
- * Uses an ideal triangular ramp of concrete width from bottom-flat wb
- * to full 1000 mm at steel deck crest. This is geometrical, not a
+ * Rib width grows linearly from bottom-flat wb at the slab soffit to
+ * (pitch - wt) just below the deck crest; the topping above the crest is
+ * full width. The top flat of the deck is never counted as concrete.
+ * This is geometrical, not a
  * fully qualified ACI concrete design: shear/development/minimum reinforcement
  * must be checked separately. Refuse non-tension-controlled sections.
  */
@@ -68,7 +71,8 @@ export function sdiNegativeMomentTopRebar(profile,input={}){
  const As=Math.PI*input.barDiameterMm**2/4*1000/input.barSpacingMm;
  const T=As*input.rebarFyMPa;
  const widthBottom=1000*wb/p;
- const gradient=(1000-widthBottom)/h;
+ const widthRibTop=1000*(p-wt)/p;
+ const gradient=(widthRibTop-widthBottom)/h;
  // concrete compression block geometry b(y): reduced width in ribs until h,
  // then full deck strip above the crest.
  const intArea=a=>{

@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {example} from './deckCompleteChecks.test.js'
+import {deckCompleteChecks} from '../deckCompleteChecks.js'
+import {buildDeckReport,deckReportHtml,DECK_STANDARDS} from '../deckCalculationReport.js'
+import {REPORT_TEXT_TABLES} from '../deckReportText.js'
+
+const accents=/[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i
+const html=(input,locale,meta)=>{const c=deckCompleteChecks(input);return deckReportHtml(buildDeckReport(input,c,{locale,meta}),tex=>`<i>${tex.replace(/</g,'&lt;')}</i>`)}
+const full=()=>example({service:{K:.8,concreteClass:'B30',tempBarDiameterMm:6,tempBarSpacingMm:200}})
+
+test('English report has no Vietnamese and the Vietnamese report is translated',()=>{
+ assert.doesNotMatch(html(full(),'en'),accents)
+ const vi=html(full(),'vi')
+ assert.match(vi,/Thuyết minh tính toán/)
+ for(const phrase of ['Positive flexure','Input data','Not OK','Conclusion','Support S','Span L'])assert.ok(!vi.includes(phrase),phrase)
+})
+test('all dictionary entries exist in both languages',()=>{
+ for(const [name,t] of Object.entries(REPORT_TEXT_TABLES))for(const [k,[vi,en]] of Object.entries(t)){
+  assert.ok(vi&&en,`${name}.${k}`);assert.doesNotMatch(en,accents,`${name}.${k}`)
+ }
+})
+test('every code emitted by the checks has wording',()=>{
+ const cases=[full(),example(),example({shored:true}),example({spansM:[2]}),example({service:{K:.8,fcMPa:18}}),example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}}),
+  example({profile:{deckFastenedToSupport:true}}),example({service:{compositeMethod:'testedShearBond',testedVtKnPerM:80}}),example({mell:60,service:{K:.8}})]
+ for(const input of cases){
+  const r=deckCompleteChecks(input),T=REPORT_TEXT_TABLES
+  for(const x of r.rows){assert.ok(T.CHECKS[x.id]&&T.STATUS[x.status]);if(x.reasonCode)assert.ok(T.REASONS[x.reasonCode],x.reasonCode);for(const c of x.conditions)assert.ok(T.CONDITIONS[c],c)}
+  for(const e of r.exclusions)assert.ok(T.EXCLUSIONS[e])
+  for(const locale of ['vi','en'])assert.doesNotMatch(html(input,locale),/undefined|NaN|\[object/)
+ }
+})
+test('report states standards, exclusions, clauses and the D/C from the engine',()=>{
+ const input=full(),c=deckCompleteChecks(input),out=html(input,'en')
+ for(const s of DECK_STANDARDS)assert.ok(out.includes(s.replace('&','&amp;')))
+ for(const s of ['Concentrated and line loads on the slab in service','150 lb/ft','indirect source','C-POINT','Diaphragm action'])assert.ok(out.includes(s),s)
+ for(const s of ['nguồn gián tiếp','C-POINT','2.19'])assert.ok(html(input,'vi').includes(s),s)
+ for(const r of c.rows.filter(x=>Number.isFinite(x.ratio))){assert.ok(out.includes(r.clause));assert.ok(out.includes(r.ratio.toFixed(3)),r.id)}
+ assert.match(out,/Confirmations needed before submission/)
+})
+test('user text is escaped',()=>{
+ const input=full();input.forms.service.positiveSource='<img src=x onerror=alert(1)>'
+ const out=html(input,'en',{project:'<script>x</script>'})
+ assert.doesNotMatch(out,/<img|<script/)
+})

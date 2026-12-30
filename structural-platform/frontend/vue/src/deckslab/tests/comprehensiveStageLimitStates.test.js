@@ -71,16 +71,34 @@ test('simple span service elastic deflection equals 5qL^4/(384 EI)',()=>{
  assert.equal(deckElasticDeflection({analysis:a}).status,'REVIEW_REQUIRED')
 })
 
-test('AISI S100 G2.1 unreinforced flat-web shear three branches and phiB4 guard',()=>{
+test('AISI S100-16 w/S3-22 G2.1 unreinforced flat-web shear, web inclination and B4 guard',()=>{
  const args={webFlatMm:60,tMm:1,FyMPa:300,EMPa:200000,
- pitchMm:200,websPerPitch:2};
+ pitchMm:200,webAngleDeg:60,websPerPitch:2};
  const r=aisiG2UnstiffenedWebShear({...args,aisib4Verified:true})
  assert.equal(r.status,'QUALIFIED_G2_SCREEN')
  const Vy=.6*60*300,Vcr=60*(Math.PI**2*200000*5.34/(12*(1-.3**2)*60**2))
  const lambda=Math.sqrt(Vy/Vcr)
- const Vn=lambda<=.815?Vy:lambda<=1.227?.815*Math.sqrt(Vcr*Vy):Vcr
- near(r.nominalKnPerM,Vn*10/1000)
- near(r.availableKnPerM,.95*Vn*10/1000)
+ assert.ok(lambda>.587)
+ const c=(Vcr/Vy)**.65,Vn=(1-.25*c)*c*Vy
+ near(r.nominalKnPerM,Vn*Math.sqrt(3)/2*10/1000)
+ near(r.availableKnPerM,.90*Vn*Math.sqrt(3)/2*10/1000)
+ // Hand check, lambda_v = 2: Vcr/Vy = 1/4, (1/4)^0.65 = 0.406126, Vn/Vy = 0.364891.
+ const slender=aisiG2UnstiffenedWebShear({...args,webAngleDeg:90,
+  webFlatMm:2*Math.sqrt(Math.PI**2*200000*5.34/(12*.91*.6*300))})
+ near(slender.lambdaV,2,1e-9)
+ near(slender.VnPerWebN/slender.VyPerWebN,.364891,1e-5)
+ // Stocky web yields; both branches meet at lambda_v = 0.587 within 0.1%.
+ const stocky=aisiG2UnstiffenedWebShear({...args,webFlatMm:20,webAngleDeg:90})
+ near(stocky.VnPerWebN,.6*20*300)
+ assert.equal(aisiG2UnstiffenedWebShear({...args,webAngleDeg:undefined}).status,'INVALID_INPUT')
  assert.equal(aisiG2UnstiffenedWebShear(args).status,'REVIEW_REQUIRED')
  assert.equal(aisiG2UnstiffenedWebShear({...args,hasWebHoles:true}).status,'NOT_APPLICABLE')
+})
+test('ACI 318-19 shear limits: 0.42 lambda sqrt(fc) bw d and sqrt(fc) <= 8.3 MPa',()=>{
+ const base={sectionWidthMm:1000,depthMm:100,VuKnPerM:1,solidConcreteWidthVerified:true}
+ // rho = 0.30 -> 0.66*0.30^(1/3) = 0.4418 > 0.42
+ near(aciOneWayShear({...base,fcMPa:25,AsMm2M:30000}).availableKnPerM,.75*.42*5*100)
+ near(aciOneWayShear({...base,fcMPa:100,AsMm2M:1000}).availableKnPerM,.75*.66*Math.cbrt(.01)*8.3*100)
+ const p={depthMm:100,perimeterMm:1000,vuKn:1,criticalPerimeterVerified:true,loadLocationVerified:true}
+ near(aciPunchingShear({...p,fcMPa:100}).availableKn,.75*.33*8.3*100)
 })

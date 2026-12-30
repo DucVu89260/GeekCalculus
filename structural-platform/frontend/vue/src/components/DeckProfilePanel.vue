@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import {deckText} from '../deckslab/deckI18n.js'
+import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
@@ -9,27 +10,29 @@ import {STUD_MATERIAL_OPTIONS,studFromMaterialCode} from '../deckslab/serviceMat
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
 const t=key=>deckText(props.locale,key)
+const vi=computed(()=>props.locale==='vi')
+const L=(viText,enText)=>vi.value?viText:enText
 const fields=[
  ['name','Profile Name','text'],['pitchMm','sr — Rib spacing / Pitch (mm)'],
  ['topFlatMm','wt — Top flat width (mm)'],['bottomFlatMm','wb — Bottom flat width (mm)'],
  ['deckDepthMm','hr — Deck rib depth (mm)'],['nominalThicknessMm','tn — Nominal coated thickness (mm)'],
  ['coatingDeductionMm','tc — Coating thickness deduction, total (mm)'],
- ['slabTotalDepthMm','tc — Overall slab depth (mm)'],
+ ['slabTotalDepthMm','h — Overall slab depth (mm)'],
  ['steelDensityKgM3','Steel density (kg/m³)'],['concreteUnitWeightKnM3','Concrete unit weight (kN/m³)'],
- ['meshMiscPercent','Mesh + misc allowance (% MEDL)'],['steelModulusMpa','E steel (MPa)'],
+ ['meshMiscPercent','Mesh and accessories (% of dead load)'],['steelModulusMpa','E steel (MPa)'],
 ]
 const viFields={
- name:'Tên profile',pitchMm:'sr — Bước sóng / Pitch (mm)',
+ name:'Tên loại tôn',pitchMm:'sr — Bước sóng (mm)',
  topFlatMm:'wt — Bề rộng cánh trên (mm)',bottomFlatMm:'wb — Bề rộng cánh dưới (mm)',
- deckDepthMm:'hr — Chiều cao sóng Deck (mm)',nominalThicknessMm:'tn — Chiều dày tôn danh nghĩa (mm)',
+ deckDepthMm:'hr — Chiều cao sóng (mm)',nominalThicknessMm:'tn — Chiều dày tôn danh nghĩa (mm)',
  coatingDeductionMm:'tc — Tổng chiều dày lớp phủ trừ đi (mm)',
- slabTotalDepthMm:'Chiều dày sàn tổng thể (mm)',steelDensityKgM3:'Khối lượng riêng thép (kg/m³)',
+ slabTotalDepthMm:'h — Chiều dày sàn tổng thể (mm)',steelDensityKgM3:'Khối lượng riêng thép (kg/m³)',
  concreteUnitWeightKnM3:'Trọng lượng riêng bê tông (kN/m³)',
- meshMiscPercent:'Lưới thép & phụ tải (% MEDL)',steelModulusMpa:'E steel / Mô đun đàn hồi (MPa)',
+ meshMiscPercent:'Lưới thép và phụ kiện (% tĩnh tải)',steelModulusMpa:'E — Mô đun đàn hồi thép (MPa)',
  steelFyMPa:'Fy — Giới hạn chảy thép (MPa)',steelPoissonRatio:'ν — Hệ số Poisson',
  insideRadiusMm:'R — Bán kính uốn trong (mm)',fastenerSpacingMm:'Bước liên kết (mm)',
- shearStudDiameterMm:'Đường kính Shear Stud (mm)',shearStudHeightMm:'Chiều cao Shear Stud (mm)',
- shearStudSpacingMm:'Bước Shear Stud (mm)'
+ shearStudDiameterMm:'Đường kính đinh (mm)',shearStudHeightMm:'Chiều cao đinh (mm)',
+ shearStudSpacingMm:'Bước đinh (mm)'
 }
 const inputLabel=(key,label)=>props.locale==='vi'?(viFields[key]||label):label
 const steelDetails=[
@@ -72,44 +75,44 @@ function set(key,value,type){
 }
 </script>
 <template>
-<section class="profile-shell" aria-label="Deck profile geometry">
- <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small>PARAMETRIC · 1 PITCH × 3 VIEW</small></div>
+<section class="profile-shell" :aria-label="L('Hình học tôn','Deck profile geometry')">
+ <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small><template v-if="vi">THAM SỐ · HIỂN THỊ 3 BƯỚC SÓNG</template><template v-else>PARAMETRIC · 1 PITCH × 3 VIEW</template></small></div>
  <section class="profile-detail-sections">
     <div class="profile-subgroup">
-      <h4>Steel Deck · {{locale==='vi'?'Vật liệu, bán kính uốn và liên kết':'Material, Bends & Support Fastening'}}</h4>
+      <h4>{{L('Tôn deck','Steel Deck')}} · {{locale==='vi'?'Vật liệu, bán kính uốn và liên kết':'Material, Bends & Support Fastening'}}</h4>
       <div class="field-grid">
         <label v-for="[key,title] in steelDetails" :key="key"><span>{{inputLabel(key,title)}}</span>
           <DeckDecimalInput :model-value="profile[key]" :field-label="inputLabel(key,title)"
             :required="key==='steelFyMPa'||key==='steelPoissonRatio'"
             :min="key==='steelFyMPa'||key==='steelPoissonRatio'||key==='fastenerSpacingMm'?0.000000001:0"
             :max="key==='steelPoissonRatio'?0.5:null"
-            :placeholder="key==='insideRadiusMm'||key==='fastenerSpacingMm'?'From manufacturer':''"
+            :placeholder="key==='insideRadiusMm'||key==='fastenerSpacingMm'?L('Theo nhà sản xuất','From manufacturer'):''"
             @update:model-value="set(key,$event,'raw-number')" /></label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.deckFastenedToSupport===true"
-          @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Deck đã liên kết với gối':'Deck fastened to support'}}</label>
+          @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Tôn đã liên kết với gối':'Deck fastened to support'}}</label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
           @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Liên kết đã được xác minh':'Fastening / connection verified'}}</label>
       </div>
-      <p class="profile-subnote">{{locale==='vi'?'Web crippling khi thi công dùng bán kính uốn thực tế và liên kết gối thực tế. Shear Stud không tự động chứng nhận liên kết Deck.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
+      <p class="profile-subnote">{{locale==='vi'?'Ép bụng khi thi công dùng bán kính uốn và liên kết gối thực tế. Đinh chống cắt không thay cho liên kết tôn.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
     </div>
     <div class="profile-subgroup">
-      <h4>Shear Studs · {{locale==='vi'?'Hình học đinh chống cắt':'Geometry'}}</h4>
+      <h4><template v-if="vi">Đinh chống cắt · Hình học</template><template v-else>Shear Studs · Geometry</template></h4>
       <div class="field-grid">
         <label v-for="[key,title] in studDetails" :key="key"><span>{{inputLabel(key,title)}}</span>
           <DeckDecimalInput :model-value="profile[key]" :field-label="inputLabel(key,title)"
-            :min="0.000000001" placeholder="Not specified"
+            :min="0.000000001" :placeholder="L('Chưa nhập','Not specified')"
             @update:model-value="set(key,$event,'raw-number')" /></label>
       </div>
-      <label class="stud-material-label">{{locale==='vi'?'Loại vật liệu / cấp cơ tính Shear Stud':'Stud material / mechanical property class'}}
+      <label class="stud-material-label">{{locale==='vi'?'Vật liệu / cấp cơ tính của đinh':'Stud material / mechanical property class'}}
         <select :value="profile.shearStudMaterialCode||'AWS_TYPE_B'"
           @change="set('shearStudMaterialCode',$event.target.value,'text')">
-          <option v-for="m in STUD_MATERIAL_OPTIONS" :key="m.code" :value="m.code">{{m.name}}</option>
+          <option v-for="m in STUD_MATERIAL_OPTIONS" :key="m.code" :value="m.code">{{deckMessage(locale,m.name)}}</option>
         </select>
       </label>
-      <p class="profile-subnote">Reference Fy = {{selectedStudMaterial?.fyMPa??'—'}} MPa, Fu = {{selectedStudMaterial?.fuMPa??'—'}} MPa.
-        <strong v-if="selectedStudMaterial?.application==='BOLT_STYLE_ONLY'">ISO bolt property classes are NOT AWS qualified headed shear studs. Do not use bolt-grade strength for composite connector design.</strong>
-        <span v-else>Verify AWS Type B material certificate and stud-weld qualification.</span>
-        Stud geometry/material do not automatically add resistance or dead load to the DeckSlab.</p>
+      <p class="profile-subnote">{{L('Tham khảo','Reference')}} Fy = {{selectedStudMaterial?.fyMPa??'—'}} MPa, Fu = {{selectedStudMaterial?.fuMPa??'—'}} MPa.
+        <strong v-if="selectedStudMaterial?.application==='BOLT_STYLE_ONLY'"><template v-if="vi">Cấp bu lông ISO không phải đinh hàn có mũ theo AWS. Không dùng cường độ bu lông để thiết kế liên kết liên hợp.</template><template v-else>ISO bolt property classes are NOT AWS qualified headed shear studs. Do not use bolt-grade strength for composite connector design.</template></strong>
+        <span v-else><template v-if="vi">Kiểm tra chứng chỉ vật liệu AWS Type B và quy trình hàn đinh.</template><template v-else>Verify AWS Type B material certificate and stud-weld qualification.</template></span>
+        <template v-if="vi">Đinh không tự động được cộng vào sức kháng hoặc tĩnh tải của sàn.</template><template v-else>Stud geometry/material do not automatically add resistance or dead load to the DeckSlab.</template></p>
     </div>
   </section>
  <div class="profile-grid">
@@ -122,8 +125,8 @@ function set(key,value,type){
       @update:model-value="set(key,$event,'raw-number')" /></label>
   </div>
   <div class="profile-preview">
-   <p class="preview-caption">{{profile.name||'DECK PROFILE'}} · Transverse section across three pitches</p>
-   <svg v-if="geo.data" viewBox="0 0 700 255" role="img" :aria-label="'Cross-section of '+profile.name">
+   <p class="preview-caption">{{profile.name||'DECK'}} · {{L('Mặt cắt ngang ba bước sóng','Transverse section across three pitches')}}</p>
+   <svg v-if="geo.data" viewBox="0 0 700 255" role="img" :aria-label="L('Mặt cắt ngang ','Cross-section of ')+profile.name">
     <rect x="0" y="0" width="700" height="255" rx="8" fill="#f7fafc"/>
     <path :d="sketch.concrete" fill="#d5dee6" opacity=".85"/>
     <path :d="sketch.path" stroke="#1d5d83" stroke-width="3" fill="none" stroke-linejoin="round"/>
@@ -132,61 +135,61 @@ function set(key,value,type){
     <path d="M40 225V240 M247 225V240" stroke="#385b78"/>
     <text x="143" y="248" font-size="13" fill="#385b78" text-anchor="middle">sr = {{fmt(Number(profile.pitchMm))}} mm</text>
     <line x1="670" :y1="sketch.yp(profile.slabTotalDepthMm)" x2="670" y2="205" stroke="#385b78"/>
-    <text x="663" y="110" font-size="12" fill="#385b78" text-anchor="end">tc={{fmt(Number(profile.slabTotalDepthMm))}}</text>
-    <text x="44" y="22" font-size="12" fill="#486d89">CONCRETE</text>
-    <text x="44" y="195" font-size="12" fill="#1d5d83">STEEL DECK · t={{fmt(designThickness,3)}}</text>
+    <text x="663" y="110" font-size="12" fill="#385b78" text-anchor="end">h={{fmt(Number(profile.slabTotalDepthMm))}}</text>
+    <text x="44" y="22" font-size="12" fill="#486d89"><template v-if="vi">BÊ TÔNG</template><template v-else>CONCRETE</template></text>
+    <text x="44" y="195" font-size="12" fill="#1d5d83"><template v-if="vi">TÔN DECK ·</template><template v-else>STEEL DECK ·</template> t={{fmt(designThickness,3)}}</text>
    </svg>
-   <p v-else class="invalid" role="alert">{{geo.error}}</p>
-   <p class="profile-note">Idealized trapezoidal centerline; corner radii, embossments and lap seams excluded. H50W1000 pitch and 50 mm depth are nominal; top/bottom flats are provisional and must be measured from CAD.</p>
-   <div class="design-thickness"><strong>Design base steel thickness: {{fmt(designThickness,3)}} mm</strong><span>t = nominal coated thickness − coating deduction = {{fmt(Number(profile.nominalThicknessMm))}} − {{fmt(Number(profile.coatingDeductionMm))}} mm</span></div>
-   <p class="warning">Design base thickness = nominal coated thickness − total coating deduction. Verify coating thickness and measured steel base thickness against the actual manufacturer specification before final structural design.</p>
+   <p v-else class="invalid" role="alert">{{deckMessage(locale,geo.error)}}</p>
+   <p class="profile-note"><template v-if="vi">Đường tim hình thang lý tưởng, không kể góc uốn, gân dập và mép chồng. Bề rộng cánh trên và dưới cần đo từ bản vẽ nhà sản xuất.</template><template v-else>Idealized trapezoidal centerline; corner radii, embossments and lap seams excluded. H50W1000 pitch and 50 mm depth are nominal; top/bottom flats are provisional and must be measured from CAD.</template></p>
+   <div class="design-thickness"><strong><template v-if="vi">Chiều dày tôn thiết kế:</template><template v-else>Design base steel thickness:</template> {{fmt(designThickness,3)}} mm</strong><span><template v-if="vi">t = chiều dày danh nghĩa − lớp phủ =</template><template v-else>t = nominal coated thickness − coating deduction =</template> {{fmt(Number(profile.nominalThicknessMm))}} − {{fmt(Number(profile.coatingDeductionMm))}} mm</span></div>
+   <p class="warning"><template v-if="vi">Kiểm tra chiều dày lớp phủ và chiều dày thép nền theo tài liệu nhà sản xuất.</template><template v-else>Design base thickness = nominal coated thickness − total coating deduction. Verify coating thickness and measured steel base thickness against the actual manufacturer specification before final structural design.</template></p>
    <div v-if="geo.data" class="properties">
-    <h4>02.1 · Gross Sectional Properties / 1 m</h4>
+    <h4>02.1 · <template v-if="vi">Đặc trưng tiết diện nguyên / 1 m</template><template v-else>Gross Sectional Properties / 1 m</template></h4>
     <table><tbody>
      <tr><th>A<sub>s</sub></th><td>{{fmt(geo.data.gross.areaMm2M,1)}} mm²/m</td></tr>
      <tr><th>ȳ</th><td>{{fmt(geo.data.gross.centroidYmm)}} mm</td></tr>
      <tr><th>I<sub>xx,gross</sub></th><td>{{fmt(geo.data.gross.inertiaCm4M)}} cm⁴/m</td></tr>
      <tr><th>S<sub>top,gross</sub></th><td>{{fmt(geo.data.gross.sectionModulusTopMm3M,1)}} mm³/m</td></tr>
      <tr><th>S<sub>bot,gross</sub></th><td>{{fmt(geo.data.gross.sectionModulusBottomMm3M,1)}} mm³/m</td></tr>
-     <tr><th>Developed length</th><td>{{fmt(geo.data.developedLengthMm)}} mm/rib</td></tr>
-     <tr><th>Deck mass</th><td>{{fmt(geo.data.steel.massKgM2)}} kg/m²</td></tr>
-     <tr><th>Deck self-weight</th><td>{{fmt(geo.data.steel.weightKnM2)}} kN/m²</td></tr>
-     <tr><th>Concrete volume</th><td>{{fmt(geo.data.concrete.volumeM3M2,4)}} m³/m²</td></tr>
-     <tr><th>Concrete wet weight</th><td>{{fmt(geo.data.concrete.wetWeightKnM2)}} kN/m²</td></tr>
+     <tr><th><template v-if="vi">Chiều dài khai triển</template><template v-else>Developed length</template></th><td>{{fmt(geo.data.developedLengthMm)}} <template v-if="vi">mm/sóng</template><template v-else>mm/rib</template></td></tr>
+     <tr><th><template v-if="vi">Khối lượng tôn</template><template v-else>Deck mass</template></th><td>{{fmt(geo.data.steel.massKgM2)}} kg/m²</td></tr>
+     <tr><th><template v-if="vi">Trọng lượng tôn</template><template v-else>Deck self-weight</template></th><td>{{fmt(geo.data.steel.weightKnM2)}} kN/m²</td></tr>
+     <tr><th><template v-if="vi">Thể tích bê tông</template><template v-else>Concrete volume</template></th><td>{{fmt(geo.data.concrete.volumeM3M2,4)}} m³/m²</td></tr>
+     <tr><th><template v-if="vi">Trọng lượng bê tông ướt</template><template v-else>Concrete wet weight</template></th><td>{{fmt(geo.data.concrete.wetWeightKnM2)}} kN/m²</td></tr>
     </tbody></table>
-    <p class="warning">GROSS ONLY · Do not use gross S and I as an effective AISI/SDI capacity.</p>
+    <p class="warning"><template v-if="vi">Tiết diện nguyên. Không dùng trực tiếp S và I nguyên làm sức kháng.</template><template v-else>GROSS ONLY · Do not use gross S and I as an effective AISI/SDI capacity.</template></p>
 
    </div>
   </div>
  </div>
 </section>
     <section v-if="extra" id="deckslab-properties" class="design-properties-panel">
-      <h4>02.2 · {{locale==='vi'?'Đặc trưng tiết diện thiết kế Deck':'Deck Design Sectional Properties'}} / SDI &amp; AISI</h4>
+      <h4>02.2 · {{locale==='vi'?'Đặc trưng tiết diện thiết kế của tôn':'Deck Design Sectional Properties'}} · SDI, AISI</h4>
       <table><tbody>
-        <tr><th>Plastic neutral axis y<sub>PNA</sub></th><td>{{fmt(extra.steelFlexure.plasticNeutralAxisMm)}} mm</td></tr>
-        <tr><th>Z<sub>x,gross</sub> — gross plastic modulus</th><td>{{fmt(extra.steelFlexure.plasticModulusGrossMm3M,1)}} mm³/m</td></tr>
-        <tr><th>J<sub>gross</sub> — thin-wall torsion</th><td>{{fmt(extra.steelFlexure.torsionJThinwallMm4M,2)}} mm⁴/m</td></tr>
+        <tr><th><template v-if="vi">Trục trung hòa dẻo y</template><template v-else>Plastic neutral axis y</template><sub>PNA</sub></th><td>{{fmt(extra.steelFlexure.plasticNeutralAxisMm)}} mm</td></tr>
+        <tr><th>Z<sub>x,gross</sub> <template v-if="vi">— mô đun dẻo nguyên</template><template v-else>— gross plastic modulus</template></th><td>{{fmt(extra.steelFlexure.plasticModulusGrossMm3M,1)}} mm³/m</td></tr>
+        <tr><th>J<sub>gross</sub> <template v-if="vi">— xoắn thành mỏng</template><template v-else>— thin-wall torsion</template></th><td>{{fmt(extra.steelFlexure.torsionJThinwallMm4M,2)}} mm⁴/m</td></tr>
         <tr><th>r<sub>x,gross</sub></th><td>{{fmt(extra.pitchLocal.rxMm)}} mm</td></tr>
-        <tr><th>I<sub>yy,gross</sub> — pitch-local axes</th><td>{{fmt(extra.pitchLocal.IyyMm4M/1e4)}} cm⁴/m</td></tr>
-        <tr><th>I<sub>xy,gross</sub> — pitch-local axes</th><td>{{fmt(extra.pitchLocal.IxyMm4M/1e4)}} cm⁴/m</td></tr>
-        <tr><th>I<sub>1,gross</sub> — pitch-local</th><td>{{fmt(extra.pitchLocal.I1Mm4M/1e4)}} cm⁴/m</td></tr>
-        <tr><th>I<sub>2,gross</sub> — pitch-local</th><td>{{fmt(extra.pitchLocal.I2Mm4M/1e4)}} cm⁴/m</td></tr>
-        <tr><th>Mean web flat width / t (geometric)</th><td>{{fmt(extra.steelFlexure.webFlatSlendernessApprox)}}</td></tr>
+        <tr><th>I<sub>yy,gross</sub> <template v-if="vi">— hệ trục của một bước sóng</template><template v-else>— pitch-local axes</template></th><td>{{fmt(extra.pitchLocal.IyyMm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>I<sub>xy,gross</sub> <template v-if="vi">— hệ trục của một bước sóng</template><template v-else>— pitch-local axes</template></th><td>{{fmt(extra.pitchLocal.IxyMm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>I<sub>1,gross</sub> <template v-if="vi">— theo một bước sóng</template><template v-else>— pitch-local</template></th><td>{{fmt(extra.pitchLocal.I1Mm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th>I<sub>2,gross</sub> <template v-if="vi">— theo một bước sóng</template><template v-else>— pitch-local</template></th><td>{{fmt(extra.pitchLocal.I2Mm4M/1e4)}} cm⁴/m</td></tr>
+        <tr><th><template v-if="vi">Bề rộng bụng / t (hình học)</template><template v-else>Mean web flat width / t (geometric)</template></th><td>{{fmt(extra.steelFlexure.webFlatSlendernessApprox)}}</td></tr>
       </tbody></table>
-      <h4 class="inventory-heading">02.2.1 · AISI S100 Material &amp; Effective Steel Section Screens — Construction</h4>
-      <p class="inventory-description">Automatic EWM calculations use the currently entered deck geometry, design base thickness, Fy and E. Results are steel-only. They do not represent composite Service-stage cracked stiffness or a verified member strength.</p>
+      <h4 class="inventory-heading">02.2.1 · <template v-if="vi">AISI S100 · Tiết diện hữu hiệu của tôn khi thi công</template><template v-else>AISI S100 Material &amp; Effective Steel Section Screens — Construction</template></h4>
+      <p class="inventory-description"><template v-if="vi">Tính theo phương pháp bề rộng hữu hiệu từ hình học, chiều dày, Fy và E đã nhập. Chỉ xét tôn thép, không phải độ cứng liên hợp khi sử dụng.</template><template v-else>Automatic EWM calculations use the currently entered deck geometry, design base thickness, Fy and E. Results are steel-only. They do not represent composite Service-stage cracked stiffness or a verified member strength.</template></p>
       <table class="engineering-inventory">
-        <thead><tr><th>Parameter / AISI clause</th><th>Calculated value</th><th>Verification status</th></tr></thead>
+        <thead><tr><th><template v-if="vi">Thông số / điều khoản</template><template v-else>Parameter / AISI clause</template></th><th><template v-if="vi">Giá trị</template><template v-else>Calculated value</template></th><th><template v-if="vi">Trạng thái</template><template v-else>Verification status</template></th></tr></thead>
         <tbody>
           <tr v-for="item in designInventory?.rows||[]" :key="item.id">
-            <th scope="row"><strong>{{item.label}}</strong><small>{{item.reference}}</small></th>
+            <th scope="row"><strong>{{deckMessage(locale,item.label)}}</strong><small>{{item.reference}}</small></th>
             <td class="inventory-value">{{item.value===null?'—':fmt(item.value)}} <span v-if="item.value!==null">{{item.unit}}</span></td>
-            <td><span class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{item.status}}</span><small class="inventory-explanation">{{item.detail}}</small></td>
+            <td><span class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{deckStatus(locale,item.status)}}</span><small class="inventory-explanation">{{deckMessage(locale,item.detail)}}</small></td>
           </tr>
         </tbody>
       </table>
-      <p class="warning"><strong>{{designInventory?.status||'REVIEW_REQUIRED'}}.</strong> {{designInventory?.qualification}} {{designInventory?.scope}}</p>
-      <p class="warning">Web crippling capacity depends on support bearing/fastening and design reactions (06.1), whereas composite shear bond requires the exact qualified profile and test evidence (06.2). Neither is inferred from Fy or a rectangular plate calculation.</p>
+      <p class="warning"><strong>{{deckStatus(locale,designInventory?.status||'REVIEW_REQUIRED')}}.</strong> {{deckMessage(locale,designInventory?.qualification)}} {{deckMessage(locale,designInventory?.scope)}}</p>
+      <p class="warning"><template v-if="vi">Sức kháng ép bụng phụ thuộc gối và liên kết (06.1). Liên kết trượt cần đúng loại tôn đã chứng nhận (06.2).</template><template v-else>Web crippling capacity depends on support bearing/fastening and design reactions (06.1), whereas composite shear bond requires the exact qualified profile and test evidence (06.2). Neither is inferred from Fy or a rectangular plate calculation.</template></p>
     </section>
 </template>
 <style scoped>

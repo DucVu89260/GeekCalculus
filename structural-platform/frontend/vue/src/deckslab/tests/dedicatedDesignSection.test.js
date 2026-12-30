@@ -29,7 +29,7 @@ test('automatic design calculations retain common live stage envelopes and model
 test('design strength check UI is no longer nested in section 05 and notes are numbered 07',()=>{
  const first=component.indexOf('<DeckAutomaticResistancePanel')
  const section6=component.indexOf('06 · Strength &amp; Serviceability Checks')
- const section5=component.indexOf('aria-label="Deck internal forces"')
+ const section5=component.indexOf("'Deck internal forces')\"")
  assert.ok(section5>=0 && section6>section5 && first>section6)
  assert.match(page,/<h3>08 · \{\{t\('notes'\)\}\}<\/h3>/)
  assert.doesNotMatch(component,/href="#deckslab/)

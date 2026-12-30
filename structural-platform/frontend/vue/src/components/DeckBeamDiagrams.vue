@@ -36,18 +36,21 @@ function keyboardMove(e){
  if(e.key==='Home'){cursorX.value=0;e.preventDefault()}
  if(e.key==='End'){cursorX.value=total;e.preventDefault()}
 }
+const hasPoint=computed(()=>props.analysis.spans.some(s=>s.pointLoad))
+const vi=computed(()=>props.locale==='vi')
+const L=(viText,enText)=>vi.value?viText:enText
 const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
 </script>
 <template>
   <section class="beam-plot">
     <div class="plot-heading"><h4>{{locale==='vi'?'Biểu đồ nội lực M – V':'Moment & shear diagrams'}}</h4>
-      <small>{{locale==='vi'?'Rê chuột, chạm hoặc dùng phím ← →':'Hover, touch or use ← →'}} · 1 m strip</small>
+      <small>{{locale==='vi'?'Rê chuột, chạm hoặc dùng phím ← →':'Hover, touch or use ← →'}} · {{L('dải 1 m','1 m strip')}}</small>
     </div>
     <svg ref="svgRef" viewBox="0 0 900 492" role="img" tabindex="0"
       :aria-label="locale==='vi'?'Sơ đồ nhịp, biểu đồ moment và lực cắt theo vị trí':'Span diagram with moment and shear values at cursor'"
       @pointermove="pointerMove" @pointerdown="pointerMove" @pointerleave="leave" @keydown="keyboardMove">
       <rect width="900" height="492" rx="8" fill="#f8fbfd"/>
-      <text x="52" y="24" font-size="13" fill="#55738b">BEAM / SPANS</text>
+      <text x="52" y="24" font-size="13" fill="#55738b"><template v-if="vi">SƠ ĐỒ NHỊP</template><template v-else>BEAM / SPANS</template></text>
       <line x1="52" x2="854" y1="62" y2="62" stroke="#2e577b" stroke-width="4" stroke-linecap="round"/>
       <g v-for="(x,i) in positions" :key="'support-'+i">
         <path :d="`M${xSvg(x)},67 l-10,16 h20 Z`" fill="#aec0d0" stroke="#496e88" stroke-width="1.2"/>
@@ -56,8 +59,15 @@ const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
           stroke="#a5b8c9" stroke-width=".8" stroke-dasharray="3 5"/>
         <text :x="xSvg(x)" y="472" font-size="11" fill="#71899f" text-anchor="middle">{{fmt(x)}} m</text>
       </g>
+      <template v-for="(span,i) in analysis.spans" :key="'point-'+i">
+        <g v-if="span.pointLoad" fill="#b3362b" stroke="#b3362b">
+          <path :d="`M${xSvg(positions[i]+span.pointLoad.aM)} 60 l-5,-9 h10 Z`"/>
+          <line :x1="xSvg(positions[i]+span.pointLoad.aM)" :x2="xSvg(positions[i]+span.pointLoad.aM)" y1="32" y2="52" stroke-width="2"/>
+          <text :x="xSvg(positions[i]+span.pointLoad.aM)+(i===analysis.spans.length-1?-9:9)" y="46" font-size="12" stroke="none" :text-anchor="i===analysis.spans.length-1?'end':'start'">P = {{fmt(span.pointLoad.PKn)}} kN</text>
+        </g>
+      </template>
       <text v-for="(span,i) in analysis.spans" :key="'span-'+i"
-        :x="xSvg((positions[i]+positions[i+1])/2)" y="45"
+        :x="xSvg((positions[i]+positions[i+1])/2)" :y="hasPoint?82:45"
         font-size="12" fill="#3b6281" text-anchor="middle">L{{i+1}} = {{fmt(span.lengthM)}} m</text>
       <text x="52" y="126" font-size="14" fill="#2b628b" font-weight="700">M (kN·m/m)</text>
       <line x1="52" x2="854" y1="200" y2="200" stroke="#8ca5b9" stroke-width="1.2"/>
@@ -82,7 +92,7 @@ const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
     </svg>
     <div class="readout" aria-live="polite">
       <template v-if="active">
-        <span><b>Span {{active.spanNumber}}</b> · x = {{fmt(active.localXM)}} m · X = {{fmt(active.globalXM)}} m</span>
+        <span><b>{{L('Nhịp','Span')}} {{active.spanNumber}}</b> · x = {{fmt(active.localXM)}} m · X = {{fmt(active.globalXM)}} m</span>
         <span><b>M = {{fmt(active.MKnM)}}</b> kN·m/m</span>
         <span><b>V = {{fmt(active.VKn)}}</b> kN/m</span>
         <span><b>N = 0.000</b> kN/m</span>
@@ -91,9 +101,9 @@ const fmt=value=>Number.isFinite(value)?Number(value).toFixed(3):'—'
     </div>
     <div v-if="active?.shearOther!==null && active?.shearOther!==undefined" class="support-detail">
       <span>{{locale==='vi'?'Tại gối: V có bước nhảy phản lực. Chọn phía đọc:':'At support, shear jumps by the reaction. Select side:'}}</span>
-      <div class="side-buttons"><button type="button" :class="{active:side==='left'}" @click="chooseSide('left')">Left</button>
-        <button type="button" :class="{active:side==='right'}" @click="chooseSide('right')">Right</button></div>
-      <span>V {{active.otherSide}} = {{fmt(active.shearOther)}} kN/m</span>
+      <div class="side-buttons"><button type="button" :class="{active:side==='left'}" @click="chooseSide('left')">{{L('Trái','Left')}}</button>
+        <button type="button" :class="{active:side==='right'}" @click="chooseSide('right')">{{L('Phải','Right')}}</button></div>
+      <span>V {{active.otherSide==='left'?L('trái','left'):active.otherSide==='right'?L('phải','right'):active.otherSide}} = {{fmt(active.shearOther)}} kN/m</span>
     </div>
     <p class="plot-note">{{locale==='vi'?'Moment dương vẽ xuống dưới trục theo quy ước trình bày phổ biến ở Việt Nam (không đổi dấu giá trị). Diện tích M–V được tô; nội lực tính theo phương trình giải tích. M liên tục tại gối; V nhảy tại gối.':'Sagging moment is plotted below the baseline (display only; algebraic signs unchanged). M/V contours are filled; exact per-span equations are used and shear jumps at supports.'}}</p>
   </section>

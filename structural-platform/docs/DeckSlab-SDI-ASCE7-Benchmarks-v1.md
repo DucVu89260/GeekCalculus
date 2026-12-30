@@ -71,7 +71,7 @@ This fixture is only for subsequent lookup/strength logic. It is intentionally n
 
 ## G. SDI quick-reference gate (legacy)
 
-The prior quick coefficient mode is based on older NC-2010 appendix references, not yet confirmed numerically against FDDM2/C-2017. Assertions only test its **refusal** of unsupported 4–6 span and unequal-span cases; certification of coefficient values requires visual source confirmation and suitable load-pattern interpretation.
+The quick coefficient mode uses ANSI/SDI C-2017 Appendix 1, Figures 1 and 2. `sdiC2017Clauses.test.js` compares the 1 to 3 span coefficients with the beam solver. Other assertions test its **refusal** of 4–6 span and unequal-span cases.
 
 ## Automated test instructions
 

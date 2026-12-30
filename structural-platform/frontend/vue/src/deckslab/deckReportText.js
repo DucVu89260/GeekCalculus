@@ -28,6 +28,8 @@ const REASONS={
  COMPONENT_STRENGTH:['Thiếu sức kháng thành phần để tính tương tác.','A component strength needed for the interaction is missing.'],
  FC:["Nhập f'c của bê tông.","Enter the concrete f'c."],
  FC_BELOW_SDI:["f'c nhỏ hơn mức tối thiểu 21 MPa của SDI C-2017.","f'c is below the SDI C-2017 minimum of 21 MPa."],
+ FY_BELOW_SDI:['Fy của tôn nhỏ hơn mức tối thiểu 230 MPa của SDI C-2017 §2.1.C.','The deck Fy is below the 230 MPa minimum of SDI C-2017 §2.1.C.'],
+ APP2_LIMITS:['Ngoài phạm vi Phụ lục 2 của SDI C-2017: góc bụng 55° đến 90°, chiều cao sóng ≤ 76 mm. Dùng kết quả thí nghiệm theo Phụ lục 3.','Outside SDI C-2017 Appendix 2: web angle 55° to 90°, deck depth ≤ 76 mm. Use test results with Appendix 3.'],
  TOPPING:['Bê tông trên đỉnh sóng phải ≥ 50 mm.','Concrete above the deck must be ≥ 50 mm.'],
  OVER_REINFORCED:['Tiết diện quá nhiều thép, công thức K·My không áp dụng.','Over-reinforced section, K·My does not apply.'],
  NA_IN_RIB:['Trục trung hòa nằm trong sóng tôn, mô hình tiết diện nứt này không áp dụng.','The neutral axis falls in the ribs, outside this cracked-section model.'],
@@ -50,7 +52,7 @@ const CONDITIONS={
  FASTENING:['Xác nhận liên kết tôn vào gối đúng bản vẽ.','Confirm the deck-to-support fastening against the drawings.'],
  WEBS_H3:['Xác nhận các bụng tôn đơn, không gia cường và liên kết tại gối (AISI H3).','Confirm single unreinforced webs and their support connection (AISI H3).'],
  FC_CONFIRM:["Xác nhận f'c mẫu trụ bằng hồ sơ dự án; giá trị hiện tại chỉ quy đổi 0.8 × cấp B.","Confirm the cylinder f'c from project records; the current value is only 0.8 × class B."],
- K_CERT:['Xác nhận hệ số K bằng hồ sơ nhà sản xuất và ghi nguồn.','Confirm K with manufacturer documents and record the source.'],
+ K_CERT:['Xác nhận hệ số K và kiểu, chiều cao gân dập (SDI C-2017 Phụ lục 2) bằng hồ sơ nhà sản xuất và ghi nguồn.','Confirm K and the embossment type and height (SDI C-2017 Appendix 2) with manufacturer documents and record the source.'],
  PROFILE_MATCH:['Xác nhận gân dập, hình dạng và chiều dày tôn trùng với hồ sơ.','Confirm that embossments, shape and thickness match the documents.'],
  TEST_REPORT:['Xác nhận báo cáo thí nghiệm liên kết trượt và ghi nguồn.','Confirm the shear-bond test report and record the source.'],
  TEST_MATERIAL:['Xác nhận vật liệu trùng với thí nghiệm.','Confirm that the materials match the test.'],
@@ -58,7 +60,8 @@ const CONDITIONS={
  TEST_ANCHORAGE:['Xác nhận neo đầu tôn trùng với thí nghiệm.','Confirm that end anchorage matches the test.'],
  BAR_CONTINUITY:['Xác nhận thép lớp trên liên tục qua mọi gối giữa.','Confirm that the top bars are continuous over every interior support.'],
  BAR_ANCHORAGE:['Xác nhận chiều dài neo thép lớp trên (ACI 318-19 Chương 25).','Confirm top bar development (ACI 318-19 Chapter 25).'],
- SHEAR_AREA:['Xác nhận diện tích cắt Ac theo Hình 2-1 của SDI C-2017.','Confirm the shear area Ac against SDI C-2017 Figure 2-1.'],
+ SHEAR_AREA:['Xác nhận diện tích cắt Ac tự nhập theo Hình 2-1 của SDI C-2017.','Confirm the entered shear area Ac against SDI C-2017 Figure 2-1.'],
+ DECK_ELONGATION:['Xác nhận độ giãn dài của thép tôn trên 50 mm bằng chứng chỉ vật liệu (SDI C-2017 §2.1.C.2). Hiện đang tính với giả thiết ≥ 10%.','Confirm the deck steel elongation over 50 mm from the mill certificate (SDI C-2017 §2.1.C.2). The calculation currently assumes ≥ 10%.'],
 }
 const EXCLUSIONS={
  CONCENTRATED:['Tải tập trung và tải đường trên sàn ở giai đoạn sử dụng. Tải tập trung khi thi công có kiểm tra (tổ hợp C-POINT).','Concentrated and line loads on the slab in service. The concentrated construction load is checked (combination C-POINT).'],

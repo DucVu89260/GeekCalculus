@@ -1,6 +1,6 @@
 /**
  * DeckSlab design ACTIONS (not section resistance).
- * Construction factors: ANSI/SDI C-2017 §2.4, LRFD:
+ * Construction factors: ANSI/SDI C-2017 §2.4.A.2.b, Eqs. 2.4.4 to 2.4.6:
  *   wet concrete: 1.6 w_dc + 1.2 w_dd + 1.4 w_lc
  *   point load:   1.6 w_dc + 1.2 w_dd + 1.4 P_lc (P_lc replaces w_lc)
  *   pre-pour:     1.2 w_dd + 1.4 w_cdl

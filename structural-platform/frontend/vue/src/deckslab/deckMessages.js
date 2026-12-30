@@ -53,6 +53,7 @@ const VI={
  'Minimum specified concrete strength 21 MPa per SDI C-2017.':"SDI C-2017 yêu cầu f'c tối thiểu 21 MPa.",'SDI C-2017 A2-10 K ≤ 1.':'SDI C-2017 A2-10 yêu cầu K ≤ 1.',
  'NA is below concrete topping; use full rib-concrete compression geometry.':'Trục trung hòa nằm trong sóng tôn, cần mô hình có xét bê tông trong sóng.',
  'Require T-CD tested Vt (nominal), report/source, and matching profile, material, shear span/loading arrangement and anchorage.':'Cần Vt thí nghiệm, nguồn báo cáo và xác nhận trùng khớp loại tôn, vật liệu, nhịp cắt, cách đặt tải và neo.',
+ 'Outside SDI C-2017 Appendix 2 limits: web angle 55 to 90 degrees and deck depth up to 76 mm.':'Ngoài phạm vi Phụ lục 2 của SDI C-2017: góc bụng 55° đến 90°, chiều cao sóng tối đa 76 mm.',
  'SDI A3-5a flexure PLUS A3-1a tested shear bond are mandatory independent checks. They are not additive.':'Phải kiểm tra riêng cả uốn (A3-5a) và liên kết trượt (A3-1a), không cộng hai sức kháng.',
  'AISI F2/F3/F4 global, local and distortional flexure plus G2 shear must be qualified before H2 interaction.':'Cần xác nhận uốn F2/F3/F4 và cắt G2 trước khi kiểm tra tương tác H2.',
  'AISI H3 requires verified independent unreinforced single webs, nominal F3 local moment, nominal G5 resistance at each support and web count.':'H3 cần xác nhận bụng đơn không gia cường, mô men F3, sức kháng G5 tại từng gối và số bụng tôn.',

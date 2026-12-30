@@ -12,31 +12,54 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 | C4, C5 | Web crippling, end and interior support | AISI G5, Table G5-5 |
 | C6 | Bending and shear | AISI H2 |
 | C7 | Bending and web crippling | AISI H3 |
-| C8 | Deflection under wet concrete, min(Ln/180, 19 mm) | SDI §2.4.A |
-| S1 | Composite positive flexure, K·My | SDI App. 2 |
+| C8 | Deflection under wet concrete, min(Ln/180, 19 mm) | SDI §2.4.A.5.a |
+| S1 | Composite positive flexure, K·My, with the design yield stress limit | SDI App. 2, §2.1.C.2 |
 | S2 | Tested shear bond (alternative to S1) | SDI App. 3 |
 | S3 | Negative flexure at each interior support | ACI §22.2, §7.3.3.1 |
-| S4 | One-way shear, deck plus concrete | SDI §2.4.B.9 |
-| S5, S6 | Live-load and long-term deflection | SDI App. 5, ACI §24.2 |
+| S4 | One-way shear, deck plus concrete | SDI §2.4.B.9, Fig. 2-1 |
+| S5, S6 | Live-load and long-term deflection | SDI §2.4.B.7, App. 5; ACI Table 24.2.2 |
 | S7 | Shrinkage and temperature steel | SDI §2.4.B.15.a.1 |
-| S8, S9 | Top steel minimum and spacing; topping and cover | ACI §7.6.1.1, §7.7.2.3, Table 20.5.1.3.1 |
+| S8, S9 | Top steel minimum and spacing; topping and cover | ACI §7.6.1.1, §7.7.2.3; SDI §2.4.B.6.a, ACI Table 20.5.1.3.1 |
 
 `OK_CONDITIONAL` means the D/C is at most 1 but named confirmations are still open. `INPUT_REQUIRED` never becomes a pass.
 
 ## Concentrated construction load (C-POINT)
 
-- Combination: 1.6 wet concrete + 1.2 deck and mesh + 1.4 P. P replaces the uniform 0.96 kN/m² placement load and is not added to it. Default P = 2.19 kN per 1 m width (150 lb/ft). P and its factor are editable.
+- Combination (SDI §2.4.A.2.b, Eq. 2.4.5): 1.6 wet concrete + 1.2 deck and mesh + 1.4 P. P replaces the uniform 0.96 kN/m² placement load and is not added to it. Default P = 2.19 kN per 1 m width (150 lb/ft). P and its factor are editable.
 - P is placed at every 1/20 of each span, including just beside both supports, and combined with every wet-concrete span pattern. The results enter C1 to C7. C8 uses the unfactored slab weight only and does not change.
 - P just beside a support adds its full value to that reaction. C4, C5 and C7 still use one-flange loading there.
 - P = 0 removes the combination and raises the low-load warning.
 - Case names such as `C-POINT:P06@L3:0.55` mean load pattern 6 with P at 0.55L of span 3.
 - Checked against closed-form beam results and an independent three-moment solution in `constructionPointLoad.test.js`.
 
+## Check against the SDI C-2017 text
+
+Source: ANSI/SDI C-2017 PDF supplied by the project owner, SHA-256 `43eec9668cad99d419da909107a544b0890c95acb2cd03666ac75743c3d3d94c`. The file is copyrighted and is not in this repository. Printed pages are given; the PDF page is one higher.
+
+| Item | Clause, page | Result |
+| --- | --- | --- |
+| LRFD construction combinations; 0.96 and 2.40 kN/m²; 2.19 kN per 1 m; factor 1.4 | §2.4.A.2, p. 7-8 | Same as before |
+| Load placement and 1 to 3 span coefficients | App. 1, p. 24 | Same as before, tested against the beam solver |
+| Deck deflection limit and load | §2.4.A.5.a, p. 9 | Same as before |
+| f'c 21 to 42 MPa | §2.1.D.2, p. 5 | Same as before |
+| Yield stress of the deck as reinforcement | §2.1.C.2, p. 5 | Added: 345 MPa limit, 0.75Fy for low elongation, 230 MPa minimum |
+| One-way shear equation, φ values and upper limit | §2.4.B.9, p. 12 | Same as before |
+| λ = 0.75 up to 2100 kg/m³ | §2.4.B.9, p. 12 | Changed: taken from the concrete unit weight, was always 1.0 |
+| Shear area Ac | Fig. 2-1, p. 13 | Changed: full figure area, was the narrowest rib strip |
+| Topping, creep factors, temperature steel | §2.4.B.6.a, §2.4.B.7.b, §2.4.B.15.a.1, p. 11, 19 | Same as before |
+| K·My, φ = 0.85, reinforcement ratio limits | App. 2, p. 27-30 | Same as before |
+| Web angle 55° to 90°, deck depth up to 3 in. | App. 2, p. 27 | Added as a stop for the K method |
+| Shear bond φ = 0.75 and φMy | App. 3, p. 31-33 | Same as before |
+| Uncracked inertia | App. 5, p. 43 | Changed: average rib width as in Eqs. A5-3 and A5-4, 1 to 2 % stiffer than the previous trapezoid |
+| Concrete modulus for lightweight concrete | App. 5, p. 42 | Added |
+
+The hand calculations are in `sdiC2017Clauses.test.js`.
+
 ## Assumptions to review
 
-- The SDI C-2017 text was not available during this work. Clause numbers and the shear area Ac (Figure 2-1) come from published secondary sources. The value 150 lb/ft, its factor 1.4 and its clause also come from an indirect source, and the report says so. Verify them against the standard before relying on S4, S7, C8 and C-POINT.
-- A blank Ac uses the narrowest vertical concrete strip of each rib, which is conservative.
-- AISI G2 follows supplement S3-22. Confirm that the project accepts this supplement.
+- The deck elongation over 50 mm is not on the drawings. Until it is confirmed, S1 and S4 assume at least 10 % and stay conditional. Below 10 %, the design yield stress becomes min(345, 0.75Fy).
+- Figure 2-1 gives no dimension for the upper sides of the shear block. They are drawn as the continuation of the deck web, and the code follows that.
+- SDI C-2017 refers to AISI S100-16 and ACI 318-14. This module uses S100-16 with supplement S3-22 for AISI G2 (lower web shear strength) and ACI 318-19, as chosen for the project.
 - Service stiffness is the average of cracked and uncracked inertia. The long-term factor defaults to 2.0.
 - A section that is not tension-controlled fails S3. Over-reinforced composite sections are not calculated.
 - The ACI concrete-only shear value in Section 06.2 is a cross-check and is not part of the D/C table.

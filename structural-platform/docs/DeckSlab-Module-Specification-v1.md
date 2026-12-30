@@ -122,7 +122,7 @@ For segment `i`:
 - The UI blocks results whenever any point/line load is nonzero or temporary construction shoring is selected: unsupported loads/supports may never be silently dropped.
 
 **Mode B — SDI Quick Reference (deliberately restricted):**
-- Construction reference coefficients for 1–3 spans of equal length and identical uniformly distributed load, drawn from **ANSI/SDI NC-2010 Appendix 1, Figures 1–2**, rather than misattributing them to FDDM2:
+- Construction reference coefficients for 1–3 spans of equal length and identical uniformly distributed load, from **ANSI/SDI C-2017 Appendix 1, Figures 1–2**:
   - 1 span: positive `0.125 wL²`.
   - 2 spans: positive `0.096 wL²`; interior negative `−0.125 wL²`.
   - 3 spans: positive `0.094 wL²`; interior negative `−0.117 wL²`.

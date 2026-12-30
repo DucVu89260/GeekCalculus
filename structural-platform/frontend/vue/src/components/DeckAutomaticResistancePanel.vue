@@ -8,7 +8,7 @@ import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from '../
 import {parseRebarDesignation,aciSlabReinforcement,sdiServiceShearBond,aciOneWayShear,aciPunchingShear,deckElasticDeflection} from '../deckslab/sdiServiceLimitStates.js'
 import {solveDeckBeam} from '../deckslab/beamAnalysis.js'
 import {constructionResistanceCandidates,deckWebSpacingAtHoggingSupport} from '../deckslab/constructionResistanceCandidates.js'
-import {DECK_PHI} from '../deckslab/lrfdResistanceFactors.js'
+import {DECK_PHI,sdiDeckDesignFy,sdiLambda} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckRebarIllustration from './DeckRebarIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
@@ -43,7 +43,7 @@ const form=reactive({
  testedSpanMatch:false,testedAnchorageMatch:false,
  shearBondCapacity:null,shearBondSource:'',shearBondQualified:false,
  solidConcreteShearWidthMm:1000,solidConcreteWidthVerified:false,
- tensionSteelAtShearSectionVerified:false,lightweightLambda:1,
+ tensionSteelAtShearSectionVerified:false,
  effectiveDepthMm:null,verifiedEIknM2:null,deflectionRatio:360,
  punchingVuKn:null,punchingPerimeterMm:null,punchingBeta:1,punchingAlphaS:40,
  punchingPerimeterVerified:false,punchingLocationVerified:false,
@@ -84,7 +84,7 @@ const crippling=computed(()=>{
 })
 const positive=computed(()=>props.geometry?sdiPrequalifiedPositiveMoment(props.geometry,props.profile,{
  K:form.K,qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
- FyMPa:steelFy.value,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
+ FyMPa:steelFy.value,elongation:form.deckElongation,fcMPa:form.fcMPa,EcMPa:form.EcMPa||undefined,
  sourceReference:form.positiveSource
 }):{status:'REVIEW_REQUIRED'})
 const concreteSelection=computed(()=>concreteFromTcvn(form.concreteClass,{confirmedFcMPa:form.confirmedCylinderFcMPa}))
@@ -139,7 +139,7 @@ const depth=computed(()=>form.effectiveDepthMm||Number(props.profile.slabTotalDe
 const serviceShear=computed(()=>construction.value?null:aciOneWayShear({
  fcMPa:form.fcMPa,depthMm:depth.value,AsMm2M:mainBar.value.AsMm2M,
  sectionWidthMm:form.solidConcreteShearWidthMm,
- lightweightLambda:form.lightweightLambda,
+ lightweightLambda:sdiLambda(Number(props.profile.concreteUnitWeightKnM3)),
  solidConcreteWidthVerified:form.solidConcreteWidthVerified && form.tensionSteelAtShearSectionVerified,
  VuKnPerM:Math.abs(g.value.Vabs?.value||0)
 }))
@@ -153,7 +153,7 @@ const punching=computed(()=>construction.value?null:aciPunchingShear({
  vuKn:form.punchingVuKn,beta:form.punchingBeta,alphaS:form.punchingAlphaS,
  criticalPerimeterVerified:form.punchingPerimeterVerified,
  loadLocationVerified:form.punchingLocationVerified,
- lightweightLambda:form.lightweightLambda
+ lightweightLambda:sdiLambda(Number(props.profile.concreteUnitWeightKnM3))
 }))
 const serviceDeflection=computed(()=>{
  if(construction.value||!Number.isFinite(props.nominalServiceLoadKnM2)||
@@ -167,7 +167,7 @@ const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexure
  envelope:props.envelope,geometry:props.geometry,profile:props.profile,
  method:form.compositeMethod,
  input:{
-  fcMPa:form.fcMPa,FyMPa:steelFy.value,
+  fcMPa:form.fcMPa,FyMPa:steelFy.value,elongation:form.deckElongation,
   EcMPa:form.EcMPa||undefined,K:form.K,
   qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
   sourceReference:form.compositeMethod==='prequalified'?form.positiveSource:form.testSource,
@@ -184,7 +184,7 @@ const serviceDesign=computed(()=>construction.value?null:compositeServiceFlexure
 }))
 const positiveTrial=computed(()=>construction.value?null:trialPositiveFlexure({
  geometry:props.geometry,profile:props.profile,fcMPa:form.fcMPa,
- FyMPa:steelFy.value,K:form.K,
+ FyMPa:steelFy.value,elongation:form.deckElongation,K:form.K,
  demandKnMPerM:props.envelope?.governing?.Mmax?.value,
  confirmedConcrete:form.confirmedCylinderFcMPa!==null,
  qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,
@@ -317,6 +317,14 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <span> {{' '}}<template v-if="vi">Sửa các giá trị này ở phần Tôn deck phía trên.</template><template v-else>Change these values in Steel Deck above.</template></span>
     </div>
     <template v-if="!construction">
+      <label class="wide">{{L('Độ giãn dài của thép tôn trên 50 mm','Deck steel elongation over 50 mm')}}
+        <select v-model="form.deckElongation">
+          <option value="unconfirmed">{{L('Chưa có chứng chỉ, tạm tính như ≥ 10%','No certificate yet, calculated as ≥ 10%')}}</option>
+          <option value="atLeast10">{{L('≥ 10%: Fy tính toán = min(345, Fy)','≥ 10%: design Fy = min(345, Fy)')}}</option>
+          <option value="below10">{{L('< 10%: Fy tính toán = min(345, 0.75Fy)','< 10%: design Fy = min(345, 0.75Fy)')}}</option>
+        </select>
+        <small>{{L('SDI C-2017 §2.1.C.2. Fy tính toán của sàn liên hợp','SDI C-2017 §2.1.C.2. Design Fy of the composite slab')}} = {{fmt(sdiDeckDesignFy(steelFy,form.deckElongation))}} MPa</small>
+      </label>
       <label>{{L('Hệ số gân dập K (≤ 1)','Embossment factor K (≤ 1)')}}
         <DeckDecimalInput :model-value="form.K" field-label="K" :min="1e-9" :max="1.000000001" @update:model-value="form.K=$event" />
       </label>
@@ -476,10 +484,10 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <label>{{L('Bước thép phân bố (mm)','Distribution bar spacing (mm)')}}<DeckDecimalInput :model-value="form.tempBarSpacingMm" :field-label="L('Bước thép phân bố (mm)','Distribution bar spacing (mm)')" :min="1e-9" :required="true" @update:model-value="form.tempBarSpacingMm=$event" /></label>
     </div>
     <h5>{{L('SDI C-2017 §2.4.B.9 · Cắt một phương của sàn liên hợp','SDI C-2017 §2.4.B.9 · Composite slab one-way shear')}}</h5>
-    <p class="intro">{{L('Để trống Ac thì mục 07 lấy dải bê tông hẹp nhất của sóng, thiên về an toàn.','Leave Ac blank and Section 07 uses the narrowest concrete strip of each rib, which is conservative.')}}</p>
+    <p class="intro">{{L('Để trống Ac thì mục 07 tự tính theo Hình 2-1 của SDI C-2017.','Leave Ac blank and Section 07 calculates it from SDI C-2017 Figure 2-1.')}}</p>
     <div class="inputs">
       <label>{{L('Diện tích chịu cắt Ac (mm²/m)','Shear area Ac (mm²/m)')}}<DeckDecimalInput :model-value="form.shearAreaMm2M" :field-label="L('Diện tích chịu cắt Ac (mm²/m)','Shear area Ac (mm²/m)')" :min="1e-9" @update:model-value="form.shearAreaMm2M=$event" /></label>
-      <label class="check"><input type="checkbox" v-model="form.shearAreaVerified"/> {{L('Đã đối chiếu Ac với Hình 2-1 của SDI C-2017','Ac checked against SDI C-2017 Figure 2-1')}}</label>
+      <label class="check"><input type="checkbox" v-model="form.shearAreaVerified"/> {{L('Ac tự nhập đã đối chiếu với Hình 2-1 của SDI C-2017','Entered Ac checked against SDI C-2017 Figure 2-1')}}</label>
     </div>
     <h5><template v-if="vi">ACI 318 · Cắt một phương, chỉ kể bê tông (tham khảo)</template><template v-else>ACI 318 · One-way shear</template></h5>
     <div class="inputs">
@@ -507,7 +515,7 @@ function num(key,value){form[key]=value===''?null:Number(value)}
       <label><template v-if="vi">EI do kỹ sư nhập (kN·m²), để trống = tự tính</template><template v-else>Verified E·I (kN·m²)</template><DeckDecimalInput :model-value="form.verifiedEIknM2" field-label="verifiedEIknM2" :min="1e-9" @update:model-value="form.verifiedEIknM2=$event" /></label>
       <label><template v-if="vi">Giới hạn võng do hoạt tải L / ...</template><template v-else>Deflection limit L / ...</template><DeckDecimalInput :model-value="form.deflectionRatio" field-label="deflectionRatio" :min="1" :required="true" @update:model-value="form.deflectionRatio=$event" /></label>
       <label>{{L('Giới hạn võng tổng L / ...','Total deflection limit L / ...')}}<DeckDecimalInput :model-value="form.totalDeflectionRatio" :field-label="L('Giới hạn võng tổng L / ...','Total deflection limit L / ...')" :min="1" :required="true" @update:model-value="form.totalDeflectionRatio=$event" /></label>
-      <label>{{L('Hệ số dài hạn ξ (ACI 24.2.4.1.3)','Time factor ξ (ACI 24.2.4.1.3)')}}<DeckDecimalInput :model-value="form.creepXi" :field-label="L('Hệ số dài hạn ξ (ACI 24.2.4.1.3)','Time factor ξ (ACI 24.2.4.1.3)')" :min="0" :required="true" @update:model-value="form.creepXi=$event" /></label>
+      <label>{{L('Hệ số dài hạn ξ (SDI §2.4.B.7.b: 1.0, 1.2, 1.4 hoặc 2.0)','Time factor ξ (SDI §2.4.B.7.b: 1.0, 1.2, 1.4 or 2.0)')}}<DeckDecimalInput :model-value="form.creepXi" :field-label="L('Hệ số dài hạn ξ','Time factor ξ')" :min="0" :required="true" @update:model-value="form.creepXi=$event" /></label>
       <label>{{L('Phần hoạt tải tác dụng dài hạn (%)','Sustained share of live load (%)')}}<DeckDecimalInput :model-value="form.sustainedLivePercent" :field-label="L('Phần hoạt tải tác dụng dài hạn (%)','Sustained share of live load (%)')" :min="0" :required="true" @update:model-value="form.sustainedLivePercent=$event" /></label>
     </div>
     <p class="intro">{{L('Độ võng khống chế','Governing deflection')}} Δ = {{fmt(serviceDeflection.governing?.peakMm)}} mm · Δ/{{L('giới hạn','allowable')}} = {{fmt(serviceDeflection.governing?.ratio)}} · {{serviceDeflection.status}}</p>

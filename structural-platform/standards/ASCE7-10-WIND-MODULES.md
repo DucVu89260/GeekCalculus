@@ -1,0 +1,57 @@
+# ASCE/SEI 7-10 wind modules: coverage and verification
+
+Code: `wind/` (pure ES modules), entry `wind/index.mjs`. Page: `WindModuleView.vue`, report: `src/wind/report.js`.
+Source: ASCE/SEI 7-10, SHA-256 `ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248`. PDF page = printed page + 47.
+Every result still needs an engineer's review. `compute()` accepts edition 7-10 only; 7-16 and 7-22 return OUTSIDE_SCOPE until they are built and checked.
+
+## Coverage
+
+| Chapter | Module id | Provisions |
+| --- | --- | --- |
+| 26 | `site-parameters` | Kd, exposure, Kzt (ridge, escarpment, hill), G and Gf (26.9), GCpi with Ri, Table 27.3-1 |
+| 27 Part 1 | `directional-building` | Any height; flat, gable, hip, monoslope and mansard roofs; parapet, overhang, load cases, 27.4.7 minimum, Gf |
+| 27 Part 1 | `domed-roof`, `arched-roof`, `free-roof` | Figs. 27.4-2 to 27.4-7 |
+| 27 Part 2 | `directional-simplified` | Tables 27.6-1 and 27.6-2, h ≤ 48.8 m, enclosed simple diaphragm |
+| 28 Part 1 | `envelope-low-rise`, `low-rise-envelope` | Fig. 28.4-1, all eight corners, torsion, minimum |
+| 28 Part 2 | `low-rise-simplified` | Fig. 28.6-1 |
+| 29 | `solid-sign`, `attached-sign`, `open-sign`, `chimney-tank`, `trussed-tower`, `rooftop-equipment` | Figs. 29.4-1, 29.5-1 to 29.5-3, 29.5.1, 29.7 minimum |
+| 30 Parts 1, 2 | `cladding-low-rise`, `cladding-low-rise-simplified` | Figs. 30.4-1 to 30.4-6, 30.5-1, overhang, parapet (domes and arches: in the roof modules) |
+| 30 Part 3 | `cladding-high-rise` | Fig. 30.6-1 and the note for 18.3 m < h < 27.4 m |
+| 30 Part 4 | `cladding-simplified` | Table 30.7-2 |
+| 30 Part 5 | `cladding-open` | Figs. 30.8-1 to 30.8-3 |
+
+Chapter 31 (wind tunnel) is a test procedure and has no calculator.
+
+## Verification
+
+- `wind-reference.py` is a second program written from the standard. It shares no code with the modules. Directional gable forces and uplift, envelope forces, cladding, signs, chimney, tower, rooftop unit, free roof and hill Kzt agree to about 1e-6; the dome uplift integral to 1e-3 and Gf to 2e-3.
+- Commentary Table C26.9-2: Gf 1.061 against the printed 1.062.
+- Printed tables reproduced from the formulas: 27.3-1; 27.6-2; 27.6-1 (within 3.5 % for a 24 m wide building with 1.5 % damping); 28.6-1; 30.5-1 for every zone and area; 30.7-2 at 10 ft².
+- A published worked example of another vendor (enclosed gable building, Chapters 27 and 30): main frame within 0.5 %, windward roof 2 %, cladding 1.2 % (their coefficients are read from charts).
+- Every select and check option of every module is computed in the tests; inputs outside the figures are refused with a reason.
+- The formulas of the earlier Chapter 26, 27 and 28 code were read again against the pages; no error was found.
+
+## Suspected misprints in the source tables
+
+Judged from the same table's V² scaling and from the formulas. Check the published errata before relying on the printed cells.
+
+| Table | Cell | Printed against expected | Module |
+| --- | --- | --- | --- |
+| 27.6-2 | V = 150 mph, h = 90 to 120 ft | repeats the 110 mph values, e.g. −36.7 for −68.2 psf (unconservative) | scales the 200 mph column by V² |
+| 27.6-2 | 3:12 zone 2 case 1 at 115 and 160 mph; 9:12 case 2 at 150 mph | off V² scaling | same |
+| 27.6-1 | Exposure B, h = 90 ft, V = 130 mph, L/B = 0.5 | 44.7 for about 41.7 psf | printed value kept, conservative |
+| 30.7-2 | monoslope case 2 zone 5 at 200 mph | 125.7 for 137.3 psf | walls use the V² value |
+| 30.7-2 | monoslope area factor, plus and minus rows | appear exchanged | uses the larger factor |
+
+## Interpretations
+
+- Table 27.6-1 is interpolated in V, h and L/B; below 110 mph the 110 mph column is scaled by V².
+- qi = qh for partially enclosed buildings too (permitted, conservative for positive internal pressure).
+- Overhang pressures of Part 1 combine GCp with GCpi as Eq. 30.10-1 is written; the tabulated pnet30 of Fig. 30.5-1 has no GCpi.
+- Hip roofs in the envelope method follow C28.4-1.
+- A structure is rigid (G = 0.85) unless a frequency is entered; the user confirms n1 ≥ 1 Hz.
+- Kd for rooftop equipment defaults to 0.90.
+
+## Not covered
+
+Slopes from 9.5° to 14° in the simplified directional table (not tabulated); vertical uplift on rooftop equipment above h = 18.3 m (no rule in 29.5.1); ice on open structures; across-wind response, vortex shedding, galloping; irregular shapes and shielding; tower appurtenances other than an area times Cf.

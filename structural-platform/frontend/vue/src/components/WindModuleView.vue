@@ -1,0 +1,121 @@
+<script>
+/** Site data typed once and offered to the next wind calculator opened in the same visit. */
+const SITE = ['V', 'exposure', 'topography', 'Kzt', 'hillH', 'hillL', 'hillX', 'hillSide']
+const site = {}
+</script>
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import CfsBeamReport from './CfsBeamReport.vue'
+import RichText from './RichText.vue'
+import { CALCULATORS, compute, defaults, fieldsOf, visible } from '../../../../standards/wind/index.mjs'
+import { buildWindReport, figureOf, formats, say as pick } from '../wind/report.js'
+import { makeProject, openProject, parseProject, readProjects, writeProjects } from '../wind/projects.js'
+import { moduleHref } from '../modules.js'
+
+/** One page for every calculator of standards/wind: inputs, results and report follow the calculator's description. */
+const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, default: null }, calculator: { type: String, required: true } })
+const calculator = CALCULATORS[props.calculator]
+const vi = computed(() => props.locale === 'vi')
+const m = (a, b) => (vi.value ? a : b)
+const say = value => pick(value, vi.value)
+const form = reactive({ ...defaults(calculator), ...site })
+const projectName = ref(''); const message = ref(''); const problem = ref(''); const showReport = ref(false)
+watch(form, () => { for (const k of SITE) if (k in form) site[k] = form[k] }, { deep: true })
+
+const result = computed(() => compute(calculator, form))
+const done = computed(() => result.value.status === 'COMPUTED')
+const show = computed(() => formats(props.locale))
+const figure = computed(() => (done.value ? figureOf(calculator, form, result.value, props.locale) : null))
+const blocks = computed(() => (done.value ? result.value.blocks.map(b => ({ title: say(b.title), tables: b.items.filter(k => k.kind === 'table').map(show.value.table), lines: b.items.filter(k => k.kind !== 'table').map(k => (k.kind === 'text' ? { text: say(k.text) } : show.value.line(k))) })) : []))
+const missing = key => result.value.status === 'INPUT_REQUIRED' && result.value.missing.includes(key)
+const missingText = computed(() => fieldsOf(calculator).filter(f => missing(f.key)).map(f => say(f.label)).join('; '))
+const number = value => (value === '' ? null : Number(value))
+const plain = text => text.replace(/[_^]\{([^}]*)\}/g, '$1')
+
+const projects = ref(readProjects(localStorage, props.user, calculator))
+function store(rows, text) { try { writeProjects(localStorage, props.user, calculator, rows); projects.value = rows; message.value = text; problem.value = '' } catch { problem.value = m('Trình duyệt không cho lưu dữ liệu. Hãy tải tệp về máy.', 'The browser refused to store the data. Download the file instead.') } }
+const current = () => makeProject({ calculator, name: projectName.value, form, savedAt: new Date().toISOString() })
+function save() {
+  const p = current()
+  if (!p.name) { problem.value = m('Hãy nhập tên dự án.', 'Enter a project name.'); return }
+  if (projects.value.some(r => r.name === p.name) && !window.confirm(m(`Ghi đè ${p.name}?`, `Replace ${p.name}?`))) return
+  store([p, ...projects.value.filter(r => r.name !== p.name)], m(`Đã lưu ${p.name}.`, `Saved ${p.name}.`))
+}
+function use(p) {
+  if (!p) { problem.value = m('Không đọc được dự án này, hoặc tệp thuộc module gió khác.', 'This project cannot be read, or it belongs to another wind module.'); return }
+  Object.assign(form, p.form); projectName.value = p.name; problem.value = ''; message.value = m(`Đã mở ${p.name}.`, `Opened ${p.name}.`)
+}
+function remove(row) { if (window.confirm(m(`Xóa ${row.name}?`, `Delete ${row.name}?`))) store(projects.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
+function download() {
+  const p = current(); const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }))
+  link.download = `${(p.name || calculator.id).replace(/[\\/:*?"<>|]+/g, '-')}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+async function pickFile(event) { const [file] = event.target.files; event.target.value = ''; if (file) use(file.size > 2e6 ? null : parseProject(calculator, await file.text())) }
+
+/** Sections with at least one visible field. */
+const sections = computed(() => calculator.sections.filter(s => s.fields.some(f => visible(f, form))))
+const index = i => String(i + 1).padStart(2, '0')
+const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ...sections.value.map((s, i) => [`wm-s${i}`, say(s.title)]), ['wm-results', m('Kết quả chính', 'Main results')], ...blocks.value.map((b, i) => [`wm-b${i}`, b.title])])
+const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+const report = { calculator, form }
+</script>
+
+<template>
+  <section class="wm-page" :data-wind-module="calculator.id">
+    <aside class="outline" :aria-label="m('Mục lục tính toán', 'Calculation outline')">
+      <h3><RichText :value="say(calculator.title)" /></h3>
+      <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">{{ index(i) }}</span><RichText :value="label" /></button></nav>
+      <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
+      <a :href="moduleHref('loads/wind')">← {{ m('Loại công trình', 'Building types') }}</a>
+    </aside>
+
+    <div class="content">
+      <h2 class="title"><RichText :value="say(calculator.title)" /></h2>
+      <p class="scope">{{ say(calculator.scope) }}<br>{{ say(calculator.basis) }}</p>
+      <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
+
+      <section id="wm-project" class="panel"><h3>01 · {{ m('Dự án', 'Project') }}</h3>
+        <div class="line"><label>{{ m('Tên dự án', 'Project name') }}<input v-model="projectName" type="text" maxlength="120"></label>
+          <button type="button" @click="save">{{ m('Lưu', 'Save') }}</button><button type="button" @click="download">{{ m('Tải tệp về máy', 'Download file') }}</button>
+          <label class="file">{{ m('Mở tệp dự án', 'Open project file') }}<input type="file" accept=".json,application/json" @change="pickFile"></label></div>
+        <ul v-if="projects.length" class="saved"><li v-for="row in projects" :key="row.name"><button type="button" @click="use(openProject(calculator, row))">{{ row.name }}</button><button type="button" class="remove" :aria-label="`${m('Xóa', 'Delete')} ${row.name}`" @click="remove(row)">×</button></li></ul>
+        <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
+
+      <section v-for="(s, i) in sections" :id="`wm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }}</h3>
+        <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)" :class="{ wide: f.kind === 'select' }"><RichText :value="say(f.label)" />
+          <select v-if="f.kind === 'select'" v-model="form[f.key]" :data-field="f.key" :aria-invalid="missing(f.key)"><option v-for="o in f.options" :key="o[0]" :value="o[0]">{{ plain(m(o[1], o[2])) }}</option></select>
+          <input v-else :value="form[f.key]" type="number" step="any" :data-field="f.key" :aria-invalid="missing(f.key)" @input="form[f.key] = number($event.target.value)"></label></template></div>
+        <template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input v-model="form[f.key]" type="checkbox" :data-field="f.key"><RichText :value="say(f.label)" /></label></template></section>
+
+      <section v-if="figure" class="panel"><figure><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="plain(figure.title)"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption><RichText :value="figure.title" /></figcaption></figure></section>
+
+      <section id="wm-results" class="panel"><h3>{{ index(sections.length + 1) }} · {{ m('Kết quả chính', 'Main results') }}</h3>
+        <p v-if="result.status === 'INPUT_REQUIRED'" class="alert" role="alert">{{ m('Còn thiếu hoặc sai số liệu', 'Missing or invalid input') }}: <RichText :value="missingText" />.</p>
+        <p v-else-if="!done" class="alert" role="alert">{{ m('Chưa tính được', 'Not calculated') }}: <RichText :value="say(result.reason)" /></p>
+        <template v-else>
+          <dl class="main"><div v-for="(k, i) in result.main" :key="i"><dt><RichText :value="show.words(k.label)" /></dt><dd>{{ show.value(k.value, k.unit) }}</dd></div></dl>
+          <ul class="hint"><li v-for="note in result.notes" :key="note[1]"><RichText :value="say(note)" /></li></ul>
+          <button type="button" class="primary" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
+        </template></section>
+
+      <section v-for="(b, i) in blocks" :id="`wm-b${i}`" :key="i" class="panel"><h3>{{ index(sections.length + 2 + i) }} · <RichText :value="b.title" /></h3>
+        <div v-for="(t, k) in b.tables" :key="k" class="table-wrap"><h4><RichText :value="t.title" /><small v-if="t.clause"> · {{ t.clause }}</small></h4><table class="results"><thead><tr><th v-for="(h, q) in t.head" :key="q"><RichText :value="h" /></th></tr></thead><tbody><tr v-for="(row, q) in t.rows" :key="q"><td v-for="(c, z) in row" :key="z"><RichText :value="c" /></td></tr></tbody></table></div>
+        <details v-if="b.lines.length" :open="!b.tables.length"><summary>{{ m('Công thức và thế số', 'Formulas and numbers') }}</summary><div v-for="(s, k) in b.lines" :key="k" class="step" :class="{ plain: s.text }"><RichText v-if="s.text" :value="s.text" /><template v-else><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></template></div></details></section>
+    </div>
+    <CfsBeamReport v-if="showReport && done" :source="report" :build="buildWindReport" :locale="locale" :name="projectName" @close="showReport = false" />
+  </section>
+</template>
+
+<style scoped src="../cfs/panel.css"></style>
+<style scoped>
+.wm-page{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start;margin-top:16px;color:#23395d}.content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.content>p{margin:0}.title{margin:0;font-size:21px}
+.outline{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;padding:14px 10px;border:1px solid var(--surface-border);border-radius:10px;background:var(--navigation-bg)}.outline h3{margin:0 0 10px;padding:0 8px;font-size:16px}
+.outline nav button{display:flex;gap:8px;width:100%;padding:7px 8px;border:0;background:transparent;font-size:15px;line-height:1.4;text-align:left}.outline nav button:hover{background:#dfe9f2}.index{flex:0 0 24px;font-weight:700;font-variant-numeric:tabular-nums}.outline>.primary{width:100%;margin-top:10px}.outline a{display:block;margin-top:12px;padding:0 8px;color:#355e86;font-size:14px}
+.scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}.saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
+@media(min-width:601px){.fields .wide{grid-column:span 2}}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}.panel{scroll-margin-top:16px}
+.main{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:0 0 12px}.main div{padding:10px 12px;border-radius:8px;background:var(--soft-bg)}.main dt{font-size:14px;line-height:1.4}.main dd{margin:4px 0 0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.table-wrap h4{margin:12px 0 6px;font-size:15px}.table-wrap small{color:var(--muted-ink);font-weight:400}.results td{font-variant-numeric:tabular-nums}details{margin-top:12px}summary{padding:6px 0;font-weight:600;cursor:pointer}
+.step{display:grid;grid-template-columns:150px minmax(0,1fr) 120px 150px;gap:10px;padding:6px 0;border-bottom:1px dotted #c6d0db;overflow-wrap:anywhere}.step.plain{grid-template-columns:minmax(0,1fr)}.step small{display:block;color:var(--muted-ink)}.step>span:nth-child(3){font-weight:600}.step:not(.plain)>span:last-child{color:var(--muted-ink);font-size:13px}
+@media(max-width:1030px){.wm-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.step{grid-template-columns:110px minmax(0,1fr)}}
+</style>

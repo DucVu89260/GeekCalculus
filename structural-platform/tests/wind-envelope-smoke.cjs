@@ -17,8 +17,7 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
     await page.locator('[data-wind-building=envelope-low-rise]').waitFor()
     assert.equal(await page.locator('[data-wind-building=envelope-low-rise] svg').count(),1)
     await page.locator('.wind-procedures button').filter({hasText:'Directional'}).click()
-    assert.equal(await page.locator('.wind-building-card').count(),7)
-    assert.equal(await page.locator('[data-wind-building=domed]').isDisabled(),true)
+    assert.equal(await page.locator('.wind-building-card').count(),5)
     await page.locator('.wind-procedures button').filter({hasText:'Envelope'}).click()
     await page.locator('[data-wind-building=envelope-low-rise]').click()
     await page.locator('#torsion').waitFor()
@@ -59,9 +58,7 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
     await page.reload();await page.locator('#parameters').waitFor()
     for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.ok(await page.locator('.envelope-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile report fits '+width)}
     await page.locator('.envelope-toolbar>a').click()
-    await page.getByRole('button',{name:/ASCE 7-10/}).click()
-    await page.locator('.wind-procedures button').filter({hasText:'Directional'}).click()
-    await page.locator('[data-wind-building=directional-walls]').click();await page.locator('.wind-content').waitFor()
+    await page.goto(base+'#/modules/loads/wind/directional-walls');await page.locator('.wind-content').waitFor()
     assert.deepEqual(errors,[])
     console.log('PASS: illustrated catalog, Chapter28 deep link, five report sections, independent values, reactive pressures, rejection, partial enclosure, bilingual, JSON export, reload, 320/390px and existing Chapter27')
   }finally{await browser.close()}

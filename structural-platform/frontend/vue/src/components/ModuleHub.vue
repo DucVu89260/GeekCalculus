@@ -35,6 +35,7 @@ const words = {
 }
 const t = key => words[locale.value][key] ?? copy[locale.value][key] ?? copy.en[key] ?? key
 const currentRoute = computed(() => resolveModuleRoute(props.moduleCode))
+const windWorkspace = computed(() => { const id = props.moduleCode.split('/')[2] ?? ''; return { 'envelope-low-rise': 'envelope', 'directional-walls': 'directional', 'speed-conversion': 'speed' }[id] ?? id })
 const currentGroup = computed(() => currentRoute.value.group)
 const currentTool = computed(() => currentRoute.value.tool)
 const navigationTools = computed(() => groupTools[currentGroup.value.code])
@@ -98,7 +99,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
         <p class="pending-note" role="status">{{ t('pending') }}</p>
       </div>
     </section>
-    <WindLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'wind'" :locale="locale" :workspace="moduleCode.endsWith('/envelope-low-rise') ? 'envelope' : moduleCode.endsWith('/directional-walls') ? 'directional' : moduleCode.endsWith('/speed-conversion') ? 'speed' : ''" />
+    <WindLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'wind'" :locale="locale" :user="user" :workspace="windWorkspace" />
     <SeismicLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'seismic'" :locale="locale" />
     <ComboGeneratorView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'combo'" :locale="locale" :demo-mode="demoMode" :user="user" />
     <section v-else-if="currentGroup.code === 'loads'" class="module-panel loading-pending-panel" :data-loading-tool="currentTool.code">

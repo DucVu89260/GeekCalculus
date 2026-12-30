@@ -7,11 +7,16 @@ import { makeProject, openProject } from '../src/cfs/beam-projects.js'
 
 test('the ready-made library holds every listed size, all of them valid', () => {
   const rows = S.standardSections()
-  assert.deepEqual(['C', 'Z', 'BOX'].map(t => rows.filter(r => r.section.type === t).length), [48, 48, 56])
-  assert.equal(new Set(rows.map(r => r.name)).size, 152)
+  assert.deepEqual(['C', 'Z', 'BOX'].map(t => rows.filter(r => r.section.type === t).length), [70, 84, 56])
+  assert.equal(new Set(rows.map(r => r.name)).size, 210)
   const get = name => rows.find(r => r.name === name).section
   assert.deepEqual([get('Z250x72x78x1.8').flangeTop, get('Z250x72x78x1.8').flangeBottom], [72, 78]); assert.deepEqual([get('B60x120x2.5').width, get('B60x120x2.5').depth], [60, 120])
-  assert.deepEqual(['C', 'Z', 'BOX'].map(t => F.sectionFamilies(rows, t).length), [8, 8, 8])
+  assert.deepEqual(['C', 'Z', 'BOX'].map(t => F.sectionFamilies(rows, t).length), [10, 12, 8])
+  const names = new Set(rows.map(r => r.name))
+  for (const t of [1.5, 1.8, 2, 2.2, 2.4, 2.8, 3]) {
+    for (const h of [150, 200, 250, 300]) for (const b of [65, 75]) assert.ok(names.has(`C${h}x${b}x${t}`))
+    for (const h of [200, 220, 250, 300]) for (const b of ['62x68', '72x68']) assert.ok(names.has(`Z${h}x${b}x${t}`))
+  }
 })
 test('assumed dimensions apply to the whole library and are stored per account', () => {
   const box = new Map(); const storage = { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }
@@ -28,7 +33,7 @@ test('the inside radius is 2 mm for every ready-made section and can be changed'
 })
 test('own sections win over a ready-made one of the same name', () => {
   const own = [{ name: 'C200x65x2', section: F.defaultSection('C') }]
-  const all = S.allSections(own); assert.equal(all.filter(r => r.name === 'C200x65x2').length, 1); assert.equal(all.length, 152); assert.deepEqual(S.ownSections(all), own)
+  const all = S.allSections(own); assert.equal(all.filter(r => r.name === 'C200x65x2').length, 1); assert.equal(all.length, 210); assert.deepEqual(S.ownSections(all), own)
 })
 test('a project keeps its sections when the assumptions change later', () => {
   const form = F.defaultForm(); form.spanSections = ['Z200x62x68x2', '', 'Z200x62x68x2']; const all = S.allSections([])

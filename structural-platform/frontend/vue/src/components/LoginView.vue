@@ -9,6 +9,8 @@ const props = defineProps({
   demoMode: { type: Boolean, default: false },
 })
 const emit = defineEmits(['submit', 'change-locale'])
+// The demo keeps accounts in the browser; real accounts live at the deployed app's own address.
+const appUrl = props.demoMode && /^https:\/\//.test(import.meta.env.VITE_APP_URL || '') ? import.meta.env.VITE_APP_URL : ''
 const email = ref('')
 const password = ref('')
 const t = (key) => copy[props.locale]?.[key] ?? copy.en[key] ?? key
@@ -67,6 +69,7 @@ function submit() {
           </button>
         </form>
 
+        <p v-if="appUrl" class="auth-account-setup">{{ t('authDemoNotice') }} <a :href="appUrl">{{ t('authOpenApp') }}</a></p>
         <p v-if="!demoMode" class="auth-account-setup">{{ t('authAccountSetup') }}</p>
       </div>
 

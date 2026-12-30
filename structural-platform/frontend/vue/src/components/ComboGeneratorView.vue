@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { request } from '../api'
 
 const props = defineProps({
@@ -17,32 +17,35 @@ let waitingForState = false
 let nextRequestId = 1
 const labels = {
   vi: {
-    save: 'Lưu lên Laravel', restore: 'Tải từ Laravel', saving: 'Đang lưu…',
-    empty: 'Chưa có dữ liệu đã lưu trên tài khoản này.',
-    saved: 'Đã lưu bảng Combo Generator vào tài khoản Laravel.',
-    restored: 'Đã tải dữ liệu đã lưu về bảng.', failed: 'Không thể hoàn tất thao tác.',
-    prompt: 'Tải dữ liệu đã lưu sẽ thay thế toàn bộ bảng đang chỉnh sửa. Bạn muốn tiếp tục?',
-    demo: 'Bản GitHub Pages: chưa có Laravel Database. Dùng Xuất JSON để sao lưu và Xuất SAP2000 (.s2k) để thử nghiệm.',
-    live: 'Dữ liệu chỉ được lưu trên Laravel khi bạn nhấn “Lưu lên Laravel”. Xuất JSON để có thêm bản sao lưu.',
-    waiting: 'Đang mở Combo Generator…',
+    save: 'Lưu lên máy chủ', restore: 'Tải từ máy chủ', saving: 'Đang lưu…',
+    empty: 'Tài khoản này chưa có dữ liệu đã lưu.', title: 'Ma trận tổ hợp tải trọng',
+    saved: 'Đã lưu bảng tổ hợp tải vào tài khoản.',
+    restored: 'Đã tải dữ liệu đã lưu vào bảng.', failed: 'Không hoàn tất được thao tác.',
+    prompt: 'Dữ liệu đã lưu sẽ thay thế toàn bộ bảng đang sửa. Bạn muốn tiếp tục?',
+    demo: 'Bản demo không lưu dữ liệu lên máy chủ. Dùng “Xuất JSON” để sao lưu và “Xuất SAP2000 (.s2k)” cho mô hình mới.',
+    live: 'Dữ liệu chỉ được lưu khi bạn bấm “Lưu lên máy chủ”. Xuất JSON để có thêm bản sao lưu.',
+    waiting: 'Đang mở trang tạo tổ hợp tải…',
   },
   en: {
-    save: 'Save to Laravel', restore: 'Load from Laravel', saving: 'Saving…',
-    empty: 'No saved Combo Generator workspace for this account.',
-    saved: 'Combo Generator workspace saved to your Laravel account.',
+    save: 'Save to server', restore: 'Load from server', saving: 'Saving…',
+    empty: 'No saved Combo Generator workspace for this account.', title: 'Load combination matrix',
+    saved: 'Combo Generator workspace saved to your account.',
     restored: 'Saved workspace loaded.', failed: 'Unable to complete the operation.',
     prompt: 'Loading the saved workspace replaces your current edits. Continue?',
-    demo: 'GitHub Pages demo: Laravel storage is unavailable. Export JSON to back up edits or SAP2000 (.s2k) for a new model.',
-    live: 'Changes are saved to Laravel only when you click Save. Export JSON for an additional backup.',
+    demo: 'The demo does not store data on the server. Use “Export JSON” to back up your edits and “Export SAP2000 (.s2k)” for a new model.',
+    live: 'Changes are saved only when you click “Save to server”. Export JSON for an additional backup.',
     waiting: 'Loading Combo Generator…',
   },
 }
 const t = key => labels[props.locale]?.[key] ?? labels.vi[key] ?? key
-const source = import.meta.env.BASE_URL + 'combo-generator-v5.html?embed=1&scope=' + encodeURIComponent(props.user.id)
+const source = import.meta.env.BASE_URL + 'combo-generator-v5.html?embed=1&lang=' + props.locale + '&scope=' + encodeURIComponent(props.user.id)
 function toFrame(type, data = {}) {
   if (!ready.value || !frame.value?.contentWindow) return
   frame.value.contentWindow.postMessage({ type, ...data }, window.location.origin)
 }
+// The language is sent as a message so that switching it keeps the edits in the frame.
+const sendLocale = () => toFrame('gc-combo-locale', { lang: props.locale })
+watch(() => props.locale, sendLocale)
 function save() {
   if (props.demoMode || busy.value || !ready.value) return
   status.value = ''
@@ -67,7 +70,10 @@ async function load() {
 async function onMessage(event) {
   if (event.origin !== window.location.origin || event.source !== frame.value?.contentWindow) return
   const data = event.data || {}
-  if (data.type === 'gc-combo-ready') ready.value = true
+  if (data.type === 'gc-combo-ready') {
+    ready.value = true
+    sendLocale()
+  }
   if (data.type === 'gc-combo-height') {
     const height = Number(data.height)
     if (Number.isFinite(height)) frameHeight.value = Math.max(650, Math.min(3200, height + 12))
@@ -96,10 +102,10 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 </script>
 
 <template>
-  <section class="combo-generator-view" aria-label="Combo Generator">
+  <section class="combo-generator-view" :aria-label="t('title')">
     <div class="combo-storage-toolbar">
       <div class="combo-storage-copy">
-        <strong>Load Combination Matrix</strong>
+        <strong>{{ t('title') }}</strong>
         <span>{{ demoMode ? t('demo') : t('live') }}</span>
       </div>
       <div v-if="!demoMode" class="combo-storage-buttons">
@@ -114,7 +120,7 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
       class="combo-generator-frame"
       :src="source"
       :style="{ height: frameHeight + 'px' }"
-      title="GeekCalculus Load Combination Generator"
+      :title="t('title')"
       loading="eager"
     ></iframe>
   </section>

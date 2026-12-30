@@ -19,7 +19,7 @@ const maxBytes = computed(() => props.limits?.max_bytes ?? 100 * 1024 * 1024)
 const sizeLimit = computed(() => `${(maxBytes.value / 1024 / 1024).toLocaleString(vi.value ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 })} MiB`)
 const kinds = computed(() => props.limits?.document_types || ['specification', 'commentary', 'errata', 'manual'])
 const labels = computed(() => vi.value ? {
-  specification: 'Specification', commentary: 'Commentary', combined: 'Specification và Commentary', errata: 'Đính chính', manual: 'Sổ tay',
+  specification: 'Quy định (Specification)', commentary: 'Giải thích (Commentary)', combined: 'Quy định và giải thích', errata: 'Đính chính', manual: 'Sổ tay',
 } : { specification: 'Specification', commentary: 'Commentary', combined: 'Specification and Commentary', errata: 'Errata', manual: 'Manual' })
 function selectFile(event) {
   file.value = event.target.files?.[0] || null
@@ -69,7 +69,7 @@ async function upload() {
     if (disposed || failure.name === 'AbortError') return
     const validation = Object.values(failure.errors || {}).flat().join(' ')
     error.value = failure.status === 413
-      ? (vi.value ? 'Máy chủ từ chối kích thước tệp. Kiểm tra giới hạn upload của PHP và proxy.' : 'The server rejected the file size. Check PHP and proxy upload limits.')
+      ? (vi.value ? 'Máy chủ từ chối kích thước tệp. Kiểm tra giới hạn tải lên của máy chủ.' : 'The server rejected the file size. Check the server upload limit.')
       : validation || failure.message
   } finally { busy.value = false }
 }
@@ -79,7 +79,7 @@ async function upload() {
   <details class="std-source-upload">
     <summary>{{ vi ? 'Tải PDF nguồn riêng tư' : 'Upload private source PDF' }} · {{ code }}</summary>
     <form @submit.prevent="upload" :aria-busy="busy">
-      <p>{{ vi ? 'Tệp chỉ lưu trên máy chủ Laravel hiện tại. Tải lên không xác minh phiên bản, công thức hoặc kết quả tính toán.' : 'The file is stored on this Laravel server. Uploading does not verify its edition, formulas or calculation results.' }}</p>
+      <p>{{ vi ? 'Tệp chỉ lưu trên máy chủ hiện tại. Tải lên không xác minh phiên bản, công thức hoặc kết quả tính toán.' : 'The file is stored only on this server. Uploading does not verify its edition, formulas or calculation results.' }}</p>
       <fieldset :disabled="busy">
         <label>{{ vi ? 'Tệp PDF' : 'PDF file' }} · {{ sizeLimit }}
           <input ref="fileInput" type="file" accept="application/pdf,.pdf" required @change="selectFile" />

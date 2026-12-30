@@ -30,19 +30,19 @@ const words = {
     wallPrecisionError: 'The wall thickness is too small to represent for these outer dimensions.',
   },
   vi: {
-    title: 'Geometry Models / Analytical Engine', subtitle: 'Gói 01 · Mô hình hình học  /  Gói 02 · Bộ máy giải tích',
+    title: 'Mô hình hình học / Bộ tính giải tích', subtitle: 'Gói 01 · Mô hình hình học  /  Gói 02 · Bộ tính giải tích',
     shape: 'Mô hình hình học', unit: 'Đơn vị kích thước đầu vào', resultUnit: 'Đơn vị kết quả', calculate: 'Tính đặc trưng',
     coordinate: 'Tọa độ: gốc tại góc dưới trái của hộp bao; +x hướng sang phải theo bề rộng, +y hướng lên theo chiều cao. Ix quanh trục ngang x, Iy quanh trục đứng y và Ixy = ∫(x−x̄)(y−ȳ)dA.',
-    localAxes: 'Trục ở đây là x/y hình học. Iy/Iz hiện có trong thư viện giữ quy ước trục địa phương của catalog nguồn. Nếu trục y của nguồn theo chiều cao và trục z theo bề rộng, Iy của engine tương ứng Iy nguồn, Ix của engine tương ứng Iz nguồn; cần xác nhận quy ước của từng nguồn trước khi chuyển số liệu.',
+    localAxes: 'Trục ở đây là x/y hình học. Iy/Iz hiện có trong thư viện giữ quy ước trục địa phương của danh mục nguồn. Nếu trục y của nguồn theo chiều cao và trục z theo bề rộng, Iy của bộ tính tương ứng Iy nguồn, Ix của bộ tính tương ứng Iz nguồn; cần xác nhận quy ước của từng nguồn trước khi chuyển số liệu.',
     result: 'Đặc trưng tiết diện nguyên', area: 'Diện tích A', perimeter: 'Chu vi P', centroid: 'Trọng tâm (x̄, ȳ)',
-    inertias: 'Mô men quán tính qua trọng tâm', products: 'Tích quán tính Ixy', elastic: 'Mô đun chống uốn đàn hồi S',
-    plastic: 'Mô đun chống uốn dẻo Z', gyration: 'Bán kính quán tính r', pna: 'Trục trung hòa dẻo',
+    inertias: 'Mô men quán tính qua trọng tâm', products: 'Tích quán tính Ixy', elastic: 'Mô men kháng uốn đàn hồi S',
+    plastic: 'Mô men kháng uốn dẻo Z', gyration: 'Bán kính quán tính r', pna: 'Trục trung hòa dẻo',
     aboutX: 'Quanh x (ngang)', aboutY: 'Quanh y (đứng)', coordinateAt: 'tọa độ',
     positive: 'phía dương', negative: 'phía âm', top: 'trên (+y)', bottom: 'dưới (−y)', right: 'phải (+x)', left: 'trái (−x)',
     principal: 'Mô men quán tính chính', major: 'Lớn I₁', minor: 'Nhỏ I₂', angle: 'Góc trục chính lớn từ +x',
     indeterminate: 'Không xác định: hai mô men quán tính chính bằng nhau.',
     invalid: 'Kiểm tra kích thước:', scope: 'Phạm vi: chữ nhật/tròn đặc, I/H đối xứng, CHS và SHS/RHS có bề dày thành đồng đều. Góc hộp và I/H là góc vuông. Đặc trưng tiết diện nguyên đồng nhất; chưa xét bán kính lượn, lỗ bổ sung, cốt thép hoặc kiểm tra tiêu chuẩn.',
-    rangeError: 'Kích thước vượt quá phạm vi số được hỗ trợ. Hãy chọn đơn vị chiều dài phù hợp hơn.',
+    rangeError: 'Kích thước vượt quá phạm vi số được hỗ trợ. Hãy dùng đơn vị chiều dài nhỏ hơn hoặc lớn hơn.',
     b: 'Bề rộng b', h: 'Chiều cao h', D: 'Đường kính D', tw: 'Bề dày bụng tw', tf: 'Bề dày cánh tf', t: 'Bề dày thành t',
     rectangle: 'Chữ nhật', circle: 'Hình tròn', 'i-h': 'Tiết diện I/H đối xứng',
     'circular-tube': 'CHS — Ống tròn', 'rectangular-tube': 'SHS/RHS — Hộp vuông / chữ nhật',
@@ -113,13 +113,13 @@ calculate()
     <form class="geometry-form" @submit.prevent="calculate">
       <label class="field">
         <span>{{ t('shape') }}</span>
-        <select v-model="shape" aria-label="Geometry model">
+        <select v-model="shape" :aria-label="t('shape')">
           <option v-for="option in Object.keys(SHAPE_DEFINITIONS)" :key="option" :value="option">{{ t(option) }}</option>
         </select>
       </label>
       <label class="field">
         <span>{{ t('unit') }}</span>
-        <select v-model="unit" aria-label="Length unit">
+        <select v-model="unit" :aria-label="t('unit')">
           <option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option><option value="in">in</option>
         </select>
       </label>

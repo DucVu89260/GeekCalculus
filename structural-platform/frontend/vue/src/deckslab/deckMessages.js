@@ -33,7 +33,7 @@ const VI={
  'Check deck geometry, spans and load inputs.':'Kiểm tra hình học tôn, nhịp và tải trọng.',
  'Shored construction load path and support model not yet implemented.':'Chưa có mô hình chống tạm khi thi công.',
  'Concentrated/line load solver not implemented.':'Chưa tính tải tập trung hoặc tải đường.',
- 'Missing qualified nominal G5 support capacity/phi at support ':'Thiếu sức kháng ép bụng G5 tại gối ',
+ 'Missing qualified nominal G5 support capacity/phi at support ':'Thiếu sức kháng bẹp bụng G5 tại gối ',
  'Nominal thickness must exceed nonnegative coating deduction.':'Chiều dày danh nghĩa phải lớn hơn chiều dày lớp phủ trừ đi.',
  'Invalid deck geometry: check pitch, flat widths, depth and thickness.':'Hình học tôn không hợp lệ: kiểm tra bước sóng, bề rộng cánh, chiều cao và chiều dày.',
  'Rib slope projection must exceed sheet thickness.':'Hình chiếu ngang của bụng nghiêng phải lớn hơn chiều dày tôn.',
@@ -103,7 +103,7 @@ const VI={
  'Top flange local reduction ρ':'Hệ số giảm ρ cánh trên','Top flange effective width be':'Bề rộng hữu hiệu be cánh trên','Bottom flange local plate Fcrℓ':'Fcrℓ cánh dưới','Bottom flange λℓ':'λℓ cánh dưới',
  'Bottom flange local reduction ρ':'Hệ số giảm ρ cánh dưới','Bottom flange effective width be':'Bề rộng hữu hiệu be cánh dưới','Distortional buckling strength':'Sức kháng mất ổn định biến dạng',
  'Nominal bare-deck web shear Vn (G2)':'Sức kháng cắt danh nghĩa Vn của tôn (G2)','Qualified bare-deck φVn (G2)':'φVn của tôn đã xác nhận (G2)',
- 'G5 web crippling strength (support-dependent)':'Sức kháng ép bụng G5 (theo gối)','Deck-to-concrete composite shear bond':'Liên kết trượt tôn và bê tông',
+ 'G5 web crippling strength (support-dependent)':'Sức kháng bẹp bụng G5 (theo gối)','Deck-to-concrete composite shear bond':'Liên kết trượt tôn và bê tông',
  // Studs
  'AWS D1.1 Type B headed stud (Fy ≥350, Fu ≥450 MPa)':'Đinh có mũ AWS D1.1 Type B (Fy ≥ 350, Fu ≥ 450 MPa)',
  '4.6 — ISO bolt-style class (not qualified headed stud)':'4.6 — cấp bu lông ISO (không phải đinh hàn có mũ)','5.6 — ISO bolt-style class (not qualified headed stud)':'5.6 — cấp bu lông ISO (không phải đinh hàn có mũ)',

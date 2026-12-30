@@ -23,7 +23,7 @@ const result = computed(() => {
 const f = (n, digits = 3) => n.toFixed(digits)
 const warningText = computed(() => ({
   VELOCITY_PRESSURE_ONLY: t('q là áp lực vận tốc, chưa nhân G, Cp, GCp hay GCpi. Đây chưa phải áp lực lên bề mặt công trình.', 'q is the velocity pressure, before G, Cp, GCp or GCpi. It is not a surface pressure.'),
-  VIETNAM_NON_HURRICANE: t('Giả định: công trình không thuộc hurricane region của ASCE 7.', 'Assumption: the site is not in an ASCE 7 hurricane-prone region.'),
+  VIETNAM_NON_HURRICANE: t('Giả định: công trình không thuộc vùng bão (hurricane region) của ASCE 7.', 'Assumption: the site is not in an ASCE 7 hurricane-prone region.'),
   KD_IN_PRESSURE_EQUATION: t('ASCE 7-22 đưa Kd vào công thức áp lực p. Dùng cột q khi công thức sau đã có Kd; không nhân Kd hai lần.', 'ASCE 7-22 applies Kd in the pressure equation p. Use the q column when a later equation includes Kd; do not apply Kd twice.'),
   SERVICE_LEVEL_WIND: t('Gió ASCE 7-05 ứng với chu kỳ 50 năm: tổ hợp LRFD dùng 1.6W, ASD dùng 1.0W.', 'ASCE 7-05 wind is a 50-year load: LRFD combinations use 1.6W and ASD uses 1.0W.'),
   EDITION_SECONDARY_SOURCE: t('Hệ số của phiên bản này lấy từ nguồn thứ cấp, chưa đối chiếu bản gốc.', 'The constants of this edition come from secondary sources and were not checked in the original.'),
@@ -37,16 +37,16 @@ const warningText = computed(() => ({
     <div class="grid">
       <label><span>{{ t('Tiêu chuẩn', 'Standard') }}</span><select v-model="form.edition" name="pressure-edition" :disabled="linked"><option v-for="(item, id) in PRESSURE_EDITIONS" :key="id" :value="id">{{ item.label }}</option></select></label>
       <label><span>{{ t('Cấp rủi ro', 'Risk category') }}</span><select v-model="form.risk" name="pressure-risk"><option v-for="item in risks" :key="item">{{ item }}</option></select></label>
-      <label><span>V (m/s) · {{ edition.return_years[form.risk] }} {{ t('năm, gust 3 s', 'years, 3-s gust') }}</span><input v-model.number="form.v" name="pressure-speed" type="number" min="0" step="any" :disabled="linked" /></label>
-      <label><span>Exposure Category</span><select v-model="form.exposure" name="pressure-exposure"><option v-for="item in EXPOSURE_CATEGORIES" :key="item">{{ item }}</option></select></label>
+      <label><span>V (m/s) · {{ edition.return_years[form.risk] }} {{ t('năm, gió giật 3 s', 'years, 3-s gust') }}</span><input v-model.number="form.v" name="pressure-speed" type="number" min="0" step="any" :disabled="linked" /></label>
+      <label><span>{{ t('Dạng địa hình (Exposure Category)', 'Exposure Category') }}</span><select v-model="form.exposure" name="pressure-exposure"><option v-for="item in EXPOSURE_CATEGORIES" :key="item">{{ item }}</option></select></label>
       <label><span>{{ t('Chiều cao công trình (m)', 'Building height (m)') }}</span><input v-model.number="form.height" name="pressure-height" type="number" min="0" step="any" /></label>
       <label><span>{{ t('Bước chiều cao (m)', 'Height step (m)') }}</span><input v-model.number="form.step" name="pressure-step" type="number" min="0" step="any" /></label>
       <label><span>Kzt</span><input v-model.number="form.kzt" name="pressure-kzt" type="number" min="1" step="any" /></label>
       <label><span>Kd</span><input v-model.number="form.kd" name="pressure-kd" type="number" min="0" max="1" step="any" /></label>
       <label v-if="edition.ke"><span>{{ t('Cao độ nền so với mực biển (m)', 'Ground elevation above sea level (m)') }}</span><input v-model.number="form.ground" name="pressure-ground" type="number" min="0" step="any" /></label>
     </div>
-    <label class="check"><input v-model="form.lowRise" name="pressure-low-rise" type="checkbox" /><span>{{ t('Nhà thấp tầng theo Envelope Procedure (h ≤ 18 m; Exposure B dùng Kz ≥ 0.70)', 'Low-rise building by the Envelope Procedure (h ≤ 60 ft; Exposure B uses Kz ≥ 0.70)') }}</span></label>
-    <p v-if="!result" class="note" role="alert">{{ t('Kiểm tra số liệu: V, chiều cao và bước > 0; Kzt ≥ 1; 0 < Kd ≤ 1; nhà thấp tầng h ≤ 18 m; chiều cao trong phạm vi bảng Kz.', 'Check the input: V, height and step > 0; Kzt ≥ 1; 0 < Kd ≤ 1; low-rise h ≤ 60 ft; height within the Kz table.') }}</p>
+    <label class="check"><input v-model="form.lowRise" name="pressure-low-rise" type="checkbox" /><span>{{ t('Nhà thấp tầng theo phương pháp đường bao (h ≤ 18 m; Exposure B dùng Kz ≥ 0,70)', 'Low-rise building by the Envelope Procedure (h ≤ 60 ft (18 m); Exposure B uses Kz ≥ 0.70)') }}</span></label>
+    <p v-if="!result" class="note" role="alert">{{ t('Kiểm tra số liệu: V, chiều cao và bước > 0; Kzt ≥ 1; 0 < Kd ≤ 1; nhà thấp tầng h ≤ 18 m; chiều cao trong phạm vi bảng Kz.', 'Check the input: V, height and step > 0; Kzt ≥ 1; 0 < Kd ≤ 1; low-rise h ≤ 60 ft (18 m); height within the Kz table.') }}</p>
     <template v-else>
       <p class="equation">{{ result.expression }} [N/m²]<template v-if="edition.ke"> · Ke = {{ f(result.factors.ke) }}</template><template v-if="edition.importance"> · I = {{ result.factors.importance }}</template></p>
       <div class="scroll"><table data-result="pressure-profile">

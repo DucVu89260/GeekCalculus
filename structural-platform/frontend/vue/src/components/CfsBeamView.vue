@@ -58,7 +58,7 @@ const inputProblem = computed(() => {
     braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
     section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
     lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng loại và cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same type and depth.`),
-    load: m(`Load Pattern ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (0 ≤ từ < đến ≤ chiều dài dầm).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (0 ≤ from < to ≤ beam length).`),
+    load: m(`Trường hợp tải ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (0 ≤ từ < đến ≤ chiều dài dầm).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (0 ≤ from < to ≤ beam length).`),
     factor: m(`Tổ hợp dòng ${n}: có hệ số đang trống; nhập 0 nếu không dùng.`, `Combination ${n}: a factor is empty; enter 0 if it is not used.`),
   }[p.code]
 })
@@ -238,7 +238,7 @@ const diagram = computed(() => {
         <p v-if="group?.status === 'COMPUTED'"><button type="button" @click="showReport = true">{{ m('Xem thuyết minh và lưu PDF', 'Open the report and save as PDF') }}</button></p>
         <CfsBeamReport v-if="showReport" :source="{ form, library: sections, result, method }" :name="projectName" :locale="locale" @close="showReport = false" />
         <ul v-if="problems.length" class="alert"><li v-for="p in problems" :key="p">{{ p }}</li></ul>
-        <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
+        <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Sức kháng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
           <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.check === 'deflection' ? m('theo dự án', 'project limit') : m(c.clause.replace('Table', 'Bảng'), c.clause) }}</td></tr></tbody></table></div>
         <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}</option></select></label>
           <ForceDiagram v-bind="diagram" :locale="locale" />

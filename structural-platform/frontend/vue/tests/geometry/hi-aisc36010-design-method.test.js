@@ -109,6 +109,6 @@ test('step-by-step formulas dynamically show phi for LRFD and Omega for ASD',()=
  assert.ok(omega.filter(r=>r.label.includes('M<sub>n')).every(r=>r.formula.includes('Ω')))
  assert.ok(omega.some(r=>r.formula.includes('/ Ω')))
  assert.ok(omega.some(r=>r.subst.includes(' / 1.67')))
- assert.ok(asd.some(step=>step.subtitle.includes('ASD interaction')))
- assert.ok(lrfd.some(step=>step.subtitle.includes('LRFD interaction')))
+ assert.ok(asd.some(step=>step.subtitle.includes('tương tác ASD')))
+ assert.ok(lrfd.some(step=>step.subtitle.includes('tương tác LRFD')))
 })

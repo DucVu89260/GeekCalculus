@@ -11,7 +11,7 @@ const base=process.env.SAP_WEB_BASE||'http://127.0.0.1/GeekCalculus/'
   await page.goto(base+'#/modules/steel')
   const links=page.locator('.module-navigation a')
   await links.nth(2).waitFor()
-  assert.equal(await links.nth(1).textContent(),'CFS Design')
+  assert.equal(await links.nth(1).textContent(),'Thiết kế CFS')
   assert.equal(await links.nth(2).textContent(),'SAP2000-API')
   assert.equal(await links.nth(2).getAttribute('target'),null)
   const originalUrl=page.url()

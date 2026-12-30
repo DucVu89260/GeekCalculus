@@ -3,7 +3,7 @@ import { compute, read, toInput } from '../../../../steel-connections/modules/ba
 import { formats as baseFormats } from './end-plate-report.js'
 
 export const GROUP_TEXT = {
-  bolts: ['Bu lông', 'Bolts'], welds: ['Đường hàn', 'Welds'], plate: ['Bản mã', 'Plate'], angle: ['Thép góc', 'Angles'], seat: ['Gối đỡ', 'Seat'], flange: ['Bản cánh và cánh cấu kiện', 'Flange connection'], web: ['Bụng và bản bụng', 'Web connection'],
+  bolts: ['Bu lông', 'Bolts'], welds: ['Đường hàn', 'Welds'], plate: ['Bản thép', 'Plate'], angle: ['Thép góc', 'Angles'], seat: ['Gối đỡ', 'Seat'], flange: ['Bản cánh và cánh cấu kiện', 'Flange connection'], web: ['Bụng và bản bụng', 'Web connection'],
   beam: ['Dầm', 'Beam'], column: ['Cột', 'Column'], support: ['Cấu kiện đỡ', 'Supporting member'], base: ['Bản đế và bê tông', 'Base plate and concrete'], anchor: ['Bu lông neo', 'Anchor rods'], shear: ['Truyền lực cắt', 'Shear transfer'], gusset: ['Bản mã (gusset)', 'Gusset plate'], brace: ['Thanh giằng', 'Brace'],
   chord: ['Thanh cánh HSS', 'HSS chord'], branch: ['Thanh nhánh', 'Branch'], pin: ['Chốt', 'Pin'],
 }
@@ -30,7 +30,7 @@ const DOCUMENTS = [
 const SYMBOLS = [
   ['A_{b}', 'diện tích thân bu lông', 'nominal bolt area'], ['A_{g}', 'diện tích nguyên', 'gross area'], ['A_{n}', 'diện tích thực', 'net area'], ['A_{e}', 'diện tích thực hữu hiệu', 'effective net area'], ['A_{gv}', 'diện tích nguyên chịu cắt', 'gross area in shear'], ['A_{nv}', 'diện tích thực chịu cắt', 'net area in shear'], ['A_{nt}', 'diện tích thực chịu kéo', 'net area in tension'], ['A_{w}', 'diện tích bụng hoặc diện tích hữu hiệu của đường hàn', 'web area, or effective weld area'],
   ['C', 'hệ số nhóm bu lông hoặc đường hàn lệch tâm', 'coefficient of an eccentric bolt or weld group'], ['F_{EXX}', 'cường độ kim loại hàn', 'weld metal strength'], ['F_{cr}', 'ứng suất tới hạn', 'critical stress'], ['F_{nt}', 'cường độ kéo danh nghĩa của bu lông', 'nominal tensile stress of the bolt'], ['F_{nv}', 'cường độ cắt danh nghĩa của bu lông', 'nominal shear stress of the bolt'],
-  ['F_{u}', 'cường độ kéo đứt', 'tensile strength'], ['F_{y}', 'giới hạn chảy', 'yield stress'], ['R_{n}', 'khả năng danh nghĩa', 'nominal strength'], ['R_{y}', 'tỉ số giới hạn chảy kỳ vọng', 'ratio of expected to specified yield stress'], ['T_{b}', 'lực căng trước của bu lông', 'bolt pretension'], ['U', 'hệ số trễ cắt', 'shear lag factor'], ['U_{bs}', 'hệ số phân bố ứng suất kéo khi phá hoại khối', 'block shear reduction coefficient'],
+  ['F_{u}', 'cường độ kéo đứt', 'tensile strength'], ['F_{y}', 'giới hạn chảy', 'yield stress'], ['R_{n}', 'sức kháng danh nghĩa', 'nominal strength'], ['R_{y}', 'tỉ số giới hạn chảy kỳ vọng', 'ratio of expected to specified yield stress'], ['T_{b}', 'lực căng trước của bu lông', 'bolt pretension'], ['U', 'hệ số trễ cắt', 'shear lag factor'], ['U_{bs}', 'hệ số phân bố ứng suất kéo khi phá hoại cắt khối', 'block shear reduction coefficient'],
   ['d_{b}', 'đường kính bu lông', 'bolt diameter'], ['l_{c}', 'khoảng cách tĩnh từ mép lỗ', 'clear distance from the hole edge'], ['l_{b}', 'chiều dài truyền lực', 'bearing length'], ['f\'_{c}', 'cường độ nén của bê tông', 'concrete compressive strength'], ['h_{ef}', 'chiều sâu neo hữu hiệu', 'effective embedment depth'], ['φ', 'hệ số sức kháng (LRFD)', 'resistance factor (LRFD)'], ['Ω', 'hệ số an toàn (ASD)', 'safety factor (ASD)'],
 ]
 const usesSymbol = (text, symbol) => { const i = text.split(symbol); return i.slice(1).some((rest, k) => !/^[A-Za-z_{']/.test(rest) && !/[A-Za-z_{]$/.test(i[k])) }
@@ -58,11 +58,11 @@ export function buildModuleReport({ calculator, form, locale = 'vi', title = '',
   const g = result.governing
   add(m('Kết luận', 'Summary'),
     text(`${m('Kết quả', 'Result')}: ${state(result.verdict)}. ${m('Kiểm tra chi phối', 'Governing check')}: ${say(g.label, vi)}, ${m('tỉ số', 'ratio')} ${n(g.ratio, 3)}.`),
-    table([m('Cấu kiện', 'Part'), m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Yêu cầu', 'Required'), m('Khả năng', 'Available'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')],
+    table([m('Cấu kiện', 'Part'), m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Yêu cầu', 'Required'), m('Sức kháng', 'Available'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')],
       groupsOf(result).flatMap(group => result.checks.filter(k => k.group === group).map((k, i) => [i ? '' : say(GROUP_TEXT[group], vi) || group, say(k.label, vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? state(k.status) : `${n(k.ratio, 3)} ${state(k.status)}`, say(k.clause, vi) || '—']))),
     result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => say(d.label, vi)).join('; ')}.`))
   add(m('Cơ sở tính toán', 'Basis'), text(`${say(calculator.basis, vi)} ${m('Phương pháp', 'Method')}: ${form.method}.`), text(say(calculator.scope, vi)),
-    text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
+    text(m('Khi thay số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
   add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
     table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
   add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
@@ -70,7 +70,7 @@ export function buildModuleReport({ calculator, form, locale = 'vi', title = '',
   if (result.detail.length) add(m('Cấu tạo', 'Detailing'), table([m('Yêu cầu', 'Requirement'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')], result.detail.map(d => [say(d.label, vi), n(d.value, d.unit ? 1 : 3), `${d.kind === 'min' ? '≥' : '≤'} ${n(d.limit, d.unit ? 1 : 3)}`, state(d.status), d.clause ? say(d.clause, vi) : m('hình học', 'geometry')])))
   for (const group of groupsOf(result)) add(say(GROUP_TEXT[group], vi) || group, result.checks.filter(k => k.group === group).flatMap(k => [
     { kind: 'heading', value: `${say(k.label, vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
-    ...(k.ratio === null ? [text(say(k.reason, vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: k.unit ? `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}` : '', value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: say(k.clause, vi) }])]))
+    ...(k.ratio === null ? [text(say(k.reason, vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / sức kháng', 'required / available'), numbers: k.unit ? `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}` : '', value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: say(k.clause, vi) }])]))
   const steps = result.checks.flatMap(k => k.steps ?? []); const formulas = steps.map(k => `${say(k.label, vi)} ${say(k.formula, vi)}`).join(' ; ') + (form.method === 'LRFD' ? ' φ ' : ' Ω ')
   const symbols = SYMBOLS.filter(([symbol]) => usesSymbol(formulas, symbol))
   if (symbols.length) add(m('Ký hiệu', 'Notation'), table([m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning')], symbols.map(([symbol, a, b]) => [symbol, m(a, b)])))

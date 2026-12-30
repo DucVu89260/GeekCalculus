@@ -205,7 +205,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   }
   sec(title,...blocks)
  }
- sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Nhu cầu','Demand'),L('Khả năng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
+ sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Yêu cầu','Demand'),L('Sức kháng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
   checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
  const o=checks.overall,used=o.conditions.map(x=>completeCondition(locale,x))
  const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))

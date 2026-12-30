@@ -11,15 +11,17 @@ const text = {
     title: 'Thiết kế kết cấu thép',
     subtitle: 'Thiết lập sơ bộ cấu kiện và liên kết thép.',
     status: 'Thiết kế sơ bộ · Cần thẩm tra',
+    component: 'Cấu kiện', connection: 'Liên kết',
     componentSubtitle: 'Chọn loại tiết diện',
     connectionSubtitle: 'Chọn nhóm liên kết',
     sectionCalculator: 'Đặc trưng tiết diện',
-    sectionCalculatorSubtitle: 'Tính chất hình học · Không lưu vào dự án',
+    sectionCalculatorSubtitle: 'Tính đặc trưng hình học · Không lưu vào dự án',
   },
   en: {
     title: 'Steel design',
     subtitle: 'Set up preliminary steel members and connections.',
     status: 'Preliminary design · Review required',
+    component: 'Component', connection: 'Connection',
     componentSubtitle: 'Choose a section type',
     connectionSubtitle: 'Choose a connection group',
     sectionCalculator: 'Section properties',
@@ -44,10 +46,10 @@ const activeTab = ref('component')
 
     <div class="steel-design-tabs" role="tablist" :aria-label="t('title')">
       <button type="button" role="tab" :aria-selected="activeTab === 'component'" :class="{ active: activeTab === 'component' }" @click="activeTab = 'component'">
-        <strong>Component</strong><small>{{ t('componentSubtitle') }}</small>
+        <strong>{{ t('component') }}</strong><small>{{ t('componentSubtitle') }}</small>
       </button>
       <button type="button" role="tab" :aria-selected="activeTab === 'connection'" :class="{ active: activeTab === 'connection' }" @click="activeTab = 'connection'">
-        <strong>Connection</strong><small>{{ t('connectionSubtitle') }}</small>
+        <strong>{{ t('connection') }}</strong><small>{{ t('connectionSubtitle') }}</small>
       </button>
       <button type="button" role="tab" :aria-selected="activeTab === 'section-properties'" :class="{ active: activeTab === 'section-properties' }" @click="activeTab = 'section-properties'">
         <strong>{{ t('sectionCalculator') }}</strong><small>{{ t('sectionCalculatorSubtitle') }}</small>

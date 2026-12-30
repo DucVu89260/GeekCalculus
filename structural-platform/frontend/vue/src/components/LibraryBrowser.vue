@@ -20,16 +20,17 @@ const regionDatalistId = useId()
 
 const metadataCopy = {
   vi: {
-    designCode: 'Thị trường (Design Code)', regionType: 'Nhóm catalog (Region type)', unclassified: 'Chưa phân loại',
-    allDesignCodes: 'Tất cả thị trường', allRegionTypes: 'Tất cả nhóm catalog',
-    regionTypeHint: 'Tùy chọn; gợi ý phụ thuộc thị trường và hình dạng.',
+    designCode: 'Hệ tiêu chuẩn', regionType: 'Nhóm tiết diện theo vùng', unclassified: 'Chưa phân loại',
+    allDesignCodes: 'Tất cả hệ tiêu chuẩn', allRegionTypes: 'Tất cả nhóm tiết diện',
+    regionTypeHint: 'Tùy chọn; gợi ý phụ thuộc hệ tiêu chuẩn và hình dạng.',
   },
   en: {
     designCode: 'Design Code', regionType: 'Region type', unclassified: 'Unclassified',
-    allDesignCodes: 'All design codes', allRegionTypes: 'All section families',
+    allDesignCodes: 'All design codes', allRegionTypes: 'All region types',
     regionTypeHint: 'Optional; suggestions depend on design code and shape.',
   },
 }
+const sourceText = (value) => props.locale === 'vi' && value === 'Illustrative seed — verify against the applicable standard/manufacturer before design' ? 'Dữ liệu minh họa — đối chiếu tiêu chuẩn/nhà sản xuất trước khi dùng cho thiết kế' : value
 const metaT = (key) => metadataCopy[props.locale]?.[key] ?? metadataCopy.en[key] ?? key
 
 const resourceDefinitions = {
@@ -122,7 +123,7 @@ const sectionPanelState = ref({ status: 'invalid', fingerprint: '', error: null 
 
 const sectionEditorCopy = {
   vi: { manualProperties: 'Thông số phụ do người dùng nhập' },
-  en: { manualProperties: 'User supplied auxiliary inputs' },
+  en: { manualProperties: 'User-supplied auxiliary inputs' },
 }
 const sectionEditorT = (key) => sectionEditorCopy[props.locale]?.[key] ?? sectionEditorCopy.en[key] ?? key
 const activeRecords = computed(() => records.value[activeResource.value] ?? [])
@@ -746,7 +747,7 @@ onMounted(async () => {
     <div class="library-toolbar">
       <div v-if="showTabs" class="library-tabs" role="tablist" :aria-label="t('databaseTitle')">
         <button v-for="resource in resourceKeys" :key="resource" type="button" role="tab" :aria-selected="activeResource === resource" :class="{ active: activeResource === resource }" @click="setResource(resource)">{{ t(resource === 'section_types' ? 'sectionTypes' : resource) }}</button>
-        <StandardsNavigation />
+        <StandardsNavigation :locale="locale" />
       </div>
       <button v-if="canEdit" type="button" class="primary-button library-add-button" :disabled="schemaLoading || schemaError || (activeResource === 'sections' && (!records.section_types.length || !records.materials.length))" @click="openEditor()">＋ {{ t(resourceDefinitions[activeResource].addKey) }}</button>
       <span v-else class="read-only-badge"><span></span>{{ t('libraryReadOnly') }}</span>
@@ -837,7 +838,7 @@ onMounted(async () => {
                 <dl><div v-for="field in recordPropertyFields(record)" :key="field.key"><dt>{{ propertyLabel(field) }}<small v-if="field.unit">{{ field.unit }}</small></dt><dd>{{ activeResource === 'section_types' ? (field.required ? '*' : '—') : formatValue(record.properties?.[field.key]) }}</dd></div></dl>
                 <div v-if="computedEntries(record).length" class="computed-details"><strong>{{ t('computedProperties') }}</strong><dl><div v-for="[key, value] in computedEntries(record)" :key="key"><dt>{{ computedLabel(key) }}</dt><dd>{{ formatComputed(key, value) }}</dd></div></dl></div>
                 <SectionCalculatedProperties v-if="activeResource === 'sections' && record.section_properties" :result="record.section_properties" :calculated-at="record.section_properties_calculated_at" :locale="locale" />
-                <p v-if="record.source" class="property-source"><strong>{{ t('source') }}:</strong> {{ record.source }}</p>
+                <p v-if="record.source" class="property-source"><strong>{{ t('source') }}:</strong> {{ sourceText(record.source) }}</p>
               </details>
               <span v-else>—</span>
             </td>

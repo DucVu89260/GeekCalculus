@@ -4,7 +4,7 @@ import { moduleHref } from '../modules'
 
 const props = defineProps({ locale: { type: String, required: true } })
 const words = computed(() => props.locale === 'vi' ? {
-  title: 'Danh sách thư viện', lookup: 'Tra thông số theo địa danh',
+  title: 'Thư viện tiêu chuẩn', lookup: 'Tra thông số theo địa danh',
   description: 'Thông số gió, gia tốc nền và gia tốc phổ chu kỳ ngắn / dài theo địa danh Việt Nam.',
   available: 'Có thể tra cứu', pending: 'Đang phát triển',
   notes: 'Ghi chú PDF cá nhân', notesDescription: 'Thêm tài liệu PDF của bạn để đọc lại, tìm kiếm và quản lý trong thư viện.', notesOpen: 'Mở ghi chú PDF',

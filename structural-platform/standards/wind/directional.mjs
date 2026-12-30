@@ -74,7 +74,7 @@ export const directional = {
       num('D', 'Bề rộng D, vuông góc đỉnh mái (m)', 'Width D, normal to the ridge (m)', 24), num('W', 'Chiều dài W, dọc đỉnh mái (m)', 'Length W, along the ridge (m)', 48),
       num('he', 'Chiều cao mép mái (thấp) h_{e} (m)', 'Eave height (low side) h_{e} (m)', 9), ...slopeFields(num('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 15, { max: 85 }), { show: i => i.roof !== 'flat' }),
       num('run', 'Bề rộng ngang của phần dốc (m)', 'Horizontal width of the sloped strips (m)', 4, { show: i => i.roof === 'mansard' }),
-      tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false, { show: i => ['flat', 'gable', 'hip'].includes(i.roof) }), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 10, { show: i => i.hasParapet && ['flat', 'gable', 'hip'].includes(i.roof) }),
+      tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false, { show: i => ['flat', 'gable', 'hip'].includes(i.roof) }), num('hp', 'Cao độ đỉnh tường chắn mái h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 10, { show: i => i.hasParapet && ['flat', 'gable', 'hip'].includes(i.roof) }),
       tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false), tick('reduce', 'Giảm C_{p} = −1,3 theo diện tích', 'Reduce C_{p} = −1.3 with area', false)] },
     siteSection(), gustSection(), enclosureSection(),
     { title: ['Trường hợp tải', 'Load cases'], fields: [any('eR', 'e_{R}, tâm cứng tới tâm khối lượng (m), công trình mềm', 'e_{R}, shear centre to mass centre (m), flexible buildings', 0, { show: i => i.gust === 'flexible' })] },
@@ -82,7 +82,7 @@ export const directional = {
   derive: deriveSlope,
   run(ctx, i) {
     const s = shape(i); const parapet = i.hasParapet && ['flat', 'gable', 'hip'].includes(i.roof)
-    if (parapet) require(i.hp >= i.he, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
+    if (parapet) require(i.hp >= i.he, 'Đỉnh tường chắn mái phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
     ctx.block('Áp lực vận tốc và áp lực trong', 'Velocity pressure and internal pressure')
     if (i.roof !== 'flat') slopeLines(ctx, i)
     if (s.theta > 10) ctx.calc('h', ['h_{e} + chiều cao mái/2', 'h_{e} + rise/2'], '[e] + [r] / 2', { e: i.he, r: s.rise }, 'm', '26.2')
@@ -97,7 +97,7 @@ export const directional = {
     if (parapet) {
       const { q } = velocityAt(ctx, i, i.hp, { name: 'p' })
       pp = q
-      ctx.calc('p_{p}', ['q_{p}GC_{pn}, parapet đón gió', 'q_{p}GC_{pn}, windward parapet'], '[q] · 1.5', { q }, 'kPa', 'Eq. 27.4-4'); ctx.calc('p_{p}', ['q_{p}GC_{pn}, parapet khuất gió', 'q_{p}GC_{pn}, leeward parapet'], '−1 · [q]', { q }, 'kPa', 'Eq. 27.4-4')
+      ctx.calc('p_{p}', ['q_{p}GC_{pn}, tường chắn mái đón gió', 'q_{p}GC_{pn}, windward parapet'], '[q] · 1.5', { q }, 'kPa', 'Eq. 27.4-4'); ctx.calc('p_{p}', ['q_{p}GC_{pn}, tường chắn mái khuất gió', 'q_{p}GC_{pn}, leeward parapet'], '−1 · [q]', { q }, 'kPa', 'Eq. 27.4-4')
     }
     const totals = {}; const drawn = {}
     for (const d of DIRECTIONS[i.roof]) {
@@ -142,7 +142,7 @@ export const directional = {
       const sum = list => list.reduce((a, k) => a + k.F, 0); const lever = list => list.reduce((a, k) => a + k.F * k.z, 0)
       const Fw = sum(ws); const Fl = sum(ls); const zr = i.he + s.rise / 2
       const Fp = parapet ? 2.5 * pp * (i.hp - i.he) * B : 0; const zp = (i.hp + i.he) / 2
-      const F1 = ctx.calc('F', ['tường đón gió + tường khuất gió + mái + parapet', 'windward + leeward walls + roof + parapets'], '[w] + [l] + [r] + [p]', { w: Fw, l: Fl, r: roofPush, p: Fp }, 'kN', 'Eq. 27.4-1')
+      const F1 = ctx.calc('F', ['tường đón gió + tường khuất gió + mái + tường chắn mái', 'windward + leeward walls + roof + parapets'], '[w] + [l] + [r] + [p]', { w: Fw, l: Fl, r: roofPush, p: Fp }, 'kN', 'Eq. 27.4-1')
       const F2 = ctx.calc('F', ['bỏ qua lực ngang trên mái', 'neglecting the roof'], '[w] + [l] + [p]', { w: Fw, l: Fl, p: Fp }, 'kN', ['Fig. 27.4-1, chú thích 9', 'Fig. 27.4-1, note 9'])
       const Aw = B * Math.max(v.windward.H, v.leeward.H) + (v.windward.gable ? B * v.windward.gable / 2 : 0) - (i.roof === 'mono' && d === 'low' ? B * s.rise : 0) + (parapet ? B * (i.hp - i.he) : 0)
       const F3 = ctx.calc(['F tối thiểu', 'F, minimum'], '0.77A_{w} + 0.38A_{r}', '0.77 · [w] + 0.38 · [r]', { w: Aw, r: v.roofArea }, 'kN', '27.4.7')

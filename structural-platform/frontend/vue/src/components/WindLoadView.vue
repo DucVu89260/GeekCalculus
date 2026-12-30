@@ -68,16 +68,16 @@ watch(calculator,id=>{const item=WIND_BUILDINGS.find(b=>b.id===id);if(item) grou
   <div v-else-if="workspace === 'directional'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Loại công trình','Building types') }}</a><WindDirectionalView :locale="locale" /></div>
   <div v-else-if="workspace === 'speed'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Tải trọng gió','Wind loads') }}</a><WindSpeedConversionView :locale="locale" :user="user" /></div>
   <WindModuleView v-else-if="calculator" :key="calculator" :calculator="calculator" :locale="locale" :user="user" />
-  <section v-else class="wind-picker" aria-label="Wind Load Generator">
-    <header><span class="wind-eyebrow">LOADING / WIND LOAD GENERATOR</span><h2>{{ t('Tải trọng gió','Wind Load Generator') }}</h2><p>{{ t('Chọn tiêu chuẩn, phương pháp và loại công trình để bắt đầu.','Choose a standard, procedure and building type to begin.') }}</p></header>
-    <div class="wind-standards" aria-label="Wind standards"><button type="button" :aria-pressed="open" @click="open=true">ASCE 7-10 <small>{{ t('Chọn công trình','Choose building') }} →</small></button><button type="button" disabled>ASCE 7-16</button><button type="button" disabled>ASCE 7-22</button><button type="button" disabled>EN 1991-1-4</button></div>
+  <section v-else class="wind-picker" :aria-label="t('Tính tải trọng gió','Wind Load Generator')">
+    <header><span class="wind-eyebrow">{{ t('TẢI TRỌNG / TÍNH TẢI TRỌNG GIÓ','LOADING / WIND LOAD GENERATOR') }}</span><h2>{{ t('Tải trọng gió','Wind Load Generator') }}</h2><p>{{ t('Chọn tiêu chuẩn, phương pháp và loại công trình để bắt đầu.','Choose a standard, procedure and building type to begin.') }}</p></header>
+    <div class="wind-standards" :aria-label="t('Tiêu chuẩn tải trọng gió','Wind standards')"><button type="button" :aria-pressed="open" @click="open=true">ASCE 7-10 <small>{{ t('Chọn công trình','Choose building') }} →</small></button><button type="button" disabled>ASCE 7-16</button><button type="button" disabled>ASCE 7-22</button><button type="button" disabled>EN 1991-1-4</button></div>
     <p><a class="wind-back" data-wind-tool="speed-conversion" :href="moduleHref('loads/wind/speed-conversion')">{{ t('Quy đổi vận tốc gió và áp lực theo chiều cao','Wind speed conversion and pressure over height') }} →</a></p>
     <template v-if="open">
-      <nav class="wind-procedures" aria-label="Wind procedures"><button v-for="item in WIND_GROUPS" :key="item.id" type="button" :aria-pressed="group===item.id" @click="group=item.id"><small>CHAPTER {{ item.chapter }}</small><strong>{{ en?item.en:item.vi }}</strong></button></nav>
+      <nav class="wind-procedures" :aria-label="t('Phương pháp tính','Wind procedures')"><button v-for="item in WIND_GROUPS" :key="item.id" type="button" :aria-pressed="group===item.id" @click="group=item.id"><small>{{ t('CHƯƠNG','CHAPTER') }} {{ item.chapter }}</small><strong>{{ en?item.en:item.vi }}</strong></button></nav>
       <div class="wind-building-grid"><a v-for="item in choices" :key="item.id" :href="moduleHref(`loads/wind/${item.id}`)" :data-wind-building="item.id" class="wind-building-card">
         <img v-if="catalogImages[item.id]" class="catalog-image" :src="catalogImages[item.id]" width="880" height="500" alt="" />
-        <div v-else class="building-image"><WindBuildingSketch mode="catalog" :shape="item.shape" /></div>
-        <div class="building-caption"><small>{{ item.ref }} · ASCE 7-10</small><h3>{{ plain(en?item.en:item.vi) }}</h3><p>{{ item.text[en?1:0] }}</p><span>{{ t('Mở module','Open module') }} →</span></div></a></div>
+        <div v-else class="building-image"><WindBuildingSketch :locale="locale" mode="catalog" :shape="item.shape" /></div>
+        <div class="building-caption"><small>{{ item.ref }} · ASCE 7-10</small><h3>{{ plain(en?item.en:item.vi) }}</h3><p>{{ item.text[en?1:0] }}</p><span>{{ t('Mở bảng tính','Open calculator') }} →</span></div></a></div>
     </template>
     <p v-else class="wind-prompt">{{ t('Bấm ASCE 7-10 để xem các loại công trình có hình minh họa.','Select ASCE 7-10 to browse illustrated building types.') }}</p>
   </section>

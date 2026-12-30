@@ -285,7 +285,7 @@ const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     await page.getByRole('heading', { name: 'GeekCalculus', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Sign out', exact: true }).click()
     await signIn('admin')
-    await page.getByRole('button', { name: /Usage interface/ }).click()
+    await page.getByRole('button', { name: /User interface/ }).click()
     await page.getByRole('heading', { name: 'GeekCalculus', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Open admin', exact: true }).click()
     for (const [tab, code] of [['Sections', 'browser_fixture_section'], ['Section types', 'browser_fixture_type'], ['Materials', 'browser_fixture_material']]) {

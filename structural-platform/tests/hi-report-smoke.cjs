@@ -81,7 +81,7 @@ async function main() {
 
     await page.selectOption('#calculation-mode', 'LEGACY')
     await page.click('#report-top')
-    assert.match(await page.frameLocator('iframe[title="Calculation report"]').locator('article:visible').innerText(), /360-05/)
+    assert.match(await page.frameLocator('iframe[title="Thuyết minh tính toán"]').locator('article:visible').innerText(), /360-05/)
     assert.deepEqual(errors, [])
     console.log('I/H report passed')
   } finally { await browser.close() }

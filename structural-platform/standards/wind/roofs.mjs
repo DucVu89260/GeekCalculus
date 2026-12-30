@@ -39,7 +39,7 @@ export const dome = {
   basis: BASIS('Hình 27.4-2; C&C theo Hình 30.4-7', 'Fig. 27.4-2; C&C by Fig. 30.4-7'),
   sections: [{ title: ['Hình dạng mái', 'Roof geometry'], fields: [num('D', 'Đường kính D (m)', 'Diameter D (m)', 30), zero('hD', 'Chiều cao chân vòm h_{D} (m)', 'Height to the springline h_{D} (m)', 6), num('f', 'Độ vồng f (m)', 'Rise f (m)', 7.5)] }, siteSection(), gustSection(), enclosureSection()],
   run(ctx, i) {
-    require(i.f / i.D >= 0.05, 'f/D < 0,05: dùng Hình 27.4-1 (module nhà mái bằng), theo chú thích 8.', 'f/D < 0.05: use Fig. 27.4-1 (flat roof module), note 8.'); require(i.f / i.D <= 0.5 + 1e-9, 'f/D > 0,5 nằm ngoài Hình 27.4-2.', 'f/D > 0.5 is outside Fig. 27.4-2.')
+    require(i.f / i.D >= 0.05, 'f/D < 0,05: dùng Hình 27.4-1 (mô-đun nhà mái bằng), theo chú thích 8.', 'f/D < 0.05: use Fig. 27.4-1 (flat roof module), note 8.'); require(i.f / i.D <= 0.5 + 1e-9, 'f/D > 0,5 nằm ngoài Hình 27.4-2.', 'f/D > 0.5 is outside Fig. 27.4-2.')
     ctx.block('Áp lực vận tốc tại đỉnh vòm', 'Velocity pressure at the top of the dome')
     const top = ctx.calc('h_{D} + f', '', '[a] + [f]', { a: i.hD, f: i.f }, 'm', 'Fig. 27.4-2'); const { q } = velocityAt(ctx, i, top, { name: 'top' })
     const { G } = gust(ctx, i, { h: top, B: i.D, L: i.D }); const { GCpi } = internalPressure(ctx, i); const pi = ctx.calc('q_{i}GC_{pi}', '±', '[q] · [g]', { q, g: GCpi }, 'kPa', 'Eq. 27.4-1')
@@ -61,7 +61,7 @@ export const dome = {
       const qc = claddingPressure(ctx, i, top, q, 'top')
       ctx.table(['p = q(GC_{p} − GC_{pi}), tối thiểu 0.77 kPa', 'p = q(GC_{p} − GC_{pi}), at least 0.77 kPa'], CC_HEAD, [claddingRow(['Vòm', 'Dome'], '0–90°', qc, -0.9, GCpi), claddingRow(['', ''], '0–60°', qc, 0.9, GCpi), claddingRow(['', ''], '61–90°', qc, 0.5, GCpi)], ['Fig. 30.4-7; 30.2.2', 'Fig. 30.4-7; 30.2.2'], { 2: 2 })
     } else ctx.note('C&C: Hình 30.4-7 chỉ áp dụng khi h_{D}/D ≤ 0,5 và 0,2 ≤ f/D ≤ 0,5 nên không tính.', 'C&C: Fig. 30.4-7 applies only for h_{D}/D ≤ 0.5 and 0.2 ≤ f/D ≤ 0.5, so it is not calculated.')
-    if (i.hD > 0) ctx.note('Lực gió lên thân trụ dưới chân vòm chưa gồm ở đây; tính bằng module ống khói, bồn chứa (Hình 29.5-1). Lực cắt tổng không nhỏ hơn giá trị khi bỏ qua mái (chú thích 7).', 'Wind on the cylinder below the springline is not included; use the chimney and tank module (Fig. 29.5-1). The total shear is not less than that found neglecting the roof (note 7).')
+    if (i.hD > 0) ctx.note('Lực gió lên thân trụ dưới chân vòm chưa gồm ở đây; tính bằng mô-đun ống khói, bồn chứa (Hình 29.5-1). Lực cắt tổng không nhỏ hơn giá trị khi bỏ qua mái (chú thích 7).', 'Wind on the cylinder below the springline is not included; use the chimney and tank module (Fig. 29.5-1). The total shear is not less than that found neglecting the roof (note 7).')
     ctx.note(...SURFACE_NOTE)
     return { q, G, A, B, C }
   },
@@ -185,7 +185,7 @@ export const freeRoof = {
     }
     if (shallow) along(['Gió theo phương dốc, 0,05 ≤ h/L < 0,25', 'Wind along the slope, 0.05 ≤ h/L < 0.25'], i.D, i.W)
     along(['Gió dọc đỉnh mái, γ = 90° và 270°', 'Wind along the ridge, γ = 90° and 270°'], i.W, i.D)
-    if (i.theta <= 5 && i.fascia > 0) { ctx.block('Diềm mái (tính như parapet, q_{p} = q_{h})', 'Fascia (an inverted parapet, q_{p} = q_{h})'); const a = ctx.calc(['p, diềm đón gió', 'p, windward fascia'], '1.5q_{h}', '1.5 · [q]', { q }, 'kPa', '27.4.3; 27.4.5'); const b = ctx.calc(['p, diềm khuất gió', 'p, leeward fascia'], '−1.0q_{h}', '−1 · [q]', { q }, 'kPa', '27.4.3; 27.4.5'); ctx.result(['Lực ngang lên diềm, gió theo D', 'Force on the fascias, wind along D'], ctx.calc(['Lực ngang lên hai diềm', 'Force on both fascias'], '(1.5 + 1.0)q_{h}h_{f}W', '([a] − [b]) · [f] · [W]', { a, b, f: i.fascia, W: i.W }, 'kN', '27.4.5'), 'kN') }
+    if (i.theta <= 5 && i.fascia > 0) { ctx.block('Diềm mái (tính như tường chắn mái, q_{p} = q_{h})', 'Fascia (an inverted parapet, q_{p} = q_{h})'); const a = ctx.calc(['p, diềm đón gió', 'p, windward fascia'], '1.5q_{h}', '1.5 · [q]', { q }, 'kPa', '27.4.3; 27.4.5'); const b = ctx.calc(['p, diềm khuất gió', 'p, leeward fascia'], '−1.0q_{h}', '−1 · [q]', { q }, 'kPa', '27.4.3; 27.4.5'); ctx.result(['Lực ngang lên diềm, gió theo D', 'Force on the fascias, wind along D'], ctx.calc(['Lực ngang lên hai diềm', 'Force on both fascias'], '(1.5 + 1.0)q_{h}h_{f}W', '([a] − [b]) · [f] · [W]', { a, b, f: i.fascia, W: i.W }, 'kN', '27.4.5'), 'kN') }
     ctx.note('p là áp lực thực (mặt trên và mặt dưới): dương ép xuống mặt trên, âm là hút lên. Mọi trường hợp A, B đều phải xét.', 'p is the net pressure of both faces: plus acts down on the top surface, minus is uplift. Cases A and B must both be considered.'); ctx.note(SURFACE_NOTE[0].split('. ').slice(1).join('. '), SURFACE_NOTE[1].split('. ').slice(1).join('. '))
     return { q, G, drawn, rise, key: shallow ? null : cases[0][0] }
   },

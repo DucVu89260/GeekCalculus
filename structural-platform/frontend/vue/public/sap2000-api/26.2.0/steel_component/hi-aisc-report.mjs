@@ -196,7 +196,7 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
       calc('qfe',R`F_y/F_e`,t('Branch parameter','Tham số chọn công thức'),R`\frac{<Fy>}{<Fe>}`,x,'','E3',x<=2.25?t('≤ 2.25, inelastic buckling','≤ 2.25, mất ổn định ngoài đàn hồi'):t('> 2.25, elastic buckling','> 2.25, mất ổn định đàn hồi'))
       calc('Fcr','F_{cr}',t('Critical stress','Ứng suất tới hạn'),x<=2.25?R`0.658^{\frac{<Fy>}{<Fe>}}*<Fy>`:R`0.877*<Fe>`,a.governing_fcr_mpa,'MPa',x<=2.25?'E3-2':'E3-3')
     }
-    calc('Pn','P_n',t('Nominal compressive strength','Sức kháng nén danh định'),`<Fcr>*<Ag>${KN}`,comp.nominal,'kN',slender?'E7-1':'E3-1')
+    calc('Pn','P_n',t('Nominal compressive strength','Sức kháng nén danh nghĩa'),`<Fcr>*<Ag>${KN}`,comp.nominal,'kN',slender?'E7-1':'E3-1')
     design('Pc','P_c','Pn',comp,'kN','E1',t('Available compressive strength','Sức kháng nén khả dụng'))
     if(N<0)demandRow(t('Compression ratio','Tỷ số nén'),'P_r',Pr,'Pc','E1')
     else text(t('No compressive demand in this load case.','Trường hợp tải này không có lực nén.'))
@@ -205,7 +205,7 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
   // 5. Tension
   open(t('Tensile strength (Chapter D)','Sức kháng kéo (Chương D)'))
   if(ready(tens)){
-    calc('Ptn','P_{n,t}',t('Nominal strength, yielding of gross section','Sức kháng danh định, chảy dẻo tiết diện nguyên'),`<Fy>*<Ag>${KN}`,tens.nominal,'kN','D2-1')
+    calc('Ptn','P_{n,t}',t('Nominal strength, yielding of gross section','Sức kháng danh nghĩa, chảy dẻo tiết diện nguyên'),`<Fy>*<Ag>${KN}`,tens.nominal,'kN','D2-1')
     design('Pt','P_{c,t}','Ptn',tens,'kN','D2(a)',t('Available tensile strength','Sức kháng kéo khả dụng'))
     if(N>0)demandRow(t('Tension ratio','Tỷ số kéo'),'P_r',Pr,'Pt','D2(a)')
     else text(t('No tensile demand in this load case.','Trường hợp tải này không có lực kéo.'))
@@ -300,7 +300,7 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
     if(f4||f5)text(t('Tension flange yielding does not apply because Sxt = Sxc.','Không xét chảy dẻo cánh kéo vì Sxt = Sxc.'))
     const governing=strengths.reduce((a,b)=>lookup(b[0]).value<lookup(a[0]).value-1e-9?b:a)
     text(t('Strength','Sức kháng'),true)
-    calc('Mnx','M_{nx}',t('Nominal flexural strength about x','Sức kháng uốn danh định quanh trục x'),strengths.length>1?R`\min(${strengths.map(x=>'<'+x[0]+'>').join(';')})`:`<${cap}>`,major.nominal,'kN·m',chapter,t('Governed by ','Khống chế bởi ')+governing[1]+'.')
+    calc('Mnx','M_{nx}',t('Nominal flexural strength about x','Sức kháng uốn danh nghĩa quanh trục x'),strengths.length>1?R`\min(${strengths.map(x=>'<'+x[0]+'>').join(';')})`:`<${cap}>`,major.nominal,'kN·m',chapter,t('Governed by ','Khống chế bởi ')+governing[1]+'.')
     design('Mcx','M_{cx}','Mnx',major,'kN·m','F1',t('Available flexural strength about x','Sức kháng uốn khả dụng quanh trục x'))
     demandRow(t('Flexure ratio, x axis','Tỷ số uốn, trục x'),'M_{rx}',Math.abs(Mx),'Mcx','F1')
   }else blocked(major)
@@ -316,7 +316,7 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
       calc('Fcy','F_{cr,y}',t('Critical stress, slender flange','Ứng suất tới hạn, bản cánh mảnh'),R`\frac{0.69*<E>}{<lf>^2}`,.69*E/c.lf**2,'MPa','F6-4')
       calc('Mfy','M_{n,FLB}',t('Flange local buckling','Mất ổn định cục bộ bản cánh'),`<Fcy>*<Sy>${KNM}`,a.flb_kNm,'kN·m','F6-3')
     }
-    calc('Mny','M_{ny}',t('Nominal flexural strength about y','Sức kháng uốn danh định quanh trục y'),symbols.has('Mfy')?R`\min(<Mpy>;<Mfy>)`:'<Mpy>',minor.nominal,'kN·m','F6')
+    calc('Mny','M_{ny}',t('Nominal flexural strength about y','Sức kháng uốn danh nghĩa quanh trục y'),symbols.has('Mfy')?R`\min(<Mpy>;<Mfy>)`:'<Mpy>',minor.nominal,'kN·m','F6')
     design('Mcy','M_{cy}','Mny',minor,'kN·m','F1',t('Available flexural strength about y','Sức kháng uốn khả dụng quanh trục y'))
     demandRow(t('Flexure ratio, y axis','Tỷ số uốn, trục y'),'M_{ry}',Math.abs(My),'Mcy','F1')
   }else blocked(minor)
@@ -348,10 +348,10 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
       cvRows(a,'hw','w',a.cv_lower_threshold,a.cv_upper_threshold)
     }
     if(tfa){
-      calc('VnG2','V_{n,G2}',t('Nominal strength without tension field action','Sức kháng danh định không kể trường kéo'),`0.6*<Fy>*<Aw>*<Cvw>${KN}`,web.nominal_g2_kN,'kN','G2-1')
+      calc('VnG2','V_{n,G2}',t('Nominal strength without tension field action','Sức kháng danh nghĩa không kể trường kéo'),`0.6*<Fy>*<Aw>*<Cvw>${KN}`,web.nominal_g2_kN,'kN','G2-1')
       const low=a.h_over_tw<=a.cv_lower_threshold
-      calc('Vny','V_{ny}',t('Nominal strength with tension field action','Sức kháng danh định có kể trường kéo'),low?`0.6*<Fy>*<Aw>${KN}`:R`0.6*<Fy>*<Aw>*[<Cvw>+\frac{1-<Cvw>}{1.15*\sqrt{1+<ah>^2}}]${KN}`,web.nominal,'kN',low?'G3-1':'G3-2')
-    }else calc('Vny','V_{ny}',t('Nominal shear strength','Sức kháng cắt danh định'),`0.6*<Fy>*<Aw>*<Cvw>${KN}`,web.nominal,'kN','G2-1')
+      calc('Vny','V_{ny}',t('Nominal strength with tension field action','Sức kháng danh nghĩa có kể trường kéo'),low?`0.6*<Fy>*<Aw>${KN}`:R`0.6*<Fy>*<Aw>*[<Cvw>+\frac{1-<Cvw>}{1.15*\sqrt{1+<ah>^2}}]${KN}`,web.nominal,'kN',low?'G3-1':'G3-2')
+    }else calc('Vny','V_{ny}',t('Nominal shear strength','Sức kháng cắt danh nghĩa'),`0.6*<Fy>*<Aw>*<Cvw>${KN}`,web.nominal,'kN','G2-1')
     design('Vcy','V_{cy}','Vny',web,'kN',a.rolled_g2_1a?'G2.1(a)':'G1',t('Available shear strength','Sức kháng cắt khả dụng'))
     demandRow(t('Web shear ratio','Tỷ số cắt bản bụng'),'V_{ry}',Math.abs(Vy),'Vcy','G1')
     const st=states.stiffeners
@@ -389,7 +389,7 @@ export function buildAiscReport({input,result,section:p,lang,source=null,changes
     given('kvf','k_v',t('Plate buckling coefficient','Hệ số ổn định bản'),a.kv,'','G7')
     const root=Math.sqrt(a.kv*E/Fy)
     cvRows(a,'lf','f',1.10*root,1.37*root)
-    calc('Vnx','V_{nx}',t('Nominal shear strength of two flanges','Sức kháng cắt danh định của hai bản cánh'),`2*0.6*<Fy>*<Af>*<Cvf>${KN}`,flange.nominal,'kN','G7, G2-1')
+    calc('Vnx','V_{nx}',t('Nominal shear strength of two flanges','Sức kháng cắt danh nghĩa của hai bản cánh'),`2*0.6*<Fy>*<Af>*<Cvf>${KN}`,flange.nominal,'kN','G7, G2-1')
     design('Vcx','V_{cx}','Vnx',flange,'kN','G1',t('Available shear strength','Sức kháng cắt khả dụng'))
     demandRow(t('Flange shear ratio','Tỷ số cắt bản cánh'),'V_{rx}',Math.abs(Vx),'Vcx','G1')
   }else blocked(flange)

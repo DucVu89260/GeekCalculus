@@ -31,34 +31,45 @@ const gcpi = computed(() => enclosure.value === 'enclosed' ? 0.18 : 0.55)
 const fmt = (n) => Number.isFinite(n) ? n.toFixed(3) : '—'
 const en = computed(() => props.locale === 'en')
 const msg = (vi, english) => en.value ? english : vi
+const surfaceName = name => ({ windward: msg('Tường đón gió', 'Windward wall'), leeward: msg('Tường khuất gió', 'Leeward wall'),
+  side_left: msg('Tường bên trái', 'Left side wall'), side_right: msg('Tường bên phải', 'Right side wall') })[name] ?? name
+const REASONS = {
+  'Confirm rigid, regular building and use of Chapter 2 load combinations before applying G=0.85 and Kd=0.85.': 'Xác nhận nhà cứng, hình dạng đều và dùng tổ hợp tải Chương 2 trước khi áp dụng G = 0,85 và Kd = 0,85.',
+  'This kernel requires wind normal to ridge for gable/monoslope roofs.': 'Phép tính này yêu cầu gió vuông góc đỉnh mái với mái hai dốc và một dốc.',
+  'Wall evaluation height cannot exceed roof reference height': 'Cao độ tính tường z không được lớn hơn cao độ tham chiếu mái h',
+  'Roof slope >= 10° requires the pitched-roof coefficient branches.': 'Mái dốc từ 10° trở lên cần nhánh hệ số cho mái dốc.',
+  'Height above gradient height is outside Table 27.3-1 formula scope': 'Cao độ vượt cao độ gradient, ngoài phạm vi công thức của Bảng 27.3-1',
+  'Require Kzt >= 1 and Kd <= 1': 'Cần Kzt ≥ 1 và Kd ≤ 1', 'Inconsistent roof slope': 'Độ dốc mái không phù hợp với loại mái',
+}
+const reason = text => en.value || !text ? text : REASONS[text] ?? text.replace(/^(.+): expected finite number (>=|>) (.+)$/, (_, name, sign, min) => `${name}: cần một số ${sign === '>=' ? '≥' : '>'} ${min}`)
 </script>
 
 <template>
-  <section class="wind-workspace" aria-label="Wind Load Generator">
+  <section class="wind-workspace" :aria-label="msg('Tính tải trọng gió','Wind Load Generator')">
     <header class="wind-toolbar">
       <div>
-        <span class="wind-eyebrow">LOADING / WIND LOAD GENERATOR</span>
+        <span class="wind-eyebrow">{{ msg('TẢI TRỌNG / TÍNH TẢI TRỌNG GIÓ','LOADING / WIND LOAD GENERATOR') }}</span>
         <h2>{{ msg('Tải trọng gió', 'Wind Load Generator') }}</h2>
         <p>{{ msg('Chọn hệ tiêu chuẩn trước khi thiết lập mô hình tải trọng.', 'Choose a code family and edition before configuring wind loads.') }}</p>
       </div>
-      <label class="standard-field"><span>Standard</span>
-        <select v-model="standard" aria-label="Wind design standard">
+      <label class="standard-field"><span>{{ msg('Tiêu chuẩn','Standard') }}</span>
+        <select v-model="standard" :aria-label="msg('Tiêu chuẩn tải trọng gió','Wind design standard')">
           <optgroup label="ASCE 7">
             <option value="asce7-10">ASCE 7-10</option>
-            <option value="asce7-16" disabled>ASCE 7-16 — Coming soon</option>
-            <option value="asce7-22" disabled>ASCE 7-22 — Coming soon</option>
+            <option value="asce7-16" disabled>ASCE 7-16 · {{ msg('Đang phát triển','Coming soon') }}</option>
+            <option value="asce7-22" disabled>ASCE 7-22 · {{ msg('Đang phát triển','Coming soon') }}</option>
           </optgroup>
           <optgroup label="Eurocode">
-            <option value="en1991" disabled>EN 1991-1-4 — Coming soon</option>
+            <option value="en1991" disabled>EN 1991-1-4 · {{ msg('Đang phát triển','Coming soon') }}</option>
           </optgroup>
         </select>
       </label>
     </header>
-    <nav class="wind-family" aria-label="Standard family">
+    <nav class="wind-family" :aria-label="msg('Hệ tiêu chuẩn','Standard family')">
       <button type="button" :class="{ active: family === 'asce' }" @click="standard = 'asce7-10'">ASCE 7</button>
-      <button type="button" disabled title="Coming soon">Eurocode <small>{{ msg('Chờ phát triển', 'Coming soon') }}</small></button>
+      <button type="button" :title="msg('Đang phát triển','Coming soon')" disabled>Eurocode <small>{{ msg('Đang phát triển', 'Coming soon') }}</small></button>
     </nav>
-    <div class="wind-editions" aria-label="ASCE editions">
+    <div class="wind-editions" :aria-label="msg('Phiên bản ASCE 7','ASCE 7 editions')">
       <button type="button" class="selected">ASCE 7-10 <span class="active-tag">{{ msg('Đang phát triển', 'In development') }}</span></button>
       <button type="button" disabled>ASCE 7-16</button>
       <button type="button" disabled>ASCE 7-22</button>
@@ -68,13 +79,13 @@ const msg = (vi, english) => en.value ? english : vi
         <h3>01. {{ msg('Cấu hình công trình', 'Building configuration') }}</h3>
         <div class="wind-fields">
           <label><span>{{ msg('Loại mái', 'Roof geometry') }}</span>
-            <select v-model="roof"><option value="gable">Gable Roof</option><option value="monoslope">Monoslope Roof</option></select>
+            <select v-model="roof"><option value="gable">{{ msg('Mái hai dốc','Gable roof') }}</option><option value="monoslope">{{ msg('Mái một dốc','Monoslope roof') }}</option></select>
           </label>
           <label><span>{{ msg('Phân loại độ kín', 'Enclosure classification') }}</span>
-            <select v-model="enclosure"><option value="enclosed">Enclosed Building</option><option value="partially-enclosed">Partially Enclosed Building</option></select>
+            <select v-model="enclosure"><option value="enclosed">{{ msg('Nhà kín','Enclosed building') }}</option><option value="partially-enclosed">{{ msg('Nhà kín một phần','Partially enclosed building') }}</option></select>
           </label>
           <label><span>V (m/s)</span><input v-model.number="windSpeed" type="number" min="0.01" step="0.1" /></label>
-          <label><span>Exposure</span><select v-model="exposure"><option>B</option><option>C</option><option>D</option></select></label>
+          <label><span>{{ msg('Dạng địa hình (Exposure)','Exposure') }}</span><select v-model="exposure"><option>B</option><option>C</option><option>D</option></select></label>
           <label><span>h (m)</span><input v-model.number="height" type="number" min="0.01" step="0.1" /></label>
           <label><span>z (m)</span><input v-model.number="evaluationHeight" type="number" min="0" step="0.1" /></label>
           <label><span>L (m) · {{ msg('Song song gió', 'Along wind') }}</span><input v-model.number="length" type="number" min="0.01" /></label>
@@ -82,27 +93,27 @@ const msg = (vi, english) => en.value ? english : vi
           <label><span>{{ msg('Độ dốc mái', 'Roof slope') }} (°)</span><input v-model.number="slope" type="number" min="0" max="90" step="0.1" /></label>
           <label><span>K<sub>zt</sub></span><input v-model.number="kzt" type="number" min="0.01" step="0.01" /></label>
         </div>
-        <label class="wind-helper"><input v-model="confirmed" type="checkbox" style="width:auto" /> {{ msg('Tôi xác nhận nhà cứng, hình dạng thông thường, gió vuông góc đỉnh mái; V đúng cấp rủi ro ASCE 7-10, exposure/độ kín/Kzt đã kiểm tra và dùng tổ hợp Chương 2.', 'I confirm a rigid, regular building, wind normal to ridge, ASCE 7-10 risk-specific V, verified exposure/enclosure/Kzt and Chapter 2 combinations.') }}</label>
-        <p class="wind-helper">{{ msg('Dữ liệu ban đầu chỉ minh họa. h là cao độ tham chiếu mái; với độ dốc ≤10° dùng cao độ diềm mái. Kz/Kh theo Bảng 27.3-1; Kd = G = 0.85. Kzt nhập theo §26.8, không giảm do che chắn.', 'Initial data are illustrative. h is the roof reference height; use eave height for slope ≤10°. Kz/Kh: Table 27.3-1; Kd = G = 0.85. Supply Kzt per §26.8; no shielding reduction.') }}</p>
+        <label class="wind-helper"><input v-model="confirmed" type="checkbox" style="width:auto" /> {{ msg('Tôi xác nhận nhà cứng, hình dạng đều, gió vuông góc đỉnh mái; V đúng cấp rủi ro theo ASCE 7-10; dạng địa hình, độ kín và Kzt đã được kiểm tra; dùng tổ hợp tải ở Chương 2.', 'I confirm a rigid, regular building, wind normal to ridge, ASCE 7-10 risk-specific V, verified exposure/enclosure/Kzt and Chapter 2 combinations.') }}</label>
+        <p class="wind-helper">{{ msg('Dữ liệu ban đầu chỉ minh họa. h là cao độ tham chiếu mái; với độ dốc ≤10° dùng cao độ mép mái. Kz/Kh theo Bảng 27.3-1; Kd = G = 0.85. Kzt nhập theo §26.8, không giảm do che chắn.', 'Initial data are illustrative. h is the roof reference height; use eave height for slope ≤10°. Kz/Kh: Table 27.3-1; Kd = G = 0.85. Supply Kzt per §26.8; no shielding reduction.') }}</p>
       </section>
       <section class="wind-panel">
         <h3>02. {{ msg('Kết quả sơ bộ', 'Preliminary results') }}</h3>
         <div class="wind-stat"><span>{{ msg('Áp lực vận tốc gió', 'Velocity pressure') }} q</span><strong>{{ pressure === null ? '—' : fmt(pressure) }} <small>kN/m²</small></strong></div>
         <p class="wind-equation">q = 0.000613 × K × Kzt × Kd × V²</p>
         <div class="wind-stat"><span>GC<sub>pi</sub></span><strong>±{{ gcpi.toFixed(2) }}</strong></div>
-        <p class="wind-helper">{{ msg('GCpi được chọn theo phân loại độ kín; phải xác minh openings trước khi sử dụng. Vận tốc và các hệ số phải đáp ứng phạm vi áp dụng của phương pháp.', 'GCpi follows the enclosure selection; verify opening classification and code method eligibility before use.') }}</p>
-        <p v-if="calculation.reason" class="wind-warning" role="status">{{ calculation.reason }}</p>
+        <p class="wind-helper">{{ msg('GCpi được chọn theo phân loại độ kín; phải kiểm tra các lỗ mở trước khi sử dụng. Vận tốc và các hệ số phải đáp ứng phạm vi áp dụng của phương pháp.', 'GCpi follows the enclosure selection; verify opening classification and code method eligibility before use.') }}</p>
+        <p v-if="calculation.reason" class="wind-warning" role="status">{{ reason(calculation.reason) }}</p>
         <template v-if="calculation.cases">
           <div v-for="loadCase in calculation.cases" :key="loadCase.id">
             <h4>GCpi = {{ loadCase.gcpi }} · §27.4-1</h4>
-            <div v-for="(surface, name) in loadCase.walls" :key="name" class="wind-stat"><span>{{ name }}</span><strong>{{ fmt(surface.net_kpa) }} <small>kPa</small></strong></div>
+            <div v-for="(surface, name) in loadCase.walls" :key="name" class="wind-stat"><span>{{ surfaceName(name) }}</span><strong>{{ fmt(surface.net_kpa) }} <small>kPa</small></strong></div>
             <details v-if="loadCase.roof"><summary>{{ msg('Áp lực mái theo vùng', 'Roof pressure zones') }}</summary>
               <p v-for="zone in loadCase.roof" :key="zone.from_m">x = {{ fmt(zone.from_m) }}–{{ fmt(zone.to_m) }} m: {{ zone.alternatives.map(p => fmt(p.net_kpa)).join(' / ') }} kPa</p>
             </details>
           </div>
-          <p v-if="calculation.roof.status !== 'CALCULATED'" class="wind-warning">{{ calculation.roof.reason }}</p>
+          <p v-if="calculation.roof.status !== 'CALCULATED'" class="wind-warning">{{ reason(calculation.roof.reason) }}</p>
         </template>
-        <p class="wind-warning" role="status">{{ msg('REVIEW_REQUIRED · Áp lực mặt theo Chương 27, chưa phải bộ tải hoàn chỉnh. Hai dấu GCpi áp dụng đồng thời trên mọi mặt; hai hệ số mái là các phương án riêng. Còn kiểm tra tải tối thiểu §27.4.7, gió hai phương, xoắn Fig.27.4-8, C&C, diềm/tường chắn mái và ví dụ độc lập trước khi xuất SAP2000.', 'REVIEW_REQUIRED · Chapter 27 surface pressures, not a complete load set. Each GCpi sign applies simultaneously to all faces; roof coefficients are separate alternatives. Minimum loads §27.4.7, orthogonal winds, torsion Fig.27.4-8, C&C, overhangs/parapets and independent benchmarks remain before SAP2000 export.') }}</p>
+        <p class="wind-warning" role="status">{{ msg('REVIEW_REQUIRED · Áp lực mặt theo Chương 27, chưa phải bộ tải hoàn chỉnh. Hai dấu GCpi áp dụng đồng thời trên mọi mặt; hai hệ số mái là các phương án riêng. Trước khi xuất sang SAP2000 còn phải kiểm tra tải tối thiểu §27.4.7, gió hai phương, xoắn theo Hình 27.4-8, C&C, mái đua/tường chắn mái và ví dụ độc lập.', 'REVIEW_REQUIRED · Chapter 27 surface pressures, not a complete load set. Each GCpi sign applies simultaneously to all faces; roof coefficients are separate alternatives. Minimum loads §27.4.7, orthogonal winds, torsion Fig.27.4-8, C&C, overhangs/parapets and independent benchmarks remain before SAP2000 export.') }}</p>
       </section>
     </div>
   </section>

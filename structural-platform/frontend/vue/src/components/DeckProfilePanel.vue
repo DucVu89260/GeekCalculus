@@ -76,7 +76,7 @@ function set(key,value,type){
 </script>
 <template>
 <section class="profile-shell" :aria-label="L('Hình học tôn','Deck profile geometry')">
- <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small><template v-if="vi">THAM SỐ · HIỂN THỊ 3 BƯỚC SÓNG</template><template v-else>PARAMETRIC · 1 PITCH × 3 VIEW</template></small></div>
+ <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small><template v-if="vi">THAM SỐ · HIỂN THỊ 3 BƯỚC SÓNG</template><template v-else>PARAMETRIC · 3 PITCHES SHOWN</template></small></div>
  <section class="profile-detail-sections">
     <div class="profile-subgroup">
       <h4>{{L('Tôn deck','Steel Deck')}} · {{locale==='vi'?'Vật liệu, bán kính uốn và liên kết':'Material, Bends & Support Fastening'}}</h4>
@@ -93,7 +93,7 @@ function set(key,value,type){
         <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
           @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Liên kết đã được xác minh':'Fastening / connection verified'}}</label>
       </div>
-      <p class="profile-subnote">{{locale==='vi'?'Ép bụng khi thi công dùng bán kính uốn và liên kết gối thực tế. Đinh chống cắt không thay cho liên kết tôn.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
+      <p class="profile-subnote">{{locale==='vi'?'Bẹp bụng khi thi công dùng bán kính uốn và liên kết gối thực tế. Đinh chống cắt không thay cho liên kết tôn.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
     </div>
     <div class="profile-subgroup">
       <h4><template v-if="vi">Đinh chống cắt · Hình học</template><template v-else>Shear Studs · Geometry</template></h4>
@@ -140,9 +140,9 @@ function set(key,value,type){
     <text x="44" y="195" font-size="12" fill="#1d5d83"><template v-if="vi">TÔN DECK ·</template><template v-else>STEEL DECK ·</template> t={{fmt(designThickness,3)}}</text>
    </svg>
    <p v-else class="invalid" role="alert">{{deckMessage(locale,geo.error)}}</p>
-   <p class="profile-note"><template v-if="vi">Đường tim hình thang lý tưởng, không kể góc uốn, gân dập và mép chồng. Bề rộng cánh trên và dưới cần đo từ bản vẽ nhà sản xuất.</template><template v-else>Idealized trapezoidal centerline; corner radii, embossments and lap seams excluded. H50W1000 pitch and 50 mm depth are nominal; top/bottom flats are provisional and must be measured from CAD.</template></p>
+   <p class="profile-note"><template v-if="vi">Đường tim hình thang lý tưởng, không kể góc uốn, gân dập và mép chồng. Bề rộng cánh trên và dưới cần đo từ bản vẽ nhà sản xuất.</template><template v-else>Idealized trapezoidal centreline; corner radii, embossments and side laps are excluded. Measure the top and bottom flange widths from the manufacturer's drawing.</template></p>
    <div class="design-thickness"><strong><template v-if="vi">Chiều dày tôn thiết kế:</template><template v-else>Design base steel thickness:</template> {{fmt(designThickness,3)}} mm</strong><span><template v-if="vi">t = chiều dày danh nghĩa − lớp phủ =</template><template v-else>t = nominal coated thickness − coating deduction =</template> {{fmt(Number(profile.nominalThicknessMm))}} − {{fmt(Number(profile.coatingDeductionMm))}} mm</span></div>
-   <p class="warning"><template v-if="vi">Kiểm tra chiều dày lớp phủ và chiều dày thép nền theo tài liệu nhà sản xuất.</template><template v-else>Design base thickness = nominal coated thickness − total coating deduction. Verify coating thickness and measured steel base thickness against the actual manufacturer specification before final structural design.</template></p>
+   <p class="warning"><template v-if="vi">Kiểm tra chiều dày lớp phủ và chiều dày thép nền theo tài liệu nhà sản xuất.</template><template v-else>Check the coating thickness and the base steel thickness against the manufacturer's data.</template></p>
    <div v-if="geo.data" class="properties">
     <h4>02.1 · <template v-if="vi">Đặc trưng tiết diện nguyên / 1 m</template><template v-else>Gross Sectional Properties / 1 m</template></h4>
     <table><tbody>
@@ -177,7 +177,7 @@ function set(key,value,type){
         <tr><th><template v-if="vi">Bề rộng bụng / t (hình học)</template><template v-else>Mean web flat width / t (geometric)</template></th><td>{{fmt(extra.steelFlexure.webFlatSlendernessApprox)}}</td></tr>
       </tbody></table>
       <h4 class="inventory-heading">02.2.1 · <template v-if="vi">AISI S100 · Tiết diện hữu hiệu của tôn khi thi công</template><template v-else>AISI S100 Material &amp; Effective Steel Section Screens — Construction</template></h4>
-      <p class="inventory-description"><template v-if="vi">Tính theo phương pháp bề rộng hữu hiệu từ hình học, chiều dày, Fy và E đã nhập. Chỉ xét tôn thép, không phải độ cứng liên hợp khi sử dụng.</template><template v-else>Automatic EWM calculations use the currently entered deck geometry, design base thickness, Fy and E. Results are steel-only. They do not represent composite Service-stage cracked stiffness or a verified member strength.</template></p>
+      <p class="inventory-description"><template v-if="vi">Tính theo phương pháp bề rộng hữu hiệu từ hình học, chiều dày, Fy và E đã nhập. Chỉ xét tôn thép: kết quả không đại diện cho độ cứng tiết diện liên hợp đã nứt khi sử dụng, cũng không phải sức kháng đã xác minh.</template><template v-else>Calculated by the effective width method from the entered geometry, thickness, Fy and E. Steel deck only: the results do not represent composite Service-stage cracked stiffness or a verified member strength.</template></p>
       <table class="engineering-inventory">
         <thead><tr><th><template v-if="vi">Thông số / điều khoản</template><template v-else>Parameter / AISI clause</template></th><th><template v-if="vi">Giá trị</template><template v-else>Calculated value</template></th><th><template v-if="vi">Trạng thái</template><template v-else>Verification status</template></th></tr></thead>
         <tbody>
@@ -189,7 +189,7 @@ function set(key,value,type){
         </tbody>
       </table>
       <p class="warning"><strong>{{deckStatus(locale,designInventory?.status||'REVIEW_REQUIRED')}}.</strong> {{deckMessage(locale,designInventory?.qualification)}} {{deckMessage(locale,designInventory?.scope)}}</p>
-      <p class="warning"><template v-if="vi">Sức kháng ép bụng phụ thuộc gối và liên kết (06.1). Liên kết trượt cần đúng loại tôn đã chứng nhận (06.2).</template><template v-else>Web crippling capacity depends on support bearing/fastening and design reactions (06.1), whereas composite shear bond requires the exact qualified profile and test evidence (06.2). Neither is inferred from Fy or a rectangular plate calculation.</template></p>
+      <p class="warning"><template v-if="vi">Sức kháng bẹp bụng phụ thuộc gối và liên kết (06.1). Liên kết trượt cần đúng loại tôn đã chứng nhận (06.2).</template><template v-else>Web crippling strength depends on the bearing and fastening at the support (06.1). Shear bond requires the qualified deck profile (06.2).</template></p>
     </section>
 </template>
 <style scoped>

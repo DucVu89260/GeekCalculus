@@ -1,4 +1,5 @@
 <script setup>
+import { identifierText } from '../sectional-properties/identifiers-vi.js'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -27,13 +28,13 @@ const labels = {
     properties: 'Properties',
     downloadReport: 'Download formula report JSON', substitutionDetails: 'Substitution details', reportInputs: 'Shared calculation inputs',
     mechanics: 'Strength of materials', representation: 'Geometric representation', basisUnique: 'Principal basis', unique: 'Unique', notUnique: 'Not unique',
-    polarCentroidal: 'Polar centroidal', polarInertia: 'Ip · Polar moment', polarRadius: 'rp · Polar radius',
+    polarCentroidal: 'Polar properties about the centroid', polarInertia: 'Ip · Polar moment of inertia', polarRadius: 'rp · Polar radius of gyration',
     majorAxis: 'Major principal axis', minorAxis: 'Minor principal axis', extremePositive: 'c+ · Positive extreme', extremeNegative: 'c− · Negative extreme',
     elasticModulusPositive: 'S+ · Elastic modulus', elasticModulusNegative: 'S− · Elastic modulus', principalRadius: 'r · Radius of gyration',
-    principalPna: 'PNA · Plastic neutral coordinate', principalZ: 'Z · Plastic modulus', thirdMoments: 'Centroidal third moments', principalThirdMoments: 'Principal third moments',
+    principalPna: 'PNA · Plastic neutral axis coordinate', principalZ: 'Z · Plastic modulus', thirdMoments: 'Centroidal third moments', principalThirdMoments: 'Principal third moments',
     mechanicsAdvanced: 'Advanced strength properties', shearCenterGeometry: 'Shear-center geometry', couplingFactor: 'Coupling factor',
     offsetX: 'Shear-center offset x', offsetY: 'Shear-center offset y', wagner: 'Wagner coefficients', betaX: 'βx', betaY: 'βy', betaMajor: 'β major', betaMinor: 'β minor',
-    torsionMechanics: 'Torsion', torsionModulus: 'Torsion modulus', unitMaxShear: 'Unit maximum shear per torque', shearMechanics: 'Shear stiffness',
+    torsionMechanics: 'Torsion', torsionModulus: 'Torsion modulus', unitMaxShear: 'Maximum shear stress per unit torque', shearMechanics: 'Shear stiffness',
     shearModulusX: 'Shear modulus x', shearModulusY: 'Shear modulus y', shearCompliance: 'Shear compliance', complianceXX: 'Compliance xx', complianceXY: 'Compliance xy', complianceYY: 'Compliance yy',
     warpingMechanics: 'Warping', omegaPositive: 'ω positive', omegaNegative: 'ω negative', warpingModulusPositive: 'Warping modulus positive',
     warpingModulusNegative: 'Warping modulus negative', errorBound: 'Absolute error bound', notRequested: 'Not requested', notApplicable: 'Not applicable',
@@ -44,34 +45,34 @@ const labels = {
     rawMechanicsFields: 'Raw mechanics fields', downloadMechanicsFields: 'Download raw mechanics fields JSON',
   },
   vi: {
-    title: 'Section Properties', calculatedAt: 'Thời điểm tính', geometric: 'Hình học', elastic: 'Đàn hồi',
+    title: 'Đặc trưng tiết diện', calculatedAt: 'Thời điểm tính', geometric: 'Hình học', elastic: 'Đàn hồi',
     plastic: 'Dẻo', principal: 'Trục chính', advanced: 'Nâng cao', area: 'A · Diện tích', perimeter: 'P · Chu vi',
     xbar: 'x̄ · Tọa độ trọng tâm x', ybar: 'ȳ · Tọa độ trọng tâm y', ix: 'Ix', iy: 'Iy', ixy: 'Ixy',
     sxPositive: 'Sx+', sxNegative: 'Sx−', syPositive: 'Sy+', syNegative: 'Sy−', rx: 'rx', ry: 'ry',
-    pnaX: 'PNAx', pnaY: 'PNAy', zx: 'Zx', zy: 'Zy', imax: 'Imax', imin: 'Imin', angle: 'Góc trục chính',
-    orientation: 'Trạng thái phương', determinate: 'Xác định', indeterminate: 'Không xác định',
+    pnaX: 'PNAx', pnaY: 'PNAy', zx: 'Zx', zy: 'Zy', imax: 'Imax', imin: 'Imin', angle: 'Góc trục chính lớn',
+    orientation: 'Phương trục chính', determinate: 'Xác định', indeterminate: 'Không xác định',
     j: 'J · Hằng số xoắn', cw: 'Cw · Hằng số vênh', shearCenter: 'Tâm cắt', shearCenterX: 'SCx', shearCenterY: 'SCy',
     shearOffsetX: 'Độ lệch SCx', shearOffsetY: 'Độ lệch SCy', shearAreas: 'Diện tích cắt hữu hiệu',
     ax: 'Ax · Diện tích cắt hữu hiệu x', ay: 'Ay · Diện tích cắt hữu hiệu y', thinWall: 'Xấp xỉ thành mỏng', computedValueOmitted: 'Đã tính; không có giá trị',
-    notComputed: 'Chưa tính', noSnapshot: 'Bản ghi này chưa có Section Properties đã lưu.',
+    notComputed: 'Chưa tính', noSnapshot: 'Bản ghi này chưa có đặc trưng tiết diện đã lưu.',
     displayUnit: 'Đơn vị hiển thị', formulaReport: 'Báo cáo công thức', canonicalInput: 'Đầu vào chuẩn (mm)',
     components: 'Các phần hình học', assumptions: 'Giả thiết', references: 'Tài liệu tham khảo', expression: 'Biểu thức',
     substitution: 'Thay số', method: 'Phương pháp', status: 'Trạng thái', value: 'Giá trị', model: 'Dạng tiết diện', coordinateSystem: 'Hệ tọa độ',
     referenceIds: 'Mã tài liệu', computed: 'Đã tính', omitted: 'Chưa tính',
     properties: 'Đặc trưng',
     downloadReport: 'Tải JSON báo cáo công thức', substitutionDetails: 'Chi tiết thay số', reportInputs: 'Đầu vào tính toán dùng chung',
-    mechanics: 'Sức bền vật liệu', representation: 'Biểu diễn hình học', basisUnique: 'Cơ sở trục chính', unique: 'Duy nhất', notUnique: 'Không duy nhất',
-    polarCentroidal: 'Mômen cực qua trọng tâm', polarInertia: 'Ip · Mômen quán tính cực', polarRadius: 'rp · Bán kính quán tính cực',
+    mechanics: 'Sức bền vật liệu', representation: 'Biểu diễn hình học', basisUnique: 'Hệ trục chính', unique: 'Duy nhất', notUnique: 'Không duy nhất',
+    polarCentroidal: 'Đặc trưng cực qua trọng tâm', polarInertia: 'Ip · Mô men quán tính cực', polarRadius: 'rp · Bán kính quán tính cực',
     majorAxis: 'Trục chính lớn', minorAxis: 'Trục chính nhỏ', extremePositive: 'c+ · Biên dương', extremeNegative: 'c− · Biên âm',
-    elasticModulusPositive: 'S+ · Môđun chống uốn', elasticModulusNegative: 'S− · Môđun chống uốn', principalRadius: 'r · Bán kính quán tính',
-    principalPna: 'PNA · Tọa độ trục trung hòa dẻo', principalZ: 'Z · Môđun dẻo', thirdMoments: 'Mômen bậc ba qua trọng tâm', principalThirdMoments: 'Mômen bậc ba theo trục chính',
-    mechanicsAdvanced: 'Đặc trưng sức bền nâng cao', shearCenterGeometry: 'Hình học tâm cắt', couplingFactor: 'Hệ số liên kết',
+    elasticModulusPositive: 'S+ · Mô men kháng uốn', elasticModulusNegative: 'S− · Mô men kháng uốn', principalRadius: 'r · Bán kính quán tính',
+    principalPna: 'PNA · Tọa độ trục trung hòa dẻo', principalZ: 'Z · Mô men kháng uốn dẻo', thirdMoments: 'Mô men bậc ba qua trọng tâm', principalThirdMoments: 'Mô men bậc ba theo trục chính',
+    mechanicsAdvanced: 'Đặc trưng sức bền nâng cao', shearCenterGeometry: 'Hình học tâm cắt', couplingFactor: 'Hệ số tương hỗ',
     offsetX: 'Độ lệch tâm cắt x', offsetY: 'Độ lệch tâm cắt y', wagner: 'Hệ số Wagner', betaX: 'βx', betaY: 'βy', betaMajor: 'β trục lớn', betaMinor: 'β trục nhỏ',
-    torsionMechanics: 'Xoắn', torsionModulus: 'Môđun xoắn', unitMaxShear: 'Ứng suất cắt cực đại đơn vị trên mômen xoắn', shearMechanics: 'Độ cứng cắt',
-    shearModulusX: 'Môđun cắt x', shearModulusY: 'Môđun cắt y', shearCompliance: 'Độ mềm cắt', complianceXX: 'Độ mềm xx', complianceXY: 'Độ mềm xy', complianceYY: 'Độ mềm yy',
-    warpingMechanics: 'Vênh', omegaPositive: 'ω dương', omegaNegative: 'ω âm', warpingModulusPositive: 'Môđun vênh dương',
-    warpingModulusNegative: 'Môđun vênh âm', errorBound: 'Cận sai số tuyệt đối', notRequested: 'Chưa yêu cầu', notApplicable: 'Không áp dụng',
-    coupledElasticModulus: 'Môđun chống uốn liên kết · Mx/My ±',
+    torsionMechanics: 'Xoắn', torsionModulus: 'Mô đun xoắn', unitMaxShear: 'Ứng suất cắt lớn nhất do mô men xoắn đơn vị', shearMechanics: 'Độ cứng cắt',
+    shearModulusX: 'Hệ số độ cứng cắt x', shearModulusY: 'Hệ số độ cứng cắt y', shearCompliance: 'Độ mềm cắt', complianceXX: 'Độ mềm xx', complianceXY: 'Độ mềm xy', complianceYY: 'Độ mềm yy',
+    warpingMechanics: 'Vênh', omegaPositive: 'ω dương', omegaNegative: 'ω âm', warpingModulusPositive: 'Mô đun vênh dương',
+    warpingModulusNegative: 'Mô đun vênh âm', errorBound: 'Cận sai số tuyệt đối', notRequested: 'Chưa yêu cầu', notApplicable: 'Không áp dụng',
+    coupledElasticModulus: 'Mô men kháng uốn tương hỗ · Mx/My ±',
     profileRectangle: 'Hình chữ nhật', profileCircle: 'Hình tròn', profileChs: 'Ống tròn CHS', profileShsRhs: 'Hộp SHS/RHS',
     profileSymmetricI: 'Tiết diện I/H đối xứng', profileAsymmetricI: 'Tiết diện I/H bất đối xứng', profileChannel: 'Tiết diện chữ C',
     profileAngle: 'Tiết diện góc L', profileTee: 'Tiết diện chữ T', profileDoubleAngle: 'Hai thép góc',
@@ -247,9 +248,10 @@ function mechanicsAdvancedGroups(advanced) {
   ])
   return groups
 }
+const words = value => identifierText(value, props.locale)
 function mechanicsStatus(value) {
   const known = { computed: t('computed'), not_requested: t('notRequested'), not_computed: t('notComputed'), not_applicable: t('notApplicable') }
-  return known[value] ?? String(value ?? '').replaceAll('_', ' ')
+  return known[value] ?? words(value)
 }
 function downloadMechanicsFields() {
   const data = rawMechanicsData()
@@ -275,7 +277,7 @@ function advancedRows(advanced) {
   const methodText = (method) => {
     if (!method) return ''
     if (String(method).toLowerCase().includes('thin_wall') || String(method).toLowerCase().includes('thin-wall')) return t('thinWall')
-    return String(method).replaceAll('_', ' ')
+    return words(method)
   }
   const add = (key, label, unit) => {
     const property = advanced[key]
@@ -389,7 +391,7 @@ function reason(value) {
     convergence_not_achieved: props.locale === 'vi' ? 'chưa đạt hội tụ' : 'convergence not achieved',
     numerical_precision_limit: props.locale === 'vi' ? 'giới hạn độ chính xác số' : 'numerical precision limit',
   }
-  return display[value] ?? value.replaceAll('_', ' ')
+  return display[value] ?? words(value)
 }
 function formatDate(value) {
   const date = new Date(value)
@@ -438,7 +440,7 @@ function formatDate(value) {
           <p v-if="(group.status && group.status !== result.mechanics.advanced.status) || group.reason || group.method" class="section-calculated-mechanics-status">
             <span v-if="group.status && group.status !== result.mechanics.advanced.status">{{ t('status') }}: {{ mechanicsStatus(group.status) }}</span>
             <span v-if="group.reason"> · {{ reason(group.reason) }}</span>
-            <span v-if="group.method"> · {{ t('method') }}: {{ group.method.replaceAll('_', ' ') }}</span>
+            <span v-if="group.method"> · {{ t('method') }}: {{ words(group.method) }}</span>
           </p>
           <dl>
             <div v-for="item in group.rows" :key="item.label">
@@ -454,15 +456,15 @@ function formatDate(value) {
       <button type="button" class="section-calculated-report-download" @click="downloadMechanicsFields">{{ t('downloadMechanicsFields') }}</button>
     </details>
     <details v-if="result?.solver" class="section-calculated-provenance">
-      <summary>{{ result.solver.method }} · {{ result.solver.version }} · {{ result.geometry_hash }}</summary>
-      <ul><li v-for="assumption in result.diagnostics?.assumptions ?? []" :key="assumption">{{ assumption.replaceAll('_', ' ') }}</li></ul>
+      <summary>{{ words(result.solver.method) }} · {{ result.solver.version }} · {{ result.geometry_hash }}</summary>
+      <ul><li v-for="assumption in result.diagnostics?.assumptions ?? []" :key="assumption">{{ words(assumption) }}</li></ul>
     </details>
     <details v-if="result?.formula_report" class="section-calculated-formula-report">
       <summary>{{ t('formulaReport') }} · {{ result.formula_report.library_version }} · {{ result.formula_report.manifest_hash }}</summary>
       <button type="button" class="section-calculated-report-download" @click="downloadFormulaReport">{{ t('downloadReport') }}</button>
       <dl class="section-calculated-report-meta">
         <div><dt>{{ t('model') }}</dt><dd>{{ result.formula_report.profile_id }}</dd></div>
-        <div><dt>{{ t('coordinateSystem') }}</dt><dd>{{ result.formula_report.coordinate_system?.origin?.replaceAll('_', ' ') }} · +X {{ result.formula_report.coordinate_system?.x }} · +Y {{ result.formula_report.coordinate_system?.y }}</dd></div>
+        <div><dt>{{ t('coordinateSystem') }}</dt><dd>{{ words(result.formula_report.coordinate_system?.origin) }} · +X {{ words(result.formula_report.coordinate_system?.x) }} · +Y {{ words(result.formula_report.coordinate_system?.y) }}</dd></div>
       </dl>
       <details v-if="result.formula_report.inputs" class="section-calculated-report-inputs">
         <summary>{{ t('reportInputs') }}</summary><pre>{{ JSON.stringify(result.formula_report.inputs, null, 2) }}</pre>
@@ -487,16 +489,16 @@ function formatDate(value) {
           <details v-if="property.substitution && typeof property.substitution === 'object'" class="section-calculated-substitution-details">
             <summary>{{ t('substitutionDetails') }}</summary><pre>{{ JSON.stringify(substitutionDetails(property.substitution), null, 2) }}</pre>
           </details>
-          <p v-if="property.method"><b>{{ t('method') }}:</b> {{ property.method }}</p>
-          <p v-if="property.assumptions?.length"><b>{{ t('assumptions') }}:</b> {{ property.assumptions.join('; ') }}</p>
+          <p v-if="property.method"><b>{{ t('method') }}:</b> {{ words(property.method) }}</p>
+          <p v-if="property.assumptions?.length"><b>{{ t('assumptions') }}:</b> {{ property.assumptions.map(words).join('; ') }}</p>
           <p v-if="property.reference_ids?.length"><b>{{ t('referenceIds') }}:</b> {{ property.reference_ids.join(', ') }}</p>
         </article>
       </section>
       <section v-if="result.formula_report.assumptions?.length">
-        <h6>{{ t('assumptions') }}</h6><ul><li v-for="item in result.formula_report.assumptions" :key="item">{{ item }}</li></ul>
+        <h6>{{ t('assumptions') }}</h6><ul><li v-for="item in result.formula_report.assumptions" :key="item">{{ words(item) }}</li></ul>
       </section>
       <section v-if="formulaReferences().length">
-        <h6>{{ t('references') }}</h6><ul><li v-for="item in formulaReferences()" :key="item.id"><strong>{{ item.id }}</strong> · {{ item.title }}</li></ul>
+        <h6>{{ t('references') }}</h6><ul><li v-for="item in formulaReferences()" :key="item.id"><strong>{{ item.id }}</strong> · {{ words(item.title) }}</li></ul>
       </section>
     </details>
   </section>

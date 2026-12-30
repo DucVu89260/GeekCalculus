@@ -19,7 +19,7 @@ const words = {
     groupLabel: 'Nhóm liên kết', searchLabel: 'Tìm liên kết', searchPlaceholder: 'Tìm theo tên liên kết',
     families: 'Họ liên kết', workspace: 'Không gian làm việc đã chuẩn bị', pending: 'Không gian minh họa này được chuẩn bị cho các công cụ thiết kế liên kết trong tương lai.',
     noResults: 'Không tìm thấy loại liên kết phù hợp.',
-    prepared: 'Mục minh họa trong danh mục', available: 'Đã có tính toán · AISC', open: 'Mở trang tính toán', types: 'loại liên kết', anchorage: 'Bu-lông neo & chân cột', steel: 'Liên kết kết cấu thép',
+    prepared: 'Mục minh họa trong danh mục', available: 'Đã có tính toán · AISC', open: 'Mở trang tính toán', types: 'loại liên kết', anchorage: 'Bu lông neo & chân cột', steel: 'Liên kết kết cấu thép',
   },
 }
 const t = key => words[props.locale]?.[key] ?? words.en[key]

@@ -53,7 +53,7 @@ const sourceText = side => {
   return `${p.source.document} · ${t('trang', 'p.')} ${p.source.page} (PDF ${p.source.pdf_page})`
 }
 const warningText = computed(() => ({
-  NON_HURRICANE_RECURRENCE: t('Công thức C26.5-2 lập cho vùng không có bão của Hoa Kỳ. Không dùng cho hurricane region của ASCE 7.', 'Eq. C26.5-2 was derived for non-hurricane regions of the United States. Do not use it for ASCE 7 hurricane-prone regions.'),
+  NON_HURRICANE_RECURRENCE: t('Công thức C26.5-2 lập cho vùng không có bão của Hoa Kỳ. Không dùng cho vùng bão (hurricane region) của ASCE 7.', 'Eq. C26.5-2 was derived for non-hurricane regions of the United States. Do not use it for ASCE 7 hurricane-prone regions.'),
   RETURN_PERIOD_OUTSIDE_ASCE710_MAPS: t('Có chu kỳ lặp nằm ngoài khoảng 10–1700 năm.', 'A return period is outside 10–1700 years.'),
   OPEN_TERRAIN_GUST_CURVE: t('Đường cong Durst chỉ dùng cho gió trên địa hình trống trải (Exposure C).', 'The Durst curve applies only to wind over open terrain (Exposure C).'),
   TERRAIN_NOT_CONVERTED: t('Địa hình chuẩn hai phía khác nhau hoặc chưa rõ. Kết quả chưa quy đổi địa hình.', 'The reference terrains differ or are not stated. No terrain conversion is applied.'),
@@ -64,7 +64,7 @@ const warningText = computed(() => ({
 <template>
   <section class="speed" :aria-label="t('Quy đổi vận tốc gió', 'Wind speed conversion')">
     <header><span class="eyebrow">ASCE 7-10 · C26.5</span><h2>{{ t('Quy đổi vận tốc gió', 'Wind speed conversion') }}</h2>
-      <p>{{ t('Đổi vận tốc gió giữa các thời gian lấy trung bình (gust) và chu kỳ lặp.', 'Convert a wind speed between averaging times (gust) and return periods.') }}</p></header>
+      <p>{{ t('Đổi vận tốc gió giữa các thời gian lấy trung bình (gió giật) và chu kỳ lặp.', 'Convert a wind speed between averaging times (gust) and return periods.') }}</p></header>
     <div class="top">
       <label><span>{{ t('Vận tốc gió', 'Wind speed') }}</span><input v-model.number="form.speed" name="speed" type="number" min="0" step="any" /></label>
       <label><span>{{ t('Đơn vị', 'Unit') }}</span><select v-model="form.unit" name="unit"><option v-for="(_, unit) in SPEED_UNITS" :key="unit">{{ unit }}</option></select></label>
@@ -79,7 +79,7 @@ const warningText = computed(() => ({
           </select></label>
         <WindSpeedLocationPicker :key="pickerKey" v-if="side === 'from' && LOCATION_BASES.includes(form.from.id)" :locale="locale" :basis-id="form.from.id" :entered-mps="Number(form.speed) * SPEED_UNITS[form.unit]" @pick="pickLocation" />
         <div class="pair">
-          <label><span>{{ t('Thời gian gust (s)', 'Gust duration (s)') }}</span>
+          <label><span>{{ t('Thời gian lấy trung bình (s)', 'Gust duration (s)') }}</span>
             <input v-if="preset(side)?.gust_s === FASTEST_MILE" :value="ok ? fmt(result.trace[side].gust_s, 1) : '3600/V'" disabled />
             <input v-else v-model.number="form[side].gust" :name="`${side}-gust`" type="number" min="1" max="3600" step="any" :disabled="form[side].id !== MANUAL" /></label>
           <label><span>{{ t('Chu kỳ lặp (năm)', 'Return period (years)') }}</span><input v-model.number="form[side].years" :name="`${side}-years`" type="number" min="1" step="any" :disabled="form[side].id !== MANUAL" /></label>
@@ -87,10 +87,10 @@ const warningText = computed(() => ({
         <small>{{ sourceText(side) }}<template v-if="preset(side)?.source.url"> · <a :href="preset(side).source.url" target="_blank" rel="noopener noreferrer">{{ t('mở nguồn', 'open source') }}</a></template></small>
       </fieldset>
     </div>
-    <p v-if="!ok" class="note" role="alert">{{ t('Kiểm tra số liệu: vận tốc > 0, gust từ 1 đến 3600 s, chu kỳ lặp > 1 năm.', 'Check the input: speed > 0, gust from 1 to 3600 s, return period > 1 year.') }}</p>
+    <p v-if="!ok" class="note" role="alert">{{ t('Kiểm tra số liệu: vận tốc > 0, thời gian lấy trung bình từ 1 đến 3600 s, chu kỳ lặp > 1 năm.', 'Check the input: speed > 0, gust from 1 to 3600 s, return period > 1 year.') }}</p>
     <template v-else>
       <div class="answer" role="status"><span>{{ t('Vận tốc quy đổi', 'Converted speed') }}</span><strong data-result="speed">{{ fmt(result.speed, 2) }} {{ result.unit }}</strong>
-        <template v-if="canShare"><button type="button" data-share-speed @click="share">{{ t('Dùng V này cho các module gió ASCE 7-10', 'Use this V in the ASCE 7-10 wind modules') }}</button><span v-if="shared === convertedBasis.v_mps">{{ t('Đã ghi V =', 'Stored V =') }} {{ fmt(shared, 2) }} m/s. <a :href="moduleHref('loads/wind')">{{ t('Chọn loại công trình', 'Choose a building type') }} →</a></span></template></div>
+        <template v-if="canShare"><button type="button" data-share-speed @click="share">{{ t('Dùng V này cho các mô-đun gió ASCE 7-10', 'Use this V in the ASCE 7-10 wind modules') }}</button><span v-if="shared === convertedBasis.v_mps">{{ t('Đã ghi V =', 'Stored V =') }} {{ fmt(shared, 2) }} m/s. <a :href="moduleHref('loads/wind')">{{ t('Chọn loại công trình', 'Choose a building type') }} →</a></span></template></div>
       <div class="scroll"><table>
         <thead><tr><th>{{ t('Hệ số', 'Factor') }}</th><th>{{ t('Từ', 'From') }}</th><th>{{ t('Sang', 'To') }}</th><th>{{ t('Tỷ số', 'Ratio') }}</th></tr></thead>
         <tbody>
@@ -98,7 +98,7 @@ const warningText = computed(() => ({
           <tr><td>{{ result.trace.recurrence_model === 'QCVN02' ? t('K(T) · QCVN 02:2022, Bảng 5.2 và 5.3', 'K(T) · QCVN 02:2022, Tables 5.2 and 5.3') : 'R(T) = 0.36 + 0.1 ln(12T) · C26.5-2' }}</td><td>{{ fmt(result.trace.from.recurrence_ratio) }}</td><td>{{ fmt(result.trace.to.recurrence_ratio) }}</td><td data-result="recurrence">{{ fmt(result.trace.recurrence_factor, 4) }}</td></tr>
         </tbody></table></div>
       <p class="equation">V₂ = {{ form.speed }} × {{ fmt(result.trace.gust_factor, 4) }} × {{ fmt(result.trace.recurrence_factor, 4) }} = {{ fmt(result.speed, 2) }} {{ result.unit }}</p>
-      <div class="note"><strong>{{ t('Cần kỹ sư kiểm tra', 'Engineer review required') }}</strong><ul><li v-if="result.assumptions.includes('VIETNAM_NON_HURRICANE')" data-assumption="non-hurricane">{{ t('Giả định: Việt Nam không thuộc hurricane region như Hoa Kỳ, nên đổi chu kỳ lặp theo C26.5-2.', 'Assumption: Vietnam is not a hurricane-prone region as defined for the United States, so C26.5-2 is used to change the return period.') }}</li><li v-for="code in result.warnings" :key="code">{{ warningText[code] }}</li><li>{{ t('G(t) đọc từ hình in, sai số đọc khoảng ±0,005.', 'G(t) is read from the printed figure, to about ±0.005.') }}</li></ul></div>
+      <div class="note"><strong>{{ t('Cần kỹ sư kiểm tra', 'Engineer review required') }}</strong><ul><li v-if="result.assumptions.includes('VIETNAM_NON_HURRICANE')" data-assumption="non-hurricane">{{ t('Giả định: Việt Nam không thuộc vùng bão (hurricane region) theo định nghĩa của Hoa Kỳ, nên đổi chu kỳ lặp theo C26.5-2.', 'Assumption: Vietnam is not a hurricane-prone region as defined for the United States, so C26.5-2 is used to change the return period.') }}</li><li v-for="code in result.warnings" :key="code">{{ warningText[code] }}</li><li>{{ t('G(t) đọc từ hình in, sai số đọc khoảng ±0,005.', 'G(t) is read from the printed figure, to about ±0.005.') }}</li></ul></div>
     </template>
     <WindPressureProfile :locale="locale" :converted="convertedBasis" />
   </section>

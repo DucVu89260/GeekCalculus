@@ -13,7 +13,10 @@ async function main() {
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(base)
     await page.locator('#calculation-mode').selectOption('LEGACY')
-    await page.waitForFunction(() => document.querySelector('#h1').textContent === '82.41%', null, { timeout: 10000 })
+    await page.waitForFunction(() => document.querySelector('#h1').textContent === '0.824', null, { timeout: 10000 })
+    // First visit opens in Vietnamese like the rest of the site.
+    assert.equal(await page.locator('html').getAttribute('lang'), 'vi')
+    await page.locator('[data-locale="en"]').click()
     assert.equal(await page.locator('html').getAttribute('lang'), 'en')
     const snapshot = () => page.evaluate(() => ({ input: latest.input, result: latest.result, dirty: latest.changed }))
     for (const label of ['VN', 'ENG']) assert.ok(await page.getByRole('button', { name: label, exact: true }).isVisible())

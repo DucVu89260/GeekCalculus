@@ -123,9 +123,9 @@ const storedResult = (includeMechanics) => ({
     }
 
     assert.equal(await value(mechanicsCard, 'Strength of materials', 'Geometric representation'), 'Rectangle')
-    assert.match(await value(mechanicsCard, 'Polar centroidal', 'Ip · Polar moment'), /1,000,000,000,000 mm⁴/)
+    assert.match(await value(mechanicsCard, 'Polar properties about the centroid', 'Ip · Polar moment of inertia'), /1,000,000,000,000 mm⁴/)
     assert.match(await value(mechanicsCard, 'Major principal axis', 'S+ · Elastic modulus'), /1,000,000 mm³/)
-    assert.match(await value(mechanicsCard, 'Major principal axis', 'PNA · Plastic neutral coordinate'), /25 mm/)
+    assert.match(await value(mechanicsCard, 'Major principal axis', 'PNA · Plastic neutral axis coordinate'), /25 mm/)
     assert.match(await value(mechanicsCard, 'Coupled elastic modulus · Mx/My ±', 'Mx S+'), /111,000 mm³/)
     assert.match(await value(mechanicsCard, 'Coupled elastic modulus · Mx/My ±', 'Mx S−'), /112,000 mm³/)
     assert.match(await value(mechanicsCard, 'Coupled elastic modulus · Mx/My ±', 'My S+'), /121,000 mm³/)
@@ -135,8 +135,8 @@ const storedResult = (includeMechanics) => ({
     assert.equal(await legacyCard.getByRole('heading', { name: 'Strength of materials', exact: true }).count(), 0, 'Older snapshots without mechanics remain readable.')
 
     await mechanicsCard.getByLabel('Display unit', { exact: true }).selectOption('cm')
-    assert.match(await value(mechanicsCard, 'Polar centroidal', 'Ip · Polar moment'), /100,000,000 cm⁴/)
-    assert.match(await value(mechanicsCard, 'Major principal axis', 'PNA · Plastic neutral coordinate'), /2\.5 cm/)
+    assert.match(await value(mechanicsCard, 'Polar properties about the centroid', 'Ip · Polar moment of inertia'), /100,000,000 cm⁴/)
+    assert.match(await value(mechanicsCard, 'Major principal axis', 'PNA · Plastic neutral axis coordinate'), /2\.5 cm/)
     assert.match(await value(mechanicsCard, 'Centroidal third moments', 'm30'), /10,000,000,000 cm⁵/)
     await mechanicsCard.getByLabel('Display unit', { exact: true }).selectOption('m')
     assert.match(await value(mechanicsCard, 'Centroidal third moments', 'm30'), /1 m⁵/)
@@ -146,7 +146,7 @@ const storedResult = (includeMechanics) => ({
     assert.match(await advanced.locator(':scope > summary').innerText(), /Computed/)
     assert.match(await value(advanced, 'Torsion', 'Torsion modulus'), /0\.0003 m³/)
     await mechanicsCard.getByLabel('Display unit', { exact: true }).selectOption('cm')
-    assert.match(await value(advanced, 'Torsion', 'Unit maximum shear per torque'), /1 cm⁻³/)
+    assert.match(await value(advanced, 'Torsion', 'Maximum shear stress per unit torque'), /1 cm⁻³/)
     assert.match(await value(advanced, 'Shear stiffness', 'Compliance xx'), /1 cm⁻²/)
     assert.match(await value(advanced, 'Shear-center geometry', 'Coupling factor'), /0\.25/)
     const warping = group(advanced, 'Warping')

@@ -1,4 +1,5 @@
 <script setup>
+import { identifierText } from '../sectional-properties/identifiers-vi.js'
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { request } from '../api'
 import {
@@ -25,17 +26,17 @@ const emit = defineEmits(['update:profile-id', 'update:dimensions', 'state', 'ca
 
 const copy = {
   en: {
-    title: 'Section Properties', subtitle: 'Enter a section profile and its dimensions to calculate the full canonical property set.',
+    title: 'Section Properties', subtitle: 'Enter a section profile and its dimensions to calculate the full set of properties.',
     profile: 'Section profile', dimensions: 'Dimensions', calculateStatus: 'Calculating section properties…',
     resultUnit: 'Display unit', clear: 'Clear dimensions', invalid: 'Enter all required dimensions to calculate properties.',
     requestFailed: 'Section properties could not be calculated for these dimensions.', standaloneNote: 'Calculation results remain in this session until exported.',
     units: 'mm',
   },
   vi: {
-    title: 'Section Properties', subtitle: 'Chọn dạng tiết diện và nhập kích thước để tính đầy đủ các đặc trưng.',
-    profile: 'Dạng tiết diện', dimensions: 'Kích thước', calculateStatus: 'Đang tính Section Properties…',
+    title: 'Đặc trưng tiết diện', subtitle: 'Chọn dạng tiết diện và nhập kích thước để tính đầy đủ các đặc trưng.',
+    profile: 'Dạng tiết diện', dimensions: 'Kích thước', calculateStatus: 'Đang tính đặc trưng tiết diện…',
     resultUnit: 'Đơn vị hiển thị', clear: 'Xóa kích thước', invalid: 'Nhập đủ kích thước hợp lệ để tính đặc trưng.',
-    requestFailed: 'Không thể tính Section Properties với các kích thước này.', standaloneNote: 'Kết quả chỉ lưu trong phiên này cho đến khi xuất tệp.',
+    requestFailed: 'Không thể tính đặc trưng tiết diện với các kích thước này.', standaloneNote: 'Kết quả chỉ lưu trong phiên này cho đến khi xuất tệp.',
     units: 'mm',
   },
 }
@@ -211,7 +212,7 @@ onBeforeUnmount(clearCalculation)
         <div class="section-properties-panel-actions">
           <button type="button" class="quiet-button" @click="clearDimensions">{{ t('clear') }}</button>
         </div>
-        <p class="section-properties-panel-coordinate-note">{{ SECTION_REGISTRY.coordinate_system.origin.replaceAll('_', ' ') }} · X {{ SECTION_REGISTRY.coordinate_system.x }} · Y {{ SECTION_REGISTRY.coordinate_system.y }}</p>
+        <p class="section-properties-panel-coordinate-note">{{ identifierText(SECTION_REGISTRY.coordinate_system.origin, locale) }} · X {{ identifierText(SECTION_REGISTRY.coordinate_system.x, locale) }} · Y {{ identifierText(SECTION_REGISTRY.coordinate_system.y, locale) }}</p>
         <SectionGeometrySketch :profile-id="selectedProfileId" :dimensions="dimensionValues" :locale="locale" />
       </section>
 

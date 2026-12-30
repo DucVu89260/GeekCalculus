@@ -1,17 +1,20 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { request } from '../api'
+const props=defineProps({ locale: { type: String, default: 'en' } })
+const text={vi:{title:'Tiêu chuẩn thiết kế',in_development:'Đang hoàn thiện',coming:'Chưa có',loading:'Đang tải dữ liệu…'},en:{title:'Design standards',in_development:'In development',coming:'Coming soon',loading:'Loading database…'}}
+const t=key=>(text[props.locale]??text.en)[key]
 const families=ref([]), error=ref('')
 onMounted(async()=>{try{families.value=(await request('/api/v1/standards')).data}catch(e){error.value=e.message}})
 const destination=code=>window.location.pathname+'?standard='+encodeURIComponent(code)+'#/modules/steel/library/standards'
 </script>
 <template>
-  <details class="std-nav"><summary>Design Standard ▾</summary>
+  <details class="std-nav"><summary>{{ t('title') }} ▾</summary>
     <div v-if="error" role="alert">{{ error }}</div>
     <div v-for="family in families" :key="family.code" class="std-nav-family"><strong>{{ family.name }}</strong>
-      <div class="std-nav-links"><template v-for="edition in family.editions" :key="edition.code"><a v-if="edition.status === 'in_development'" target="_blank" rel="noopener noreferrer" :href="destination(edition.code)">{{ edition.title }} · In development</a><span v-else class="std-pending" :title="'Coming soon: ' + edition.title">{{ edition.title }} · Coming soon</span></template></div>
+      <div class="std-nav-links"><template v-for="edition in family.editions" :key="edition.code"><a v-if="edition.status === 'in_development'" target="_blank" rel="noopener noreferrer" :href="destination(edition.code)">{{ edition.title }} · {{ t('in_development') }}</a><span v-else class="std-pending" :title="t('coming') + ': ' + edition.title">{{ edition.title }} · {{ t('coming') }}</span></template></div>
     </div>
-    <small v-if="!families.length&&!error">Loading database…</small>
+    <small v-if="!families.length&&!error">{{ t('loading') }}</small>
   </details>
 </template>
 <style scoped>

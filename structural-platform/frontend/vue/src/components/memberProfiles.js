@@ -54,7 +54,7 @@ export function openSettings(profile, tr) {
       add('spacing', 300, 'a', 'mm', 'Connector spacing', 'Bước liên kết')
       select('connector', tr('E6 · Intermediate connectors', 'E6 · Liên kết trung gian'), [
         ['welded', tr('Welded / pretensioned', 'Hàn / bu lông căng trước')],
-        ['snug', tr('Snug-tight bolts', 'Bu lông siết chặt thông thường')],
+        ['snug', tr('Snug-tight bolts', 'Bu lông siết chặt vừa (snug-tight)')],
       ])
     }
   }

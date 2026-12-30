@@ -9,7 +9,7 @@ import LocationCombobox from './LocationCombobox.vue'
 const props = defineProps({ locale: { type: String, required: true } })
 const words = {
   vi: {
-    title: 'Tra cứu địa danh Việt Nam', subtitle: 'Gió và động đất · QCVN 02:2022/BXD', back: 'Về thư viện Loading',
+    title: 'Tra cứu địa danh Việt Nam', subtitle: 'Gió và động đất · QCVN 02:2022/BXD', back: 'Về thư viện tải trọng',
     edition: 'Địa danh và phạm vi hành chính theo tài liệu năm 2022; chưa quy đổi sang địa danh sau sáp nhập.',
     province: 'Tỉnh / thành phố theo nguồn', chooseProvince: 'Chọn hoặc gõ tên tỉnh / thành phố…',
     noResults: 'Không tìm thấy tỉnh / thành phố phù hợp.',
@@ -108,7 +108,7 @@ function download() {
         </div><p class="vn-hint">{{ t('gravity') }}</p><p v-for="note in seismic.notes" :key="note" class="vn-note">{{ t({ tu_son_labels_differ: 'tuSon', duyen_hai_shared_spectral_scope: 'duyenHai', phan_rang_spacing_differs: 'phanRang', source_label_spelling_differs: 'spelling' }[note]) }}</p></template>
       </section>
     </div>
-    <details class="vn-source"><summary>{{ t('source') }}</summary><p><strong>{{ data.source.title }}</strong> · PDF {{ data.source.pdf_pages }} pages</p><p>{{ t('sourceNote') }}</p><p>{{ t('definitions') }}: <a :href="pageUrl(39)" target="_blank" rel="noopener noreferrer">5.2–5.4</a> · <a :href="pageUrl(66)" target="_blank" rel="noopener noreferrer">6.1–6.2</a></p><p>SHA-256: <code>{{ data.source.sha256 }}</code></p></details>
+    <details class="vn-source"><summary>{{ t('source') }}</summary><p><strong>{{ data.source.title }}</strong> · PDF {{ data.source.pdf_pages }} {{ locale === 'vi' ? 'trang' : 'pages' }}</p><p>{{ t('sourceNote') }}</p><p>{{ t('definitions') }}: <a :href="pageUrl(39)" target="_blank" rel="noopener noreferrer">5.2–5.4</a> · <a :href="pageUrl(66)" target="_blank" rel="noopener noreferrer">6.1–6.2</a></p><p>SHA-256: <code>{{ data.source.sha256 }}</code></p></details>
   </section>
 </template>
 

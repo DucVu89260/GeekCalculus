@@ -36,7 +36,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const factor = f => (lrfd ? `φ = ${n(f.phi)}` : `Ω = ${n(f.omega)}`)
   const design = (symbol, nominal, f, show) => calc(lrfd ? `φ${symbol}_{n}` : `${symbol}_{n}/Ω`, factor(f), show(available(nominal, f, method)), lrfd ? 'B3.2.2' : 'B3.2.1', lrfd ? `${n(f.phi)} × ${show(nominal)}` : `${show(nominal)} / ${n(f.omega)}`)
   const cm3 = v => `${n(v / 1e3, 2)}·10³`
-  const share = (demand, capacity, show, clause) => { const ratio = Math.abs(demand / capacity); return calc(m('Tỉ số', 'Ratio'), m('yêu cầu / khả năng', 'required / available'), verdict(ratio), clause, `${show(demand)} / ${show(capacity)}`) }
+  const share = (demand, capacity, show, clause) => { const ratio = Math.abs(demand / capacity); return calc(m('Tỉ số', 'Ratio'), m('yêu cầu / sức kháng', 'required / available'), verdict(ratio), clause, `${show(demand)} / ${show(capacity)}`) }
   const verdict = ratio => `${n(ratio, 3)} ${ratio <= 1 ? '≤ 1' : '> 1'} → ${ratio <= 1 ? m('đạt', 'OK') : m('không đạt', 'not OK')}`
   const place = c => (c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${n(c.x / 1000)} m`)
   const at = c => text(`${m('Tổ hợp', 'Combination')} ${c.combination}; ${place(c)}${c.member === undefined ? '' : `; ${m('thanh của nhịp', 'member of span')} ${c.member + 1}, ${nameOf(c.member)}`}.`)

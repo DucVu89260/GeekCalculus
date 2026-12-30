@@ -507,10 +507,10 @@ onMounted(loadCatalog)
         <button v-if="!isAsce710" type="button" role="tab" :aria-selected="viewTab === 'parameters'" @click="viewTab = 'parameters'">{{ text.tabParameters }}</button>
         <button v-if="!isAsce710" type="button" role="tab" :aria-selected="viewTab === 'tables'" @click="viewTab = 'tables'">{{ text.tabTables }}</button>
         <button type="button" role="tab" :aria-selected="viewTab === 'source'" @click="viewTab = 'source'; nextTick(() => sourcePanel?.scrollIntoView({ block: 'start', behavior: 'smooth' }))">{{ text.tabSource }}</button>
-        <button v-if="!isAsce710 && !demoMode && detail.documents.some(d => d.extraction_summary)" type="button" role="tab" :aria-selected="viewTab === 'corpus'" @click="viewTab = 'corpus'">Source Corpus · Toàn văn / Bảng / Công thức</button>
+        <button v-if="!isAsce710 && !demoMode && detail.documents.some(d => d.extraction_summary)" type="button" role="tab" :aria-selected="viewTab === 'corpus'" @click="viewTab = 'corpus'">{{ locale === 'vi' ? 'Kho nguồn · Toàn văn / Bảng / Công thức' : 'Source corpus · Full text / Tables / Equations' }}</button>
       </div>
 
-      <StandardSourceCorpus v-if="viewTab === 'corpus'" :key="selectedCode" :code="selectedCode" :documents="detail.documents" />
+      <StandardSourceCorpus v-if="viewTab === 'corpus'" :key="selectedCode" :code="selectedCode" :documents="detail.documents" :locale="locale" />
       <div v-else-if="!loadingEdition" class="std-three" :class="{ 'std-without-review': !showReview }">
         <StandardsToc
           :clauses="clauses"
@@ -562,7 +562,7 @@ onMounted(loadCatalog)
             <StandardTable v-for="(record, index) in tables" :key="record.id || record.table_code || record.key || index" :record="record" :locale="locale" :can-navigate="Boolean(findDocumentFor(record, record.kind))" @source="sourceForEquation" />
           </section>
 
-          <nav v-if="['outline', 'equations'].includes(viewTab) && equationsForClause.length" aria-label="Equation pages"><button type="button" :disabled="equationPage <= 1" @click="equationPage--">Previous</button> {{ equationsForClause.length }} labels · {{ equationPage }}/{{ equationPages }} <button type="button" :disabled="equationPage >= equationPages" @click="equationPage++">Next</button></nav>
+          <nav v-if="['outline', 'equations'].includes(viewTab) && equationsForClause.length" :aria-label="locale === 'vi' ? 'Các trang công thức' : 'Equation pages'"><button type="button" :disabled="equationPage <= 1" @click="equationPage--">{{ locale === 'vi' ? 'Trước' : 'Previous' }}</button> {{ equationsForClause.length }} {{ locale === 'vi' ? 'công thức' : 'equations' }} · {{ equationPage }}/{{ equationPages }} <button type="button" :disabled="equationPage >= equationPages" @click="equationPage++">{{ locale === 'vi' ? 'Sau' : 'Next' }}</button></nav>
           <StandardEquationReview v-if="canEdit && !demoMode && reviewEquation" :key="`${selectedCode}-${reviewEquation.id}`" :code="selectedCode" :equation="reviewEquation" :documents="detail.documents" :locale="locale" @saved="equationSaved" @close="reviewEquation = null" />
           <section ref="sourcePanel" class="std-source-section" :class="{ 'std-source-selected': viewTab === 'source' }">
             <header><h3>{{ text.sourceTitle }}</h3><span v-if="selectedClause">{{ selectedClause.code }} · {{ selectedClause.title }}</span></header>

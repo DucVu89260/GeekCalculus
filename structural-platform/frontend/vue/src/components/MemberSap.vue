@@ -19,6 +19,18 @@ const dialog = ref(),
   url = ref(''),
   error = ref(''),
   ready = ref(false)
+const messages = {
+  'SAP2000 · Model / PID / Frame mismatch.': 'SAP2000 · Không khớp mô hình / PID / thanh.',
+  'SAP2000 · Invalid station / duplicate record': 'SAP2000 · Mặt cắt không hợp lệ hoặc bản ghi bị trùng',
+  'SAP2000 · No matching Frame': 'SAP2000 · Không có thanh phù hợp',
+  'SAP2000 · Invalid record / section / method': 'SAP2000 · Bản ghi / tiết diện / phương pháp không hợp lệ',
+  'SAP2000 · Combination / design method mismatch': 'SAP2000 · Tổ hợp không khớp phương pháp thiết kế',
+  'tf ≠ tw · Uniform thickness required': 'tf ≠ tw · Yêu cầu chiều dày đều',
+}
+const message = (text) => {
+  const key = Object.keys(messages).find((k) => text.startsWith(k))
+  return props.locale === 'vi' && key ? messages[key] + text.slice(key.length) : text
+}
 const review = shallowRef(),
   index = ref(0),
   confirmed = ref(false)
@@ -135,23 +147,23 @@ function switchToManual() {
         <button @click="launch">{{ tr('Reload', 'Tải lại') }}</button>
         <button @click="close">{{ tr('Close', 'Đóng') }}</button>
       </div>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error" role="alert">{{ message(error) }}</p>
       <iframe v-if="url" id="sap-v2-frame" ref="panel" title="SAP2000 API V2" :src="url" />
     </dialog>
     <template v-if="review">
       <p>
-        {{ review.model }} · PID {{ review.pid }} · {{ tr('Excluded frames', 'Frame đã lọc bỏ') }}
+        {{ review.model }} · PID {{ review.pid }} · {{ tr('Excluded frames', 'Số thanh đã loại') }}
         {{ review.excluded }}
       </p>
       <label
-        >Frame · Case/Combo · Station · Step · Element · Record
+        >{{ tr('Frame · Case/Combo · Station · Step · Element · Record', 'Thanh · Trường hợp/tổ hợp · Mặt cắt · Bước · Phần tử · Bản ghi') }}
         <select v-model="index">
           <option v-for="(r, i) in review.rows" :key="i" :value="i" :disabled="!canUse(r)">
             {{ label(r) }}
           </option>
         </select>
       </label>
-      <p v-if="draft.error" role="alert">{{ draft.error }}</p>
+      <p v-if="draft.error" role="alert">{{ message(draft.error) }}</p>
       <template v-else>
         <p>
           {{ tr('Preview only until applied', 'Dữ liệu xem trước, cần áp dụng để cập nhật đầu vào') }} ·
@@ -167,7 +179,7 @@ function switchToManual() {
         </p>
         <b>{{ member.section }} · {{ member.material_name }} · L = {{ member.length.value ?? '—' }} m</b>
         <p>
-          Unbraced Length Ratio ·
+          {{ tr('Unbraced length ratio', 'Tỷ số chiều dài không giằng') }} ·
           {{
             Object.entries(member.unbraced_lengths)
               .map(([k, v]) => k + ' = ' + (v.sap_status === 'provided' ? v.sap_ratio : '—'))
@@ -227,7 +239,7 @@ function switchToManual() {
           }}
         </p>
         <button class="apply" :disabled="!confirmed" @click="apply">
-          {{ tr('Apply selected station', 'Áp dụng station đã chọn') }}
+          {{ tr('Apply selected station', 'Áp dụng mặt cắt đã chọn') }}
         </button>
       </template>
     </template>

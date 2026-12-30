@@ -928,3 +928,7 @@ Root `Dockerfile` serves the native Vue build, Laravel (FrankenPHP) and the sect
 ## Wind Load Chapter 28 artwork (main, base 8ff63bc)
 
 WindLoadView selects three WebP previews by card ID. Other groups retain WindBuildingSketch. No changes to catalog, reports or calculations. Checked IDs against catalog and low-rise.mjs, reviewed ImageMagick montage and confirmed Git blob hashes. Verify Pages assets after push.
+
+## Wind Load Chapter 27 artwork (main, base 03aa49d)
+
+WindLoadView adds five directional procedure illustrations to the existing catalog image map. Envelope images retained, other groups use WindBuildingSketch. No calculator or routing changes. Checked IDs against directional, directional-simplified and roofs modules, reviewed thumbnail montage and verified WebP hashes. Check Pages deployment after push.

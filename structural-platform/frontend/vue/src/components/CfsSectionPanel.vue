@@ -19,8 +19,8 @@ const outline = computed(() => {
 })
 const viewBox = computed(() => { const b = section.value.bounds; return b ? `-8 -8 ${b.width + 16} ${b.height + 16}` : '0 0 1 1' })
 const dimensions = computed(() => type.value === 'BOX'
-  ? [['depth', m('Chiều cao', 'Depth')], ['width', m('Chiều rộng', 'Width')], ['thickness', m('Chiều dày', 'Thickness')], ['insideRadius', m('Bán kính trong', 'Inside radius')]]
-  : [['depth', m('Chiều cao', 'Depth')], ['flangeTop', m('Cánh trên', 'Top flange')], ['flangeBottom', m('Cánh dưới', 'Bottom flange')], ['lipTop', m('Mép trên', 'Top lip')], ['lipBottom', m('Mép dưới', 'Bottom lip')], ['thickness', m('Chiều dày', 'Thickness')], ['insideRadius', m('Bán kính trong', 'Inside radius')], ['lipAngleDeg', m('Góc mép (°)', 'Lip angle (°)')]])
+  ? [['depth', m('Chiều cao', 'Depth')], ['width', m('Chiều rộng', 'Width')], ['thickness', m('Chiều dày', 'Thickness')], ['insideRadius', m('Bán kính uốn trong', 'Inside bend radius')]]
+  : [['depth', m('Chiều cao', 'Depth')], ['flangeTop', m('Cánh trên', 'Top flange')], ['flangeBottom', m('Cánh dưới', 'Bottom flange')], ['lipTop', m('Mép trên', 'Top lip')], ['lipBottom', m('Mép dưới', 'Bottom lip')], ['thickness', m('Chiều dày', 'Thickness')], ['insideRadius', m('Bán kính uốn trong', 'Inside bend radius')], ['lipAngleDeg', m('Góc mép (°)', 'Lip angle (°)')]])
 
 const ready = computed(() => props.sections.filter(r => r.builtIn && r.section.type === type.value))
 const families = computed(() => [...new Set(ready.value.map(r => r.family))])
@@ -47,7 +47,7 @@ function store() {
 function remove(row) { if (window.confirm(m(`Xóa ${row.name} khỏi thư viện?`, `Delete ${row.name} from the library?`))) emit('store', own.value.filter(r => r.name !== row.name), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
 
 const draft = ref({ ...props.assumed })
-const labels = computed(() => [['lipC', m('Mép C (mm)', 'C lip (mm)')], ['lipZ', m('Mép Z (mm)', 'Z lip (mm)')], ['lipAngleZ', m('Góc mép Z (°)', 'Z lip angle (°)')], ['insideRadius', m('Bán kính trong C, Z (mm)', 'C and Z inside radius (mm)')], ['boxRadiusRatio', m('Bán kính trong hộp / t', 'Box inside radius / t')]])
+const labels = computed(() => [['lipC', m('Mép C (mm)', 'C lip (mm)')], ['lipZ', m('Mép Z (mm)', 'Z lip (mm)')], ['lipAngleZ', m('Góc mép Z (°)', 'Z lip angle (°)')], ['insideRadius', m('Bán kính uốn trong C, Z, hộp (mm)', 'Inside bend radius, C, Z and box (mm)')]])
 function assume() {
   if (!validAssumptions(draft.value)) { emit('say', m('Kích thước giả định nằm ngoài khoảng cho phép.', 'The assumed dimensions are out of range.')); return }
   emit('assume', { ...draft.value })
@@ -62,7 +62,7 @@ function assume() {
     <div class="choices"><button v-for="id in families" :key="id" type="button" :class="{ active: family === id }" :aria-pressed="family === id" @click="chooseFamily(id)">{{ id }}</button></div>
     <template v-if="family"><p class="group-label">{{ m('Chiều dày (mm)', 'Thickness (mm)') }}</p>
       <div class="choices"><button v-for="r in thicknesses" :key="r.name" type="button" :class="{ active: active?.name === r.name }" :aria-pressed="active?.name === r.name" @click="use(r)">{{ f(r.section.thickness, 1) }}</button></div></template>
-    <details><summary>{{ m(`Kích thước giả định: mép ${assumed.lipC}/${assumed.lipZ} mm, góc mép Z ${assumed.lipAngleZ}°, bán kính trong ${assumed.insideRadius} mm`, `Assumed dimensions: lips ${assumed.lipC}/${assumed.lipZ} mm, Z lip angle ${assumed.lipAngleZ}°, inside radius ${assumed.insideRadius} mm`) }}</summary>
+    <details><summary>{{ m(`Kích thước mặc định: mép ${assumed.lipC}/${assumed.lipZ} mm, góc mép Z ${assumed.lipAngleZ}°, bán kính uốn trong ${assumed.insideRadius} mm`, `Default dimensions: lips ${assumed.lipC}/${assumed.lipZ} mm, Z lip angle ${assumed.lipAngleZ}°, inside bend radius ${assumed.insideRadius} mm`) }}</summary>
       <p class="hint">{{ m('Danh mục chỉ cho chiều cao, cánh và chiều dày. Hãy sửa các giá trị dưới đây theo nhà sản xuất; thay đổi áp dụng cho cả thư viện có sẵn.', 'The list only gives depth, flanges and thickness. Change these values to match the manufacturer; they apply to the whole ready-made library.') }}</p>
       <div class="fields"><label v-for="[key, label] in labels" :key="key">{{ label }}<input v-model.number="draft[key]" type="number" min="0" step="any"></label></div>
       <button type="button" @click="assume">{{ m('Áp dụng cho thư viện', 'Apply to the library') }}</button></details>
@@ -71,7 +71,7 @@ function assume() {
     <div class="section-layout">
       <div>
         <div class="fields"><label v-for="[key, label] in dimensions" :key="key">{{ label }}<input v-model.number="form.section[key]" type="number" step="any" min="0"></label></div>
-        <p class="hint">{{ m('Kích thước ngoài, mm.', 'Out-to-out dimensions, mm.') }}</p>
+        <p class="hint">{{ m('Kích thước ngoài, mm. Muốn dùng bán kính uốn khác cho một nhịp, sửa ở đây, lưu vào thư viện rồi chọn tên đó cho nhịp.', 'Out-to-out dimensions, mm. To use another bend radius in one span, change it here, save the section to the library and pick that name for the span.') }}</p>
         <p v-if="section.status !== 'COMPUTED'" class="alert" role="alert">{{ section.reason }}</p>
       </div>
       <figure><svg v-if="outline" :viewBox="viewBox" role="img" :aria-label="m('Hình tiết diện', 'Section outline')"><path :d="outline" fill="none" stroke="#355e86" :stroke-width="form.section.thickness" /></svg></figure>

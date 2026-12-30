@@ -5,12 +5,13 @@
  */
 import { buildSection } from '../../../../cold-formed/geometry.mjs'
 
-const DEPTHS = [200, 220, 250, 300]
-export const OPEN_THICKNESSES = [1.5, 1.8, 2, 2.4, 2.8, 3]
+const C_DEPTHS = [150, 200, 220, 250, 300]
+const Z_DEPTHS = [200, 220, 250, 300]
+export const OPEN_THICKNESSES = [1.5, 1.8, 2, 2.2, 2.4, 2.8, 3]
 export const BOX_THICKNESSES = [1.5, 1.8, 2, 2.5, 3, 3.5, 4]
 const SHAPES = [
-  ...DEPTHS.flatMap(depth => [65, 75].map(flange => ({ type: 'C', depth, flangeTop: flange, flangeBottom: flange }))),
-  ...DEPTHS.flatMap(depth => [[62, 68], [72, 78]].map(([flangeTop, flangeBottom]) => ({ type: 'Z', depth, flangeTop, flangeBottom }))),
+  ...C_DEPTHS.flatMap(depth => [65, 75].map(flange => ({ type: 'C', depth, flangeTop: flange, flangeBottom: flange }))),
+  ...Z_DEPTHS.flatMap(depth => [[62, 68], [72, 68], [72, 78]].map(([flangeTop, flangeBottom]) => ({ type: 'Z', depth, flangeTop, flangeBottom }))),
   // Named width x depth: the longer side stands upright.
   ...[[150, 150], [100, 150], [60, 120], [50, 100], [40, 80], [175, 175], [200, 200], [100, 200]].map(([width, depth]) => ({ type: 'BOX', depth, width })),
 ]

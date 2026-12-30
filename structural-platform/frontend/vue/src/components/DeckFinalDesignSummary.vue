@@ -1,17 +1,15 @@
 <script setup>
 import {computed,ref} from 'vue'
-import {deckPositionDcMap,buildDeckStageSummary} from '../deckslab/deckDesignReport.js'
-import {deckText,deckCheckLabel} from '../deckslab/deckI18n.js'
-import {deckStatus,deckMessage,deckGuidance} from '../deckslab/deckMessages.js'
-import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeWarning} from '../deckslab/deckReportText.js'
+import {deckPositionDcMap,deckPositionCapacity} from '../deckslab/deckDesignReport.js'
+import {deckText} from '../deckslab/deckI18n.js'
+import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeWarning} from '../deckslab/deckReportText.js'
 import {locationText} from '../deckslab/deckCalculationReport.js'
 import DeckCalculationReport from './DeckCalculationReport.vue'
 import DeckPositionBeamStrip from './DeckPositionBeamStrip.vue'
-import {deckReadinessDiagnostics} from '../deckslab/deckReadinessDiagnostics.js'
 const props=defineProps({
  locale:{type:String,default:'en'},
  results:{type:Object,required:true},
- reports:{type:Object,default:()=>({})},
  calculation:{type:Object,default:null},
  calculationInput:{type:Object,default:null}
 })
@@ -19,18 +17,8 @@ const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
 const stage=ref('construction')
 const t=k=>deckText(props.locale,k)
-const data=computed(()=>{
- const obj={}
- for(const key of ['construction','service']){
-  const envelope=props.results[key]?.envelope
-  obj[key]=buildDeckStageSummary(key,envelope,props.reports[key]||{})
- }
- return obj
-})
 const tone=s=>s==='NG'?'fail':s==='OK'?'pass':s==='OK_CONDITIONAL'?'near':'unknown'
-const active=computed(()=>data.value[stage.value])
-const readiness=computed(()=>deckReadinessDiagnostics(stage.value,active.value.rows,props.reports[stage.value]||{}))
-const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,props.reports[stage.value]||{}))
+const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,deckPositionCapacity(props.calculation,stage.value)))
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
 const color=r=>r===null?'unknown':r>1?'fail':r>0.9?'near':'screen'
 const dcLabel=r=>r===null?'—':fmt(r)
@@ -70,8 +58,12 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
       </tr></tbody></table></div>
     </section>
     <details v-if="calculation.overall.conditions.length" class="input-readiness" open>
-      <summary>{{L('Điều kiện cần xác nhận','Confirmations needed')}} ({{calculation.overall.conditions.length}})</summary>
+      <summary>{{L('Hồ sơ cần bổ sung','Documents needed')}} ({{calculation.overall.conditions.length}})</summary>
       <ul><li v-for="c in calculation.overall.conditions" :key="c">{{completeCondition(locale,c)}}</li></ul>
+    </details>
+    <details v-if="calculation.overall.basis.length" class="input-readiness">
+      <summary>{{L('Giả thiết tính toán phải ghi trên bản vẽ','Design basis to be stated on the drawings')}} ({{calculation.overall.basis.length}})</summary>
+      <ul><li v-for="c in calculation.overall.basis" :key="c">{{completeBasis(locale,c)}}</li></ul>
     </details>
   </template>
   <div class="stage-selector">
@@ -80,34 +72,11 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
       {{t(key)}}
     </button>
   </div>
-  <div class="input-readiness" aria-live="polite">
-    <strong>{{locale==='vi'?'Tình trạng dữ liệu thiết kế':'Design input readiness'}} · {{t(stage)}}</strong>
-    <div class="readiness-stats">
-      <span>{{L('Có nội lực','Demand')}}: {{readiness.demandCount}} / {{readiness.items.length}}</span>
-      <span>{{L('Đã có D/C với số liệu xác nhận','D/C from confirmed inputs')}}: {{readiness.numericCount}}</span>
-      <span>{{L('Còn thiếu','Outstanding')}}: {{readiness.missingCount}}</span>
-    </div>
-    <details>
-      <summary>{{locale==='vi'?'Hiển thị từng điều kiện còn thiếu dữ liệu / xác minh':'Show missing input / verification for every design check'}}</summary>
-      <table class="readiness-table">
-        <thead><tr><th>{{L('Mục','No.')}}</th><th>{{t('check')}}</th><th>{{t('demand')}}</th><th>D/C</th><th>{{locale==='vi'?'Bước cần thực hiện':'Required action / evidence'}}</th></tr></thead>
-        <tbody>
-          <tr v-for="item in readiness.items" :key="item.id">
-            <td>{{item.id}}</td><td>{{deckCheckLabel(locale,item.check)}}</td>
-            <td>{{item.hasDemand?'✓':'—'}}</td>
-            <td>{{item.hasDC?'✓':'—'}}</td>
-            <td>{{deckGuidance(locale,item.id,item.action)}}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="caution">{{deckMessage(locale,readiness.warning)}}</p>
-    </details>
-  </div>
   <section id="deckslab-position-map" class="position-map">
     <div class="map-head"><h4>07.3 · {{t('posMap')}}</h4>
       <span><template v-if="vi">Trái / Giữa / Phải · 1–6 nhịp · LRFD</template><template v-else>Left / Mid / Right · 1–6 spans · LRFD</template></span>
     </div>
-    <p>{{L('Bản đồ chỉ hiện D/C khi sức kháng đã được xác nhận ở mục 06, còn lại hiện dấu —.','The map shows D/C only for strengths confirmed in Section 06, otherwise —.')}}</p>
+    <p>{{L('Sức kháng lấy từ mục 07.1 và 07.2. Dấu — nghĩa là chưa có sức kháng.','Strengths are those of Sections 07.1 and 07.2. A dash means no strength is available.')}}</p>
     <DeckPositionBeamStrip v-if="map.spans.length" :spans="map.spans" :locale="locale"/>
     <div v-if="map.spans.length" class="position-scroll">
       <table class="position-table">
@@ -177,13 +146,5 @@ h4{font-size:18px;color:#173a59}
 .position-value{cursor:help}.map-note{color:#7b5e2f}
 @media(max-width:850px){.overview-grid{grid-template-columns:1fr}.final-design{padding:14px}}
 .input-readiness{margin:16px 0;padding:15px;border:1px solid #cddce8;border-radius:9px;background:#f6fafe;color:#233c50}
-.input-readiness>strong{font-size:16px}
-.readiness-stats{display:flex;gap:10px;flex-wrap:wrap;margin:13px 0}
-.readiness-stats span{font-size:13px;border:1px solid #cbddea;border-radius:6px;padding:7px 10px;background:#fff}
-.input-readiness details{background:#fff;border:1px solid #d2e0ec;border-radius:8px;padding:12px}
 .input-readiness summary{cursor:pointer;font-weight:650;font-size:14px}
-.readiness-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}
-.readiness-table th,.readiness-table td{padding:9px;border-bottom:1px solid #e2eaf1;vertical-align:top;text-align:left}
-.readiness-table td:last-child{min-width:260px;line-height:1.6}
-@media(max-width:850px){.input-readiness details{overflow-x:auto}.readiness-table{min-width:730px}}
 </style>

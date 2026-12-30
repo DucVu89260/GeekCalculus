@@ -1,5 +1,7 @@
 # DeckSlab — patterned LRFD design demands and qualified resistance screening
 
+> Superseded for status rules: the manual confirmations and `REVIEW_REQUIRED` gates described here were replaced by automatic checks. See `DeckSlab-Complete-DC-And-Report.md`.
+
 ## Scope / standards
 
 - SDI FDDM2: https://sdi.org/wp-content/uploads/2024/03/FDDM2-072623.pdf (construction placement patterns and section/capacity examples).

@@ -8,11 +8,11 @@ const STATUS={
  NOT_APPLICABLE:['Không áp dụng','Not applicable'],NOT_AVAILABLE:['Chưa có','Not available'],NOT_ENABLED:['Chưa bật','Not enabled'],
  NOT_APPLICABLE_ALTERNATE_PREQUALIFIED:['Không áp dụng (đang dùng hệ số K)','Not applicable (K factor method used)'],
  SCREENING_ONLY:['Kiểm tra sơ bộ','Screening only'],SECTION_SCREEN:['Kiểm tra tiết diện','Section screen'],SECTION_REVIEW:['Kiểm tra sơ bộ tiết diện','Section review'],
- PRELIMINARY_EWM:['Sơ bộ, bề rộng hữu hiệu','Preliminary, effective width'],PRELIMINARY_G2:['Sơ bộ theo G2','Preliminary G2'],
- CALCULATED:['Đã tính','Calculated'],CALCULATED_PLATE:['Đã tính theo tấm','Plate calculation'],CALCULATED_SCREENS:['Đã tính sơ bộ','Calculated screens'],CALCULATED_INPUT:['Đã tính','Calculated'],COMPUTED:['Đã tính','Computed'],PARSED:['Hợp lệ','Valid'],
+ PRELIMINARY_EWM:['Đã tính theo bề rộng hữu hiệu','Calculated, effective width'],PRELIMINARY_G2:['Đã tính theo G2','Calculated, G2'],
+ CALCULATED:['Đã tính','Calculated'],CALCULATED_PLATE:['Đã tính theo tấm','Plate calculation'],CALCULATED_SCREENS:['Đã tính','Calculated'],CALCULATED_INPUT:['Đã tính','Calculated'],COMPUTED:['Đã tính','Computed'],PARSED:['Hợp lệ','Valid'],
  MODEL_REQUIRED:['Cần mô hình riêng','Separate model required'],QUALIFICATION_REQUIRED:['Cần xác nhận','Qualification required'],
  SUPPORT_INPUT_REQUIRED:['Cần số liệu gối','Support input required'],ILLUSTRATIVE_EOF_ONLY:['Chỉ minh họa gối biên','Illustrative end support only'],
- TEST_QUALIFICATION_REQUIRED:['Cần thí nghiệm hoặc chứng nhận','Test qualification required'],INVALID_GEOMETRY:['Hình học không hợp lệ','Invalid geometry'],INVALID_MATERIAL:['Vật liệu không hợp lệ','Invalid material'],
+ IN_SECTION_061:['Tính ở mục 06.1','See Section 06.1'],IN_SECTION_062:['Tính ở mục 06.2','See Section 06.2'],B4_LIMITS:['Ngoài giới hạn Bảng B4.1-1','Outside Table B4.1-1'],INVALID_GEOMETRY:['Hình học không hợp lệ','Invalid geometry'],INVALID_MATERIAL:['Vật liệu không hợp lệ','Invalid material'],
  GEOMETRIC_G5_SCREEN:['Đã tính theo Bảng G5-5','Table G5-5 screen'],QUALIFIED_G2_SCREEN:['Đã xác nhận điều kiện B4','B4 confirmed'],
  GEOMETRY_VERIFIED_SCREEN:['Đã xác nhận hình học','Geometry verified'],ELASTIC_ONLY:['Chỉ đàn hồi','Elastic only'],
  STRENGTH_SUBSET_SCREENED:['Đã kiểm tra nhóm độ bền này','Strength subset screened'],PARTIAL_STRENGTH_SCREEN:['Kiểm tra một phần độ bền','Partial strength screen'],
@@ -68,41 +68,30 @@ const VI={
  'Concrete/K/profile certification incomplete: trial D/C is not a code-qualified result.':'Chưa xác nhận đủ bê tông, K hoặc loại tôn: D/C chỉ là tính thử.',
  'Inputs verified for mathematical cross-check; full deck design still requires other limit-state checks.':'Số liệu đã xác nhận để đối chiếu. Vẫn cần các kiểm tra khác.',
  'Only the Appendix 2 prequalified positive-moment method with verified K; one-way/punching shear, deck-concrete anchorage, deflections and other SDI limit states remain separate.':'Chỉ là uốn dương theo Phụ lục 2 với K đã xác nhận. Cắt, neo và độ võng được kiểm tra riêng.',
- // Manual qualified-strength screen
- 'Provide qualified manufacturer effective Sp/Sn (mm³/m), steel Fy (MPa), source and engineer confirmation.':'Nhập Sp/Sn hữu hiệu (mm³/m), Fy (MPa), nguồn và xác nhận của kỹ sư.',
- 'AISI support reaction check requires bearing length, web flat dimensions, edge/interior condition and material.':'Cần bề rộng gối, kích thước bụng, loại gối và vật liệu.',
- 'Serviceability check requires stage-specific effective inertia, applicable unfactored loads and code limits.':'Cần mô men quán tính hữu hiệu, tải không hệ số và giới hạn võng.',
- 'Wet concrete ponding requires shoring/deflected deck load interaction and construction sequence.':'Cần điều kiện chống tạm, độ võng tôn và trình tự đổ bê tông.',
- 'Analyzed as combination C-POINT and included in the M+, M− and V demands above when P_CONST is greater than zero.':'Đã tính trong tổ hợp C-POINT và gộp vào M+, M−, V ở trên khi P_CONST lớn hơn 0.',
- 'Deck-concrete longitudinal shear transfer needs profile qualification/test K or bond method data.':'Cần hệ số K hoặc số liệu thí nghiệm liên kết trượt.',
- 'Punched/concentrated service loading requires load location/footprint and transverse distribution.':'Cần vị trí, diện truyền tải và phân bố ngang của tải tập trung.',
- 'Continuous service moment requires verified negative-moment top reinforcement, anchorage and ACI 318 check.':'Cần thép lớp trên, neo và kiểm tra theo ACI 318.',
- 'Partial numeric screening only; unverified SDI/AISI limit states, code combos and load placement prevent a final D/C approval.':'Chỉ kiểm tra một phần, chưa đủ để kết luận thiết kế.',
- // Position map and readiness
- 'Values are station-specific demand/capacity screens (L/Mid/R), NOT global in-span peak checks; review governing extrema and outstanding code checks in the summary.':'Giá trị tại đầu trái, giữa và đầu phải nhịp, không phải giá trị lớn nhất trong nhịp. Xem bảng D/C để biết giá trị khống chế.',
- 'A checked box only records project evidence supplied by the user; it is not automatically generated by the solver.':'Ô xác nhận chỉ ghi nhận hồ sơ do người dùng cung cấp.',
+ // Position map
+ 'Values are at the left end, midspan and right end of each span. The governing value within a span is in the D/C tables above.':'Giá trị tại đầu trái, giữa và đầu phải nhịp. Giá trị khống chế trong nhịp xem ở bảng D/C phía trên.',
  // Section inventory
- 'Numeric rows are preliminary geometrical/material screens, not design PASS or manufacturer certification.':'Các giá trị là kết quả sơ bộ theo hình học và vật liệu, không phải chứng nhận.',
- 'AISI Construction-stage steel-only. SDI Service composite stiffness and K/shear bond must be independently qualified.':'Chỉ áp dụng cho tôn trong giai đoạn thi công. Độ cứng liên hợp, K và liên kết trượt cần xác nhận riêng.',
- 'EWM centroid/second moment of the idealized bent-sheet cross-section at Fy. Not service composite Icr, nor verified global F2/F4.':'Mô men quán tính hữu hiệu của tôn tại ứng suất Fy. Không phải Icr liên hợp.',
+ 'Values follow from the entered geometry and materials.':'Các giá trị tính từ hình học và vật liệu đã nhập.',
+ 'They apply to the bare deck in construction. The composite slab is calculated in Section 06.2.':'Áp dụng cho tôn trần khi thi công. Sàn liên hợp tính ở mục 06.2.',
+ 'Effective second moment of the deck at Fy. Not the composite Icr.':'Mô men quán tính hữu hiệu của tôn tại ứng suất Fy. Không phải Icr liên hợp.',
  'Negative-bending EWM; no combined cracked concrete stiffness.':'Tiết diện hữu hiệu khi uốn âm, không kể bê tông.',
- 'Controlling smaller effective compression/tension modulus, before F2/F4 reductions.':'Mô đun nhỏ hơn giữa thớ nén và thớ kéo, chưa giảm theo F2/F4.',
- 'Controlling effective modulus in hogging curvature; local-width only.':'Mô đun khống chế khi uốn âm, chỉ xét mất ổn định cục bộ.',
+ 'Smaller of the compression and tension moduli.':'Mô đun nhỏ hơn giữa thớ nén và thớ kéo.',
+ 'Governing modulus in negative bending.':'Mô đun khống chế khi uốn âm.',
  'Elastic local buckling stress for a two-edge-stiffened isolated plate at k=4; not a final member instability strength.':'Ứng suất tới hạn cục bộ của tấm được giữ hai biên, k = 4.',
  'Plate local slenderness at screening stress f=Fy.':'Độ mảnh cục bộ tại f = Fy.','Reduction factor in the uniform-compression plate check.':'Hệ số giảm khi nén đều.',
  'Effective full-width top plate for uniform compression; actual corner radii and embossments excluded.':'Bề rộng hữu hiệu khi nén đều, không kể góc uốn và gân dập.',
  'Bottom plate uniform compression k=4 test only.':'Cánh dưới nén đều, k = 4.','Bottom local plate slenderness, f=Fy.':'Độ mảnh cục bộ cánh dưới tại f = Fy.',
  'Bottom flange local width reduction.':'Hệ số giảm bề rộng cánh dưới.','Effective bottom flat plate at Fy.':'Bề rộng hữu hiệu cánh dưới tại Fy.',
- 'Needs F4 distortion mode/elastic buckling load and longitudinal restraint. Width-based local buckling alone does not determine distortional strength.':'Cần tải tới hạn biến dạng theo F4 và điều kiện giữ dọc.',
- 'Nominal vertical web shear, Vn·sinθ per inclined web. φVn is NOT a qualified resistance until B4 applicability and shear load path verified in Section 06.1.':'Thành phần đứng Vn·sinθ của bụng nghiêng. Cần xác nhận điều kiện B4 ở mục 06.1.',
- 'AISI B4 applicability confirmation is performed separately in Section 06.1. Never automatically multiply G2 Vn into a design approval.':'Xác nhận điều kiện B4 ở mục 06.1.',
- 'Actual G5 needs support bearing N, end/interior and one/two-flange condition, fastening and reaction. Optional EOF sample is NOT controlling capacity; verify in Section 06.1.':'Phụ thuộc bề rộng gối, loại gối, liên kết và phản lực. Xem mục 06.1.',
- 'Steel Fy and ideal trapezoidal geometry cannot determine shear bond. Requires profile-specific SDI T-CD tests/approved K qualification; see Section 06.2.':'Không suy ra được từ Fy và hình học. Cần thí nghiệm hoặc hệ số K. Xem mục 06.2.',
+ 'Each deck flange has a web on both sides and no edge stiffener, so F4 does not apply.':'Cánh tôn có bụng giữ hai bên, không có gân mép nên F4 không áp dụng.',
+ 'Vertical component Vn·sinθ of the inclined webs.':'Thành phần đứng Vn·sinθ của bụng nghiêng.',
+ 'φv = 0.90, within the limits of Table B4.1-1.':'φv = 0.90, trong giới hạn Bảng B4.1-1.',
+ 'Depends on the bearing width, support type, fastening and reaction. Calculated in Section 06.1.':'Phụ thuộc bề rộng gối, loại gối, liên kết và phản lực. Tính ở mục 06.1.',
+ 'Included through the embossment factor K or the tested Vt in Section 06.2.':'Đã xét qua hệ số gân dập K hoặc Vt thí nghiệm ở mục 06.2.',
  'Ieff,+ — Construction EWM positive bending':'Ieff,+ — Uốn dương khi thi công','Ieff,− — Construction EWM negative bending':'Ieff,− — Uốn âm khi thi công',
  'Seff,+ — Construction EWM':'Seff,+ — Khi thi công','Seff,− — Construction EWM':'Seff,− — Khi thi công','Top flange local plate Fcrℓ':'Fcrℓ cánh trên','Top flange λℓ':'λℓ cánh trên',
  'Top flange local reduction ρ':'Hệ số giảm ρ cánh trên','Top flange effective width be':'Bề rộng hữu hiệu be cánh trên','Bottom flange local plate Fcrℓ':'Fcrℓ cánh dưới','Bottom flange λℓ':'λℓ cánh dưới',
  'Bottom flange local reduction ρ':'Hệ số giảm ρ cánh dưới','Bottom flange effective width be':'Bề rộng hữu hiệu be cánh dưới','Distortional buckling strength':'Sức kháng mất ổn định biến dạng',
- 'Nominal bare-deck web shear Vn (G2)':'Sức kháng cắt danh nghĩa Vn của tôn (G2)','Qualified bare-deck φVn (G2)':'φVn của tôn đã xác nhận (G2)',
+ 'Nominal bare-deck web shear Vn (G2)':'Sức kháng cắt danh nghĩa Vn của tôn (G2)','Bare-deck φVn (G2)':'φVn của tôn (G2)',
  'G5 web crippling strength (support-dependent)':'Sức kháng ép bụng G5 (theo gối)','Deck-to-concrete composite shear bond':'Liên kết trượt tôn và bê tông',
  // Studs
  'AWS D1.1 Type B headed stud (Fy ≥350, Fu ≥450 MPa)':'Đinh có mũ AWS D1.1 Type B (Fy ≥ 350, Fu ≥ 450 MPa)',
@@ -110,15 +99,6 @@ const VI={
  '5.8 — ISO bolt-style class (not qualified headed stud)':'5.8 — cấp bu lông ISO (không phải đinh hàn có mũ)','8.8 — ISO bolt-style class (not qualified headed stud)':'8.8 — cấp bu lông ISO (không phải đinh hàn có mũ)',
  // Decimal input
  'Enter a valid decimal number.':'Nhập một số hợp lệ.',
-}
-const GUIDANCE_VI={
- C01:'Xác nhận sức kháng uốn dương F2/F3/F4 và điều kiện giữ ngang của tôn.',C02:'Xác nhận sức kháng uốn âm F2/F3/F4 và cánh nén tại gối.',
- C03:'Xác nhận điều kiện B4 của bụng tôn và liên kết gối.',C04:'Bề rộng gối, bán kính R, liên kết và phản lực gối biên.',C05:'Bề rộng gối, trường hợp đặt tải và liên kết tại gối giữa.',
- C06:'M và V cùng tiết diện, cùng tổ hợp, với φM và φV đã xác nhận.',C07:'Mnlo, Pn tại gối, số bụng tôn, liên kết và điều kiện miễn trừ ở gối giữa.',
- C08:'Xác nhận ổn định cục bộ, tổng thể và biến dạng.',C09:'Xác nhận độ cứng hữu hiệu và giới hạn võng khi thi công.',C10:'Kiểm tra bê tông tích tụ do tôn võng theo trình tự đổ.',C11:'Bản vẽ và sức kháng liên kết tôn vào gối.',
- S01:"Hệ số K đúng loại tôn và hồ sơ nhà sản xuất, hoặc số liệu thí nghiệm; xác nhận f'c.",S02:'Chỉ cần khi dùng phương pháp thí nghiệm liên kết trượt.',S03:"Thép lớp trên tại từng gối giữa, tính liên tục, neo và f'c.",
- S04:'Diện tích bê tông chịu cắt, chiều cao làm việc và vật liệu.',S05:'Chỉ áp dụng khi có tải tập trung. Chưa tính trong phiên bản này.',S06:'Độ cứng liên hợp, hoạt tải và giới hạn L/...',S07:'Độ cứng liên hợp và giới hạn L/...',
- S08:'Từ biến, co ngót, tải dài hạn và giới hạn.',S09:'Thép co ngót, nhiệt độ và thép phân bố.',S10:'Lớp bảo vệ, bước thép và cấu tạo gối.',S11:'Chiều dài neo và tính liên tục tại từng gối.',S12:'Chiều dày bê tông trên đỉnh sóng.',S13:'Bản vẽ tôn thực tế, chiều dày, liên kết, nguồn K và chứng chỉ vật liệu.',
 }
 export function deckMessage(locale,message){
  const s=String(message??'')
@@ -133,5 +113,4 @@ export function deckMessage(locale,message){
  if(s.startsWith('Flexural preliminary capacity ONLY'))return 'Chỉ là sức kháng uốn. Thép tối thiểu, neo và cắt được kiểm tra riêng.'
  return s.replace('(+ project extras)','(+ tải dự án)')
 }
-export const deckGuidance=(locale,id,english)=>locale==='vi'?GUIDANCE_VI[id]||english:english
 export const DECK_MESSAGE_KEYS=Object.keys(VI)

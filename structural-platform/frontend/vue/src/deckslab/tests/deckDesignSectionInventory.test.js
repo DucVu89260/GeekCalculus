@@ -39,8 +39,8 @@ test('Section 02.2 EWM numerical screens respond to requested Fy=350, t=1.11 and
  close(top.value,i.plate.top.rho*profile.topFlatMm,1e-9)
  assert.ok(row(i,'rhoTop').value<=1&&row(i,'rhoTop').value>0)
  assert.equal(row(i,'vnG2').status,'PRELIMINARY_G2')
- assert.equal(row(i,'phiVnG2').status,'QUALIFICATION_REQUIRED')
- assert.equal(row(i,'phiVnG2').value,null)
+ assert.equal(row(i,'phiVnG2').status,'CALCULATED')
+ close(row(i,'phiVnG2').value,.9*row(i,'vnG2').value,1e-9)
 })
 test('G2 independent web shear matches nominal Fy and web elastic buckling equations; phi not invented',()=>{
  const i=deckDesignSectionInventory(geometry,profile)
@@ -64,17 +64,17 @@ test('thicker deck increases nominal G2 shear and smaller flat width increases p
 test('Distortional/Shear bond cannot show fake capacity without mode or physical tests; G5 needs support',()=>{
  const i=deckDesignSectionInventory(geometry,profile)
  for(const key of ['distortional','bond','webCrippling'])assert.equal(row(i,key).value,null)
- assert.equal(row(i,'distortional').status,'MODEL_REQUIRED')
- assert.equal(row(i,'bond').status,'TEST_QUALIFICATION_REQUIRED')
- assert.equal(row(i,'webCrippling').status,'SUPPORT_INPUT_REQUIRED')
+ assert.equal(row(i,'distortional').status,'NOT_APPLICABLE')
+ assert.equal(row(i,'bond').status,'IN_SECTION_062')
+ assert.equal(row(i,'webCrippling').status,'IN_SECTION_061')
 })
-test('Optional G5 EOF sample is marked illustrative; true fastened 500mm does not qualify',()=>{
+test('Optional G5 EOF sample is marked illustrative; 500 mm fasteners count as unfastened',()=>{
  const uns=deckDesignSectionInventory(geometry,profile,{supportWidthMm:150})
  assert.equal(row(uns,'webCrippling').status,'ILLUSTRATIVE_EOF_ONLY')
  assert.ok(row(uns,'webCrippling').value>0)
- const assumedFastened={...profile,deckFastenedToSupport:true,fasteningConnectionVerified:true}
+ const assumedFastened={...profile,deckFastenedToSupport:true}
  const blocked=deckDesignSectionInventory(geometry,assumedFastened,{supportWidthMm:150})
- assert.equal(row(blocked,'webCrippling').status,'SUPPORT_INPUT_REQUIRED')
+ assert.equal(row(blocked,'webCrippling').value,row(uns,'webCrippling').value)
  const direct=aisiDeckWebCrippling({tMm:geometry.designThicknessMm,FyMPa:350,
   webFlatMm:geometry.segments[1].length,bearingMm:150,
   insideRadiusMm:2,webAngleDeg:65,pitchMm:profile.pitchMm,

@@ -1,5 +1,7 @@
 # DeckSlab automatic section and strength algorithms — AISI / SDI development boundary
 
+> Superseded for status rules: the manual confirmations and `REVIEW_REQUIRED` gates described here were replaced by automatic checks. See `DeckSlab-Complete-DC-And-Report.md`.
+
 ## Construction — AISI S100-16 (2020) / Appendix 1
 
 1. For ideal unperforated 5-segment trapezoids with no intermediate flange stiffeners, use base steel thickness t = coated nominal − specified coating deduction. The AISI Appendix 1 §1.1 reduction is calculated for a stiffened flat in compression: Fcr = k π² E (t/w)²/[12(1−ν²)], λ=√(f/Fcr), b=ρw, ρ=1 for λ≤0.673, otherwise (1−0.22/λ)/λ. Top/bottom flats are stiffened on both sides; k=4.

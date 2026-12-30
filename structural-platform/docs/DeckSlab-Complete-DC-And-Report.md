@@ -21,7 +21,34 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 | S7 | Shrinkage and temperature steel | SDI §2.4.B.15.a.1 |
 | S8, S9 | Top steel minimum and spacing; topping and cover | ACI §7.6.1.1, §7.7.2.3; SDI §2.4.B.6.a, ACI Table 20.5.1.3.1 |
 
-`OK_CONDITIONAL` means the D/C is at most 1 but named confirmations are still open. `INPUT_REQUIRED` never becomes a pass.
+`OK_CONDITIONAL` means the D/C is at most 1 but a document is still missing. `INPUT_REQUIRED` never becomes a pass.
+
+## What the user still has to supply
+
+Everything the codes let us calculate is calculated. The tool asks only for facts it cannot know:
+
+| Item | Needed for |
+| --- | --- |
+| Embossment type, height, lengths and spacing, or a manufacturer K with its document and profile match | S1 |
+| Deck steel elongation over 50 mm | S1, S4 |
+| Tested Vt and the matching of the test | S2, only with the Appendix 3 method |
+| Source of an entered deck strength or shear area | the check that uses it |
+
+Assumptions that belong on the drawings (specified f'c, deck fastening, embossment tolerance, continuous top bars) are listed as design basis. They do not change the status of a check.
+
+## How former confirmations are now settled
+
+| Former confirmation | Rule now applied |
+| --- | --- |
+| AISI Table B4.1-1 | w/t ≤ 500, h/t < 200, R/t ≤ 10, Fy < 552 MPa from the inputs. Outside: C1 to C7 stop |
+| Global and distortional buckling | Fn = Fy (F2.1). F4 does not apply because each flange has a web on both sides |
+| Interior support interaction (H3) | Eq. H3-1 is waived when the webs are at most 254 mm apart, otherwise it is checked |
+| Verified fastening | Fastened coefficients only at spacing ≤ 460 mm, otherwise unfastened |
+| K certificate | K from the embossment dimensions, Eqs. A2-1 to A2-14 and the minimum ps of Table A2-1 |
+| Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. Stops if the deck bottom strain exceeds Fy/Es |
+| Neutral axis below the topping | ycc limited to the concrete above the deck, Eq. A5-1 |
+| Top bar continuity and anchorage | Bars assumed continuous; ld and lap length calculated (ACI 318-19 §25.4.2.3, §25.5.2) |
+| f'c below 21 MPa, deck Fy below 230 MPa | Fails the SDI minimum |
 
 ## Concentrated construction load (C-POINT)
 
@@ -53,7 +80,7 @@ Source: ANSI/SDI C-2017 PDF supplied by the project owner, SHA-256 `43eec9668cad
 | Uncracked inertia | App. 5, p. 43 | Changed: average rib width as in Eqs. A5-3 and A5-4, 1 to 2 % stiffer than the previous trapezoid |
 | Concrete modulus for lightweight concrete | App. 5, p. 42 | Added |
 
-The hand calculations are in `sdiC2017Clauses.test.js`.
+The hand calculations are in `sdiC2017Clauses.test.js` and `sdiAutomaticChecks.test.js`.
 
 ## Assumptions to review
 
@@ -61,8 +88,10 @@ The hand calculations are in `sdiC2017Clauses.test.js`.
 - Figure 2-1 gives no dimension for the upper sides of the shear block. They are drawn as the continuation of the deck web, and the code follows that.
 - SDI C-2017 refers to AISI S100-16 and ACI 318-14. This module uses S100-16 with supplement S3-22 for AISI G2 (lower web shear strength) and ACI 318-19, as chosen for the project.
 - Service stiffness is the average of cracked and uncracked inertia. The long-term factor defaults to 2.0.
-- A section that is not tension-controlled fails S3. Over-reinforced composite sections are not calculated.
-- The ACI concrete-only shear value in Section 06.2 is a cross-check and is not part of the D/C table.
+- A section that is not tension-controlled fails S3.
+- H3: the exception for closely spaced webs is read as applying to interior supports of this deck. It lowers C7 compared with Eq. H3-1.
+- F2.1 is applied without a lateral-torsional check because the deck bends about the axis parallel to its flanges.
+- The SI constants of the development length equation (2.1, 1.7, 1.4, 1.1) follow ACI 318M-19 and were not checked against a copy of that edition.
 
 ## Not checked
 

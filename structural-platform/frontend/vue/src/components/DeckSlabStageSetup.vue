@@ -6,13 +6,11 @@ import {assembleStageUniformLoad,constructionDefaultLoads,serviceDefaultLoads} f
 import {calculateFactoredStageLoad,defaultDesignFactors} from '../deckslab/designStageActions.js'
 import DeckBeamDiagrams from './DeckBeamDiagrams.vue'
 import DeckLoadEnvelopeDiagrams from './DeckLoadEnvelopeDiagrams.vue'
-import DeckStageStrengthChecks from './DeckStageStrengthChecks.vue'
 import DeckAutomaticResistancePanel from './DeckAutomaticResistancePanel.vue'
 import DeckFinalDesignSummary from './DeckFinalDesignSummary.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {deckCompleteChecks} from '../deckslab/deckCompleteChecks.js'
 import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
-import {screenDeckResistance} from '../deckslab/deckResistanceScreen.js'
 import {namedDeckLoadCases,designDeckComboEnvelope} from '../deckslab/namedLoadCombos.js'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
@@ -34,7 +32,6 @@ const resistanceReports=reactive({construction:null,service:null})
 function captureResistance(stage,data){resistanceReports[stage]=data}
 function selectDesignStage(stage){if(['construction','service'].includes(stage))designStage.value=stage}
 defineExpose({selectDesignStage})
-const showQualifiedManual=ref(false)
 function showStageDiagram(stageKey) {
   if(stageKey!=='construction' && stageKey!=='service') return
   analysisEnabled.value=true
@@ -42,23 +39,6 @@ function showStageDiagram(stageKey) {
 }
 const patternLabel=c=>`${c.comboId} · P${String(c.patternId).padStart(2,'0')} · ${deckMessage(props.locale,c.patternName)} (q: ${c.loadsKnM.map(q=>q.toFixed(3)).join(' / ')} kN/m${c.pointLoad?`, P = ${c.pointLoad.PKn.toFixed(3)} kN`:''})`
 const comboName=e=>deckMessage(props.locale,e?.comboName)||'—'
-const stageStrengthInputs=reactive({
- construction:{
-   confirmed:false,sourceReference:'',FyMPa:275.000,
-   effectiveSPositiveMm3PerM:null,effectiveSNegativeMm3PerM:null,phiB:0.900,
-   shearAvailableKnPerM:null,shearResistanceQualified:false
- },
- service:{
-   confirmed:false,sourceReference:'',
-   positiveMomentKnMPerM:null,negativeMomentKnMPerM:null,shearKnPerM:null,
-   negativeMomentRebarVerified:false
- }
-})
-const capacities=reactive({
- construction:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
- service:{momentPositiveKnMPerM:null,momentNegativeKnMPerM:null,shearKnPerM:null,sourceReference:'',confirmed:false},
-})
-function updateCapacity(stage,key,raw){capacities[stage][key]=raw===''?null:Number(raw)}
 const criteria=computed(()=>[{key:'Mmax',label:L('M dương lớn nhất','Maximum positive M')},{key:'Mmin',label:L('M âm lớn nhất','Maximum negative M')},{key:'Vabs',label:L('|V| lớn nhất','Maximum |V|')}])
 const designFactors=reactive({construction:{...defaultDesignFactors.construction},service:{...defaultDesignFactors.service}})
 const count = ref(6)
@@ -239,9 +219,8 @@ const analysisFor = stageKey => {
     const namedCase=namedCases.find(c=>c.name===selectedNamedCase[stageKey])||namedCases[0]
     const governing=envelope.governing[criticalSelect[stageKey]]
     const selected=envelope.cases.find(c=>c.caseId===governing.caseId)||envelope.cases[0]
-    const screening=screenDeckResistance(envelope,capacities[stageKey])
     const selectedPattern=envelope.listedCases.find(c=>c.caseId===selectedPatternId[stageKey])||selected
-    return {...factored,extrema:envelope.governing,envelope,screening,namedCases,namedCase,
+    return {...factored,extrema:envelope.governing,envelope,namedCases,namedCase,
       criticalPattern:selected,selectedPattern,criticalCriterion:criticalSelect[stageKey],
       design,characteristic:{...nominal,extrema:beamForceExtrema(nominal)},
       loadCase:analysisCases[stageKey],
@@ -277,8 +256,7 @@ async function copyInput() {
     criticalCriterion: {...criticalSelect},
     selectedPatternId: {...selectedPatternId},
     selectedNamedCase: {...selectedNamedCase},
-    resistanceInputs:JSON.parse(JSON.stringify(capacities)),
-    qualifiedStrengthInputs:JSON.parse(JSON.stringify(stageStrengthInputs)),
+    designInputs:JSON.parse(JSON.stringify(calculationInput.value.forms)),
     factorBasis:'LRFD SDI C-2017 §2.4 / ASCE 7-16 §2.3.1 simplified gravity',
     concentratedLoadStatus: {construction:'ACTIVE_C_POINT',service:'RESERVED_NOT_ACTIVE'},
     analysisStatus: {construction:stageResults.value.construction.status,service:stageResults.value.service.status},
@@ -466,7 +444,7 @@ async function copyInput() {
       <details class="analysis-info">
         <summary><template v-if="vi">Giả thiết và giới hạn tính toán</template><template v-else>Analysis assumptions, SDI/ASCE notes &amp; limitations</template></summary>
         <p class="notice">{{t('warningAnalysis')}}</p>
-        <p class="notice"><template v-if="vi">Nội lực có hệ số và biểu đồ bao đã được tính. D/C xem ở mục 07.</template><template v-else>Factored actions and span-pattern envelopes are calculated. Capacity screening stays REVIEW_REQUIRED until qualified LRFD resistances are supplied.</template></p>
+        <p class="notice"><template v-if="vi">Nội lực có hệ số và biểu đồ bao đã được tính. D/C xem ở mục 07.</template><template v-else>Factored actions and span-pattern envelopes are calculated here. D/C values are in Section 07.</template></p>
         <p class="notice">{{t('forceNote')}}</p>
         <p class="notice"><template v-if="vi">Chưa tính tải đường và tải tập trung khi sử dụng.</template><template v-else>Line loads and service point loads are not analyzed.</template></p>
       </details>
@@ -592,9 +570,9 @@ async function copyInput() {
     <section id="deckslab-design" class="stage-panel design-verification" :aria-label="L('Kiểm tra độ bền và biến dạng','DeckSlab strength and serviceability design checks')">
       <div class="header-line">
         <h3><template v-if="vi">06 · Số liệu và kiểm tra độ bền, biến dạng</template><template v-else>06 · Strength &amp; Serviceability Checks</template></h3>
-        <span class="design-review-tag"><template v-if="vi">CẦN KỸ SƯ XEM XÉT</template><template v-else>DESIGN REVIEW REQUIRED</template></span>
+        <span class="muted">LRFD</span>
       </div>
-      <p class="design-intro"><template v-if="vi">Độ bền dùng nội lực LRFD ở mục 05, độ võng dùng tải tiêu chuẩn. Nhập số liệu và xác nhận tại đây, kết quả D/C đầy đủ ở mục 07.</template><template v-else>Design checks use the factored LRFD envelopes from 05 for strength and nominal service-stage actions for deflection. Results marked preliminary or screening-only are not a final SDI/AISI/ACI compliance approval.</template></p>
+      <p class="design-intro">{{L('Độ bền dùng nội lực LRFD ở mục 05, độ võng dùng tải tiêu chuẩn. Kết quả tổng hợp ở mục 07.','Strength uses the LRFD envelopes of Section 05, deflection uses unfactored loads. The summary is in Section 07.')}}</p>
       <div class="design-stage-tabs" role="group" :aria-label="L('Chọn giai đoạn kiểm tra','Choose design verification stage')">
         <button type="button" :class="{active:designStage==='construction'}"
           :aria-pressed="designStage==='construction'" @click="designStage='construction'">
@@ -615,36 +593,10 @@ async function copyInput() {
             <div><template v-if="vi"><small>Số tổ hợp LRFD</small></template><template v-else><small>LRFD combinations</small></template><strong>{{stageResults[key].envelope.combinations.length}}</strong></div>
           </div>
           <p class="design-demand-source">{{L('Nội lực lấy từ mục','Envelope from')}} 05.{{key==='construction'?'1':'2'}} · {{stageResults[key].envelope.caseCount}} {{L('trường hợp tải có hệ số.','factored loading cases.')}}</p>
-          <div class="design-check-overview">
-            <h4>{{key==='construction'?L('Nội dung kiểm tra khi thi công · AISI S100','Construction verification scope · AISI S100'):L('Nội dung kiểm tra khi sử dụng · SDI, ACI 318','Service verification scope · SDI / ACI 318')}}</h4>
-            <div class="design-check-grid" v-if="key==='construction'">
-              <span><template v-if="vi">Tiết diện hữu hiệu S<sub>eff</sub>⁺ / S<sub>eff</sub>⁻</template><template v-else>Effective section S<sub>eff</sub>⁺ / S<sub>eff</sub>⁻</template></span>
-              <span><template v-if="vi">Ổn định khi uốn (F2 / F3 / F4)</template><template v-else>Flexural stability (F2 / F3 / F4)</template></span>
-              <span><template v-if="vi">Sức kháng cắt (G2)</template><template v-else>Shear strength (G2)</template></span>
-              <span><template v-if="vi">Ép bụng và phản lực gối (G5)</template><template v-else>Web crippling &amp; support reactions (G5)</template></span>
-              <span><template v-if="vi">Tương tác uốn–cắt, uốn–ép bụng (H2 / H3)</template><template v-else>Bending–shear / bearing interactions (H2 / H3)</template></span>
-              <span><template v-if="vi">Độ võng khi đổ bê tông (SDI)</template><template v-else>Deflection under wet concrete (SDI)</template></span>
-            </div>
-            <div class="design-check-grid" v-else>
-              <span><template v-if="vi">Uốn dương liên hợp · SDI</template><template v-else>Composite positive bending · SDI</template></span>
-              <span><template v-if="vi">Uốn âm, thép lớp trên · ACI</template><template v-else>Top-rebar negative bending · ACI</template></span>
-              <span><template v-if="vi">Liên kết trượt dọc · số liệu thí nghiệm</template><template v-else>Longitudinal shear bond · qualified strength</template></span>
-              <span><template v-if="vi">Cắt một phương · SDI</template><template v-else>One-way shear · SDI</template></span>
-              <span><template v-if="vi">Độ võng do hoạt tải và dài hạn</template><template v-else>Live-load and long-term deflection</template></span>
-              <span><template v-if="vi">Cốt thép tối thiểu, bước thép, lớp bảo vệ</template><template v-else>Reinforcement input: D10A200 format</template></span>
-            </div>
-          </div>
           <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
             :locale="locale" @report-update="captureResistance"
             :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
-            :spans-m="visibleSpans"
-            :nominal-service-load-kn-m2="dead.steel+dead.concrete+dead.reinforcement+stages.service.col+stages.service.otherDead+stages.service.mell" />
-          <details class="qualified-screen-details" :open="showQualifiedManual" @toggle="showQualifiedManual=$event.target.open">
-            <summary><template v-if="vi">Nhập sức kháng đã chứng nhận và kiểm tra D/C thủ công</template><template v-else>Additional qualified-resistance input and manual D/C screening</template></summary>
-            <p class="design-intro"><template v-if="vi">Tùy chọn, dùng số liệu của nhà sản xuất để đối chiếu. Không đưa vào thuyết minh.</template><template v-else>Optional manufacturer-qualified strengths. This is an alternative screening workflow, not an additional load case and not a substitute for all required limit-state checks.</template></p>
-            <DeckStageStrengthChecks :locale="locale" :stage="key" :envelope="stageResults[key].envelope"
-              v-model="stageStrengthInputs[key]"/>
-          </details>
+            :calculation="calculation" />
         </template>
         <div v-else class="design-unavailable" role="status">
           <strong>{{L('Chưa có kết quả kiểm tra cho giai đoạn','Design checks unavailable for')}} {{t(key).toLowerCase()}}.</strong>
@@ -653,7 +605,7 @@ async function copyInput() {
         </div>
       </div>
     </section>
-    <DeckFinalDesignSummary :locale="locale" :results="stageResults" :reports="resistanceReports"
+    <DeckFinalDesignSummary :locale="locale" :results="stageResults"
       :calculation="calculation" :calculation-input="calculationInput" />
   </section>
 </template>
@@ -757,7 +709,6 @@ async function copyInput() {
 .pattern-error{padding:11px 13px;margin:12px 0;background:#fff3e8;color:#936020;border-radius:7px;font-size:13px}
 
 .design-verification{scroll-margin-top:20px}
-.design-review-tag{font-size:11px;font-weight:700;color:#926824;border:1px solid #e4d3aa;border-radius:16px;background:#fff6e5;padding:7px 10px;letter-spacing:.035em}
 .design-intro{font-size:14px;line-height:1.7;color:#546f85;margin:8px 0 15px}
 .design-stage-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:4px;margin:16px 0 20px;border-radius:9px;background:#e8f0f6;width:max-content;max-width:100%}
 .design-stage-tabs button{border:1px solid transparent;background:transparent;padding:12px 16px;border-radius:7px;color:#355b7b;font-size:15px;font-weight:650;cursor:pointer}
@@ -769,12 +720,6 @@ async function copyInput() {
 .design-demand-summary small{display:block;color:#56728a;font-size:12px}
 .design-demand-summary strong{display:block;font-size:21px;font-variant-numeric:tabular-nums;color:#244662;margin-top:6px}
 .design-demand-source{font-size:13px;color:#526d80;margin:10px 0 18px}
-.design-check-overview{border:1px solid #d9e5ed;background:#f9fcfe;border-radius:9px;padding:16px;margin-bottom:18px}
-.design-check-overview h4{font-size:16px;color:#2b526f;margin:0 0 12px}
-.design-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.design-check-grid span{font-size:13px;color:#365b78;padding:10px 12px;background:white;border:1px solid #dfebf3;border-radius:6px}
-.qualified-screen-details{border:1px solid #d4e3ee;border-radius:9px;margin:18px 0;padding:15px;background:#fff}
-.qualified-screen-details summary{font-size:15px;cursor:pointer;font-weight:650;color:#315c7a}
 .design-unavailable{border:1px solid #edd7b6;border-radius:8px;padding:14px;background:#fff8ed;color:#936d2f;font-size:14px}
-@media(max-width:760px){.design-demand-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.design-check-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.design-demand-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>

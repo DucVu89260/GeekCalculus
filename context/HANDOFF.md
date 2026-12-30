@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Deck Slab automatic SDI/AISI checks, 2026-12-31
+
+Branch `claude/project-thread-vnlzt8`. Confirmation checkboxes in 06 and 07 are replaced by calculations: K from embossments, over-reinforced flexure, AISI limits, H3 exception, fastening fallback, bar development. Sections 06, 07.1 to 07.3 and the report all read `deckCompleteChecks.js`. The manual screens and their modules are deleted. What the user still supplies, and the engineering readings to review: `structural-platform/docs/DeckSlab-Complete-DC-And-Report.md`. Checks: `npm test`, `npm run typecheck`, demo build, browser VI/EN. Next: AISI S3-22 full review; confirm the ACI 318M-19 development constants.
+
 ## GitHub Pages without a backend, 2026-12-30
 
 In demo mode `demo-api.js` returns a guest user, so every calculator opens directly; sign-in stays as an optional button and native mode is unchanged. The seismic page used to need Laravel: `standards/asce7-10-seismic.mjs` and `asce7-10-seismic-import.mjs` now run the same rules in the browser (demo mode only, through `seismic-local.js`). `backend/laravel/app/Services/Seismic` stays the reference: after changing it, change the browser files and run `php scripts/seismic-parity-cases.php > tests/fixtures/seismic-parity.json`. The Pages workflow now also starts for changes in cold-formed, steel-connections, connection-catalog, seeds and the SAP2000 V2 web files. Checks: `npm test`; `tests/demo-smoke.cjs` on the demo build opens 77 pages as a guest.

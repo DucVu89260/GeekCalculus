@@ -48,11 +48,9 @@ test('Service common concrete + top main reinforcement fields are singular, no r
  assert.match(panel,/form\.topBarSpacingMm/)
  assert.match(panel,/form\.rebarGrade/)
  assert.match(panel,/mainDesignation/)
- assert.match(panel,/designationBySupport:Object\.fromEntries/)
  assert.doesNotMatch(panel,/v-model="form\.supportRebar\[key\]"/)
  assert.doesNotMatch(panel,/v-model="form\.mainRebar"/)
- assert.match(panel,/v-model="form\.supportAnchorage\[key\]"/)
- assert.match(panel,/v-model="form\.supportContinuity\[key\]"/)
+ assert.doesNotMatch(panel,/supportAnchorage|supportContinuity/)
 })
 test('Reference K thickness input editable and persistent visual selection not qualification',()=>{
  const table=source('DeckQualifiedKReferenceTable.vue')

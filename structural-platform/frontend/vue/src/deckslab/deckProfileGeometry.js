@@ -12,7 +12,7 @@ export const deckProfileDefaults = Object.freeze({
   meshMiscPercent:2, steelModulusMpa:203000,
   steelFyMPa:350, steelPoissonRatio:0.3,
   insideRadiusMm:2, fastenerSpacingMm:500,
-  deckFastenedToSupport:false, fasteningConnectionVerified:false,
+  deckFastenedToSupport:false,
   shearStudDiameterMm:19, shearStudHeightMm:120, shearStudSpacingMm:500,
   shearStudMaterialCode:'5.6',
 });

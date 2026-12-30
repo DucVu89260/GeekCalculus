@@ -45,7 +45,7 @@ test('K table is on Service stage and reference selection does not certify curre
  const dir=resolve(dirname(fileURLToPath(import.meta.url)),'../../components')
  const ui=readFileSync(resolve(dir,'DeckAutomaticResistancePanel.vue'),'utf8')
  const table=readFileSync(resolve(dir,'DeckQualifiedKReferenceTable.vue'),'utf8')
- assert.match(ui,/<DeckQualifiedKReferenceTable v-if="!construction"/)
+ assert.match(ui,/<DeckQualifiedKReferenceTable :locale="locale"/)
  assert.match(ui,/form\.qualifiedK=false/)
  assert.match(ui,/form\.qualifiedProfile=false/)
  assert.match(table,/Use reference K/)

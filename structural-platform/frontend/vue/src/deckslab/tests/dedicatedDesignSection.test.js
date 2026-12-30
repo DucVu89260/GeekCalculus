@@ -17,14 +17,11 @@ test('strength and serviceability checks have an independent visible Section 06'
 })
 test('automatic design calculations retain common live stage envelopes and model inputs',()=>{
  assert.equal((component.match(/<DeckAutomaticResistancePanel /g)||[]).length,1)
- assert.equal((component.match(/<DeckStageStrengthChecks /g)||[]).length,1)
+ assert.doesNotMatch(component,/DeckStageStrengthChecks|DESIGN REVIEW REQUIRED|manual D\/C screening/)
  assert.match(component,/:envelope="stageResults\[key\]\.envelope"/)
  assert.match(component,/:profile="profile" :geometry="geometry"/)
  assert.match(component,/:bearing-width-mm="Number\(supportWidth\)"/)
- assert.match(component,/:spans-m="visibleSpans"/)
- assert.match(component,/:nominal-service-load-kn-m2=/)
- assert.match(component,/D10A200 format/)
- assert.match(component,/Additional qualified-resistance input and manual D\/C screening/)
+ assert.match(component,/:calculation="calculation"/)
 })
 test('design strength check UI is no longer nested in section 05 and notes are numbered 07',()=>{
  const first=component.indexOf('<DeckAutomaticResistancePanel')

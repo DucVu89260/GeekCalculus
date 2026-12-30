@@ -90,10 +90,8 @@ function set(key,value,type){
             @update:model-value="set(key,$event,'raw-number')" /></label>
         <label class="profile-toggle"><input type="checkbox" :checked="profile.deckFastenedToSupport===true"
           @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Tôn đã liên kết với gối':'Deck fastened to support'}}</label>
-        <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
-          @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Liên kết đã được xác minh':'Fastening / connection verified'}}</label>
       </div>
-      <p class="profile-subnote">{{locale==='vi'?'Ép bụng khi thi công dùng bán kính uốn và liên kết gối thực tế. Đinh chống cắt không thay cho liên kết tôn.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
+      <p class="profile-subnote">{{locale==='vi'?'Bước liên kết > 460 mm được tính như không liên kết (AISI Bảng G5-5). Đinh chống cắt không thay cho liên kết tôn.':'Fastener spacing above 460 mm counts as unfastened (AISI Table G5-5). Shear studs do not replace deck fasteners.'}}</p>
     </div>
     <div class="profile-subgroup">
       <h4><template v-if="vi">Đinh chống cắt · Hình học</template><template v-else>Shear Studs · Geometry</template></h4>
@@ -179,12 +177,12 @@ function set(key,value,type){
       <h4 class="inventory-heading">02.2.1 · <template v-if="vi">AISI S100 · Tiết diện hữu hiệu của tôn khi thi công</template><template v-else>AISI S100 Material &amp; Effective Steel Section Screens — Construction</template></h4>
       <p class="inventory-description"><template v-if="vi">Tính theo phương pháp bề rộng hữu hiệu từ hình học, chiều dày, Fy và E đã nhập. Chỉ xét tôn thép, không phải độ cứng liên hợp khi sử dụng.</template><template v-else>Automatic EWM calculations use the currently entered deck geometry, design base thickness, Fy and E. Results are steel-only. They do not represent composite Service-stage cracked stiffness or a verified member strength.</template></p>
       <table class="engineering-inventory">
-        <thead><tr><th><template v-if="vi">Thông số / điều khoản</template><template v-else>Parameter / AISI clause</template></th><th><template v-if="vi">Giá trị</template><template v-else>Calculated value</template></th><th><template v-if="vi">Trạng thái</template><template v-else>Verification status</template></th></tr></thead>
+        <thead><tr><th><template v-if="vi">Thông số / điều khoản</template><template v-else>Parameter / AISI clause</template></th><th><template v-if="vi">Giá trị</template><template v-else>Calculated value</template></th><th><template v-if="vi">Trạng thái</template><template v-else>Status</template></th></tr></thead>
         <tbody>
           <tr v-for="item in designInventory?.rows||[]" :key="item.id">
             <th scope="row"><strong>{{deckMessage(locale,item.label)}}</strong><small>{{item.reference}}</small></th>
             <td class="inventory-value">{{item.value===null?'—':fmt(item.value)}} <span v-if="item.value!==null">{{item.unit}}</span></td>
-            <td><span class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{deckStatus(locale,item.status)}}</span><small class="inventory-explanation">{{deckMessage(locale,item.detail)}}</small></td>
+            <td><span class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED'||item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{deckStatus(locale,item.status)}}</span><small class="inventory-explanation">{{deckMessage(locale,item.detail)}}</small></td>
           </tr>
         </tbody>
       </table>

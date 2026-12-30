@@ -1,5 +1,7 @@
 # DeckSlab — Construction interactions and Service limit states (AISI/SDI/ACI)
 
+> Superseded for status rules: the manual confirmations and `REVIEW_REQUIRED` gates described here were replaced by automatic checks. See `DeckSlab-Complete-DC-And-Report.md`.
+
 ## Construction (1 m strip, LRFD)
 - **No concentrated construction load implemented.** Reserved for later.
 - **AISI S100-16 (2020) w/S3-22, §G2.1/G2.3:** For an unreinforced, hole-free flat web, calculate `Vy=0.6htFy`, `Vcr=ht*pi² E kv/[12(1−ν²)(h/t)²]`, `kv=5.34`, `lambdaV=sqrt(Vy/Vcr)`. Eq. G2.1-1/-2: `Vn=Vy` for `lambdaV<=0.587`, otherwise `Vn=[1−0.25(Vcr/Vy)^0.65](Vcr/Vy)^0.65 Vy`. `h` is measured along the inclined web, so the vertical resistance per web is `Vn sinθ`; sum web count per metre. LRFD `φv=0.90` is only enabled when user verifies AISI B4 applicability; otherwise REVIEW_REQUIRED. Extra G2 test checks every formula and geometry restrictions.\n- **AISI S100-16 (2020), §H2 Eq H2-1** bending/shear interaction for webs without G4 transverse stiffeners: `sqrt[(Mu/Ma_lo)^2+(Vu/Va)^2] <= 1`. Importantly both forces are evaluated **at the same x and within the same design combo**; never combine unrelated Mmax and Vmax from independent patterns. For each uniform-load span exact candidates follow V(x)=0 and M(x)=w Ma²/Va² plus endpoints, and both signs of M have distinct verified Ma. The full available flexure and shear require AISI F2/F3/F4 (including local/global/distortional) and G2 confirmation. Local-only EWM generated from an ideal trapezoid is *not* an authorized full Ma.

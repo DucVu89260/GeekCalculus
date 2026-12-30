@@ -35,7 +35,7 @@ test('deflections: simple span 5wL^4/384EI and unloaded-neighbour pattern govern
 })
 test('without K the composite moment is INPUT_REQUIRED and the design is incomplete',()=>{
  const r=deckCompleteChecks(example()),s1=byId(r,'S1')
- assert.equal(s1.status,'INPUT_REQUIRED');assert.equal(s1.reasonCode,'K');assert.equal(s1.ratio,null)
+ assert.equal(s1.status,'INPUT_REQUIRED');assert.equal(s1.reasonCode,'K');assert.equal(s1.ratio,null);assert.ok(s1.demand>0);assert.equal(s1.data.K,null)
  assert.equal(r.service.summary.status,'INCOMPLETE')
 })
 test('every in-scope check gets a ratio once K is entered; open confirmations stay visible',()=>{

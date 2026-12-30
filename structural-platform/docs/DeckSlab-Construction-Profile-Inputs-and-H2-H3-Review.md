@@ -1,5 +1,7 @@
 # Construction Stage: profile-owned inputs and distinction between force demand and resistance
 
+> Superseded for status rules: the manual confirmations and `REVIEW_REQUIRED` gates described here were replaced by automatic checks. See `DeckSlab-Complete-DC-And-Report.md`.
+
 ## Input ownership
 
 **Section 01 / Steel Deck profile** owns steel yield stress Fy, Poisson ratio ν, inside bend radius R, fastener spacing, whether deck is fastened to supports, and independent connection verification. Values are reactive and used by AISI Appendix 1, G2/G5 and H3 analyses. Both verification flags default to false; R and spacing are blank until specified.

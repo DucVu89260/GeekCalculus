@@ -168,15 +168,17 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  const K=tested?1:fromEmbossment?emboss.K:form.K
  const over=classification.classification==='OVER_REINFORCED'&&pos(K)&&K<=1
   ?sdiOverReinforcedMoment(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation,K,MyKnMPerM:steel.MyKnMPerM}):null
+ // The demand is known even when the strength still waits for data.
+ rows[0]={...rows[0],demand:Math.max(0,g.Mmax.value),...at(g.Mmax)}
  if(!sdiConcrete)rows[0]=stop(rows[0],'NG','FC_BELOW_SDI')
  else if(!sdiSteel)rows[0]=stop(rows[0],'NG','FY_BELOW_SDI')
  else if(classification.status!=='CALCULATED')rows[0]=stop(rows[0],'NG','TOPPING')
  else if(!tested&&!appendix2Geometry(profile).ok)rows[0]=stop(rows[0],'INPUT_REQUIRED','APP2_LIMITS')
- else if(emboss&&emboss.status!=='COMPUTED')rows[0]=stop(rows[0],'INPUT_REQUIRED',emboss.reasonCode,{data:{...steel,Fy,FyDesign,elongation,H,classification,emboss}})
- else if(!pos(K)||K>1)rows[0]=stop(rows[0],'INPUT_REQUIRED','K',{data:{...steel,Fy,FyDesign,elongation,H,classification}})
+ else if(emboss&&emboss.status!=='COMPUTED')rows[0]=stop(rows[0],'INPUT_REQUIRED',emboss.reasonCode,{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification,emboss}})
+ else if(!pos(K)||K>1)rows[0]=stop(rows[0],'INPUT_REQUIRED','K',{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification}})
  else if(over&&over.status!=='CALCULATED')rows[0]=stop(rows[0],'REVIEW_REQUIRED','OVER_REINFORCED_YIELDS',{data:{...steel,K,Fy,FyDesign,elongation,H,tested,classification,emboss,over}})
  else rows[0]=finish({...rows[0],basis:[...fcBasis,...(emboss?['EMBOSSMENT_DRAWING']:[])],conditions:[...steelConfirm,...(tested||emboss?[]:need([form.qualifiedK&&text(form.positiveSource),'K_CERT'],[form.qualifiedProfile,'PROFILE_MATCH']))]},
-  {demand:Math.max(0,g.Mmax.value),capacity:over?over.availableKnMPerM:steel.phi*K*steel.MyKnMPerM,...at(g.Mmax),data:{...steel,K,Fy,FyDesign,elongation,H,tested,classification,emboss,over}})
+  {demand:rows[0].demand,capacity:over?over.availableKnMPerM:steel.phi*K*steel.MyKnMPerM,data:{...steel,K,Fy,FyDesign,elongation,H,tested,classification,emboss,over}})
  // S2
  if(!tested)rows[1]=stop(rows[1],'NOT_APPLICABLE','BOND_BY_K')
  else if(!pos(form.testedVtKnPerM))rows[1]=stop(rows[1],'INPUT_REQUIRED','VT')

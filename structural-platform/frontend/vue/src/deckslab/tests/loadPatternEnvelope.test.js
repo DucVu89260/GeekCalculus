@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {envelopeDeckStage,inspectEnvelopeAtX} from '../loadPatternEnvelope.js'
-import {screenDeckResistance} from '../deckResistanceScreen.js'
 import {calculateFactoredStageLoad,defaultDesignFactors as F} from '../designStageActions.js'
 import {constructionDefaultLoads as C,serviceDefaultLoads as S} from '../stageLoadCases.js'
 const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<=tol,`${a} != ${b}`)
@@ -63,29 +62,4 @@ test('zero live load yields exactly one all-permanent case',()=>{
  const e=build([2,3,4],'service','serviceTotal',{steel:.1,concrete:1,reinforcement:0},
   {...S,mell:0},F.service)
  assert.equal(e.caseCount,1)
-})
-test('D/C gate rejects missing source/values, returns screening-only for verified values',()=>{
- const e=build([2.5],'service','serviceTotal',{steel:.1,concrete:1,reinforcement:0},
-  {...S,col:0,mell:2},F.service)
- assert.equal(screenDeckResistance(e,{}).status,'REVIEW_REQUIRED')
- assert.equal(screenDeckResistance(e,{confirmed:true,sourceReference:'',momentPositiveKnMPerM:10,momentNegativeKnMPerM:10,shearKnPerM:10}).status,'REVIEW_REQUIRED')
- const check=screenDeckResistance(e,{
-  confirmed:true,sourceReference:'SDI qualified capacity, example only',
-  momentPositiveKnMPerM:100,momentNegativeKnMPerM:100,shearKnPerM:100,
- })
- assert.equal(check.status,'SCREENING_ONLY')
- assert.equal(check.passesNumericalScreen,true)
- assert.equal(check.checks.length,3)
- assert.ok(check.checks.every(c=>Number.isFinite(c.ratio)&&c.ratio>=0))
-})
-test('source-gated resistance detects governing exceedance without calling it a code failure',()=>{
- const e=build([2.5],'service','live',d,{...S,mell:3},F.service)
- const c=screenDeckResistance(e,{
-  confirmed:true,sourceReference:'Verified manufacturer source - illustrative',
-  momentPositiveKnMPerM:.1,momentNegativeKnMPerM:100,shearKnPerM:100,
- })
- assert.equal(c.status,'SCREENING_ONLY')
- assert.equal(c.passesNumericalScreen,false)
- assert.equal(c.governing.key,'M_PLUS')
- assert.ok(c.governing.ratio>1)
 })

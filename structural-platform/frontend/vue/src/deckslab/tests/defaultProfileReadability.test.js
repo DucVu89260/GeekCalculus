@@ -30,7 +30,6 @@ test('Support bend/fastener and stud geometry defaults are filled without auto-v
  assert.equal(p.shearStudHeightMm,120)
  assert.equal(p.shearStudSpacingMm,500)
  assert.equal(p.deckFastenedToSupport,false)
- assert.equal(p.fasteningConnectionVerified,false)
 })
 test('High contrast black labels, values and placeholders apply across Section 01 / 02',()=>{
  assert.match(ui,/\.profile-shell,\s*\.design-properties-panel \{ color:#111111; \}/)

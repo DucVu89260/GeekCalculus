@@ -4,8 +4,10 @@ import {solveDeckBeam} from '../beamAnalysis.js'
 import {designDeckComboEnvelope} from '../namedLoadCombos.js'
 import {defaultDesignFactors} from '../designStageActions.js'
 import {constructionDefaultLoads,serviceDefaultLoads} from '../stageLoadCases.js'
-import {deckPositionDcMap,buildDeckStageSummary,buildDeckOverallSummary,DECK_CHECKS} from '../deckDesignReport.js'
-import {deckText,deckCheckLabel} from '../deckI18n.js'
+import {deckPositionDcMap,deckPositionCapacity} from '../deckDesignReport.js'
+import {deckCompleteChecks} from '../deckCompleteChecks.js'
+import {example} from './deckCompleteChecks.test.js'
+import {deckText} from '../deckI18n.js'
 import {readFileSync} from 'node:fs'
 import {resolve,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -28,14 +30,14 @@ test('Position map generates three stations per span and 3 check rows for 1–6 
     assert.equal(p.plus.ratio,null)
     assert.equal(p.minus.ratio,null)
     assert.equal(p.shear.ratio,null)
-    assert.equal(p.shear.status,'REVIEW_REQUIRED')
+    assert.equal(p.shear.status,'NOT_AVAILABLE')
    }
   }
  }
 })
 test('Per-position demand is solved from SAME combo-case stiffness state, never summed unrelated extrema',()=>{
  const env=envelope('construction',[2.5,3,2.2,2.5])
- const cap={phiMplus:25,phiMminus:30,phiV:12,flexureQualified:true,shearQualified:true}
+ const cap={phiMplus:25,phiMminus:30,phiV:12}
  const result=deckPositionDcMap(env,cap)
  for(const span of result.spans)for(const p of span.points){
   for(const type of ['plus','minus','shear']){
@@ -57,48 +59,17 @@ test('Per-position demand is solved from SAME combo-case stiffness state, never 
   }
  }
 })
-test('Service negative support steel is used only on verified support sides, never midspan or simple ends',()=>{
- const env=envelope('service',[2.5,2.5,2.5])
- const cap={phiMplus:18,positiveQualified:true,negativeQualified:true,
- negativeBySupport:{'2':12,'3':14},phiV:null,shearQualified:false}
- const map=deckPositionDcMap(env,cap)
- assert.equal(map.spans.length,3)
- assert.equal(map.spans[0].points[0].minus.ratio,null)
- assert.equal(map.spans[0].points[1].minus.ratio,null)
- assert.equal(map.spans[2].points[2].minus.ratio,null)
- assert.equal(map.spans[0].points[2].minus.resistance,12)
- assert.equal(map.spans[1].points[0].minus.resistance,12)
- assert.equal(map.spans[1].points[2].minus.resistance,14)
- assert.equal(map.spans[2].points[0].minus.resistance,14)
-})
-test('Summary includes 11 construction and 13 service mandatory categories; no manufactured PASS',()=>{
- const c=buildDeckStageSummary('construction',envelope('construction',[2.5]))
- const s=buildDeckStageSummary('service',envelope('service',[2.5]))
- assert.equal(DECK_CHECKS.construction.length,11)
- assert.equal(DECK_CHECKS.service.length,13)
- assert.equal(c.rows.length,11)
- assert.equal(s.rows.length,13)
- assert.equal(c.status,'REVIEW_REQUIRED')
- assert.equal(s.status,'REVIEW_REQUIRED')
- assert.equal(buildDeckOverallSummary(c,s).status,'REVIEW_REQUIRED')
- assert.equal(c.governing,null)
-})
-test('Qualified capacities produce numeric screens, failures take precedence over missing checks',()=>{
- const env=envelope('construction',[2.5,2.5])
- const c=buildDeckStageSummary('construction',env,{
-  flexureQualified:true,phiMplus:.01,phiMminus:.01,shearQualified:true,phiV:.01
- })
- assert.equal(c.status,'FAIL')
- assert.ok(c.maxDC>1)
- assert.equal(c.rows.find(r=>r.id==='C01').status,'SCREENING_ONLY')
- assert.equal(c.rows.find(r=>r.id==='C09').status,'REVIEW_REQUIRED')
- const s=buildDeckStageSummary('service',envelope('service',[2.5,2.5]))
- assert.equal(buildDeckOverallSummary(c,s).status,'FAIL')
+test('the map uses the strengths of the complete D/C table in both stages',()=>{
+ const input=example({service:{K:.8}}),c=deckCompleteChecks(input),row=id=>c.rows.find(r=>r.id===id)
+ const service=deckPositionDcMap(input.envelopes.service,deckPositionCapacity(c,'service')).spans
+ for(const s of service)for(const p of s.points){near(p.plus.resistance,row('S1').capacity);near(p.minus.resistance,row('S3').capacity);near(p.shear.resistance,row('S4').capacity)}
+ const construction=deckPositionDcMap(input.envelopes.construction,deckPositionCapacity(c,'construction')).spans
+ near(construction[0].points[2].minus.ratio,row('C2').ratio);assert.equal(construction[0].points[2].minus.status,row('C2').ratio>1?'FAIL':'PASS')
+ assert.equal(deckPositionDcMap(input.envelopes.service,deckPositionCapacity(deckCompleteChecks(example()),'service')).spans[0].points[1].plus.ratio,null)
 })
 test('I18n technical symbols and domain-specific names survive EN/VI toggles',()=>{
  for(const locale of ['en','vi']){
   assert.ok(deckText(locale,'summary'))
-  assert.ok(deckCheckLabel(locale,'FLEXURE_M_PLUS').includes('M+'))
   assert.ok(deckText(locale,'confirmedNote').includes("f'c"))
  }
  assert.equal(deckText('vi','nav'),'MỤC LỤC')
@@ -117,7 +88,7 @@ test('UI integrates fixed tree, red rebar, qualified report, summary and proper 
  assert.match(stage,/<DeckFinalDesignSummary /)
  assert.match(resistance,/<DeckRebarIllustration /)
  assert.match(resistance,/report-update/)
- assert.match(resistance,/useConfirmed/)
+ assert.match(resistance,/completeStatusLabel/)
  assert.match(summary,/v-for="span in map\.spans"/)
  assert.match(image,/fill="#c3282e"/)
  assert.match(page,/deckslab-final-design/)

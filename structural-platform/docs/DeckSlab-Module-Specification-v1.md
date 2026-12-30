@@ -1,5 +1,7 @@
 # DeckSlab Module Specification v1
 
+> Superseded for status rules: the manual confirmations and `REVIEW_REQUIRED` gates described here were replaced by automatic checks. See `DeckSlab-Complete-DC-And-Report.md`.
+
 Status: UI/geometry specification integrated in GeekCalculus; **engineering calculation remains preliminary**. Main navigation: Steel Design → Component → DeckSlab; direct route `#/modules/steel/deckslab`.
 
 ## 1. Scope and exclusions

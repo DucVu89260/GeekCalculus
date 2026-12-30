@@ -28,6 +28,34 @@ export const siteSection = ({ kd = 0.85, kdNote } = {}) => ({ title: ['Gió và 
   pick('hillSide', 'Vị trí so với đỉnh', 'Position', 'down', [['up', 'Phía đón gió', 'Upwind of the crest'], ['down', 'Phía khuất gió', 'Downwind of the crest']], { show: feature }),
 ] })
 
+// ---- roof slope and member areas entered in another form ----
+const byRidge = i => i.slopeBy === 'ridge'
+/** Roof slope by angle, ridge height or percent. `eave` adds the eave height for calculators that ask for h. */
+export const slopeFields = (theta, { eave = false, show = () => true } = {}) => [
+  pick('slopeBy', 'Nhập độ dốc mái theo', 'Roof slope given by', 'angle', [['angle', 'Góc dốc θ', 'Angle θ'], ['ridge', 'Cao độ đỉnh mái', 'Ridge height'], ['percent', 'Độ dốc i (%)', 'Slope i (%)']], { show }),
+  { ...theta, show: i => show(i) && !byRidge(i) && i.slopeBy !== 'percent' },
+  zero('percent', 'Độ dốc i (%)', 'Slope i (%)', 10, { show: i => show(i) && i.slopeBy === 'percent' }),
+  ...(eave ? [num('he', 'Chiều cao mép mái h_{e} (m)', 'Eave height h_{e} (m)', 8, { show: i => show(i) && byRidge(i) })] : []),
+  num('hr', 'Cao độ đỉnh mái h_{r} (m)', 'Ridge height h_{r} (m)', 10, { show: i => show(i) && byRidge(i) }),
+]
+const slopeRun = i => (i.roof === 'mansard' ? [i.run, 'b'] : ['mono', 'sawtooth'].includes(i.roof) ? [i.D, 'D'] : [i.D / 2, 'D/2'])
+const DEGREE = 180 / Math.PI
+export function deriveSlope(i, { eave = false } = {}) {
+  if (i.slopeBy === 'percent') i.theta = Math.atan(i.percent / 100) * DEGREE
+  if (!byRidge(i)) return
+  i.theta = Math.atan((i.hr - i.he) / slopeRun(i)[0]) * DEGREE
+  if (eave) i.h = i.theta <= 10 ? i.he : (i.he + i.hr) / 2
+}
+/** Prints θ, and h with `eave`, when they were not entered directly. */
+export function slopeLines(ctx, i, { eave = false } = {}) {
+  if (i.slopeBy === 'percent') ctx.calc('θ', 'atan(i/100)', 'atan([i] / 100)', { i: i.percent }, '°')
+  if (!byRidge(i)) return
+  require(i.hr >= i.he, 'Đỉnh mái phải cao hơn hoặc bằng mép mái.', 'The ridge must not be below the eave.')
+  const [b, name] = slopeRun(i); ctx.calc('θ', `atan((h_{r} − h_{e})/(${name}))`, 'atan(([r] − [e]) / [b])', { r: i.hr, e: i.he, b }, '°')
+  if (!eave) return
+  if (i.theta <= 10) ctx.given('h', i.he, 'm', '26.2', ['cao độ mép mái (θ ≤ 10°)', 'eave height (θ ≤ 10°)']); else ctx.calc('h', '(h_{e} + h_{r})/2', '([e] + [r]) / 2', { e: i.he, r: i.hr }, 'm', '26.2')
+}
+
 /** Kzt at height z, Fig. 26.8-1. Prints the constants K1 and K2 once per block. */
 export function topographic(ctx, i, z) {
   if (i.topography === 'none') return 1

@@ -1,9 +1,11 @@
 <script setup>
 import { computed, defineAsyncComponent, reactive, ref } from 'vue'
 import { WIND_SPEED_BASES, SPEED_UNITS, FASTEST_MILE, convertWindSpeed } from '../../../../standards/asce7-10-wind-speed.mjs'
+import { moduleHref } from '../modules.js'
+import { shareSpeed } from '../wind/site-data.js'
 import WindPressureProfile from './WindPressureProfile.vue'
 
-const props = defineProps({ locale: { type: String, default: 'vi' } })
+const props = defineProps({ locale: { type: String, default: 'vi' }, user: { type: Object, default: null } })
 const t = (vi, en) => props.locale === 'en' ? en : vi
 const MANUAL = 'manual'
 // The location table is large, so it loads only when a QCVN speed is the source.
@@ -39,6 +41,9 @@ const convertedBasis = computed(() => {
   if (!match || !ok.value) return null
   return { edition: `ASCE7-${match[1]}`, risks: match[2] ? match[2].toUpperCase().split('-') : null, v_mps: result.value.speed * SPEED_UNITS[result.value.unit], label: preset('to').label }
 })
+const shared = ref(null)
+const canShare = computed(() => convertedBasis.value?.edition === 'ASCE7-10')
+function share() { shared.value = convertedBasis.value.v_mps; shareSpeed(props.user, shared.value) }
 const fmt = (n, digits = 3) => Number.isFinite(n) ? n.toFixed(digits) : '—'
 const sides = computed(() => [['from', t('Từ', 'From')], ['to', t('Sang', 'To')]])
 const sourceText = side => {
@@ -84,7 +89,8 @@ const warningText = computed(() => ({
     </div>
     <p v-if="!ok" class="note" role="alert">{{ t('Kiểm tra số liệu: vận tốc > 0, gust từ 1 đến 3600 s, chu kỳ lặp > 1 năm.', 'Check the input: speed > 0, gust from 1 to 3600 s, return period > 1 year.') }}</p>
     <template v-else>
-      <div class="answer" role="status"><span>{{ t('Vận tốc quy đổi', 'Converted speed') }}</span><strong data-result="speed">{{ fmt(result.speed, 2) }} {{ result.unit }}</strong></div>
+      <div class="answer" role="status"><span>{{ t('Vận tốc quy đổi', 'Converted speed') }}</span><strong data-result="speed">{{ fmt(result.speed, 2) }} {{ result.unit }}</strong>
+        <template v-if="canShare"><button type="button" data-share-speed @click="share">{{ t('Dùng V này cho các module gió ASCE 7-10', 'Use this V in the ASCE 7-10 wind modules') }}</button><span v-if="shared === convertedBasis.v_mps">{{ t('Đã ghi V =', 'Stored V =') }} {{ fmt(shared, 2) }} m/s. <a :href="moduleHref('loads/wind')">{{ t('Chọn loại công trình', 'Choose a building type') }} →</a></span></template></div>
       <div class="scroll"><table>
         <thead><tr><th>{{ t('Hệ số', 'Factor') }}</th><th>{{ t('Từ', 'From') }}</th><th>{{ t('Sang', 'To') }}</th><th>{{ t('Tỷ số', 'Ratio') }}</th></tr></thead>
         <tbody>

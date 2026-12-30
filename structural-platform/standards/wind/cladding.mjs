@@ -1,5 +1,5 @@
 /** Chapter 30: components and cladding, Parts 1 to 6. */
-import { bandPressure, edgeWidth, enclosureSection, gust, gustSection, internalPressure, levels, siteSection, topographic, velocityAt } from './common.mjs'
+import { bandPressure, deriveSlope, edgeWidth, enclosureSection, gust, gustSection, internalPressure, levels, siteSection, slopeFields, slopeLines, topographic, velocityAt } from './common.mjs'
 import { FT, FT2, PSF, linear, logArea, num, pick, require, tick, zero } from './core.mjs'
 import { GCp, HIGH, LOW_ROOFS, LOW_WALL, slopeFigure } from './cladding-data.mjs'
 import { exposureFactor } from './directional-simplified.mjs'
@@ -8,11 +8,31 @@ import { SPEED_NOTE, simplifiedFactor } from './low-rise.mjs'
 import { CLADDING_200, PNET30_200, PNET30_OVERHANG_200 } from './tables.mjs'
 
 const MIN = 0.77
+const H = ['Chiều cao h', 'Height h']; const THETA = ['Góc dốc mái θ', 'Roof angle θ']
 export const limited = p => (p < 0 ? Math.min(p, -MIN) : Math.max(p, MIN))
 export const FLOOR = { floor30: true, table: '30.3-1', equation: '30.3-1' }
 export const STRENGTH = ['Mỗi bộ phận tính với cả áp lực dương và âm lớn nhất. W ở mức tới hạn: 1,0W với LRFD, 0,6W với ASD.', 'Design each component for the largest positive and negative pressures. W is strength level: 1.0W in LRFD, 0.6W in ASD.']
 const AREA = [0.93, 1.86, 4.65, 9.3, 18.6, 46.5]
-const areas = more => ({ title: ['Diện tích gió hữu hiệu', 'Effective wind area'], fields: [num('wallArea', 'Cấu kiện tường A (m²)', 'Wall component A (m²)', 2), num('roofArea', 'Cấu kiện mái A (m²)', 'Roof component A (m²)', 2), ...more] })
+const member = (key, vi, en, span, spacing) => [
+  pick(`${key}By`, `${vi}: nhập theo`, `${en}: given by`, 'area', [['area', 'Diện tích gió hữu hiệu A', 'Effective wind area A'], ['member', 'Nhịp và bước', 'Span and spacing']]),
+  num(`${key}Area`, `${vi} A (m²)`, `${en} A (m²)`, 2, { show: i => i[`${key}By`] !== 'member' }),
+  num(`${key}Span`, `${vi}: nhịp l (m)`, `${en}: span l (m)`, span, { show: i => i[`${key}By`] === 'member' }), num(`${key}Spacing`, `${vi}: bước s (m)`, `${en}: spacing s (m)`, spacing, { show: i => i[`${key}By`] === 'member' })]
+const areas = more => ({ title: ['Cấu kiện và diện tích gió hữu hiệu', 'Members and effective wind area'], fields: [...member('wall', 'Cấu kiện tường', 'Wall component', 8, 1.2), ...member('roof', 'Cấu kiện mái', 'Roof component', 8, 1.4), ...more] })
+/** A = l·max(s; l/3) for members entered by span and spacing (26.2). */
+function deriveAreas(i) { for (const key of ['wall', 'roof']) if (i[`${key}By`] === 'member') i[`${key}Area`] = i[`${key}Span`] * Math.max(i[`${key}Spacing`], i[`${key}Span`] / 3) }
+const derive = i => { deriveSlope(i, { eave: true }); deriveAreas(i) }
+/** Line loads of members entered by span and spacing: design pressure × spacing. */
+function lineLoads(ctx, i, wall, roof) {
+  const list = [['wall', ['Dầm tường', 'Wall member'], wall], ['roof', ['Xà gồ mái', 'Roof member'], roof]].filter(([key]) => i[`${key}By`] === 'member'); if (!list.length) return
+  ctx.block('Tải phân bố lên cấu kiện', 'Line loads on members'); const rows = []
+  for (const [key, name, zones] of list) {
+    const l = i[`${key}Span`]; const s = i[`${key}Spacing`]; ctx.calc([`A, ${name[0].toLowerCase()}`, `A, ${name[1].toLowerCase()}`], 'l·max(s; l/3)', '[l] · max([s]; [l] / 3)', { l, s }, 'm²', '26.2')
+    const worst = zones.reduce((a, b) => (Math.abs(b[5]) > Math.abs(a[5]) ? b : a)); const w = ctx.calc([`w, ${name[0].toLowerCase()}, vùng ${worst[0]}`, `w, ${name[1].toLowerCase()}, zone ${worst[0]}`], 'p·s', '[p] · [s]', { p: worst[5], s }, 'kN/m'); ctx.result([`${name[0]}, tải lớn nhất (vùng ${worst[0]})`, `${name[1]}, largest load (zone ${worst[0]})`], w, 'kN/m')
+    const names = [...new Set(zones.flatMap(r => String(r[0]).split(', ')))]; const of = (zone, sign) => zones.find(r => String(r[0]).split(', ').includes(zone) && r[1] === sign)?.[5] ?? null
+    names.forEach((zone, k) => { const out = of(zone, '−'); const push = of(zone, '+'); rows.push([k ? '' : name, zone, out, push, out === null ? null : out * s, push === null ? null : push * s]) })
+  }
+  ctx.table(['Tải lên cấu kiện, w = p·s', 'Member loads, w = p·s'], [['Cấu kiện', 'Member'], ['Vùng', 'Zone'], ['p hút (kPa)', 'p, suction (kPa)'], ['p đẩy (kPa)', 'p, pressure (kPa)'], ['w hút (kN/m)', 'w, suction (kN/m)'], ['w đẩy (kN/m)', 'w, pressure (kN/m)']], rows, '30.2.2')
+}
 export const AREA_NOTE = ['A là nhịp × bề rộng hữu hiệu, bề rộng hữu hiệu không nhỏ hơn 1/3 nhịp; với liên kết của tấm lợp, A không lớn hơn phần diện tích truyền vào một liên kết (26.2).', 'A is the span times an effective width of at least one third of the span; for cladding fasteners A is not more than the area tributary to one fastener (26.2).']
 const byArea = (ctx, title, zones, head, value, clause) => ctx.table(title, [['Vùng', 'Zone'], ['Dấu', 'Sign'], ...AREA.map(a => [String(a).replace('.', ','), String(a)].map(v => `${v} m²`))], zones.flatMap(([name, list]) => list.map(([sign, points], k) => [k ? '' : name, sign, ...AREA.map(a => value(points, a))])), clause)
 const HEAD = [['Bề mặt', 'Surface'], ['Vùng', 'Zone'], 'A (m²)', 'GC_{p}', 'q(GC_{p} ∓ GC_{pi})', ['p thiết kế (kPa)', 'Design p (kPa)']]
@@ -28,8 +48,9 @@ function pressures(ctx, surface, zones, area, q, GCpi, clause) {
 }
 const pressureOf = (q, GCpi) => (points, a) => { const g = GCp(points, a / FT2); return limited(g < 0 ? q * (g - GCpi) : q * (g + GCpi)) }
 const worstOf = (rows, sign) => rows.filter(r => Math.sign(r[4]) === sign).reduce((a, b) => (Math.abs(b[5]) > Math.abs(a?.[5] ?? 0) ? b : a), null)
-function summary(ctx, wall, roof) {
+function summary(ctx, i, wall, roof) {
   for (const [name, rows, sign] of [[['Tường, áp lực đẩy lớn nhất', 'Walls, largest pressure'], wall, 1], [['Tường, hút lớn nhất', 'Walls, largest suction'], wall, -1], [['Mái, áp lực đẩy lớn nhất', 'Roof, largest pressure'], roof, 1], [['Mái, hút lớn nhất', 'Roof, largest suction'], roof, -1]]) { const r = worstOf(rows, sign); if (r) ctx.result([`${name[0]} (vùng ${r[0]})`, `${name[1]} (zone ${r[0]})`], r[5], 'kPa') }
+  lineLoads(ctx, i, wall, roof)
 }
 /** 30.9: both faces of a parapet. `wall` and `roof` are zone lists. */
 function parapets(ctx, i, area, wall, roof, options) {
@@ -91,11 +112,12 @@ export const claddingLow = {
   scope: ['Xà gồ, dầm tường, tấm lợp, cửa, liên kết của nhà kín hoặc kín một phần có mái bằng, hai dốc, bốn dốc, một dốc, nhiều nhịp, răng cưa hoặc giật cấp; gồm parapet và mái đua.', 'Purlins, girts, panels, windows and fasteners of enclosed or partially enclosed buildings with flat, gable, hip, monoslope, multispan, sawtooth or stepped roofs; parapets and overhangs included.'],
   basis: ['ASCE/SEI 7-10, Chương 30 Phần 1 và Phần 6.', 'ASCE/SEI 7-10, Chapter 30 Parts 1 and 6.'],
   sections: [{ title: ['Hình dạng nhà', 'Building geometry'], fields: [
-    pick('roof', 'Dạng mái', 'Roof', 'gable', ROOF_OPTIONS), num('D', 'Bề rộng D (nhiều nhịp, răng cưa: bề rộng một nhịp) (m)', 'Width D (multispan, sawtooth: one module) (m)', 24), num('W', 'Chiều dài W (m)', 'Length W (m)', 48), num('h', 'Chiều cao h: mép mái nếu θ ≤ 10°, còn lại trung bình mái (m)', 'Height h: eave if θ ≤ 10°, otherwise mean roof (m)', 8), zero('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 6, { max: 45 }),
+    pick('roof', 'Dạng mái', 'Roof', 'gable', ROOF_OPTIONS), num('D', 'Bề rộng D (nhiều nhịp, răng cưa: bề rộng một nhịp) (m)', 'Width D (multispan, sawtooth: one module) (m)', 24), num('W', 'Chiều dài W (m)', 'Length W (m)', 48), ...slopeFields(zero('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 6, { max: 45 }), { eave: true }), num('h', 'Chiều cao h: mép mái nếu θ ≤ 10°, còn lại trung bình mái (m)', 'Height h: eave if θ ≤ 10°, otherwise mean roof (m)', 8, { show: i => i.slopeBy !== 'ridge' }),
     num('h1', 'Chiều cao bậc trên h_{1} (m)', 'Height of the upper step h_{1} (m)', 4, { show: i => i.roof === 'stepped' }), tick('hasParapet', 'Có parapet', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 9, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua', 'Roof overhang', false, { show: i => ['gable', 'hip'].includes(i.roof) })] }, areas([]), siteSection(), enclosureSection()],
+  derive,
   run(ctx, i) {
-    require(i.h <= 60 * FT, 'h > 18,3 m: dùng Phần 3.', 'h > 18.3 m: use Part 3.')
-    ctx.block('Áp lực vận tốc, áp lực trong, bề rộng vùng mép', 'Velocity pressure, internal pressure, edge width')
+    ctx.limit(H, i.h, '≤', 60 * FT, 'm', '30.4', 'h > 18,3 m: dùng Phần 3.', 'h > 18.3 m: use Part 3.')
+    ctx.block('Áp lực vận tốc, áp lực trong, bề rộng vùng mép', 'Velocity pressure, internal pressure, edge width'); slopeLines(ctx, i, { eave: true })
     const { q } = velocityAt(ctx, i, i.h, { ...FLOOR, name: 'h' }); const { GCpi } = internalPressure(ctx, i); const set = lowRoof(i.roof, i.theta); const a = edgeWidth(ctx, Math.min(i.D, i.W), i.h, set.ref.split(',')[0])
     ctx.note(...AREA_NOTE)
     const ref = set.ref; const flat = i.theta <= 10; const wall = listed(LOW_WALL.zones, flat ? 0.9 : 1)
@@ -114,7 +136,7 @@ export const claddingLow = {
     }
     if (i.overhang && ['gable', 'hip'].includes(i.roof)) { ctx.block('Mái đua', 'Roof overhangs'); ctx.table(['Áp lực hút, gồm mặt trên và mặt dưới', 'Suction, both faces included'], [['Vùng', 'Zone'], 'A (m²)', 'GC_{p}', 'q_{h}(GC_{p} − GC_{pi})', ['p thiết kế (kPa)', 'Design p (kPa)']], Object.entries(set.overhang).map(([zone, points]) => { const g = GCp(points, i.roofArea / FT2); const p = q * (g - GCpi); return [zone, i.roofArea, g, p, limited(p)] }), `${ref}; Eq. 30.10-1`, { 1: 2, 2: 3 }); ctx.note('Tấm che mặt dưới mái đua lấy áp lực của tường kề bên (30.10).', 'The soffit takes the pressure of the adjacent wall (30.10).') }
     if (i.hasParapet) { require(i.hp >= i.h, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.'); ctx.block('Parapet', 'Parapets'); const zones = roof.map(([z, l]) => [z.split(',')[0], l]); parapets(ctx, i, i.wallArea, wall, zones, FLOOR) }
-    summary(ctx, w, r); ctx.note(...STRENGTH)
+    summary(ctx, i, w, r); ctx.note(...STRENGTH)
     return { a, set }
   },
   figure(i, { geometry: g }, vi) { return planFigure(vi, i.W, i.D, g.a, layoutOf(i.roof, g.set), WALLS(vi, g.set.ref)) },
@@ -126,10 +148,11 @@ export const claddingLowSimplified = {
   title: ['Bao che nhà h ≤ 18,3 m, phương pháp đơn giản', 'Cladding of buildings with h ≤ 18.3 m, simplified'],
   scope: ['Nhà kín, đều đặn, h ≤ 18,3 m, mái bằng, hai dốc θ ≤ 45° hoặc bốn dốc θ ≤ 27°: áp lực thực tra bảng.', 'Enclosed regular buildings with h ≤ 18.3 m and flat, gable (θ ≤ 45°) or hip (θ ≤ 27°) roofs: tabulated net pressures.'],
   basis: ['ASCE/SEI 7-10, Chương 30 Phần 2.', 'ASCE/SEI 7-10, Chapter 30 Part 2.'],
-  sections: [{ title: ['Hình dạng nhà', 'Building geometry'], fields: [pick('roof', 'Dạng mái', 'Roof', 'gable', ROOF_OPTIONS.slice(0, 2)), num('D', 'Bề rộng D (m)', 'Width D (m)', 24), num('W', 'Chiều dài W (m)', 'Length W (m)', 48), num('h', 'Chiều cao h (m)', 'Height h (m)', 8), zero('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 6, { max: 45 }), tick('overhang', 'Có mái đua', 'Roof overhang', false)] }, areas([]), siteSection({ kdNote: ['đã gồm trong bảng', 'included in the table'] })],
+  sections: [{ title: ['Hình dạng nhà', 'Building geometry'], fields: [pick('roof', 'Dạng mái', 'Roof', 'gable', ROOF_OPTIONS.slice(0, 2)), num('D', 'Bề rộng D (m)', 'Width D (m)', 24), num('W', 'Chiều dài W (m)', 'Length W (m)', 48), ...slopeFields(zero('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 6, { max: 45 }), { eave: true }), num('h', 'Chiều cao h: mép mái nếu θ ≤ 10°, còn lại trung bình mái (m)', 'Height h: eave if θ ≤ 10°, otherwise mean roof (m)', 8, { show: i => i.slopeBy !== 'ridge' }), tick('overhang', 'Có mái đua', 'Roof overhang', false)] }, areas([]), siteSection({ kdNote: ['đã gồm trong bảng', 'included in the table'] })],
+  derive,
   run(ctx, i) {
-    require(Math.abs(i.Kd - 0.85) < 1e-9, 'Bảng p_{net30} lập với K_{d} = 0,85.', 'Table p_{net30} is based on K_{d} = 0.85.'); require(i.h <= 60 * FT, 'h > 18,3 m: dùng Phần 3 hoặc 4.', 'h > 18.3 m: use Part 3 or 4.'); if (i.roof === 'hip') require(i.theta <= 27, 'Mái bốn dốc: θ ≤ 27° (30.5.1).', 'Hip roof: θ ≤ 27° (30.5.1).')
-    ctx.block('Hệ số điều chỉnh', 'Adjustment factors'); const s = simplifiedFactor(ctx, i, i.h, '30.5-1'); const a = edgeWidth(ctx, Math.min(i.D, i.W), i.h, 'Fig. 30.5-1'); ctx.note(...AREA_NOTE); const key = slopeFigure(i.theta)
+    require(Math.abs(i.Kd - 0.85) < 1e-9, 'Bảng p_{net30} lập với K_{d} = 0,85.', 'Table p_{net30} is based on K_{d} = 0.85.'); ctx.limit(H, i.h, '≤', 60 * FT, 'm', '30.5.1', 'h > 18,3 m: dùng Phần 3 hoặc 4.', 'h > 18.3 m: use Part 3 or 4.'); ctx.limit(THETA, i.theta, '≤', i.roof === 'hip' ? 27 : 45, '°', '30.5.1', i.roof === 'hip' ? 'Mái bốn dốc: θ ≤ 27° (30.5.1).' : 'θ > 45° nằm ngoài 30.5.1.', i.roof === 'hip' ? 'Hip roof: θ ≤ 27° (30.5.1).' : 'θ > 45° is outside 30.5.1.')
+    ctx.block('Hệ số điều chỉnh', 'Adjustment factors'); slopeLines(ctx, i, { eave: true }); const s = simplifiedFactor(ctx, i, i.h, '30.5-1'); const a = edgeWidth(ctx, Math.min(i.D, i.W), i.h, 'Fig. 30.5-1'); ctx.note(...AREA_NOTE); const key = slopeFigure(i.theta)
     const rowsOf = (surface, zones, area, hip) => Object.entries(zones).flatMap(([z, points]) => { const use = hip && z === '3' ? zones[2] : points; return [2, 1].map(k => { const t = linear(use.map(r => [r[0], r[k]]), area / FT2); return [z, k === 1 ? '+' : '−', area, t, t * s.k, limited(t * s.k)] }) })
     const out = {}
     for (const [name, zones, area] of [[['Tường', 'Walls'], PNET30_200.wall, i.wallArea], [['Mái', 'Roof'], PNET30_200[key], i.roofArea]]) {
@@ -138,7 +161,7 @@ export const claddingLowSimplified = {
       ctx.table(['Áp lực thực, tối thiểu 0,77 kPa', 'Net pressures, at least 0.77 kPa'], [['Vùng', 'Zone'], 'A (m²)', ['p_{net30} tại 200 mph (psf)', 'p_{net30} at 200 mph (psf)'], ['p_{net} (kPa)', 'p_{net} (kPa)'], ['p thiết kế (kPa)', 'Design p (kPa)']], rows.map(r => [r[0], r[2], r[3], r[4], r[5]]), 'Fig. 30.5-1; 30.2.2', { 1: 2, 2: 1 })
     }
     if (i.overhang) { ctx.block('Mái đua', 'Roof overhangs'); ctx.table(['Áp lực hút, gồm mặt trên và mặt dưới', 'Suction, both faces included'], [['Vùng', 'Zone'], ['p_{net30} tại 200 mph (psf)', 'p_{net30} at 200 mph (psf)'], ['p thiết kế (kPa)', 'Design p (kPa)']], Object.entries(PNET30_OVERHANG_200[key]).map(([z, points]) => { const t = linear(points, i.roofArea / FT2); return [z, t, limited(t * s.k)] }), 'Fig. 30.5-1', { 1: 1 }) }
-    summary(ctx, out.Walls, out.Roof); ctx.note(...SPEED_NOTE); ctx.note(...STRENGTH); return { a }
+    summary(ctx, i, out.Walls, out.Roof); ctx.note(...SPEED_NOTE); ctx.note(...STRENGTH); return { a }
   },
   figure(i, { geometry: g }, vi) { return planFigure(vi, i.W, i.D, g.a, layoutOf(i.roof, LOW_ROOFS[slopeFigure(i.theta)]), WALLS(vi, 'Fig. 30.5-1')) },
 }
@@ -150,8 +173,9 @@ export const claddingHigh = {
   scope: ['Tường, kính, tấm lợp và parapet của nhà cao hơn 18,3 m, kín hoặc kín một phần, mái bằng hoặc dốc đến 45°.', 'Walls, glazing, roofing and parapets of enclosed or partially enclosed buildings above 18.3 m with flat roofs or slopes up to 45°.'],
   basis: ['ASCE/SEI 7-10, Chương 30 Phần 3 và Phần 6.', 'ASCE/SEI 7-10, Chapter 30 Parts 3 and 6.'],
   sections: [{ title: ['Hình dạng nhà', 'Building geometry'], fields: [num('D', 'Bề rộng D (m)', 'Width D (m)', 24), num('W', 'Chiều dài W (m)', 'Length W (m)', 36), num('h', 'Chiều cao h (m)', 'Height h (m)', 60), zero('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 0, { max: 45 }), tick('useLow', 'Dùng hệ số nhà thấp (18,3 m < h < 27,4 m và h/bề rộng ≤ 1)', 'Use low-rise coefficients (18.3 m < h < 27.4 m and h/width ≤ 1)', false), tick('hasParapet', 'Có parapet', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 61.2, { show: i => i.hasParapet })] }, areas([]), siteSection(), enclosureSection()],
+  derive,
   run(ctx, i) {
-    require(i.h > 60 * FT, 'h ≤ 18,3 m: dùng Phần 1.', 'h ≤ 18.3 m: use Part 1.'); const least = Math.min(i.D, i.W)
+    ctx.limit(H, i.h, '>', 60 * FT, 'm', '30.6', 'h ≤ 18,3 m: dùng Phần 1.', 'h ≤ 18.3 m: use Part 1.'); const least = Math.min(i.D, i.W)
     if (i.useLow) require(i.h < 90 * FT && i.h / least <= 1, 'Ngoại lệ của 30.6 cần h < 27,4 m và h/bề rộng ≤ 1.', 'The exception of 30.6 needs h < 27.4 m and h/width ≤ 1.')
     ctx.block('Áp lực vận tốc, áp lực trong, bề rộng vùng mép', 'Velocity pressure, internal pressure, edge width'); const { q } = velocityAt(ctx, i, i.h, { ...FLOOR, name: 'h' }); const { GCpi, kind } = internalPressure(ctx, i)
     const a = i.useLow ? edgeWidth(ctx, least, i.h, 'Fig. 30.4-1') : ctx.calc('a', 'max(0.1b; 0.9 m)', 'max(0.1 · [b]; 0.9)', { b: least }, 'm', 'Fig. 30.6-1'); ctx.note(...AREA_NOTE); if (kind === 'partial') ctx.note('q_{i} lấy bằng q_{h} (30.6.2 cho phép, thiên về an toàn).', 'q_{i} is taken as q_{h} (permitted by 30.6.2, conservative).')
@@ -163,7 +187,7 @@ export const claddingHigh = {
     const zs = levels(i.h); ctx.table(['Áp lực dương theo chiều cao (vùng 4 và 5), hút không đổi', 'Positive pressure over the height (zones 4 and 5), constant suction'], ['z (m)', 'q_{z} (kPa)', 'GC_{p}', ['p đẩy (kPa)', 'p, pressure (kPa)'], ['p hút, vùng 4', 'p, suction, zone 4'], ['p hút, vùng 5', 'p, suction, zone 5']], zs.map((z, k) => { const b = bandPressure(i, k ? zs[k - 1] : 0, z, FLOOR); return [['≤ ', z, ''], b.q, g['4']['+'], limited(b.q * g['4']['+'] + q * GCpi), limited(neg['4']), limited(neg['5'])] }), `${wallRef}; 30.2.2`, { 2: 3 })
     ctx.block('Mái', 'Roof'); const r = pressures(ctx, ['Mái', 'Roof'], roof, i.roofArea, q, GCpi, set.ref); byArea(ctx, ['Tra nhanh theo A (kPa)', 'By effective area (kPa)'], roof, '', pressureOf(q, GCpi), 'Eq. 30.6-1; 30.2.2')
     if (i.hasParapet) { require(i.hp >= i.h, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.'); ctx.block('Parapet', 'Parapets'); parapets(ctx, i, i.wallArea, wall, roof, FLOOR) }
-    summary(ctx, [['4, 5', '+', 0, 0, plus, limited(plus)], ['4', '−', 0, 0, neg['4'], limited(neg['4'])], ['5', '−', 0, 0, neg['5'], limited(neg['5'])]], r); ctx.note(...STRENGTH); return { a, set }
+    summary(ctx, i, [['4, 5', '+', 0, 0, plus, limited(plus)], ['4', '−', 0, 0, neg['4'], limited(neg['4'])], ['5', '−', 0, 0, neg['5'], limited(neg['5'])]], r); ctx.note(...STRENGTH); return { a, set }
   },
   figure(i, { geometry: g }, vi) { return planFigure(vi, i.W, i.D, g.a, g.set === HIGH.roof ? 'high' : layoutOf('gable', g.set), WALLS(vi, g.set.ref)) },
 }
@@ -181,8 +205,9 @@ export const claddingTable = {
   scope: ['Nhà kín h ≤ 48,8 m, mái bằng, hai dốc, bốn dốc, một dốc hoặc mansard: áp lực tra bảng cho tường, mái, parapet, mái đua.', 'Enclosed buildings with h ≤ 48.8 m and flat, gable, hip, monoslope or mansard roofs: tabulated pressures for walls, roofs, parapets and overhangs.'],
   basis: ['ASCE/SEI 7-10, Chương 30 Phần 4, Bảng 30.7-2.', 'ASCE/SEI 7-10, Chapter 30 Part 4, Table 30.7-2.'],
   sections: [{ title: ['Hình dạng nhà', 'Building geometry'], fields: [pick('roof', 'Dạng mái', 'Roof', 'flat', [['flat', 'Bằng (θ < 10°)', 'Flat (θ < 10°)'], ['gable', 'Hai dốc hoặc mansard', 'Gable or mansard'], ['hip', 'Bốn dốc', 'Hip'], ['mono', 'Một dốc', 'Monoslope']]), num('D', 'Bề rộng D (m)', 'Width D (m)', 24), num('W', 'Chiều dài W (m)', 'Length W (m)', 36), num('h', 'Chiều cao h (m)', 'Height h (m)', 30), tick('hasParapet', 'Có parapet', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 31, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua', 'Roof overhang', false)] }, areas([]), siteSection({ kdNote: ['đã gồm trong bảng', 'included in the table'] })],
+  derive,
   run(ctx, i) {
-    require(Math.abs(i.Kd - 0.85) < 1e-9, 'Bảng 30.7-2 lập với K_{d} = 0,85.', 'Table 30.7-2 is based on K_{d} = 0.85.'); require(i.h <= 160 * FT + 0.05, 'h > 48,8 m: dùng Phần 3.', 'h > 48.8 m: use Part 3.')
+    require(Math.abs(i.Kd - 0.85) < 1e-9, 'Bảng 30.7-2 lập với K_{d} = 0,85.', 'Table 30.7-2 is based on K_{d} = 0.85.'); ctx.limit(H, i.h, '≤', 160 * FT + 0.05, 'm', '30.7.1', 'h > 48,8 m: dùng Phần 3.', 'h > 48.8 m: use Part 3.')
     const table = (h, zone, sign) => { const v = CLADDING_200[15][i.roof][sign === '−' ? 0 : 1][zone - 1]; return v === null ? null : linear(Object.keys(CLADDING_200).map(Number).sort((x, y) => x - y).map(z => [z, CLADDING_200[z][i.roof][sign === '−' ? 0 : 1][zone - 1]]), h / FT) }
     ctx.block('Hệ số điều chỉnh', 'Adjustment factors'); const S = ctx.calc('(V/V_{200})^{2}', ['V_{200} = 89.408 m/s = 200 mph', 'V_{200} = 89.408 m/s = 200 mph'], '([V] / 89.408)^{2}', { V: i.V }, '', ['Bảng 30.7-2, chú thích 2', 'Table 30.7-2, note 2']); const EAF = ctx.given('EAF', exposureFactor(i.exposure, i.h / FT), '', 'Table 30.7-2', ['nội suy theo h', 'interpolated in h'])
     const Kzt = i.topography === 'none' ? 1 : topographic(ctx, i, 0.33 * i.h); if (i.topography !== 'none') ctx.note('K_{zt} tính tại z = 0,33h như các phương pháp đơn giản khác.', 'K_{zt} is evaluated at z = 0.33h, as in the other simplified methods.'); const a = ctx.calc('a', 'max(0.1b; 0.9 m)', 'max(0.1 · [b]; 0.9)', { b: Math.min(i.D, i.W) }, 'm', 'Table 30.7-2'); const k = S * EAF * Kzt * PSF; ctx.note(...AREA_NOTE)
@@ -191,7 +216,7 @@ export const claddingTable = {
     if (i.overhang) { ctx.block('Mái đua', 'Roof overhangs'); ctx.table(['Hút, gồm mặt trên và mặt dưới', 'Suction, both faces included'], [['Vùng', 'Zone'], ['Hệ số', 'Multiplier'], 'RF', ['p thiết kế (kPa)', 'Design p (kPa)']], [1, 2, 3].map(z => { const m = z === 3 ? 1.15 : 1; const f = reduction('AAB'[z - 1], i.roofArea / FT2); return [String(z), m, f, limited(table(i.h, z, '−') * m * f * k)] }), '30.7.1.3; Table 30.7-2', { 1: 2, 2: 3 }) }
     if (i.hasParapet) { require(i.hp >= i.h && i.hp <= 160 * FT + 0.05, 'Đỉnh parapet phải từ h đến 48,8 m.', 'The top of the parapet must be between h and 48.8 m.'); ctx.block('Parapet', 'Parapets'); const kp = S * exposureFactor(i.exposure, i.hp / FT) * Kzt * PSF; const at = (z, s) => table(i.hp, z, s) * reductionFor(i.roof, z, s, i.wallArea / FT2) * kp; ctx.table(['Áp lực thực trên parapet: tổng hai mặt, tra bảng tại h_{p}', 'Net pressure on the parapet: both faces, table entered at h_{p}'], [['Vị trí', 'Position'], ['Trường hợp', 'Load case'], ['Mặt trước (kPa)', 'Front (kPa)'], ['Mặt sau (kPa)', 'Back (kPa)'], ['Tổng (kPa)', 'Net (kPa)']], [[4, 2, ['Mép', 'Edge']], [5, 3, ['Góc', 'Corner']]].flatMap(([w, r, n]) => [[n, ['A, đón gió', 'A, windward'], at(w, '+'), at(r, '−'), at(w, '+') - at(r, '−')], ['', ['B, khuất gió', 'B, leeward'], at(w, '+'), at(w, '−'), at(w, '+') - at(w, '−')]]), '30.7.1.2; Fig. 30.7-1') }
     if (i.roof === 'mono') ctx.note('Mái một dốc: hai dòng hệ số RF (dấu cộng và dấu trừ) của Bảng 30.7-2 có vẻ in đổi chỗ; module dùng hệ số lớn hơn của hai dòng, thiên về an toàn.', 'Monoslope roofs: the plus and minus rows of RF in Table 30.7-2 appear to be exchanged in print; the module uses the larger factor of the two, which is conservative.')
-    summary(ctx, ...out); ctx.note(...STRENGTH); return { a }
+    summary(ctx, i, ...out); ctx.note(...STRENGTH); return { a }
   },
   figure(i, { geometry: g }, vi) { return planFigure(vi, i.W, i.D, g.a, i.roof === 'flat' ? 'high' : i.roof, WALLS(vi, 'Table 30.7-2')) },
 }

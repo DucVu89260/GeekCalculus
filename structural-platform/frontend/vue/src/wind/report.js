@@ -42,6 +42,24 @@ const SYMBOLS = [
 ]
 const uses = (text, symbol) => { const i = text.split(symbol); return i.slice(1).some((rest, k) => !/^[A-Za-zÀ-ỹ_{']/.test(rest) && !/[A-Za-zÀ-ỹ_{]$/.test(i[k])) }
 
+/** Derived values worth reading before the detailed calculation, in reading order. */
+const PARAMETERS = ['θ', 'h', 'a', 'L/B', 'h/L', 'K_{zt}', 'K_{h}', 'q_{h}', 'q_{p}', 'G', 'G_{f}', 'GC_{pi}', 'q_{i}GC_{pi}', 'λ', 'EAF']
+const MEANING = { 'L/B': ['tỉ số cạnh mặt bằng', 'plan aspect ratio'], 'h/L': ['tỉ số chiều cao trên chiều sâu', 'height to depth ratio'], 'q_{i}GC_{pi}': ['áp lực trong', 'internal pressure'] }
+export function parameterTable(result, locale) {
+  const vi = locale === 'vi'; const f = formats(locale); const m = (a, b) => (vi ? a : b); const rows = []
+  for (const symbol of PARAMETERS) {
+    const found = []
+    for (const b of result.blocks) for (const k of b.items) if (k.kind === 'calc' && say(k.label, false) === symbol && !found.some(x => x.k.value === k.value)) found.push({ k, title: say(b.title, vi) })
+    const meaning = MEANING[symbol] ?? SYMBOLS.find(s => s[0] === symbol)?.slice(1)
+    for (const { k, title } of found) rows.push([symbol, `${say(meaning, vi)}${found.length > 1 ? ` (${title})` : ''}`, `${say(k.formula, false).startsWith('±') ? '±' : ''}${f.value(k.value, k.unit)}`, f.clause(k.clause)])
+  }
+  return rows.length ? { head: [m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning'), m('Giá trị', 'Value'), m('Điều khoản', 'Clause')], rows } : null
+}
+export function checkTable(result, locale) {
+  const vi = locale === 'vi'; const f = formats(locale); const m = (a, b) => (vi ? a : b)
+  return result.checks.length ? { head: [m('Điều kiện', 'Condition'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Điều khoản', 'Clause'), m('Kết luận', 'Result')], rows: result.checks.map(k => [f.words(k.label), f.value(k.value, k.unit), `${k.op} ${f.value(k.bound, k.unit)}`, f.clause(k.clause), m('Đạt', 'OK')]) } : null
+}
+
 export function buildWindReport({ calculator, form, locale = 'vi', title = '', author = '', date = '' }) {
   const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
@@ -52,6 +70,8 @@ export function buildWindReport({ calculator, form, locale = 'vi', title = '', a
   add(m('Kết quả chính', 'Main results'), table([m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], result.main.map(k => [f.words(k.label), f.value(k.value, k.unit)])))
   add(m('Cơ sở tính toán', 'Basis'), text(say(calculator.basis, vi)), text(say(calculator.scope, vi)), text(m('Đơn vị: m, m/s, kPa (kN/m²), kN, kN·m. Góc tính bằng độ.', 'Units: m, m/s, kPa (kN/m²), kN, kN·m. Angles in degrees.')), result.notes.map(k => text(say(k, vi))))
   add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
+  const parameters = parameterTable(result, locale); if (parameters) add(m('Thông số tính được', 'Derived parameters'), table(parameters.head, parameters.rows))
+  const checks = checkTable(result, locale); if (checks) add(m('Kiểm tra điều kiện áp dụng', 'Conditions of use'), table(checks.head, checks.rows))
   for (const b of result.blocks) add(say(b.title, vi), b.items.flatMap(k => { if (k.kind === 'text') return [text(say(k.text, vi))]; if (k.kind === 'calc') return [f.line(k)]; const t = f.table(k); return [{ kind: 'heading', value: `${t.title}${t.clause ? ` (${t.clause})` : ''}` }, t] }))
   const printed = result.blocks.flatMap(b => b.items).map(k => (k.kind === 'calc' ? `${say(k.label, false)} ; ${say(k.formula, false)}` : k.kind === 'table' ? k.head.map(h => say(h, false)).join(' ; ') + ' ; ' + say(k.title, false) : '')).join(' ; ')
   const symbols = SYMBOLS.filter(([symbol]) => symbol.split(', ').some(k => uses(printed, k)))

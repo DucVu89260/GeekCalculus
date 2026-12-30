@@ -2,6 +2,7 @@
  * Shared frame of the wind calculators. Units: m, m/s, kPa (kN/m²), kN, kN·m, Hz, degrees.
  *
  * A calculator is { id, group, ref, shape, title, scope, basis, editions, sections: [{ title, fields }], run(ctx, input), figure(input, result, vi) }.
+ * Optional `derive(input)` fills values that follow from other fields, such as θ from the ridge height; optional `sap(input, result)` returns the area loads of sap-areas.mjs.
  * `run` writes printed blocks through `ctx`: ctx.block() opens a heading, ctx.calc() prints a line and returns its value,
  * ctx.table() prints a table, ctx.main() names a principal result. Texts are [vi, en]; table cells may also be numbers.
  */
@@ -20,10 +21,12 @@ export class OutsideScope extends Error { constructor(vi, en) { super(en); this.
 export function require(ok, vi, en) { if (!ok) throw new OutsideScope(vi, en) }
 
 export function context(input) {
-  const blocks = []; const notes = []; const main = []
+  const blocks = []; const notes = []; const main = []; const checks = []
   const push = item => { if (!blocks.length) throw new Error('Open a block first'); blocks.at(-1).items.push(item) }
   const ctx = {
-    rules: EDITIONS[input.edition ?? '7-10'], blocks, notes, main,
+    rules: EDITIONS[input.edition ?? '7-10'], blocks, notes, main, checks,
+    /** Condition of use: stops with the given reason when it fails, otherwise is listed with its value. `op` is ≤, <, ≥ or >. */
+    limit: (label, value, op, bound, unit, clause, vi, en) => { const e = 1e-9; require({ '≤': value <= bound + e, '<': value < bound, '≥': value >= bound - e, '>': value > bound }[op], vi, en); checks.push({ label, value, op, bound, unit, clause }) },
     block: (vi, en) => { blocks.push({ title: [vi, en], items: [] }) },
     /** Prints label = formula = substituted numbers = value, and returns the value. */
     calc: (label, formula, template, vars, unit = '', clause = '') => {
@@ -66,6 +69,7 @@ export const defaults = calculator => ({ edition: '7-10', ...Object.fromEntries(
 export function toInput(calculator, form) {
   const input = { edition: form.edition ?? '7-10' }
   for (const f of fieldsOf(calculator)) { const v = form[f.key]; input[f.key] = f.kind === 'num' ? (v === '' || v === null || v === undefined ? NaN : Number(v)) : v }
+  calculator.derive?.(input)
   return input
 }
 export function missingFields(calculator, input) {
@@ -85,7 +89,7 @@ export function compute(calculator, form) {
   const ctx = context(input)
   try {
     const geometry = calculator.run(ctx, input) ?? {}
-    return { status: 'COMPUTED', edition: input.edition, blocks: ctx.blocks.filter(b => b.items.length), notes: ctx.notes, main: ctx.main, geometry }
+    return { status: 'COMPUTED', edition: input.edition, blocks: ctx.blocks.filter(b => b.items.length), notes: ctx.notes, main: ctx.main, checks: ctx.checks, geometry }
   } catch (error) {
     if (error instanceof OutsideScope) return { status: 'OUTSIDE_SCOPE', reason: error.text }
     throw error

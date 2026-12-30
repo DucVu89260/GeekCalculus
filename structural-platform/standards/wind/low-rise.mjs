@@ -1,7 +1,8 @@
 /** Chapter 28: low-rise buildings, Envelope Procedure. Part 1 (coefficients) and Part 2 (simplified). */
-import { SURFACE_NOTE, edgeWidth, enclosureSection, internalPressure, siteSection, topographic, velocityAt } from './common.mjs'
+import { SURFACE_NOTE, deriveSlope, edgeWidth, enclosureSection, internalPressure, siteSection, slopeFields, slopeLines, topographic, velocityAt } from './common.mjs'
 import { FT, PSF, linear, num, pick, require, tick } from './core.mjs'
 import { canvas, local } from './figure.mjs'
+import { areaLoads } from './sap-areas.mjs'
 import { LAMBDA, PS30_200 } from './tables.mjs'
 
 /** Fig. 28.4-1. Load case A by θ: zones 1, 2, 3, 4, 1E, 2E, 3E, 4E. */
@@ -13,12 +14,13 @@ export { CASE_B as caseB }
 
 const geometrySection = more => ({ title: ['Hình dạng nhà', 'Building geometry'], fields: [
   pick('roof', 'Dạng mái', 'Roof', 'gable', [['gable', 'Hai dốc', 'Gable'], ['hip', 'Bốn dốc', 'Hip'], ['flat', 'Bằng', 'Flat']]),
-  num('D', 'Bề rộng D, vuông góc đỉnh mái (m)', 'Width D, normal to the ridge (m)', 24), num('W', 'Chiều dài W, dọc đỉnh mái (m)', 'Length W, along the ridge (m)', 48), num('he', 'Chiều cao mép mái h_{e} (m)', 'Eave height h_{e} (m)', 8), num('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 10, { max: 90, show: i => i.roof !== 'flat' }), ...more] })
+  num('D', 'Bề rộng D, vuông góc đỉnh mái (m)', 'Width D, normal to the ridge (m)', 24), num('W', 'Chiều dài W, dọc đỉnh mái (m)', 'Length W, along the ridge (m)', 48), num('he', 'Chiều cao mép mái h_{e} (m)', 'Eave height h_{e} (m)', 8), ...slopeFields(num('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 10, { max: 90 }), { show: i => i.roof !== 'flat' }), ...more] })
 function geometry(ctx, i, clause, limit = 10) {
   const theta = i.roof === 'flat' ? 0 : i.theta; const rise = i.D / 2 * Math.tan(theta * Math.PI / 180); const eave = limit === 10 ? theta <= 10 : theta < 10
   if (i.roof === 'hip') require(i.W >= i.D, 'Mái bốn dốc: cần W ≥ D.', 'Hip roof: W ≥ D is needed.')
+  if (i.roof !== 'flat') slopeLines(ctx, i)
   const h = eave ? ctx.given('h', i.he, 'm', '26.2', ['cao độ mép mái', 'eave height']) : ctx.calc('h', ['h_{e} + chiều cao mái/2', 'h_{e} + rise/2'], '[e] + [r] / 2', { e: i.he, r: rise }, 'm', '26.2')
-  require(h <= 60 * FT, 'h > 18,3 m: không phải nhà thấp tầng.', 'h > 18.3 m: not a low-rise building.'); require(h <= Math.min(i.D, i.W), 'h lớn hơn cạnh nhỏ nhất của mặt bằng: không phải nhà thấp tầng (26.2).', 'h exceeds the least plan dimension: not a low-rise building (26.2).')
+  ctx.limit(['Chiều cao h', 'Height h'], h, '≤', 60 * FT, 'm', '26.2', 'h > 18,3 m: không phải nhà thấp tầng.', 'h > 18.3 m: not a low-rise building.'); ctx.limit(['Chiều cao h so với cạnh nhỏ nhất của mặt bằng', 'Height h against the least plan dimension'], h, '≤', Math.min(i.D, i.W), 'm', '26.2', 'h lớn hơn cạnh nhỏ nhất của mặt bằng: không phải nhà thấp tầng (26.2).', 'h exceeds the least plan dimension: not a low-rise building (26.2).')
   const a = edgeWidth(ctx, Math.min(i.D, i.W), h, clause)
   return { theta, rise, h, a }
 }
@@ -28,7 +30,9 @@ export const envelopeFull = {
   title: ['Nhà thấp tầng: đủ parapet, mái đua, địa hình', 'Low-rise buildings with parapets, overhangs and topography'],
   scope: ['MWFRS của nhà thấp tầng (h ≤ 18,3 m và không lớn hơn cạnh nhỏ nhất) kín hoặc kín một phần: trường hợp A, B, xoắn, parapet, mái đua, lực đáy và tải tối thiểu.', 'MWFRS of enclosed or partially enclosed low-rise buildings (h ≤ 18.3 m and not above the least plan dimension): load cases A and B, torsion, parapets, overhangs, base forces and the minimum load.'],
   basis: ['ASCE/SEI 7-10, Chương 26 và Chương 28 Phần 1 (phương pháp đường bao).', 'ASCE/SEI 7-10, Chapter 26 and Chapter 28 Part 1 (Envelope Procedure).'],
-  sections: [geometrySection([tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 9, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false)]), siteSection(), enclosureSection()],
+  sections: [geometrySection([tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 9, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false)]), siteSection(), enclosureSection(),
+    { title: ['Tải nhập SAP2000', 'SAP2000 loads'], fields: [tick('sap', 'Lập bảng tải lên phần tử tấm (mái bằng, hai dốc)', 'Tabulate the area loads (flat and gable roofs)', false, { show: i => i.roof !== 'hip' }), pick('sapCorners', 'Dải mép E', 'Edge strips E', 'both', [['both', 'Đặt ở cả hai góc, 8 trường hợp', 'At both corners, 8 patterns'], ['each', 'Lần lượt từng góc, 16 trường hợp', 'Each corner in turn, 16 patterns']], { show: i => i.roof !== 'hip' && i.sap })] }],
+  derive: deriveSlope,
   run(ctx, i) {
     if (i.hasParapet) require(i.hp >= i.he, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
     ctx.block('Kích thước, áp lực vận tốc, áp lực trong', 'Geometry, velocity pressure, internal pressure')
@@ -66,9 +70,21 @@ export const envelopeFull = {
     forces(['Song song đỉnh mái', 'Parallel to the ridge'], i.D, CASE_B[5] - CASE_B[6], CASE_B['5E'] - CASE_B['6E'], 0, 0, end, endEdge, 0, 0)
     if (i.roof === 'hip') ctx.note('Hình 28.4-1 vẽ cho mái hai dốc; mái bốn dốc áp dụng theo hướng dẫn của Hình C28.4-1. Lực ngang mái dùng hệ số vùng trong cho cả dải mép.', 'Fig. 28.4-1 is drawn for gable roofs; hip roofs follow the guidance of Fig. C28.4-1. The roof force uses the interior-zone coefficients along the whole length.')
     ctx.result(['Áp lực lớn nhất, vùng 1E', 'Largest pressure, zone 1E'], q * (A['1E'] + GCpi), 'kPa'); ctx.result(['Hút lớn nhất, vùng 2E', 'Largest suction, zone 2E'], q * (Math.min(A['2E'], CASE_B['2E']) - GCpi), 'kPa'); ctx.note(...SURFACE_NOTE)
-    return { q, A, theta, rise, h, a }
+    if (i.sap && i.roof !== 'hip') sapBlock(ctx, i, { q, GCpi, theta })
+    return { q, A, GCpi, theta, rise, h, a }
   },
+  sap(i, { geometry: g }) { return i.sap && i.roof !== 'hip' ? areaLoads({ q: g.q, GCpi: g.GCpi, caseA: caseA(g.theta), caseB: CASE_B, corners: i.sapCorners === 'each' }) : null },
   figure(i, { geometry: g }, vi) { return section(i, g, [[g.q * g.A[1], g.q * g.A[2], g.q * g.A[3], g.q * g.A[4]], vi ? 'Trường hợp A, vùng 1 đến 4: áp lực ngoài q_{h}GC_{pf}' : 'Load case A, zones 1 to 4: external pressure q_{h}GC_{pf}'], vi) },
+}
+function sapBlock(ctx, i, { q, GCpi, theta }) {
+  const each = i.sapCorners === 'each'; const loads = areaLoads({ q, GCpi, caseA: caseA(theta), caseB: CASE_B, corners: each })
+  ctx.block('Tải lên phần tử tấm SAP2000', 'SAP2000 area loads')
+  ctx.text('Gió X dọc đỉnh mái, từ tường hồi A sang C; gió Y ngang nhà, từ tường dọc B sang D; dấu + và − của tên tải là chiều gió. Số 1: áp lực trong dương, số 2: áp lực trong âm.', 'Wind X runs along the ridge from end wall A to C, wind Y across from side wall B to D; + and − in a pattern name give the direction. Number 1: positive internal pressure, 2: negative.')
+  ctx.text('Giá trị dương ép vào mặt tấm: trục địa phương 3 của tấm phải hướng vào trong nhà, nếu hướng ra ngoài thì đổi dấu.', 'Plus presses on the surface: local axis 3 of the areas must point into the building; reverse the signs when it points outward.')
+  for (let k = 0; k < loads.patterns.length; k += 8) ctx.table(['p (kPa)', 'p (kPa)'], [['Tấm', 'Area'], ['Vị trí', 'Position'], ...loads.patterns.slice(k, k + 8).map(p => p.replace('-', '−'))], loads.rows.map(r => [r.area, r.name, ...r.values.slice(k, k + 8)]), 'Fig. 28.4-1')
+  const zone = Math.min(0.5 * i.D, 2.5 * i.he)
+  if (theta > 0 && i.D / 2 > zone) ctx.text(`Hệ số vùng 2 và 2E chỉ áp dụng trong ${zone.toFixed(2).replace('.', ',')} m từ mép mái, phần còn lại đến đỉnh mái lấy vùng 3 và 3E. Gán vùng 2 cho cả mặt dốc là thiên về an toàn với lực nhổ (Hình 28.4-1, chú thích 8).`, `Zones 2 and 2E apply within ${zone.toFixed(2)} m of the eave; the rest up to the ridge takes zones 3 and 3E. Zone 2 on the whole slope is conservative for uplift (Fig. 28.4-1, note 8).`)
+  ctx.text(each ? 'Chữ cuối của tên tải là góc đón gió đang xét. Trường hợp xoắn và tải tối thiểu 28.4.4 phải xét riêng.' : 'Dải mép E đặt đồng thời ở hai góc của mặt đón gió nên tổng lực lớn hơn tiêu chuẩn, nhưng không thể hiện độ lệch tâm của từng góc. Trường hợp xoắn và tải tối thiểu 28.4.4 phải xét riêng.', each ? 'The last letter of a pattern name is the windward corner considered. Torsional cases and the minimum load of 28.4.4 are separate.' : 'The edge strips E act at both corners of the windward face at once, so the total is above the standard, but the eccentricity of a single corner is not represented. Torsional cases and the minimum load of 28.4.4 are separate.')
 }
 function section(i, g, [p, title], vi) {
   const f = canvas(760, 310); const k = Math.min(320 / i.D, 150 / (i.he + g.rise)); const G = 265; const x0 = 380 - i.D * k / 2; const x1 = 380 + i.D * k / 2; const eave = G - i.he * k; const top = eave - g.rise * k; const n = v => `${local(v, vi)} kPa`
@@ -98,9 +114,10 @@ export const envelopeSimplified = {
   scope: ['Nhà thấp tầng kín, truyền lực gió qua sàn, mái (simple diaphragm), cứng, hình dạng đều, θ ≤ 45°: áp lực trên hình chiếu đứng và ngang.', 'Enclosed, rigid, regular simple diaphragm low-rise buildings, θ ≤ 45°: pressures on the vertical and horizontal projections.'],
   basis: ['ASCE/SEI 7-10, Chương 28 Phần 2.', 'ASCE/SEI 7-10, Chapter 28 Part 2.'],
   sections: [geometrySection([]), siteSection({ kdNote: ['đã gồm trong bảng', 'included in the table'] })],
+  derive: deriveSlope,
   run(ctx, i) {
     require(Math.abs(i.Kd - 0.85) < 1e-9, 'Bảng p_{S30} lập với K_{d} = 0,85.', 'Table p_{S30} is based on K_{d} = 0.85.')
-    ctx.block('Kích thước và hệ số điều chỉnh', 'Geometry and adjustment factors'); const { theta, rise, h, a } = geometry(ctx, i, 'Fig. 28.6-1', 9.99); require(theta <= 45, 'θ > 45° nằm ngoài 28.6.2.', 'θ > 45° is outside 28.6.2.')
+    ctx.block('Kích thước và hệ số điều chỉnh', 'Geometry and adjustment factors'); const { theta, rise, h, a } = geometry(ctx, i, 'Fig. 28.6-1', 9.99); ctx.limit(['Góc dốc mái θ', 'Roof angle θ'], theta, '≤', 45, '°', '28.6.2', 'θ > 45° nằm ngoài 28.6.2.', 'θ > 45° is outside 28.6.2.')
     const s = simplifiedFactor(ctx, i, h, '28.6-1'); const loads = theta > 25 ? [1, 2] : [1]; const P = {}
     const floor = z => ({ A: 16, C: 16, B: 8, D: 8 })[z]
     const report = (name, t, cases) => {

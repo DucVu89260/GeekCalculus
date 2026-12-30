@@ -39,6 +39,12 @@
       "name_en": "Embedded interfaces"
     },
     {
+      "id": "fastener_groups",
+      "group": "steel",
+      "name_vi": "Nhóm bu lông & nhóm hàn",
+      "name_en": "Bolt and weld groups"
+    },
+    {
       "id": "simple_shear",
       "group": "steel",
       "name_vi": "Liên kết chịu cắt",
@@ -582,6 +588,40 @@
       "reference_review": "pending_primary_sources"
     },
     {
+      "id": "bolt_group",
+      "group": "steel",
+      "family": "fastener_groups",
+      "name_vi": "Nhóm bu lông lệch tâm",
+      "name_en": "Eccentric bolt group",
+      "thumbnail": "support_bracket",
+      "source_ids": [
+        "aisc360"
+      ],
+      "variants": [
+        "Concentric / eccentric in plane",
+        "Instantaneous centre / elastic"
+      ],
+      "status": "calculation_available",
+      "reference_review": "pending_primary_sources"
+    },
+    {
+      "id": "weld_group",
+      "group": "steel",
+      "family": "fastener_groups",
+      "name_vi": "Nhóm đường hàn lệch tâm",
+      "name_en": "Eccentric weld group",
+      "thumbnail": "shear_tab",
+      "source_ids": [
+        "aisc360"
+      ],
+      "variants": [
+        "Line, C, L, box patterns",
+        "Instantaneous centre / elastic"
+      ],
+      "status": "calculation_available",
+      "reference_review": "pending_primary_sources"
+    },
+    {
       "id": "shear_tab",
       "group": "steel",
       "family": "simple_shear",
@@ -599,7 +639,7 @@
         "Conventional / extended plate",
         "Beam-to-column / beam-to-beam"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -620,7 +660,7 @@
         "Bolted / welded support attachment",
         "Beam web connection"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -641,7 +681,7 @@
         "Bolted / welded",
         "Eccentric force path"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -662,7 +702,7 @@
         "Flexible end plate",
         "Bolted support / welded beam web"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -683,7 +723,7 @@
         "Seat angle",
         "Top restraint / stabilizing angle"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -704,7 +744,7 @@
         "Stiffened seat",
         "Bracket / bearing arrangement"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -767,7 +807,7 @@
         "Flange plates + web shear connection",
         "Applicable BFP prequalification limits"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -788,7 +828,7 @@
         "Flange cover plates",
         "Web shear attachment"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -810,7 +850,7 @@
         "CJP/PJP/detail as applicable",
         "Continuity plates / panel zone are details, not separate connection families"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -873,7 +913,7 @@
         "Flange + web cover plates",
         "End-plate splice variant"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -896,7 +936,7 @@
         "Butt welds",
         "Welded cover plates"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -919,7 +959,7 @@
         "Bearing / nonbearing",
         "Flange/web cover plates or end plates"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -942,7 +982,7 @@
         "Bearing / nonbearing",
         "Butt / cover-plate welds"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {

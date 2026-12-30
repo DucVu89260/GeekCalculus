@@ -1,0 +1,131 @@
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import CfsBeamReport from './CfsBeamReport.vue'
+import RichText from './RichText.vue'
+import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
+import { compute, defaults, read, write } from '../../../../steel-connections/modules/base.mjs'
+import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, say as pick, visible } from '../connections/module-report.js'
+import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
+import { moduleHref } from '../modules.js'
+
+/** One page for every calculator of steel-connections/modules: inputs, results and report follow the calculator's description. */
+const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true }, connection: { type: String, required: true } })
+const calculator = CALCULATORS[props.connection]
+const vi = computed(() => props.locale === 'vi')
+const m = (a, b) => (vi.value ? a : b)
+const say = value => pick(value, vi.value)
+const form = reactive(defaults(calculator))
+const projectName = ref(''); const message = ref(''); const problem = ref(''); const showReport = ref(false); const opened = ref('')
+
+const result = computed(() => compute(calculator, form))
+const done = computed(() => result.value.status === 'COMPUTED')
+const show = computed(() => formats(props.locale))
+const figure = computed(() => { try { return done.value ? figureOf(calculator, form, result.value, props.locale) : null } catch { return null } })
+const groups = computed(() => (done.value ? groupsOf(result.value).map(id => ({ id, checks: result.value.checks.filter(k => k.group === id) })) : []))
+const badDetail = computed(() => (done.value ? result.value.detail.filter(d => d.status === 'FAIL') : []))
+const missing = key => !done.value && result.value.missing.includes(key)
+const names = Object.fromEntries(calculator.sections.flatMap(s => s.fields.map(f => [f.key, [`${s.title[0]}, ${f.label[0]}`, `${s.title[1]}, ${f.label[1]}`]])))
+const missingText = computed(() => (done.value ? [] : result.value.missing.map(k => (k === 'cases' ? m('nội lực', 'forces') : say(names[k]) || k))))
+const verdict = computed(() => ({ PASS: m('Đạt', 'OK'), FAIL: m('Không đạt', 'Not OK'), REVIEW: m('Chưa đủ, có mục cần kiểm tra riêng', 'Incomplete, some items need a separate check') })[result.value.verdict])
+const state = s => ({ PASS: m('đạt', 'OK'), FAIL: m('không đạt', 'not OK'), REVIEW: m('kiểm tra riêng', 'check separately') })[s]
+const number = value => (value === '' ? null : Number(value))
+const chosen = (field, raw) => field.options.find(o => String(o[0]) === raw)[0]
+
+// ---- projects ----
+const projects = ref(readProjects(localStorage, props.user, calculator))
+function store(rows, text) { try { writeProjects(localStorage, props.user, calculator, rows); projects.value = rows; message.value = text; problem.value = '' } catch { problem.value = m('Trình duyệt không cho lưu dữ liệu. Hãy tải tệp về máy.', 'The browser refused to store the data. Download the file instead.') } }
+const current = () => makeProject({ calculator, name: projectName.value, form, savedAt: new Date().toISOString() })
+function save() {
+  const p = current()
+  if (!p.name) { problem.value = m('Hãy nhập tên dự án.', 'Enter a project name.'); return }
+  if (projects.value.some(r => r.name === p.name) && !window.confirm(m(`Ghi đè ${p.name}?`, `Replace ${p.name}?`))) return
+  store([p, ...projects.value.filter(r => r.name !== p.name)], m(`Đã lưu ${p.name}.`, `Saved ${p.name}.`))
+}
+function use(p) {
+  if (!p) { problem.value = m('Không đọc được dự án này, hoặc tệp thuộc loại liên kết khác.', 'This project cannot be read, or it belongs to another connection type.'); return }
+  Object.assign(form, p.form); projectName.value = p.name; problem.value = ''; message.value = m(`Đã mở ${p.name}.`, `Opened ${p.name}.`)
+}
+function remove(row) { if (window.confirm(m(`Xóa ${row.name}?`, `Delete ${row.name}?`))) store(projects.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
+function download() {
+  const p = current(); const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }))
+  link.download = `${(p.name || calculator.id).replace(/[\\/:*?"<>|]+/g, '-')}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+async function pickFile(event) { const [file] = event.target.files; event.target.value = ''; if (file) use(file.size > 2e6 ? null : parseProject(calculator, await file.text())) }
+
+const index = i => String(i + 1).padStart(2, '0')
+const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...calculator.sections.map((s, i) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
+const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+const report = { calculator, form, method: 'LRFD' }
+const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, form))
+</script>
+
+<template>
+  <section class="cm-page" :data-connection-module="calculator.id">
+    <aside class="outline" :aria-label="m('Mục lục thiết kế', 'Design outline')">
+      <h3>{{ say(calculator.title) }}</h3>
+      <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">{{ index(i) }}</span><RichText :value="label" /></button></nav>
+      <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
+      <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
+      <a :href="moduleHref('steel')">← {{ m('Thiết kế thép', 'Steel design') }}</a>
+    </aside>
+
+    <div class="content">
+      <h2 class="title">{{ say(calculator.title) }}</h2>
+      <p class="scope">{{ say(calculator.scope) }}<br>{{ say(calculator.basis) }}</p>
+      <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
+
+      <section id="cm-project" class="panel"><h3>01 · {{ m('Dự án', 'Project') }}</h3>
+        <div class="line"><label>{{ m('Tên dự án, nút liên kết', 'Project and joint') }}<input v-model="projectName" type="text" maxlength="120"></label>
+          <label>{{ m('Phương pháp', 'Method') }}<select v-model="form.method" data-field="method"><option>LRFD</option><option>ASD</option></select></label>
+          <button type="button" @click="save">{{ m('Lưu', 'Save') }}</button><button type="button" @click="download">{{ m('Tải tệp về máy', 'Download file') }}</button>
+          <label class="file">{{ m('Mở tệp dự án', 'Open project file') }}<input type="file" accept=".json,application/json" @change="pickFile"></label></div>
+        <ul v-if="projects.length" class="saved"><li v-for="row in projects" :key="row.name"><button type="button" @click="use(openProject(calculator, row))">{{ row.name }}</button><button type="button" class="remove" :aria-label="`${m('Xóa', 'Delete')} ${row.name}`" @click="remove(row)">×</button></li></ul>
+        <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
+
+      <section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
+        <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
+          <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="write(form, f.key, chosen(f, $event.target.value))"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
+          <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>
+        <template v-if="hasChecks(s.fields)"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input type="checkbox" :checked="read(form, f.key)" :data-field="f.key" @change="write(form, f.key, $event.target.checked)"><RichText :value="say(f.label)" /></label></template></template></section>
+
+      <section v-if="figure" class="panel"><figure><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
+
+      <section id="cm-loads" class="panel"><h3>{{ index(calculator.sections.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
+        <p class="hint">{{ m(`Nhập nội lực của các tổ hợp ${form.method}. Lực dọc dương là kéo.`, `Enter forces of ${form.method} combinations. Positive axial force is tension.`) }}</p>
+        <div class="table-wrap"><table><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in calculator.loads" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>
+          <tbody><tr v-for="(row, i) in form.cases" :key="i"><td><input v-model="row.name" type="text" maxlength="60" :aria-label="m('Tên tổ hợp', 'Combination name')"></td><td v-for="[k] in calculator.loads" :key="k"><input v-model.number="row[k]" type="number" step="any" :data-load="k" :aria-label="`${k} ${row.name}`"></td><td><button type="button" class="remove" :disabled="form.cases.length < 2" :aria-label="`${m('Xóa tổ hợp', 'Delete combination')} ${row.name}`" @click="form.cases.splice(i, 1)">×</button></td></tr></tbody></table></div>
+        <button type="button" @click="form.cases.push(newCase(calculator, String(form.cases.length + 1)))">+ {{ m('Thêm tổ hợp', 'Add combination') }}</button></section>
+
+      <section id="cm-results" class="panel"><h3>{{ index(calculator.sections.length + 2) }} · {{ m('Kết quả', 'Results') }}</h3>
+        <p v-if="!done" class="alert" role="alert">{{ m('Còn thiếu hoặc sai số liệu', 'Missing or invalid input') }}: <RichText :value="missingText.join('; ')" />.</p>
+        <template v-else>
+          <p class="verdict" :class="result.verdict.toLowerCase()" role="status">{{ verdict }}</p>
+          <p v-if="badDetail.length" class="alert">{{ m('Cấu tạo không đạt', 'Detailing not met') }}: <template v-for="(d, i) in badDetail" :key="d.id">{{ i ? '; ' : '' }}<RichText :value="say(d.label)" /> ({{ show.n(d.value, d.unit ? 1 : 3) }} {{ d.kind === 'min' ? '<' : '>' }} {{ show.n(d.limit, d.unit ? 1 : 3) }})</template>.</p>
+          <div class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th></th></tr></thead>
+            <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(GROUP_TEXT[group.id]) || group.id }}</th></tr>
+              <template v-for="k in group.checks" :key="k.id"><tr :class="k.status.toLowerCase()" :data-check="k.id"><td><RichText :value="say(k.label)" /><small>{{ say(k.clause) }}</small></td><td>{{ k.case ?? '—' }}</td>
+                <template v-if="k.ratio !== null"><td>{{ show.value(k.demand, k.unit) }}</td><td>{{ show.value(k.capacity, k.unit) }}</td><td><strong>{{ show.n(k.ratio, 3) }}</strong> {{ state(k.status) }}</td><td><button type="button" :aria-expanded="opened === k.id" @click="opened = opened === k.id ? '' : k.id">{{ m('Công thức', 'Formulas') }}</button></td></template>
+                <td v-else colspan="4"><RichText :value="say(k.reason)" /></td></tr>
+                <tr v-if="opened === k.id && k.ratio !== null" class="steps"><td colspan="6"><div v-for="(s, j) in k.steps.map(show.line)" :key="j" class="step"><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></div></td></tr></template></tbody></table></div>
+          <ul v-if="result.notes.length" class="hint"><li v-for="note in result.notes" :key="note[1]"><RichText :value="say(note)" /></li></ul>
+          <button type="button" class="primary" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
+        </template></section>
+    </div>
+    <CfsBeamReport v-if="showReport && done" :source="report" :build="buildModuleReport" :locale="locale" :name="projectName" @close="showReport = false" />
+  </section>
+</template>
+
+<style scoped src="../cfs/panel.css"></style>
+<style scoped>
+.cm-page{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;margin-top:16px;color:#23395d}.content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.content>p{margin:0}.title{margin:0;font-size:21px}
+.outline{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;padding:14px 10px;border:1px solid var(--surface-border);border-radius:10px;background:var(--navigation-bg)}.outline h3{margin:0 0 10px;padding:0 8px;font-size:16px}
+.outline nav button{display:flex;gap:8px;width:100%;padding:8px;border:0;background:transparent;font-size:15px;line-height:1.4;text-align:left}.outline nav button:hover{background:#dfe9f2}.index{flex:0 0 24px;font-weight:700;font-variant-numeric:tabular-nums}.outline>.primary{width:100%;margin-top:10px}.outline a{display:block;margin-top:12px;padding:0 8px;color:#355e86;font-size:14px}
+.scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}
+.saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
+figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
+.verdict{display:inline-block;margin:12px 0 4px;padding:7px 14px;border-radius:7px;font-size:15px;font-weight:700}.verdict small{display:block;font-weight:400}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.review{background:#f6ead0;color:#6b4b07}
+.results td{font-variant-numeric:tabular-nums}.results td button{padding:5px 9px;font-size:13px}.results small{display:block;color:var(--muted-ink)}.results tr.fail strong{color:#b3261e}.results .group th{padding-top:14px;color:#355e86;font-size:15px}
+.steps td{background:var(--soft-bg)}.step{display:grid;grid-template-columns:110px minmax(0,1fr) 130px 150px;gap:10px;padding:5px 0;border-bottom:1px dotted #c6d0db}.step>span:nth-child(3){font-weight:600}.step>span:last-child{color:var(--muted-ink);font-size:13px}
+@media(max-width:1030px){.cm-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.step{grid-template-columns:80px minmax(0,1fr)}}
+</style>

@@ -1,0 +1,60 @@
+/** VI/EN calculation report of the connection modules, built from the calculator's own description. Lines have the shape used by CfsBeamReport.vue. */
+import { compute, read, toInput } from '../../../../steel-connections/modules/base.mjs'
+import { formats as baseFormats } from './end-plate-report.js'
+
+export const GROUP_TEXT = {
+  bolts: ['Bu lông', 'Bolts'], welds: ['Đường hàn', 'Welds'], plate: ['Bản mã', 'Plate'], angle: ['Thép góc', 'Angles'], seat: ['Gối đỡ', 'Seat'], flange: ['Bản cánh và cánh cấu kiện', 'Flange connection'], web: ['Bụng và bản bụng', 'Web connection'],
+  beam: ['Dầm', 'Beam'], column: ['Cột', 'Column'], support: ['Cấu kiện đỡ', 'Supporting member'], base: ['Bản đế và bê tông', 'Base plate and concrete'], anchor: ['Bu lông neo', 'Anchor rods'], shear: ['Truyền lực cắt', 'Shear transfer'], gusset: ['Bản mã (gusset)', 'Gusset plate'], brace: ['Thanh giằng', 'Brace'],
+  chord: ['Thanh cánh HSS', 'HSS chord'], branch: ['Thanh nhánh', 'Branch'], pin: ['Chốt', 'Pin'],
+}
+export const say = (value, vi) => (Array.isArray(value) ? value[vi ? 0 : 1] : value) ?? ''
+const plain = t => t.length === 3 && t === '[v]'
+/** Formats of the shared report, with texts that may differ between the languages. */
+export function formats(locale) {
+  const base = baseFormats(locale); const vi = locale === 'vi'
+  const line = s => {
+    const out = base.line({ ...s, label: say(s.label, vi), formula: say(s.formula, vi) })
+    if (plain(s.template)) out.numbers = ''
+    return { ...out, clause: say(s.clause, vi) }
+  }
+  return { ...base, line }
+}
+export const groupsOf = result => [...new Set(result.checks.map(k => k.group))]
+export const figureOf = (calculator, form, result, locale) => {
+  const f = calculator.figure(toInput(calculator, form), result, locale === 'vi')
+  return { kind: 'figure', title: locale === 'vi' ? 'Cấu tạo liên kết, mm' : 'Connection layout, mm', width: f.width, height: f.height, shapes: f.shapes }
+}
+/** Shown value of an input field. */
+export function fieldValue(field, form, { free }, vi) {
+  const v = read(form, field.key)
+  if (field.kind === 'check') return vi ? (v ? 'có' : 'không') : v ? 'yes' : 'no'
+  if (field.kind === 'select') { const o = field.options.find(k => k[0] === v); return o ? o[vi ? 1 : 2] : String(v) }
+  return free(Number(v))
+}
+export const visible = (field, form) => !field.show || field.show(form)
+
+export function buildModuleReport({ calculator, form, locale = 'vi', title = '', author = '', date = '' }) {
+  const result = compute(calculator, form)
+  if (result.status !== 'COMPUTED') return null
+  const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const { n, value, line } = f
+  const text = v => ({ kind: 'text', value: v }); const table = (head, rows) => ({ kind: 'table', head, rows })
+  const blocks = []; const add = (heading, ...lines) => blocks.push({ heading, lines: lines.flat().filter(Boolean) })
+  const state = s => ({ PASS: m('đạt', 'OK'), FAIL: m('KHÔNG ĐẠT', 'NOT OK'), REVIEW: m('cần kiểm tra riêng', 'to be checked separately') })[s]
+  const g = result.governing
+  add(m('Kết luận', 'Summary'),
+    text(`${m('Kết quả', 'Result')}: ${state(result.verdict)}. ${m('Kiểm tra chi phối', 'Governing check')}: ${say(g.label, vi)}, ${m('tỉ số', 'ratio')} ${n(g.ratio, 3)}.`),
+    table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Yêu cầu', 'Required'), m('Khả năng', 'Available'), m('Tỉ số', 'Ratio'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')],
+      result.checks.map(k => [say(k.label, vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? '—' : n(k.ratio, 3), state(k.status), say(k.clause, vi) || '—'])),
+    result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => say(d.label, vi)).join('; ')}.`))
+  add(m('Cơ sở tính toán', 'Basis'), text(`${say(calculator.basis, vi)} ${m('Phương pháp', 'Method')}: ${form.method}.`), text(say(calculator.scope, vi)),
+    text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
+  add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
+    table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
+  add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
+    table([m('Tổ hợp', 'Combination'), ...calculator.loads.map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...calculator.loads.map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))
+  if (result.detail.length) add(m('Cấu tạo', 'Detailing'), table([m('Yêu cầu', 'Requirement'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')], result.detail.map(d => [say(d.label, vi), n(d.value, d.unit ? 1 : 3), `${d.kind === 'min' ? '≥' : '≤'} ${n(d.limit, d.unit ? 1 : 3)}`, state(d.status), d.clause ? say(d.clause, vi) : m('hình học', 'geometry')])))
+  for (const group of groupsOf(result)) add(say(GROUP_TEXT[group], vi) || group, result.checks.filter(k => k.group === group).flatMap(k => [
+    { kind: 'heading', value: `${say(k.label, vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
+    ...(k.ratio === null ? [text(say(k.reason, vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: k.unit ? `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}` : '', value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: say(k.clause, vi) }])]))
+  return { title: title || `${m('Thuyết minh', 'Calculation report')}: ${say(calculator.title, vi)}`, author, date, method: form.method, blocks }
+}

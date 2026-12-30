@@ -94,6 +94,8 @@ const base = process.env.MODULE_BASE_URL || 'http://127.0.0.1:5173'
       assert.deepEqual((await cards.evaluateAll(elements => elements.map(element => element.dataset.connection))).sort(), expected.map(entry => entry.id).sort())
       assert.equal(await cards.locator('svg[role="img"]').count(), expected.length)
       for (const entry of expected) {
+        // Types with a calculation open their page; tests/connection-modules-smoke.cjs covers them.
+        if (entry.status === 'calculation_available') continue
         await connectionMenu.locator(`button[data-connection="${entry.id}"]`).click()
         await connectionMenu.locator(`.connection-workspace[data-connection="${entry.id}"]`).getByRole('heading', { name: entry.name_en, exact: true }).waitFor()
         assert.equal(await connectionMenu.locator('.connection-type-card[aria-pressed="true"]').count(), 1)

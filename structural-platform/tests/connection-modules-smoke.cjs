@@ -1,0 +1,59 @@
+// Connection module pages: catalogue entry, results, invalid input, projects, VI/EN report. Usage: EP_BASE_URL=… TEST_DEMO=1 node tests/connection-modules-smoke.cjs [id …]
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const { signIn } = require('./browser-auth.cjs')
+const registry = require('../connection-catalog/connection-registry.json')
+const base = process.env.EP_BASE_URL || 'http://127.0.0.1:5173/'
+const out = process.env.EP_OUTPUT
+const wanted = process.argv.slice(2)
+const entries = registry.connections.filter(c => c.status === 'calculation_available' && c.id !== 'extended_end_plate' && (!wanted.length || wanted.includes(c.id)))
+
+;(async () => {
+  const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ['--no-sandbox'] })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.addInitScript(() => localStorage.setItem('geekcalculus-locale', 'vi'))
+    await page.goto(base)
+    await signIn(page, { demo: process.env.TEST_DEMO === '1' })
+    for (const entry of entries) {
+      await page.goto(new URL('#/modules/steel', base).href)
+      await page.getByRole('tab', { name: /Connection/ }).click()
+      await page.locator(`[data-group="${entry.group}"]`).click()
+      await page.locator(`button[data-connection="${entry.id}"]`).click()
+      await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+      const verdict = page.locator('#cm-results .verdict')
+      assert.equal(await verdict.innerText(), 'Đạt', entry.id)
+      const input = page.locator('.panel .fields input[type=number]').first()
+      const old = await input.inputValue()
+      await input.fill('')
+      await page.locator('#cm-results .alert').waitFor()
+      assert.equal(await page.locator('.outline .primary').isDisabled(), true)
+      await input.fill(old)
+      assert.equal(await verdict.innerText(), 'Đạt', entry.id)
+      await page.locator('#cm-results .results button').first().click()
+      assert.ok(await page.locator('.steps .step').count() > 0)
+      if (out) await page.screenshot({ path: path.join(out, `${entry.id}.png`), fullPage: true })
+      await page.locator('#cm-results .primary').click()
+      for (const code of ['VI', 'EN']) {
+        await page.locator('.cfs-report-bar').getByRole('button', { name: code, exact: true }).click()
+        await page.locator('.cfs-report h2').first().filter({ hasText: code === 'VI' ? 'Kết luận' : 'Summary' }).waitFor()
+        const text = await page.locator('.cfs-report-page').innerText()
+        assert.ok(!/undefined|NaN|\[object|Infinity/.test(text), `${entry.id} ${code}`)
+        if (code === 'EN') { const found = text.match(/.{0,40}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,40}/i); assert.equal(found, null, `${entry.id}: Vietnamese in the English report: ${found}`) }
+        if (out) await page.pdf({ path: path.join(out, `${entry.id}-${code.toLowerCase()}.pdf`), preferCSSPageSize: true })
+      }
+      await page.keyboard.press('Escape')
+      await page.setViewportSize({ width: 390, height: 844 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${entry.id}: no horizontal scroll on a phone`)
+      await page.setViewportSize({ width: 1440, height: 1000 })
+    }
+    await page.locator('#cm-project input[type=text]').fill('Joint A')
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+    await page.locator('.saved').getByRole('button', { name: 'Joint A', exact: true }).waitFor()
+    assert.deepEqual(errors, [])
+    console.log(`connection modules smoke passed: ${entries.map(e => e.id).join(', ')}`)
+  } finally { await browser.close() }
+})().catch(e => { console.error(e); process.exit(1) })

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { reasonText } from '../cfs/reasons.js'
 import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, uncheckedItems, uncheckedText } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, method: { type: String, required: true }, problem: { type: String, default: '' }, checkNames: { type: Object, required: true }, f: { type: Function, required: true } })
@@ -75,7 +76,7 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
     <div class="line"><button type="button" class="primary" :disabled="running || !!problem || !families.length" @click="start">{{ m('Bắt đầu tối ưu', 'Start optimising') }}</button><button v-if="running" type="button" @click="halt">{{ m('Dừng, giữ phương án tốt nhất', 'Stop and keep the best') }}</button></div>
     <p v-if="running" role="status">{{ progress ? m(`Đang thử loại ${progress.family}/${progress.families}, đã tính ${progress.runs} phương án`, `Trying shape ${progress.family} of ${progress.families}, ${progress.runs} arrangements checked`) : m('Đang chuẩn bị', 'Preparing') }}<template v-if="progress?.best"> · {{ m('tốt nhất', 'best') }} {{ f(mass(progress.best), 1) }} kg</template></p>
     <template v-if="result">
-      <p v-if="result.status !== 'COMPUTED'" class="alert">{{ result.status === 'NO_SOLUTION' ? m('Không có phương án nào trong thư viện đạt mọi kiểm tra.', 'No library arrangement passes every check.') : m('Chưa tìm được.', 'The search did not finish.') }} <small v-if="result.reason">{{ result.reason }}</small></p>
+      <p v-if="result.status !== 'COMPUTED'" class="alert">{{ result.status === 'NO_SOLUTION' ? m('Không có phương án nào trong thư viện đạt mọi kiểm tra.', 'No library arrangement passes every check.') : m('Chưa tìm được.', 'The search did not finish.') }} <small v-if="result.reason">{{ reasonText(result.reason, locale === 'vi') }}</small></p>
       <template v-else>
         <div class="table-wrap"><table><thead><tr><th>{{ m('Tiết diện theo nhịp', 'Sections by span') }}</th><th v-if="lapped">{{ m('Nối mỗi bên (mm)', 'Lap each side (mm)') }}</th><th>{{ m('Khối lượng (kg)', 'Mass (kg)') }}</th><th>{{ m('Tỉ số lớn nhất', 'Largest ratio') }}</th><th></th></tr></thead><tbody>
           <tr v-for="(o, i) in result.options" :key="o.family" :class="{ best: i === 0 }"><td><div v-for="g in sectionsOf(o)" :key="g.value">{{ m('Nhịp', 'Span') }} {{ g.at }}: <strong>{{ g.value }}</strong></div></td>

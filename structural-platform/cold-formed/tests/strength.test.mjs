@@ -165,3 +165,23 @@ test('F4: Mcrd of a sloping lip uses the integrated product of inertia', () => {
   const r = S.distortionalFlexure(sec, S.designMaterial({ Fy: 441.3, Fu: 517 }), { sign: 'positive', Lm: 6096 });
   assert.ok(Math.abs(r.Mnd / 1e6 - 11.054) < 0.005, `${r.Mnd}`);
 });
+
+test('Table B4.1-1: an edge-stiffened flange beyond w/t = 60 needs Is >= Ia', () => {
+  const section = (flange, lip) => buildSection({ type: 'C', depth: 250, flangeTop: flange, flangeBottom: flange, lipTop: lip, lipBottom: lip, thickness: 1.5, insideRadius: 2, lipAngleDeg: 90 });
+  const m = S.designMaterial({ Fy: 350, Fu: 420 });
+  const weak = S.effectiveSection(section(110, 15), m, 350);
+  assert.equal(weak.status, 'NOT_APPLICABLE'); assert.match(weak.reason, /Is < Ia/);
+  assert.equal(S.flexuralStrength(section(110, 15), m).status, 'NOT_APPLICABLE');
+  // The stiffener demand falls with the stress, and a deep lip or a narrower flange stays inside the table.
+  assert.equal(S.effectiveSection(section(110, 15), m, 20).status, 'COMPUTED');
+  assert.equal(S.effectiveSection(section(110, 45), m, 350).status, 'COMPUTED');
+  assert.equal(S.effectiveSection(section(95, 15), m, 350).status, 'COMPUTED');
+});
+
+test('1.1.2: ho/bo = 4 takes the first branch whatever the rounding of the depth', () => {
+  const m = S.designMaterial({ Fy: 450, Fu: 480 });
+  const s = buildSection({ type: 'C', depth: 220, flangeTop: 55, flangeBottom: 73, lipTop: 15, lipBottom: 18, thickness: 2.8, insideRadius: 2, lipAngleDeg: 90 });
+  const e = S.effectiveSection(s, m, 405);
+  assert.equal(e.detail.web.full, true);
+  assert.ok(Math.abs(e.Se / 59940.24 - 1) < 1e-3, String(e.Se)); // second program, fibre section
+});

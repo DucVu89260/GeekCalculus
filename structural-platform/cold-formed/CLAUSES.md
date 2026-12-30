@@ -46,6 +46,8 @@ Page references are physical PDF pages of [S100] unless stated.
 | B7.1 | Delivered thickness >= 95 % of design thickness | [S100] p. 80 | CONFIRMED |
 | F1 | Available flexural strength = smallest from F2, F3, F4 as applicable. Z-sections may be designed about the centroidal axis perpendicular to the web; load through the shear centre or twisting restrained | [S100] p. 100 | CONFIRMED |
 
+B4.3 as applied (`shearLagRatio`): the length runs between zero moments around an interior reaction or point load. Reducing both flange widths to a part r of the full width lowers the strength by no more than about r, so places where the flexure ratio exceeds r are reported and the reduced strength is not computed.
+
 ### Table B4.1-1, applicability limits ([S100] p. 78, CONFIRMED)
 
 | Variable | Effective Width Method | Direct Strength Method |
@@ -124,6 +126,8 @@ G450 (ratio 1.067) is **not eligible** for Eq. A3.3.2-2. G350 at 420/350 is exac
 - n = 0.582 - (w/t)/(4S) >= 1/3 (1.3-11).
 - k, for 40 deg <= theta <= 140 deg: D/w <= 0.25: 3.57 RI^n + 0.43 <= 4. 0.25 < D/w <= 0.8: (4.82 - 5D/w) RI^n + 0.43 <= 4. D = overall lip dimension. D/w > 0.8 or theta out of range: `NOT_APPLICABLE`.
 - ds' from 1.2.1 or 1.2.2 with the lip stress gradient.
+
+Applied from Table B4.1-1: with w/t > 60 the flange needs Is >= Ia at the stress being checked; otherwise the strength is `NOT_APPLICABLE`.
 
 ## 4. Yielding and global buckling, F2
 
@@ -277,7 +281,7 @@ All rows below: [S100], checked against the rendered page image, **CONFIRMED**.
 | Unfastened | Unstiffened | ETF | 2 | 0.11 | 0.37 | 0.01 | 2.00 | 0.75 | R/t <= 1 |
 | Unfastened | Unstiffened | ITF | 13 | 0.47 | 0.25 | 0.04 | 1.90 | 0.80 | R/t <= 1 |
 
-Both tables, ITF: bearing edge to member end at least 2.5h (fastened) or 1.5h (unfastened).
+Both tables, ITF: bearing edge to member end at least 2.5h (fastened) or 1.5h (unfastened). A fastened bearing between 1.5h and 2.5h from the end therefore uses the lower ETF row. The two-flange rows apply when opposite bearings, reactions or point loads with a bearing length, are at most 1.5h apart.
 
 ### Table G5-1, built-up I from back-to-back C, per web (p. 119). h/t <= 200, N/t <= 210, N/h <= 1.0, theta = 90 deg
 

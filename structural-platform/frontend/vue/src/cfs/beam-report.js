@@ -7,6 +7,7 @@ import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
 import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/weak-axis.mjs'
 import { bracePositions, caseName, combinationName, extentOf, spanBraces, toCheckInput, uncheckedItems, uncheckedText } from './beam-form.js'
+import { reasonText } from './reasons.js'
 import { diagramFigure, envelopePoints, loadFigure, loadRows, schemeFigure, sectionFigure, stationPoints } from './beam-figures.js'
 
 export function buildReport({ form, library = [], result, method, locale = 'vi', title = '', author = '', date = '' }) {
@@ -247,7 +248,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? `${m('nhịp', 'span')} ${c.zone + 1}` : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
     text({ PASS: m('Kết luận: đạt mọi kiểm tra nêu trên.', 'Conclusion: every check above is satisfied.'), FAIL: m('Kết luận: không đạt.', 'Conclusion: not satisfied.'), INCOMPLETE: m('Kết luận: chưa đủ kiểm tra nên chưa thể kết luận đạt.', 'Conclusion: some checks are missing, so the beam cannot be reported as satisfactory.') }[overall]),
     text(m('Chưa kiểm tra trong thuyết minh này:', 'Not checked in this report:')), uncheckedItems(result, form).map(id => text(`– ${uncheckedText(id, locale === 'vi')}`)),
-    open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${c.reason}`)),
+    open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${reasonText(c.reason, locale === 'vi')}`)),
     result[method].checks.some(c => c.check === 'webCrippling' && c.status === 'NOT_REQUIRED' && c.demand < 0) && text(m('Tại gối có phản lực nhổ, cần kiểm tra riêng liên kết neo giữ.', 'Supports with uplift reactions need a separate hold-down connection check.')))
   return { title: title.trim() || m('Thuyết minh tính toán dầm thép tạo hình nguội', 'Cold-formed steel beam calculation'), author: author.trim(), date, method, overall, blocks, recomputed }
 }

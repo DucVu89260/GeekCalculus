@@ -15,7 +15,7 @@ Every result still needs an engineer's review. `compute()` accepts edition 7-10 
 | 28 Part 1 | `envelope-low-rise`, `low-rise-envelope` | Fig. 28.4-1, all eight corners, torsion, minimum |
 | 28 Part 2 | `low-rise-simplified` | Fig. 28.6-1 |
 | 29 | `solid-sign`, `attached-sign`, `open-sign`, `chimney-tank`, `trussed-tower`, `rooftop-equipment` | Figs. 29.4-1, 29.5-1 to 29.5-3, 29.5.1, 29.7 minimum |
-| 30 Parts 1, 2 | `cladding-low-rise`, `cladding-low-rise-simplified` | Figs. 30.4-1 to 30.4-6, 30.5-1, overhang, parapet |
+| 30 Parts 1, 2 | `cladding-low-rise`, `cladding-low-rise-simplified` | Figs. 30.4-1 to 30.4-6, 30.5-1, overhang, parapet (domes and arches: in the roof modules) |
 | 30 Part 3 | `cladding-high-rise` | Fig. 30.6-1 and the note for 18.3 m < h < 27.4 m |
 | 30 Part 4 | `cladding-simplified` | Table 30.7-2 |
 | 30 Part 5 | `cladding-open` | Figs. 30.8-1 to 30.8-3 |

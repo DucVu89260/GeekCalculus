@@ -1,9 +1,11 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 import RichText from './RichText.vue'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
-import { compute, defaults, read, write } from '../../../../steel-connections/modules/base.mjs'
+import { compute, defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
+import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
+import { SECTIONS, STEELS, fillShape, fillSteel, shapesIn, steelsIn } from '../../../../steel-connections/modules/library.mjs'
 import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
@@ -30,6 +32,18 @@ const verdict = computed(() => ({ PASS: m('Đạt', 'OK'), FAIL: m('Không đạ
 const state = s => ({ PASS: m('đạt', 'OK'), FAIL: m('không đạt', 'not OK'), REVIEW: m('kiểm tra riêng', 'check separately') })[s]
 const number = value => (value === '' ? null : Number(value))
 const chosen = (field, raw) => field.options.find(o => String(o[0]) === raw)[0]
+
+// ---- library and automatic sizing ----
+const proposal = ref(null)
+const canSize = sizable(calculator).length > 0
+const libraryOf = calculator.sections.map(s => ({ shapes: shapesIn(s), steels: steelsIn(s) }))
+const PARTS = { beam: ['dầm', 'beam'], column: ['cột', 'column'], plate: ['bản', 'plate'], web: ['bản bụng', 'web plate'], support: ['cấu kiện đỡ', 'support'], angle: ['thép góc', 'angle'], gusset: ['bản mã', 'gusset'], brace: ['thanh giằng', 'brace'], chord: ['thanh cánh', 'chord'], branch: ['thanh nhánh', 'branch'] }
+const forPart = (prefix, list) => (list.length > 1 && PARTS[prefix] ? ` (${say(PARTS[prefix])})` : '')
+function fromLibrary(fill, prefix, event) { fill(calculator, form, prefix, event.target.value); event.target.value = '' }
+const size = () => { proposal.value = autosize(calculator, JSON.parse(JSON.stringify(form))) }
+const cell = (key, v) => { const f = fieldsOf(calculator).find(k => k.key === key); const o = f.options?.find(k => k[0] === v); return o ? o[vi.value ? 1 : 2] : show.value.free(v) }
+function applySize() { for (const c of proposal.value.changes) write(form, c.key, c.to); proposal.value = null; message.value = m('Đã áp dụng kích thước đề xuất.', 'The proposed sizes were applied.') }
+watch([form, () => props.locale], () => { proposal.value = null }, { deep: true })
 
 // ---- projects ----
 const projects = ref(readProjects(localStorage, props.user, calculator))
@@ -84,6 +98,9 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
 
       <section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
+        <div v-if="libraryOf[i].shapes.length || libraryOf[i].steels.length" class="line library">
+          <label v-for="g in libraryOf[i].shapes" :key="g">{{ m('Lấy từ thư viện thép H', 'Fill from H sections') }}{{ forPart(g, libraryOf[i].shapes) }}<select :data-library="`${g}.shape`" @change="fromLibrary(fillShape, g, $event)"><option value="">—</option><option v-for="r in SECTIONS" :key="r.name">{{ r.name }}</option></select></label>
+          <label v-for="g in libraryOf[i].steels" :key="g">{{ m('Lấy từ mác thép', 'Fill from steel grade') }}{{ forPart(g, libraryOf[i].steels) }}<select :data-library="`${g}.steel`" @change="fromLibrary(fillSteel, g, $event)"><option value="">—</option><option v-for="r in STEELS" :key="r.name">{{ r.name }}</option></select></label></div>
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
           <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="write(form, f.key, chosen(f, $event.target.value))"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
           <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>
@@ -109,6 +126,12 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
                 <td v-else colspan="4"><RichText :value="say(k.reason)" /></td></tr>
                 <tr v-if="opened === k.id && k.ratio !== null" class="steps"><td colspan="6"><div v-for="(s, j) in k.steps.map(show.line)" :key="j" class="step"><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></div></td></tr></template></tbody></table></div>
           <ul v-if="result.notes.length" class="hint"><li v-for="note in result.notes" :key="note[1]"><RichText :value="say(note)" /></li></ul>
+          <div v-if="canSize" class="sizing"><button type="button" data-action="autosize" @click="size">{{ m('Tự chọn kích thước', 'Size automatically') }}</button><span class="hint">{{ m('Đề xuất chiều dày, bu lông, số hàng và chân hàn nhẹ hơn mà vẫn đạt. Không đổi cấu kiện, mác thép và nội lực.', 'Proposes smaller thicknesses, bolts, rows and weld legs that still pass. Members, grades and forces stay the same.') }}</span>
+            <div v-if="proposal" class="proposal" role="status">
+              <p v-if="proposal.status === 'FOUND'">{{ proposal.changes.length ? m('Phương án đạt:', 'Passing design:') : m('Kích thước hiện tại đã gọn, không cần đổi.', 'The present sizes are already lean; nothing to change.') }}</p>
+              <p v-else>{{ m('Không tìm được phương án đạt nếu chỉ đổi các kích thước này. Hãy đổi cấu kiện, cấu tạo hoặc mác vật liệu.', 'No passing design was found by changing these sizes alone. Change the members, the layout or the material grades.') }}<template v-if="proposal.changes.length"> {{ m('Phương án gần nhất:', 'Closest design:') }}</template></p>
+              <ul v-if="proposal.changes.length"><li v-for="c in proposal.changes" :key="c.key"><RichText :value="say(names[c.key])" />: {{ cell(c.key, c.from) }} → <strong>{{ cell(c.key, c.to) }}</strong></li></ul>
+              <button v-if="proposal.changes.length" type="button" class="primary" data-action="apply-size" @click="applySize">{{ m('Áp dụng', 'Apply') }}</button></div></div>
           <button type="button" class="primary" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
         </template></section>
     </div>
@@ -123,6 +146,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 .outline nav button{display:flex;gap:8px;width:100%;padding:8px;border:0;background:transparent;font-size:15px;line-height:1.4;text-align:left}.outline nav button:hover{background:#dfe9f2}.index{flex:0 0 24px;font-weight:700;font-variant-numeric:tabular-nums}.outline>.primary{width:100%;margin-top:10px}.outline a{display:block;margin-top:12px;padding:0 8px;color:#355e86;font-size:14px}
 .scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}
 .saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
+.library{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #c6d0db}.sizing{margin:14px 0}.sizing>.hint{margin-left:10px}.proposal{margin-top:10px;padding:10px 14px;border-radius:8px;background:var(--soft-bg)}.proposal p{margin:0 0 6px}.proposal ul{margin:0 0 10px}
 figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
 .verdict{display:inline-block;margin:12px 0 4px;padding:7px 14px;border-radius:7px;font-size:15px;font-weight:700}.verdict small{display:block;font-weight:400}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.review{background:#f6ead0;color:#6b4b07}
 .results td{font-variant-numeric:tabular-nums}.results td button{padding:5px 9px;font-size:13px}.results small{display:block;color:var(--muted-ink)}.results tr.fail strong{color:#b3261e}.results .group th{padding-top:14px;color:#355e86;font-size:15px}

@@ -46,10 +46,19 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
         if (out) await page.pdf({ path: path.join(out, `${entry.id}-${code.toLowerCase()}.pdf`), preferCSSPageSize: true })
       }
       await page.keyboard.press('Escape')
+      const sizing = page.locator('[data-action=autosize]')
+      if (await sizing.count()) {
+        await sizing.click(); await page.locator('.proposal').waitFor()
+        if (out) await page.locator('.sizing').screenshot({ path: path.join(out, `${entry.id}-size.png`) })
+        const apply = page.locator('[data-action=apply-size]')
+        if (await apply.count()) { await apply.click(); await page.locator('.proposal').waitFor({ state: 'detached' }); assert.equal(await verdict.innerText(), 'Đạt', `${entry.id}: sized`) }
+      }
       await page.setViewportSize({ width: 390, height: 844 })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${entry.id}: no horizontal scroll on a phone`)
       await page.setViewportSize({ width: 1440, height: 1000 })
     }
+    const library = page.locator('[data-library$=".shape"]').first()
+    if (await library.count()) { await library.selectOption('H400x200x8x13'); assert.equal(await library.inputValue(), ''); assert.equal(await page.locator(`[data-field="${(await library.getAttribute('data-library')).replace('.shape', '.d')}"]`).inputValue(), '400') }
     await page.locator('#cm-project input[type=text]').fill('Joint A')
     await page.getByRole('button', { name: 'Lưu', exact: true }).click()
     await page.locator('.saved').getByRole('button', { name: 'Joint A', exact: true }).waitFor()

@@ -1,7 +1,7 @@
 # Repository implementation plan
 
 ## Steel connection modules · AISC 360-10
-Shared engine (bolt groups, weld groups, plate limit states, J10) and calculators in `structural-platform/steel-connections/engine` and `/modules`; one page, `steel/connection/<id>`. Done: bolt and weld groups, simple shear, flange plate and direct welded moment connections, splices. Next: column bases and anchors, bracing gussets, HSS (Chapter K), seismic (AISC 358 values from public sources), brackets, hangers and purlin cleats. AISC 360-16/22 exist in the engine and are not shown. Sources and open items: `structural-platform/steel-connections/CLAUSES-ENGINE.md`.
+Shared engine (bolt groups, weld groups, plate limit states, J10) and calculators in `structural-platform/steel-connections/engine` and `/modules`; one page, `steel/connection/<id>`. Done: bolt and weld groups, simple shear, flange plate and direct welded moment connections, splices, column bases and anchors, bracing gussets, HSS (Chapter K), RBS and WUF-W, brackets, hangers, purlin cleats, H section and grade library, automatic sizing. Next: combined shear and moment design of one joint, import of end forces, several joints in one report. AISC 360-16/22 exist in the engine and are not shown. Sources and open items: `structural-platform/steel-connections/CLAUSES-ENGINE.md`.
 
 ## Extended end-plate moment connection · AISC Design Guide 39
 Beam to column flange, types 4E, 4ES and 8ES, LRFD and ASD, in `structural-platform/steel-connections/`; page `steel/end-plate`. Sources, checks and open items: `structural-platform/steel-connections/CLAUSES.md`. Next: import of end forces from SAP2000, multiple row (MRE) and flush types. Not covered: seismic prequalification, fatigue, slip-critical joints, inclined plates.

@@ -360,7 +360,7 @@
         "Straight rod with end plate/nut",
         "Single anchor / anchor group"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -381,7 +381,7 @@
         "J hook",
         "Group configuration; suitability requires later checks"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -484,7 +484,7 @@
         "Grouted bearing",
         "Anchor layout and actual rotational stiffness to be established"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -505,7 +505,7 @@
         "Biaxial moment",
         "Uplift; anchor layout"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -547,7 +547,7 @@
         "Bearing into concrete",
         "Combined anchor and lug force transfer"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1026,7 +1026,7 @@
         "Single/double angles, tee, I/H",
         "Bolted / welded"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1047,7 +1047,7 @@
         "CHS / RHS",
         "Slotted tube with welded gusset"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1068,7 +1068,7 @@
         "Pin, lug plates and clevis",
         "Articulated force transfer"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1130,7 +1130,7 @@
         "CHS / RHS/SHS",
         "Single perpendicular / inclined branch"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1150,7 +1150,7 @@
         "Opposing branches",
         "CHS / RHS/SHS"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1170,7 +1170,7 @@
         "Gap / overlap",
         "Branch geometry and chord preload"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1190,7 +1190,7 @@
         "Plate parallel to chord axis",
         "Tension / shear / moment force path"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1210,7 +1210,7 @@
         "Transverse welded plate",
         "Local chord-wall effects"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1270,7 +1270,7 @@
         "Recognized frame configuration",
         "Qualification and detailing limits must be checked later"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1290,7 +1290,7 @@
         "WUF-W configuration",
         "Demand-critical welding requirements where applicable"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1371,7 +1371,7 @@
         "Hot-rolled or cold-formed member",
         "Lap/cleat/fastener applicability differs"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1392,7 +1392,7 @@
         "Bolted / welded bracket",
         "Bearing and eccentricity"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1453,7 +1453,7 @@
         "Hanger plate / tension bolts",
         "Prying and eccentricity are future checks"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {

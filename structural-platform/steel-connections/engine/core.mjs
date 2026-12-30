@@ -10,7 +10,7 @@ export const G = 77200
 /** Editions the engine knows. The interface offers only those in `EXPOSED`; see CLAUSES-ENGINE.md. */
 export const EDITIONS = ['360-10', '360-16', '360-22']
 export const EXPOSED = ['360-10']
-const OMEGA = { 1: 1.5, 0.95: 1.58, 0.9: 1.67, 0.85: 1.76, 0.8: 1.88, 0.75: 2, 0.7: 2.14, 0.65: 2.31 }
+const OMEGA = { 1: 1.5, 0.95: 1.58, 0.9: 1.67, 0.85: 1.76, 0.8: 1.88, 0.75: 2, 0.7: 2.14, 0.65: 2.31, 0.6: 2.5 }
 
 export const step = (label, formula, template, vars, value, unit = '', clause = '') => ({ label, formula, template, vars, value, unit, clause })
 export const limit = (label, Rn, phi, unit, clause, steps) => ({ label, Rn, phi, unit, clause, steps })

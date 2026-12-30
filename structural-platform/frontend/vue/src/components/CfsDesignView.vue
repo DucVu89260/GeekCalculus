@@ -32,9 +32,12 @@ const t = key => words[props.locale]?.[key] ?? words.en[key] ?? key
         <a class="cfs-card" :href="moduleHref('steel/cfs/beam')">
           <svg class="cfs-illustration" viewBox="0 0 180 130" role="img" :aria-label="t('beamIllustration')">
             <rect width="180" height="130" rx="10" fill="#f1ede6" />
-            <path d="M16 62H164" stroke="#355e86" stroke-width="7" /><path d="M70 55H110" stroke="#80a4bd" stroke-width="7" />
-            <path d="M22 68l-8 14h16zM90 68l-8 14h16zM158 68l-8 14h16z" fill="#23395d" />
-            <path d="M22 100Q50 124 74 100Q90 84 106 100Q130 124 158 100" fill="none" stroke="#b0673a" stroke-width="3" />
+            <path d="M18 57H162" stroke="#355e86" stroke-width="8" stroke-linecap="square" />
+            <path d="M33 53v-9h43v9" fill="#80a4bd" />
+            <path d="M76 53v-9h43v9" fill="#80a4bd" />
+            <path d="M19 67l-8 13h16zM161 67l-8 13h16z" fill="#355e86" />
+            <path d="M20 96Q52 126 90 96Q128 126 160 96" fill="none" stroke="#b77853" stroke-width="4" stroke-linecap="round" />
+            <path d="M90 91v14m-7-7h14" stroke="#b77853" stroke-width="3" stroke-linecap="round" />
           </svg>
           <span class="cfs-card-copy"><strong>{{ t('beam') }}</strong><span>{{ t('beamDetail') }}</span><small>{{ t('beamReady') }}</small></span>
           <span class="cfs-arrow" aria-hidden="true">→</span>
@@ -42,9 +45,9 @@ const t = key => words[props.locale]?.[key] ?? words.en[key] ?? key
         <a class="cfs-card" :href="moduleHref('steel/cfs/lapping-node')">
           <svg class="cfs-illustration" viewBox="0 0 180 130" role="img" :aria-label="t('illustration')">
             <rect width="180" height="130" rx="10" fill="#f1ede6" />
-            <g fill="none" stroke-linejoin="round" stroke-width="7">
-              <path d="M25 28H75V97H121" stroke="#355e86" />
-              <path d="M57 35H105V104H155" stroke="#80a4bd" />
+            <g fill="none" stroke-linejoin="round" stroke-width="8">
+              <path d="M25 28H75V102H121" stroke="#355e86" />
+              <path d="M57 35H105V109H155" stroke="#80a4bd" />
             </g>
             <g fill="#fffefb" stroke="#23395d" stroke-width="2"><circle cx="88" cy="52" r="4"/><circle cx="88" cy="72" r="4"/><circle cx="88" cy="92" r="4"/></g>
             <path d="M21 116H159" stroke="#b6c3cc" stroke-dasharray="4 4" />

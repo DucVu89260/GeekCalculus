@@ -52,7 +52,7 @@ watch(calculator,id=>{const item=WIND_BUILDINGS.find(b=>b.id===id);if(item) grou
       <div class="wind-building-grid"><a v-for="item in choices" :key="item.id" :href="moduleHref(`loads/wind/${item.id}`)" :data-wind-building="item.id" class="wind-building-card">
         <img v-if="catalogImages[item.id]" class="catalog-image" :src="catalogImages[item.id]" width="880" height="500" alt="" />
         <div v-else class="building-image"><WindBuildingSketch mode="catalog" :shape="item.shape" /></div>
-        <div class="building-caption"><small>{{ item.ref }} · ASCE 7-10</small><h3>{{ plain(en?item.en:item.vi) }}</h3><p>{{ item.text[en?1:0] }}</p><span>{{ t('Mở module','Open module') }} →</span></div></a></div>
+        <div class="building-caption"><small>{{ item.ref }} · ASCE 7-10</small><h3>{{ plain(en?item.en:item.vi) }}</h3><p>{{ item.text[en?1:0] }}</p><span>{{ t('Mở bảng tính','Open calculator') }} →</span></div></a></div>
     </template>
     <p v-else class="wind-prompt">{{ t('Bấm ASCE 7-10 để xem các loại công trình có hình minh họa.','Select ASCE 7-10 to browse illustrated building types.') }}</p>
   </section>

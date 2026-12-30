@@ -14,9 +14,12 @@ const tr = (en, vi) => (props.locale === 'vi' ? vi : en)
 const round = props.profile === 'chs'
 const open = Boolean(openNames[props.profile])
 const settings = computed(() => (open ? openSettings(props.profile, tr) : null))
-const name =
-  { angle: 'V · Angle', circle: 'D · Circle' }[props.profile] ||
-  (open ? openNames[props.profile] : round ? 'CHS' : 'RHS / SHS')
+const name = computed(() =>
+  ({
+    angle: tr('Single angle (L)', 'Thép góc đơn (L)'), circle: tr('Solid round bar', 'Thép tròn đặc'), channel: tr('Channel', 'Thép chữ C'),
+    tee: tr('Tee', 'Thép chữ T'), double_angle: tr('Double angle', 'Thép góc đôi'),
+  })[props.profile] || (open ? openNames[props.profile] : round ? 'CHS' : 'RHS / SHS'),
+)
 const form = reactive(
   open
     ? settings.value.initial
@@ -196,11 +199,11 @@ const hollowSymbols = computed(() => [
   ['t', 'mm', tr('Design wall thickness', 'Chiều dày thiết kế')],
   ...(form.torque !== 0
     ? [
-        ['C', 'mm³', tr('Torsional constant, H3.1', 'Hằng số xoắn theo H3.1')],
+        ['C', 'mm³', tr('Torsional constant, H3.1', 'Hằng số xoắn của HSS theo H3.1')],
         ['Fcr,T', 'MPa', tr('Critical torsional stress', 'Ứng suất xoắn tới hạn')],
       ]
     : []),
-  ['S / Z', 'mm³', tr('Elastic / plastic section modulus', 'Mô đun chống uốn đàn hồi / dẻo')],
+  ['S / Z', 'mm³', tr('Elastic / plastic section modulus', 'Mô men kháng uốn đàn hồi / dẻo')],
   ['r', 'mm', tr('Radius of gyration', 'Bán kính quán tính')],
   ['Fe / Fcr', 'MPa', tr('Elastic / critical buckling stress', 'Ứng suất mất ổn định đàn hồi / tới hạn')],
   ['Q', '—', tr('Slender element reduction', 'Hệ số giảm do bản mảnh')],
@@ -211,7 +214,7 @@ const hollowSymbols = computed(() => [
     : [
         ['b / h', 'mm', tr('Flat wall widths', 'Bề rộng phẳng thành ống')],
         ['Cv', '—', tr('Shear coefficient', 'Hệ số cắt')],
-        ['be / Se', 'mm / mm³', tr('Effective flange width / modulus', 'Bề rộng cánh / mô đun hữu hiệu')],
+        ['be / Se', 'mm / mm³', tr('Effective flange width / modulus', 'Bề rộng cánh / mô men kháng uốn hữu hiệu')],
       ]),
 ])
 const symbols = computed(() =>
@@ -289,7 +292,7 @@ function download() {
   <section ref="target" class="hss" :class="{ 'hss-print': report }">
     <header>
       <div>
-        <small>GeekCalculus　/　Steel Design</small>
+        <small>GeekCalculus　/　{{ tr('Steel design', 'Thiết kế thép') }}</small>
         <h2>{{ name }} · AISC 360-10</h2>
       </div>
       <nav>
@@ -322,10 +325,10 @@ function download() {
         @manual="manual"
       />
       <p v-if="source" class="origin">
-        <b>{{ tr('Applied station', 'Station đã áp dụng') }} · SAP2000 · {{ source.method }}</b>
+        <b>{{ tr('Applied station', 'Mặt cắt đã áp dụng') }} · SAP2000 · {{ source.method }}</b>
         {{ source.model }} · PID {{ source.pid }} · {{ source.times.forces || '—' }} · {{ source.section }} ·
         {{ source.material }}<br />
-        Frame {{ source.row.frame }} · {{ source.row.output_case }} · {{ source.row.step_type }}
+        {{ tr('Frame', 'Thanh') }} {{ source.row.frame }} · {{ source.row.output_case }} · {{ source.row.step_type }}
         {{ source.row.step_num }} · x = {{ source.row.station_m.toFixed(3) }} m · {{ source.row.record_id }} ·
         {{ source.row.provenance.method }} <br />{{ tr('Original vector', 'Nội lực nguồn') }} (kN, kN·m) ·
         {{
@@ -364,7 +367,7 @@ function download() {
             ? tr('Use Lv for the resultant shear.', 'Nhập Lv ứng với lực cắt tổng hợp.')
             : tr(
                 'Estimated sharp-corner properties. Unknown radii, flat widths B−3t and H−3t. Verify against manufacturer data.',
-                'Đặc trưng gần đúng theo góc vuông. Khi chưa biết bán kính, lấy bề rộng phẳng B−3t và H−3t. Cần đối chiếu catalogue.',
+                'Đặc trưng gần đúng theo góc vuông. Khi chưa biết bán kính, lấy bề rộng phẳng B−3t và H−3t. Cần đối chiếu số liệu của nhà sản xuất.',
               )
         }}
       </p>
@@ -486,7 +489,7 @@ function download() {
             <p>
               {{
                 open && profile === 'angle'
-                  ? tr('Single action', 'Nội lực đơn')
+                  ? tr('Single action', 'Từng nội lực riêng')
                   : open && profile !== 'circle'
                     ? tr('Upper bound, verify signed H2 stresses', 'Cận trên, cần kiểm tra dấu ứng suất H2')
                     : tr('Combined actions', 'Tương tác nội lực')
@@ -512,7 +515,7 @@ function download() {
           }}
         </p>
         <p v-if="open && result.rows.some((r) => r.demand > 0 && r.ratio === null)" class="note">
-          {{ tr('Checks unavailable for the applied loads', 'Chưa tính được các kiểm tra có tải') }} ·
+          {{ tr('Checks unavailable for the applied loads', 'Chưa tính được các kiểm tra có nội lực') }} ·
           {{
             result.rows
               .filter((r) => r.demand > 0 && r.ratio === null)
@@ -537,7 +540,7 @@ function download() {
                 <th>{{ tr('Check', 'Kiểm tra') }}</th>
                 <th>AISC</th>
                 <th>{{ tr('Demand', 'Yêu cầu') }}</th>
-                <th>{{ tr('Nominal', 'Danh định') }}</th>
+                <th>{{ tr('Nominal', 'Danh nghĩa') }}</th>
                 <th>φ / Ω</th>
                 <th>{{ tr('Available', 'Khả dụng') }}</th>
                 <th>D/C</th>

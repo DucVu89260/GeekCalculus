@@ -83,7 +83,7 @@ const msg = (vi, english) => en.value ? english : vi
           <label><span>K<sub>zt</sub></span><input v-model.number="kzt" type="number" min="0.01" step="0.01" /></label>
         </div>
         <label class="wind-helper"><input v-model="confirmed" type="checkbox" style="width:auto" /> {{ msg('Tôi xác nhận nhà cứng, hình dạng thông thường, gió vuông góc đỉnh mái; V đúng cấp rủi ro ASCE 7-10, exposure/độ kín/Kzt đã kiểm tra và dùng tổ hợp Chương 2.', 'I confirm a rigid, regular building, wind normal to ridge, ASCE 7-10 risk-specific V, verified exposure/enclosure/Kzt and Chapter 2 combinations.') }}</label>
-        <p class="wind-helper">{{ msg('Dữ liệu ban đầu chỉ minh họa. h là cao độ tham chiếu mái; với độ dốc ≤10° dùng cao độ diềm mái. Kz/Kh theo Bảng 27.3-1; Kd = G = 0.85. Kzt nhập theo §26.8, không giảm do che chắn.', 'Initial data are illustrative. h is the roof reference height; use eave height for slope ≤10°. Kz/Kh: Table 27.3-1; Kd = G = 0.85. Supply Kzt per §26.8; no shielding reduction.') }}</p>
+        <p class="wind-helper">{{ msg('Dữ liệu ban đầu chỉ minh họa. h là cao độ tham chiếu mái; với độ dốc ≤10° dùng cao độ mép mái. Kz/Kh theo Bảng 27.3-1; Kd = G = 0.85. Kzt nhập theo §26.8, không giảm do che chắn.', 'Initial data are illustrative. h is the roof reference height; use eave height for slope ≤10°. Kz/Kh: Table 27.3-1; Kd = G = 0.85. Supply Kzt per §26.8; no shielding reduction.') }}</p>
       </section>
       <section class="wind-panel">
         <h3>02. {{ msg('Kết quả sơ bộ', 'Preliminary results') }}</h3>

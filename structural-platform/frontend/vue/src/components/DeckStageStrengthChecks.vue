@@ -25,7 +25,7 @@ function change(key,value){
 function setNumber(key,raw){change(key,raw===''?null:Number(raw))}
 const labels=computed(()=>vi.value?{
  M_PLUS:'Uốn dương · Mu+ / φMn+',M_MINUS:'Uốn âm · |Mu−| / φMn−',V:'Cắt một phương · |Vu| / φVn',
- WEB_CRIPPLING:'Ép bụng / phản lực gối',DEFLECTION:'Độ võng',PONDING:'Tích tụ bê tông ướt',POINT_LOAD:'Tải thi công tập trung của SDI',
+ WEB_CRIPPLING:'Bẹp bụng / phản lực gối',DEFLECTION:'Độ võng',PONDING:'Tích tụ bê tông ướt',POINT_LOAD:'Tải thi công tập trung của SDI',
  SHEAR_BOND:'Liên kết trượt dọc',PUNCHING:'Tải tập trung / chọc thủng',TOP_REBAR:'Thép lớp trên và tính liên tục'
 }:{
  M_PLUS:'Positive moment · Mu+ / φMn+',

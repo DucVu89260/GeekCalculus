@@ -58,7 +58,7 @@ const inputProblem = computed(() => {
     braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
     section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
     lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng loại và cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same type and depth.`),
-    load: m(`Load Pattern ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (0 ≤ từ < đến ≤ chiều dài dầm).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (0 ≤ from < to ≤ beam length).`),
+    load: m(`Trường hợp tải ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (0 ≤ từ < đến ≤ chiều dài dầm).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (0 ≤ from < to ≤ beam length).`),
     factor: m(`Tổ hợp dòng ${n}: có hệ số đang trống; nhập 0 nếu không dùng.`, `Combination ${n}: a factor is empty; enter 0 if it is not used.`),
   }[p.code]
 })

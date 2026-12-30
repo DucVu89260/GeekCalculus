@@ -25,8 +25,8 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 </script>
 
 <template>
-  <section class="cfs-add-in-view" aria-label="CFS Lapping and Node Add-in">
-    <p class="cfs-browser-notice" role="note">{{ locale === 'vi' ? 'Chọn .cfsa và thư mục SECTIONS trên máy. File được xử lý trong trình duyệt; chỉ xuất bản sao TEST COPY. Định dạng CFS, mã gối và đơn vị native còn cần kiểm chứng trong CFS 11.0.2. Lần đầu tải Python khoảng 12 MB.' : 'Select a local .cfsa and its SECTIONS folder. Files are processed in your browser; export creates a TEST COPY only. CFS format, support codes and native units still require verification in CFS 11.0.2. The initial Python runtime download is about 12 MB.' }}</p>
+  <section class="cfs-add-in-view" :aria-label="locale === 'vi' ? 'Nối chồng và nút liên kết CFS' : 'CFS Lapping and Node Add-in'">
+    <p class="cfs-browser-notice" role="note">{{ locale === 'vi' ? 'Chọn .cfsa và thư mục SECTIONS trên máy. Tệp được xử lý trong trình duyệt; chỉ xuất bản sao TEST COPY. Định dạng CFS, mã gối và đơn vị gốc còn cần kiểm chứng trong CFS 11.0.2. Lần đầu tải Python khoảng 12 MB.' : 'Select a local .cfsa and its SECTIONS folder. Files are processed in your browser; export creates a TEST COPY only. CFS format, support codes and native units still require verification in CFS 11.0.2. The initial Python runtime download is about 12 MB.' }}</p>
     <iframe ref="frame" :src="source" title="CFS Lapping and Node Add-in" :style="{ height: height + 'px' }" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals" @load="syncLocale" />
   </section>
 </template>

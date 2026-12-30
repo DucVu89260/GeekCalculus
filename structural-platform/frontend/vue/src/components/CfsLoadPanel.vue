@@ -50,9 +50,9 @@ const figure = computed(() => {
 
 <template>
   <section id="cfs-loads" class="panel"><h3>05 · {{ m('Tải trọng', 'Loads') }}</h3>
-    <h4 id="cfs-patterns">Load Pattern</h4>
+    <h4 id="cfs-patterns">{{ m('Trường hợp tải trọng', 'Load patterns') }}</h4>
     <div class="patterns">
-      <ul class="cases" :aria-label="m('Các Load Pattern', 'Load patterns')"><li v-for="id in CASES" :key="id" :class="{ active: current === id, off: !form.cases.includes(id) }">
+      <ul class="cases" :aria-label="m('Các trường hợp tải trọng', 'Load patterns')"><li v-for="id in CASES" :key="id" :class="{ active: current === id, off: !form.cases.includes(id) }">
         <input type="checkbox" :checked="form.cases.includes(id)" :disabled="id === 'D'" :aria-label="`${m('Dùng', 'Use')} ${title(id)}`" @change="toggle(id)">
         <button type="button" :disabled="!form.cases.includes(id)" :aria-pressed="current === id" @click="chosen = id">{{ title(id) }}<small v-if="form.loadItems.some(l => l.case === id)">{{ form.loadItems.filter(l => l.case === id).length }}</small></button></li></ul>
       <div class="loads">
@@ -69,7 +69,7 @@ const figure = computed(() => {
             <td><input v-if="r.load.type === 'LINEAR'" v-model.number="r.load.w2" type="number" step="any" :aria-label="`${m('Tải', 'Load')} ${i + 1}, ${m('giá trị cuối', 'end value')}`"><span v-else>{{ r.load.type === 'POINT' ? 'kN' : 'kN/m' }}</span></td>
             <td v-if="points"><input v-if="r.load.type === 'POINT'" :value="r.load.bearing" type="number" min="19" step="any" :placeholder="m('vào bụng', 'to web')" :aria-label="`${m('Tải', 'Load')} ${i + 1}, ${m('bề rộng tựa', 'bearing length')}`" @input="r.load.bearing = number($event)"></td>
             <td class="row-tools"><button type="button" :aria-label="m('Nhân đôi tải', 'Duplicate load')" :title="m('Nhân đôi', 'Duplicate')" @click="duplicate(r)">⧉</button><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.loadItems.splice(r.index, 1)">×</button></td></tr></tbody></table></div>
-        <p v-else class="hint">{{ m('Chưa có tải trong Load Pattern này.', 'This load pattern has no loads yet.') }}</p>
+        <p v-else class="hint">{{ m('Chưa có tải trong trường hợp này.', 'This load pattern has no loads yet.') }}</p>
         <div class="choices"><button v-for="[id, text] in types" :key="id" type="button" @click="add(id)">+ {{ text }}</button></div>
         <p v-if="points" class="hint">{{ m('Tựa N là chiều dài tải tập trung ép lên cánh, dùng để kiểm tra bẹp bụng (không kể có bắt vít). Để trống nếu tải truyền qua liên kết vào bản bụng.', 'Bearing N is the length over which the point load presses on the flange, used for web crippling (taken as not fastened). Leave it empty when the load is connected to the web.') }}</p>
         <p class="hint">{{ m('Để trống Từ và Đến là tác dụng trên toàn dầm. Vị trí tính từ đầu trái dầm. Tải dương hướng xuống hoặc sang phải trên hình tiết diện; gió bốc nhập số âm.', 'Leave From and To empty to load the whole beam. Positions are measured from the left end. Positive loads act down, or to the right in the section sketch; enter uplift as negative.') }}</p>
@@ -78,7 +78,7 @@ const figure = computed(() => {
     <div v-if="hasLoadAcross(form)" class="fields wide-fields"><label>{{ m('Gối theo phương ngang bản bụng', 'Lateral supports across the web') }}<select v-model="form.weakSupports"><option value="BRACES">{{ m('Gối chính và các điểm giằng (ty giằng phải truyền tải vào kết cấu)', 'Main supports and brace points (sag rods must carry the load to the structure)') }}</option><option value="SUPPORTS">{{ m('Chỉ gối chính', 'Main supports only') }}</option></select></label></div>
 
     <h4 id="cfs-load-diagram">{{ m('Sơ đồ tải trọng', 'Load diagram') }}</h4>
-    <div class="line"><div class="choices"><button v-for="[id, text] in [['CASE', title(current)], ['ALL', m('Mọi Load Pattern', 'All load patterns')], ['COMBINATION', m('Theo tổ hợp', 'By combination')]]" :key="id" type="button" :class="{ active: view === id }" :aria-pressed="view === id" @click="view = id">{{ text }}</button></div>
+    <div class="line"><div class="choices"><button v-for="[id, text] in [['CASE', title(current)], ['ALL', m('Mọi trường hợp', 'All load patterns')], ['COMBINATION', m('Theo tổ hợp', 'By combination')]]" :key="id" type="button" :class="{ active: view === id }" :aria-pressed="view === id" @click="view = id">{{ text }}</button></div>
       <label v-if="view === 'COMBINATION'">{{ m('Tổ hợp', 'Combination') }}<select v-model.number="combination"><option v-for="(c, i) in form.combinations" :key="i" :value="i">{{ c.method === 'deflection' ? m('Độ võng', 'Deflection') : c.method }}: {{ combinationName(c) }}</option></select></label></div>
     <CfsFigure v-if="figure" :figure="figure" />
 

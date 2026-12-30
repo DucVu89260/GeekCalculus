@@ -65,8 +65,8 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
       <ol v-if="locale === 'vi'">
         <li><strong>SAP2000 v26.2.0</strong>.</li>
         <li>Bộ kết nối tại <strong><code>C:\geek_calculus\SAP2000-API</code></strong>.</li>
-        <li>Cài hoặc cập nhật launcher V2 bằng <strong><code>install-web-launcher.cmd</code></strong>.</li>
-        <li>Giữ connector chạy trong lúc thao tác từ web.</li>
+        <li>Cài hoặc cập nhật trình khởi chạy V2 bằng <strong><code>install-web-launcher.cmd</code></strong>.</li>
+        <li>Giữ bộ kết nối luôn chạy khi thao tác trên web.</li>
       </ol>
       <ol v-else>
         <li><strong>SAP2000 v26.2.0</strong>.</li>
@@ -85,9 +85,9 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
     <EndPlateView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'end-plate'" :locale="locale" :user="user" />
     <ConnectionModuleView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'connection'" :key="currentTool.connection" :connection="currentTool.connection" :locale="locale" :user="user" />
     <CfsDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'cfs'" :locale="locale" :user="user" :show-beam="moduleCode === 'steel/cfs/beam'" :show-add-in="moduleCode === 'steel/cfs/lapping-node'" @update-locale="locale = $event" />
-    <section v-else-if="currentTool.code === 'sap2000-api'" class="module-panel"><a :href="sap2000ApiHref(locale)" @click="showSapLaunchGuide" rel="noopener noreferrer">SAP2000-API ↗</a><p>Compatible with SAP2000v26.2.0</p></section>
+    <section v-else-if="currentTool.code === 'sap2000-api'" class="module-panel"><a :href="sap2000ApiHref(locale)" @click="showSapLaunchGuide" rel="noopener noreferrer">SAP2000-API ↗</a><p>{{ t('sap2000ApiDescription') }}</p></section>
     <SectionPropertiesPanel v-else-if="currentTool.code === 'section-properties'" :key="currentGroup.code" :locale="locale" />
-    <section v-else-if="currentTool.code === 'standards'" class="module-panel"><p class="standards-breadcrumb"><a :href="moduleHref('steel')">Steel Design</a> / <a :href="moduleHref('steel/library')">Library</a> / <strong>Standards</strong></p><StandardsExplorer :locale="locale" :can-edit="isAdmin" /></section>
+    <section v-else-if="currentTool.code === 'standards'" class="module-panel"><p class="standards-breadcrumb"><a :href="moduleHref('steel')">{{ t('toolSteelDesign') }}</a> / <a :href="moduleHref('steel/library')">{{ t('toolSteelLibrary') }}</a> / <strong>{{ locale === 'vi' ? 'Tiêu chuẩn' : 'Standards' }}</strong></p><StandardsExplorer :locale="locale" :can-edit="isAdmin" /></section>
     <section v-else-if="currentTool.code === 'vietnam-location'" class="module-panel"><VietnamLocationLookup :locale="locale" /></section>
     <section v-else-if="currentTool.code === 'personal-pdf-notes'" class="module-panel"><PersonalPdfNotes :locale="locale" :user="user" /></section>
     <section v-else-if="currentGroup.code === 'loads' && currentTool.code === 'library'" class="module-panel"><LoadingLibrary :locale="locale" /></section>
@@ -115,7 +115,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
       <label class="pending-selector"><span>{{ t('tool') }}</span><select v-model="selectedTools.future"><option value="">{{ t('choose') }}</option><option v-for="tool in tools.future" :key="tool" :value="tool">{{ t(tool) }}</option></select></label>
       <p class="pending-note" role="status">{{ t('pending') }}</p>
     </section>
-    <p v-if="currentGroup.code === 'steel' && currentTool.code === 'cfs' && moduleCode !== 'steel/cfs/beam'" class="module-note" role="note">GeekCalculus Z purlin - Lapping and Node - v1</p>
+    <p v-if="currentGroup.code === 'steel' && currentTool.code === 'cfs' && moduleCode !== 'steel/cfs/beam'" class="module-note" role="note">{{ locale === 'vi' ? 'GeekCalculus · Xà gồ Z · Mối nối chồng và nút · v1' : 'GeekCalculus · Z purlin · Lap and node · v1' }}</p>
   </main>
 </template>
 

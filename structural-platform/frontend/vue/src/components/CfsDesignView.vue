@@ -9,17 +9,17 @@ const props = defineProps({ locale: { type: String, required: true }, showAddIn:
 const emit = defineEmits(['update-locale'])
 const words = {
   vi: {
-    title: 'Chọn module CFS', description: 'Các công cụ thiết kế thép tạo hình nguội.',
-    addIn: 'CFS Lapping and Node Add-in', detail: 'Nối chồng xà gồ Z và nút liên kết',
+    title: 'Chọn công cụ CFS', description: 'Các công cụ thiết kế thép tạo hình nguội.',
+    addIn: 'Nối chồng và nút liên kết CFS', detail: 'Nối chồng xà gồ Z và nút liên kết',
     beam: 'Thiết kế dầm C, Z, hộp', beamDetail: 'Dầm đơn giản, liên tục, nối chồng theo AISI LRFD và ASD', beamReady: 'Đang phát triển · Thư viện tiết diện', beamIllustration: 'Tiết diện thép tạo hình nguội chữ C, chữ Z và hộp',
-    ready: 'Mở bản web · Xuất bản sao thử nghiệm', back: 'Quay lại CFS Design',
+    ready: 'Mở bản web · Xuất bản sao thử nghiệm', back: 'Quay lại Thiết kế CFS',
     illustration: 'Minh họa hai tiết diện Z nối chồng bằng bu lông',
   },
   en: {
-    title: 'Choose a CFS module', description: 'Cold-formed steel design tools.',
+    title: 'Choose a CFS tool', description: 'Cold-formed steel design tools.',
     addIn: 'CFS Lapping and Node Add-in', detail: 'Z-purlin lapping and connection nodes',
-    beam: 'C, Z and box beam design', beamDetail: 'Simple, continuous and lapped beams to AISI LRFD and ASD', beamReady: 'In development · Section library', beamIllustration: 'Cold-formed C, Z and rectangular hollow sections',
-    ready: 'Open web add-in · Experimental copy export', back: 'Back to CFS Design',
+    beam: 'C, Z and box beam design', beamDetail: 'Simple, continuous and lapped beams to AISI LRFD and ASD', beamReady: 'In development · Section library', beamIllustration: 'Cold-formed C, Z and box sections',
+    ready: 'Open web add-in · Experimental copy export', back: 'Back to CFS design',
     illustration: 'Illustration of two Z sections joined by a bolted lap',
   },
 }
@@ -27,7 +27,7 @@ const t = key => words[props.locale]?.[key] ?? words.en[key] ?? key
 </script>
 
 <template>
-  <section class="cfs-design" :aria-label="showBeam ? t('beam') : showAddIn ? t('addIn') : 'CFS Design'">
+  <section class="cfs-design" :aria-label="showBeam ? t('beam') : showAddIn ? t('addIn') : t('title')">
     <template v-if="!showAddIn && !showBeam">
       <header class="cfs-heading"><h2>{{ t('title') }}</h2><p>{{ t('description') }}</p></header>
       <div class="cfs-grid">

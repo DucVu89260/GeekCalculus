@@ -90,7 +90,7 @@ const warningText = computed(() => ({
     <p v-if="!ok" class="note" role="alert">{{ t('Kiểm tra số liệu: vận tốc > 0, gust từ 1 đến 3600 s, chu kỳ lặp > 1 năm.', 'Check the input: speed > 0, gust from 1 to 3600 s, return period > 1 year.') }}</p>
     <template v-else>
       <div class="answer" role="status"><span>{{ t('Vận tốc quy đổi', 'Converted speed') }}</span><strong data-result="speed">{{ fmt(result.speed, 2) }} {{ result.unit }}</strong>
-        <template v-if="canShare"><button type="button" data-share-speed @click="share">{{ t('Dùng V này cho các module gió ASCE 7-10', 'Use this V in the ASCE 7-10 wind modules') }}</button><span v-if="shared === convertedBasis.v_mps">{{ t('Đã ghi V =', 'Stored V =') }} {{ fmt(shared, 2) }} m/s. <a :href="moduleHref('loads/wind')">{{ t('Chọn loại công trình', 'Choose a building type') }} →</a></span></template></div>
+        <template v-if="canShare"><button type="button" data-share-speed @click="share">{{ t('Dùng V này cho các mô-đun gió ASCE 7-10', 'Use this V in the ASCE 7-10 wind modules') }}</button><span v-if="shared === convertedBasis.v_mps">{{ t('Đã ghi V =', 'Stored V =') }} {{ fmt(shared, 2) }} m/s. <a :href="moduleHref('loads/wind')">{{ t('Chọn loại công trình', 'Choose a building type') }} →</a></span></template></div>
       <div class="scroll"><table>
         <thead><tr><th>{{ t('Hệ số', 'Factor') }}</th><th>{{ t('Từ', 'From') }}</th><th>{{ t('Sang', 'To') }}</th><th>{{ t('Tỷ số', 'Ratio') }}</th></tr></thead>
         <tbody>

@@ -1407,14 +1407,16 @@ function localizePage() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.parentElement.closest('script, style, [data-locale], .warning strong')) continue;
+    if (node.parentElement.closest('script, style, [data-locale], .warning strong, #elastic-member-host, #stability-fields')) continue;
     const previous = originalText.get(node);
     const english = previous && node.nodeValue === previous.displayed ? previous.english : canonicalText(node.nodeValue);
     const displayed = translateText(english);
     if (node.nodeValue !== displayed) node.nodeValue = displayed;
     originalText.set(node, { english, displayed });
   }
+  for (const id of ['elastic-member-host', 'stability-fields']) window.localizeMemberPanel?.(document.getElementById(id), locale);
   document.querySelectorAll('[aria-label], [data-label], [title]').forEach(node => {
+    if (node.closest('#elastic-member-host, #stability-fields')) return;
     let originals = originalAttributes.get(node);
     if (!originals) { originals = {}; originalAttributes.set(node, originals); }
     for (const name of ['aria-label', 'data-label', 'title']) {
@@ -4566,7 +4568,8 @@ document.addEventListener('ih-model-loaded',()=>panel?.resetMember())
 const read=key=>{const node=document.querySelector('[data-key="'+key+'"]');return node?readForceDisplay(node)??NaN:NaN;};
 
 let panel;
-import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel})=>{
+import('./nonprismatic-member-panel.mjs').then(({mountElasticMemberPanel,localizeMemberPanel})=>{
+ window.localizeMemberPanel=localizeMemberPanel;
  panel=mountElasticMemberPanel(host,{
   readNumber:readForceDisplay,writeNumber:writeForceDisplay,displayDigits:3,
   inputHost:byId('stability-fields'),

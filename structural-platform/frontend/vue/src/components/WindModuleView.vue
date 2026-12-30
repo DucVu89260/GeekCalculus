@@ -46,7 +46,7 @@ function save() {
   store([p, ...projects.value.filter(r => r.name !== p.name)], m(`Đã lưu ${p.name}.`, `Saved ${p.name}.`))
 }
 function use(p) {
-  if (!p) { problem.value = m('Không đọc được dự án này, hoặc tệp thuộc module gió khác.', 'This project cannot be read, or it belongs to another wind module.'); return }
+  if (!p) { problem.value = m('Không đọc được dự án này, hoặc tệp thuộc bảng tính gió khác.', 'This project cannot be read, or it belongs to another wind module.'); return }
   Object.assign(form, p.form); projectName.value = p.name; problem.value = ''; message.value = m(`Đã mở ${p.name}.`, `Opened ${p.name}.`)
 }
 function remove(row) { if (window.confirm(m(`Xóa ${row.name}?`, `Delete ${row.name}?`))) store(projects.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
@@ -112,7 +112,7 @@ const report = { calculator, form, view }
       <section v-for="(b, i) in blocks" :id="`wm-b${i}`" :key="i" class="panel"><h3>{{ index(sections.length + summary.length + 2 + i) }} · <RichText :value="b.title" /></h3>
         <p v-if="sap && i === blocks.length - 1" class="line"><button type="button" data-copy-sap @click="copySap">{{ m('Chép bảng cho SAP2000', 'Copy table for SAP2000') }}</button><span role="status">{{ copied }}</span></p>
         <div v-for="(t, k) in b.tables" :key="k" class="table-wrap"><h4><RichText :value="t.title" /><small v-if="t.clause"> · {{ t.clause }}</small></h4><table class="results"><thead><tr><th v-for="(h, q) in t.head" :key="q"><RichText :value="h" /></th></tr></thead><tbody><tr v-for="(row, q) in t.rows" :key="q"><td v-for="(c, z) in row" :key="z"><RichText :value="c" /></td></tr></tbody></table></div>
-        <details v-if="b.lines.length" :open="!b.tables.length || Boolean(sap && i === blocks.length - 1)"><summary>{{ m('Công thức và thế số', 'Formulas and numbers') }}</summary><div v-for="(s, k) in b.lines" :key="k" class="step" :class="{ plain: s.text }"><RichText v-if="s.text" :value="s.text" /><template v-else><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></template></div></details></section>
+        <details v-if="b.lines.length" :open="!b.tables.length || Boolean(sap && i === blocks.length - 1)"><summary>{{ m('Công thức và thay số', 'Formulas and numbers') }}</summary><div v-for="(s, k) in b.lines" :key="k" class="step" :class="{ plain: s.text }"><RichText v-if="s.text" :value="s.text" /><template v-else><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></template></div></details></section>
     </div>
     <CfsBeamReport v-if="showReport && done" :source="report" :build="buildWindReport" :locale="locale" :name="projectName" @close="showReport = false" />
   </section>

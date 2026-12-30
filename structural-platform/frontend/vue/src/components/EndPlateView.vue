@@ -33,9 +33,9 @@ const types = computed(() => [['4E', m('4E · 4 bu lông kéo, không sườn', 
 
 function suggest() {
   const next = propose(form)
-  if (!next) { problem.value = m('Không có cỡ bu lông và bản mã nào trong danh sách đạt. Hãy đổi kiểu liên kết, chiều cao dầm hoặc cấp bu lông.', 'No listed bolt and plate size works. Change the connection type, beam depth or bolt grade.'); return }
+  if (!next) { problem.value = m('Không có cỡ bu lông và mặt bích nào trong danh sách đạt. Hãy đổi kiểu liên kết, chiều cao dầm hoặc cấp bu lông.', 'No listed bolt and plate size works. Change the connection type, beam depth or bolt grade.'); return }
   Object.assign(form, next); problem.value = ''
-  message.value = m(`Đã áp dụng M${next.bolt.d}, bản mã dày ${next.plate.tp} mm. Kiểm tra lại phần cột và đường hàn.`, `Applied M${next.bolt.d} and a ${next.plate.tp} mm plate. Review the column and the welds.`)
+  message.value = m(`Đã áp dụng M${next.bolt.d}, mặt bích dày ${next.plate.tp} mm. Kiểm tra lại phần cột và đường hàn.`, `Applied M${next.bolt.d} and a ${next.plate.tp} mm plate. Review the column and the welds.`)
 }
 
 // ---- projects ----
@@ -61,7 +61,7 @@ function download() {
 async function pickFile(event) { const [file] = event.target.files; event.target.value = ''; if (file) use(file.size > 2e6 ? null : parseProject(await file.text())) }
 
 watch(() => form.type, type => { if (type !== '4E' && form.stiffener.L < 1) form.stiffener.L = 200 })
-const outline = computed(() => [['ep-project', m('Dự án', 'Project')], ['ep-type', m('Kiểu và phương pháp', 'Type and method')], ['ep-members', m('Dầm và cột', 'Beam and column')], ['ep-plate', m('Bản mã, bu lông, hàn', 'Plate, bolts, welds')], ['ep-loads', m('Nội lực', 'Forces')], ['ep-results', m('Kết quả', 'Results')]])
+const outline = computed(() => [['ep-project', m('Dự án', 'Project')], ['ep-type', m('Kiểu và phương pháp', 'Type and method')], ['ep-members', m('Dầm và cột', 'Beam and column')], ['ep-plate', m('Mặt bích, bu lông, hàn', 'Plate, bolts, welds')], ['ep-loads', m('Nội lực', 'Forces')], ['ep-results', m('Kết quả', 'Results')]])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const rich = value => markup(value)
 const report = { form, method: 'LRFD' }
@@ -70,7 +70,7 @@ const report = { form, method: 'LRFD' }
 <template>
   <section class="ep-page">
     <aside class="outline" :aria-label="m('Mục lục thiết kế', 'Design outline')">
-      <h3>{{ m('Liên kết bản mã', 'End-plate connection') }}</h3>
+      <h3>{{ m('Liên kết mặt bích', 'End-plate connection') }}</h3>
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">0{{ i + 1 }}</span><span>{{ label }}</span></button></nav>
       <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
@@ -91,7 +91,7 @@ const report = { form, method: 'LRFD' }
         <div class="choices" role="group" :aria-label="m('Kiểu liên kết', 'Connection type')"><button v-for="[code, label] in types" :key="code" type="button" :class="{ active: form.type === code }" :aria-pressed="form.type === code" @click="form.type = code">{{ label }}</button></div>
         <div class="fields">
           <label>{{ m('Phương pháp', 'Method') }}<select v-model="form.method"><option>LRFD</option><option>ASD</option></select></label>
-          <label class="wide">{{ m('Mô hình bản mã', 'End-plate model') }}<select v-model="form.plateModel"><option value="THICK">{{ m('Bản dày, bu lông không có lực bẩy', 'Thick plate, bolts without prying') }}</option><option value="PRYING">{{ m('Cho phép bản mỏng, bu lông có lực bẩy', 'Thin plate allowed, bolts with prying') }}</option></select></label>
+          <label class="wide">{{ m('Mô hình mặt bích', 'End-plate model') }}<select v-model="form.plateModel"><option value="THICK">{{ m('Bản dày, bu lông không có lực bẩy', 'Thick plate, bolts without prying') }}</option><option value="PRYING">{{ m('Cho phép bản mỏng, bu lông có lực bẩy', 'Thin plate allowed, bolts with prying') }}</option></select></label>
         </div></section>
 
       <section id="ep-members" class="panel"><h3>03 · {{ m('Dầm và cột', 'Beam and column') }} (mm)</h3>
@@ -111,18 +111,18 @@ const report = { form, method: 'LRFD' }
         <label class="check"><input v-model="form.column.bothSides" type="checkbox">{{ m('Có dầm ở cả hai phía của cột', 'Beams on both sides of the column') }}</label>
         <div v-if="form.column.bothSides" class="fields"><label>{{ m('Mô men dầm phía đối diện, cộng dồn (kN·m)', 'Moment of the other beam, added (kN·m)') }}<input v-model.number="form.column.Mother" type="number" min="0" step="any"></label></div></section>
 
-      <section id="ep-plate" class="panel"><h3>04 · {{ m('Bản mã, bu lông, đường hàn', 'End plate, bolts, welds') }} (mm)</h3>
+      <section id="ep-plate" class="panel"><h3>04 · {{ m('Mặt bích, bu lông, đường hàn', 'End plate, bolts, welds') }} (mm)</h3>
         <div class="fields"><label v-for="[k, label] in plateFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.plate[k]" type="number" min="0" step="any" :aria-invalid="missing(`plate.${k}`)"></label></div>
-        <template v-if="form.type !== '4E'"><h4>{{ m('Sườn bản mã', 'End-plate stiffener') }}</h4><div class="fields"><label v-for="[k, label] in [['ts', 't_{s}'], ['L', 'L_{st}'], ['Fy', 'F_{ys} (MPa)']]" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.stiffener[k]" type="number" min="0" step="any" :aria-invalid="missing(`stiffener.${k}`)"></label><label>{{ m('Chân hàn sườn, hai phía', 'Stiffener weld leg, both sides') }}<input v-model.number="form.weld.stiffenerLeg" type="number" min="0" step="any" :aria-invalid="missing('weld.stiffenerLeg')"></label></div></template>
+        <template v-if="form.type !== '4E'"><h4>{{ m('Sườn mặt bích', 'End-plate stiffener') }}</h4><div class="fields"><label v-for="[k, label] in [['ts', 't_{s}'], ['L', 'L_{st}'], ['Fy', 'F_{ys} (MPa)']]" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.stiffener[k]" type="number" min="0" step="any" :aria-invalid="missing(`stiffener.${k}`)"></label><label>{{ m('Chân hàn sườn, hai phía', 'Stiffener weld leg, both sides') }}<input v-model.number="form.weld.stiffenerLeg" type="number" min="0" step="any" :aria-invalid="missing('weld.stiffenerLeg')"></label></div></template>
         <h4>{{ m('Bu lông', 'Bolts') }}</h4>
         <div class="fields"><label>{{ m('Đường kính', 'Diameter') }}<select v-model.number="form.bolt.d"><option v-for="d in BOLT_DIAMETERS" :key="d" :value="d">M{{ d }}</option></select></label><label>{{ m('Cấp', 'Grade') }}<select v-model="form.bolt.grade"><option v-for="(_, g) in BOLT_GRADES" :key="g">{{ g }}</option></select></label>
           <label>{{ m('Ren trong mặt cắt', 'Threads in the shear plane') }}<select v-model="form.bolt.threads"><option value="N">{{ m('Có (N)', 'Yes (N)') }}</option><option value="X">{{ m('Không (X)', 'No (X)') }}</option></select></label>
-          <label>{{ m('Cách xiết', 'Tightening') }}<select v-model="form.bolt.tightening"><option value="PRETENSIONED">{{ m('Đủ lực căng trước', 'Pretensioned') }}</option><option value="SNUG">{{ m('Vừa chặt (chỉ A325)', 'Snug-tight (A325 only)') }}</option></select></label></div>
-        <h4>{{ m('Đường hàn dầm vào bản mã', 'Beam to end-plate welds') }}</h4>
+          <label>{{ m('Cách siết', 'Tightening') }}<select v-model="form.bolt.tightening"><option value="PRETENSIONED">{{ m('Đủ lực căng trước', 'Pretensioned') }}</option><option value="SNUG">{{ m('Vừa chặt (chỉ A325)', 'Snug-tight (A325 only)') }}</option></select></label></div>
+        <h4>{{ m('Đường hàn dầm vào mặt bích', 'Beam to end-plate welds') }}</h4>
         <div class="fields"><label><span>F<sub>EXX</sub> (MPa)</span><input v-model.number="form.weld.Fexx" type="number" min="0" step="any"></label><label>{{ m('Hàn cánh', 'Flange weld') }}<select v-model="form.weld.flange"><option value="FILLET">{{ m('Hàn góc hai phía', 'Fillets on both sides') }}</option><option value="CJP">{{ m('Đối đầu ngấu hoàn toàn', 'Complete penetration') }}</option></select></label>
           <label v-if="form.weld.flange === 'FILLET'">{{ m('Chân hàn cánh', 'Flange leg') }}<input v-model.number="form.weld.flangeLeg" type="number" min="0" step="any"></label><label>{{ m('Chân hàn bụng, hai phía', 'Web leg, both sides') }}<input v-model.number="form.weld.webLeg" type="number" min="0" step="any"></label></div>
-        <button type="button" class="primary" :disabled="!done" @click="suggest">{{ m('Đề xuất bu lông và bản mã', 'Suggest bolts and plate') }}</button>
-        <p class="hint">{{ m('Chọn bu lông nhỏ nhất rồi bản mã mỏng nhất đạt yêu cầu, đặt lại các khoảng cách và sườn bản mã. Giữ nguyên g, bề rộng và cấp vật liệu.', 'Takes the smallest bolt and then the thinnest plate that work, and resets the distances and the end-plate stiffener. Gage, width and grades are kept.') }}</p>
+        <button type="button" class="primary" :disabled="!done" @click="suggest">{{ m('Đề xuất bu lông và mặt bích', 'Suggest bolts and plate') }}</button>
+        <p class="hint">{{ m('Chọn bu lông nhỏ nhất rồi mặt bích mỏng nhất đạt yêu cầu, đặt lại các khoảng cách và sườn mặt bích. Giữ nguyên g, bề rộng và cấp vật liệu.', 'Takes the smallest bolt and then the thinnest plate that work, and resets the distances and the end-plate stiffener. Gage, width and grades are kept.') }}</p>
         <figure v-if="figure"><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
 
       <section id="ep-loads" class="panel"><h3>05 · {{ m('Nội lực tại mặt cột', 'Forces at the column face') }}</h3>

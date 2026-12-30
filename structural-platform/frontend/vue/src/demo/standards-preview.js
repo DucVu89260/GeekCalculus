@@ -15,17 +15,17 @@ import './standards-preview.css'
       overlay.className='geek-standards-backdrop';
       overlay.innerHTML=`<section class="geek-standards-dialog" role="dialog" aria-modal="true" aria-label="${isEnglish?'Choose design standard':'Chọn tiêu chuẩn thiết kế'}">
         <header class="geek-standards-head"><div>
-          <span class="geek-standards-kicker">STEEL DESIGN / COMPONENT / SYMMETRIC I/H</span>
+          <span class="geek-standards-kicker">${isEnglish?'STEEL DESIGN / COMPONENT / SYMMETRIC I/H':'THIẾT KẾ THÉP / CẤU KIỆN / I/H ĐỐI XỨNG'}</span>
           <h2>${isEnglish?'Choose design standard':'Chọn tiêu chuẩn thiết kế'}</h2>
           <p>${isEnglish?'Select the design specification for this section.':'Chọn phiên bản tiêu chuẩn để mở bảng tính cấu kiện I/H đối xứng.'}</p>
-        </div><button class="geek-standards-close" type="button" aria-label="Close">×</button></header>
+        </div><button class="geek-standards-close" type="button" aria-label="${isEnglish?'Close':'Đóng'}">×</button></header>
         <div class="geek-standards-options">
-          <button data-ready type="button"><span><strong>AISC 360-10</strong><small>Phase 1 · Excel Parity (Preview)</small></span><span>→</span></button>
-          <button disabled type="button"><span><strong>AISC 360-16</strong><small>Coming soon</small></span></button>
-          <button disabled type="button"><span><strong>AISC 360-22</strong><small>Coming soon</small></span></button>
-          <button disabled type="button"><span><strong>EN 1993</strong><small>Coming soon</small></span></button>
+          <button data-ready type="button"><span><strong>AISC 360-10</strong><small>${isEnglish?'Under verification · Phase 1':'Đang kiểm chứng · Giai đoạn 1'}</small></span><span>→</span></button>
+          <button disabled type="button"><span><strong>AISC 360-16</strong><small>${isEnglish?'Coming soon':'Đang phát triển'}</small></span></button>
+          <button disabled type="button"><span><strong>AISC 360-22</strong><small>${isEnglish?'Coming soon':'Đang phát triển'}</small></span></button>
+          <button disabled type="button"><span><strong>EN 1993</strong><small>${isEnglish?'Coming soon':'Đang phát triển'}</small></span></button>
         </div>
-        <p class="geek-standards-warning">${isEnglish?'Engineering warning: AISC 360-10 is a navigation label, the current calculation is an AISC 360-05 Excel parity preview and is not design-certified.':'Lưu ý: AISC 360-10 hiện là lựa chọn giao diện; kết quả vẫn đối chiếu Excel AISC 360-05, chưa được xác nhận dùng thiết kế.'}</p>
+        <p class="geek-standards-warning">${isEnglish?'Symmetric I/H · AISC 360-10 · LRFD / ASD. Results need engineering review before design use.':'I/H đối xứng · AISC 360-10 · LRFD / ASD. Kết quả cần được thẩm tra trước khi dùng cho thiết kế.'}</p>
       </section>`;
       document.body.appendChild(overlay);
       overlay.querySelector('.geek-standards-close').addEventListener('click',close);

@@ -12,8 +12,8 @@ const home = import.meta.env.BASE_URL
 const hiHref = `${home}?component=symmetric-i&standard=aisc360-10#/modules/steel`
 const activeSection = ref('crane-geometry')
 const words = {
-  en: { workspace: 'Workspace', dashboard: 'Dashboard', steel: 'Steel Design', component: 'Component', section: 'Section Properties', tools: 'Engineering Tools', material: 'Material Library', standards: 'Design Standards (Library)', contents: 'Contents', geometry: 'Section geometry', bearing: 'Wheel bearing', input: 'Input Parameters', properties: 'Section Properties', checks: 'Wheel resistance · ASD/LRFD', stability: 'Member stability · elastic', benchmarks: 'Source benchmarks', verification: 'Remaining checks', details: 'Calculation details', title: 'Crane Beam', subtitle: 'Symmetric / Asymmetric I/H · Shared Section Properties · AISC 360-10 ASD/LRFD', review: 'PRELIMINARY · NOT VERIFIED', notice: 'J10.2/J10.3 and bounded equal-flange elastic stability are available. Nominal member strength and fatigue remain REVIEW_REQUIRED.', signOut: 'Sign out', nav: 'Member workspace navigation', language: 'Language' },
-  vi: { workspace: 'Không gian làm việc', dashboard: 'Tổng quan', steel: 'Thiết kế thép', component: 'Cấu kiện', section: 'Đặc trưng tiết diện', tools: 'Công cụ kỹ thuật', material: 'Thư viện vật liệu', standards: 'Tiêu chuẩn thiết kế (Thư viện)', contents: 'Mục lục', geometry: 'Hình học tiết diện', bearing: 'Gối tựa bánh xe', input: 'Thông số đầu vào', properties: 'Đặc trưng tiết diện', checks: 'Sức kháng bánh xe · ASD/LRFD', stability: 'Ổn định cấu kiện · đàn hồi', benchmarks: 'Kiểm chứng tài liệu', verification: 'Các kiểm tra còn lại', details: 'Chi tiết tính toán', title: 'Dầm cầu trục · Crane Beam', subtitle: 'I/H đối xứng / bất đối xứng · Section Properties dùng chung · AISC 360-10 ASD/LRFD', review: 'SƠ BỘ · CHƯA KIỂM CHỨNG', notice: 'Đã tích hợp J10.2/J10.3 và ổn định đàn hồi I/H đối xứng. Khả năng chịu lực cấu kiện và mỏi vẫn cần thẩm tra.', signOut: 'Đăng xuất', nav: 'Điều hướng cấu kiện', language: 'Ngôn ngữ' },
+  en: { workspace: 'Workspace', dashboard: 'Dashboard', steel: 'Steel Design', component: 'Component', section: 'Section Properties', tools: 'Engineering Tools', material: 'Material Library', standards: 'Design Standards (Library)', contents: 'Contents', geometry: 'Section geometry', bearing: 'Wheel bearing', input: 'Input Parameters', properties: 'Section Properties', checks: 'Wheel resistance · ASD/LRFD', stability: 'Member stability · elastic', benchmarks: 'Source benchmarks', verification: 'Remaining checks', details: 'Calculation details', hi: 'Symmetric I/H', crane: 'Crane Beam', title: 'Crane Beam', subtitle: 'Symmetric / asymmetric I/H · Shared section properties · AISC 360-10 ASD/LRFD', review: 'PRELIMINARY · NOT VERIFIED', notice: 'J10.2/J10.3 and bounded equal-flange elastic stability are available. Nominal member strength and fatigue still require review.', signOut: 'Sign out', nav: 'Member workspace navigation', language: 'Language' },
+  vi: { workspace: 'Không gian làm việc', dashboard: 'Tổng quan', steel: 'Thiết kế thép', component: 'Cấu kiện', section: 'Đặc trưng tiết diện', tools: 'Công cụ kỹ thuật', material: 'Thư viện vật liệu', standards: 'Tiêu chuẩn thiết kế (Thư viện)', contents: 'Mục lục', geometry: 'Hình học tiết diện', bearing: 'Ép tựa bánh xe', hi: 'I/H đối xứng', crane: 'Dầm cầu trục', input: 'Thông số đầu vào', properties: 'Đặc trưng tiết diện', checks: 'Sức kháng bánh xe · ASD/LRFD', stability: 'Ổn định cấu kiện · đàn hồi', benchmarks: 'Kiểm chứng tài liệu', verification: 'Các kiểm tra còn lại', details: 'Chi tiết tính toán', title: 'Dầm cầu trục', subtitle: 'I/H đối xứng / bất đối xứng · Dùng chung bộ tính đặc trưng tiết diện · AISC 360-10 ASD/LRFD', review: 'SƠ BỘ · CHƯA KIỂM CHỨNG', notice: 'Đã tích hợp J10.2/J10.3 và ổn định đàn hồi cho tiết diện có hai cánh bằng nhau. Sức kháng danh nghĩa của cấu kiện và mỏi vẫn cần thẩm tra.', signOut: 'Đăng xuất', nav: 'Điều hướng cấu kiện', language: 'Ngôn ngữ' },
 }
 const t = key => words[locale.value]?.[key] ?? words.en[key] ?? key
 const sections = [
@@ -24,8 +24,8 @@ const sections = [
 const navigation = computed(() => [
   { label: t('dashboard'), href: home }, { label: t('steel'), href: moduleHref('steel') },
   { label: t('component'), href: moduleHref('steel'), child: true },
-  { label: 'H/I Doubly Symmetric', href: hiHref, child: true },
-  { label: 'Crane Beam', href: moduleHref('steel/crane-beam'), child: true, active: true },
+  { label: t('hi'), href: hiHref, child: true },
+  { label: t('crane'), href: moduleHref('steel/crane-beam'), child: true, active: true },
   { label: t('section'), href: moduleHref('steel/section-properties') },
 ])
 function jumpTo(id) {
@@ -64,7 +64,7 @@ onUnmounted(() => observer?.disconnect())
     </aside>
     <main class="member-main">
       <header class="member-topbar">
-        <a :href="moduleHref('steel')">{{ t('steel') }} › {{ t('component') }} › <strong>Crane Beam</strong></a>
+        <a :href="moduleHref('steel')">{{ t('steel') }} › {{ t('component') }} › <strong>{{ t('crane') }}</strong></a>
         <div class="member-actions">
           <div class="language-switch" role="group" :aria-label="t('language')"><button type="button" :aria-pressed="locale === 'vi'" @click="locale = 'vi'">VI</button><button type="button" :aria-pressed="locale === 'en'" @click="locale = 'en'">EN</button></div>
           <button type="button" class="quiet-button" @click="emit('sign-out')">{{ user.guest ? copy[locale].authSignIn : t('signOut') }}</button>

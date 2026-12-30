@@ -75,27 +75,27 @@ onMounted(() => {
 
 const text = {
   vi: { title: 'Chọn loại tiết diện', description: 'Chọn nhóm cấu kiện để mở chức năng tương ứng.', pending: 'Chức năng này đang được phát triển.',
-    chooseStandard: 'Chọn tiêu chuẩn thiết kế', standardDescription: 'Chọn tiêu chuẩn để mở bảng tính cấu kiện.', preview: 'Đang kiểm chứng · Phase 1', comingSoon: 'Đang phát triển', dismiss: 'Đóng', previewNote: 'I/H đối xứng · AISC 360-10 · LRFD / ASD · Mở ngay trong trang. Cần thẩm tra kết quả.',
-    crane_beam: 'Dầm cầu trục · I/H đối xứng / bất đối xứng', symmetric_i: 'Hai cánh giống nhau', asymmetric_i: 'Cánh trên và dưới độc lập', channel: 'Tiết diện U/C', angle: 'V · Thép góc đơn', tee: 'Tiết diện chữ T', double_angle: 'Hai góc đối lưng', circle: 'D · Tròn đặc', chs: 'Ống tròn', shs_rhs: 'Hộp chữ nhật / vuông' },
+    chooseStandard: 'Chọn tiêu chuẩn thiết kế', standardDescription: 'Chọn tiêu chuẩn để mở bảng tính cấu kiện.', preview: 'Đang kiểm chứng · Giai đoạn 1', breadcrumb: 'Thiết kế thép › Cấu kiện', craneNote: 'AISC 360-10 · ASD / LRFD · J10.2/J10.3 · Ổn định đàn hồi (chỉ khi hai cánh bằng nhau) · Cần thẩm tra kết quả.', comingSoon: 'Đang phát triển', dismiss: 'Đóng', previewNote: 'I/H đối xứng · AISC 360-10 · LRFD / ASD · Mở ngay trong trang. Cần thẩm tra kết quả.',
+    crane_beam: 'Dầm đỡ ray · I/H đối xứng / bất đối xứng', symmetric_i: 'Hai cánh giống nhau', asymmetric_i: 'Cánh trên và dưới độc lập', channel: 'Tiết diện U/C', angle: 'Tiết diện L (V)', tee: 'Tiết diện T', double_angle: 'Hai thép góc ghép lưng', circle: 'Tròn đặc (D)', chs: 'Tiết diện CHS', shs_rhs: 'Tiết diện RHS/SHS' },
   en: { title: 'Choose a section type', description: 'Choose a member family to open its workspace.', pending: 'This feature is in development.',
-    chooseStandard: 'Choose design standard', standardDescription: 'Select a standard for the component calculation workspace.', preview: 'Under verification · Phase 1', comingSoon: 'Coming soon', dismiss: 'Close', previewNote: 'Symmetric I/H · AISC 360-10 · LRFD / ASD · Opens on this page. Review required.',
-    crane_beam: 'Crane runway girder · Symmetric / asymmetric I/H', symmetric_i: 'Equal flanges', asymmetric_i: 'Independent upper and lower flanges', channel: 'U/C section', angle: 'V · L section', tee: 'T section', double_angle: 'Back-to-back angles', circle: 'D · Solid circle', chs: 'Circular member section', shs_rhs: 'Rectangular / square member section' },
+    chooseStandard: 'Choose design standard', standardDescription: 'Select a standard for the component calculation workspace.', preview: 'Under verification · Phase 1', breadcrumb: 'Steel design › Component', craneNote: 'AISC 360-10 · ASD / LRFD · J10.2/J10.3 · Elastic member stability (equal flanges only) · Review required.', comingSoon: 'Coming soon', dismiss: 'Close', previewNote: 'Symmetric I/H · AISC 360-10 · LRFD / ASD · Opens on this page. Review required.',
+    crane_beam: 'Crane runway girder · Symmetric / asymmetric I/H', symmetric_i: 'Equal flanges', asymmetric_i: 'Independent upper and lower flanges', channel: 'U/C section', angle: 'L (V) section', tee: 'T section', double_angle: 'Back-to-back angles', circle: 'Solid round bar (D)', chs: 'Circular hollow section', shs_rhs: 'Rectangular / square hollow section' },
 }
 const t = key => text[props.locale]?.[key] ?? text.en[key]
 const definitions = [
-  ['symmetric_i', 'Symmetric I/H'], ['crane_beam', 'Crane Beam'], ['asymmetric_i', 'Asymmetric I/H'], ['channel', 'Channel'],
-  ['angle', 'Angle'], ['tee', 'Tee'], ['double_angle', 'Double Angle'],
-  ['circle', 'Circle'], ['chs', 'CHS'], ['shs_rhs', 'RHS/SHS'],
+  ['symmetric_i', 'Symmetric I/H', 'I/H đối xứng'], ['crane_beam', 'Crane Beam', 'Dầm cầu trục'], ['asymmetric_i', 'Asymmetric I/H', 'I/H bất đối xứng'], ['channel', 'Channel', 'Thép chữ C'],
+  ['angle', 'Angle', 'Thép góc đơn'], ['tee', 'Tee', 'Thép chữ T'], ['double_angle', 'Double Angle', 'Thép góc đôi'],
+  ['circle', 'Circle', 'Thép tròn đặc'], ['chs', 'CHS', 'Ống tròn (CHS)'], ['shs_rhs', 'RHS/SHS', 'Thép hộp (RHS/SHS)'],
 ]
-const components = definitions.map(([id, title]) => ({ id, title }))
-const selected = computed(() => components.find(component => component.id === selectedId.value))
+const components = computed(() => definitions.map(([id, en, vi]) => ({ id, title: props.locale === 'vi' ? vi : en })))
+const selected = computed(() => components.value.find(component => component.id === selectedId.value))
 </script>
 
 <template>
   <section class="steel-component-menu steel-design-panel" role="tabpanel" :aria-label="t('title')">
     <header v-if="!craneStandalone" class="steel-component-heading"><h3>{{ t('title') }}</h3><p>{{ t('description') }}</p></header>
     <div v-if="!craneStandalone" class="steel-component-grid">
-      <a :href="moduleHref('steel/deckslab')" class="steel-component-card" data-component="deckslab" style="text-decoration:none"><span class="steel-component-image" aria-hidden="true"><SteelProfileIcon kind="deckslab" /></span><span class="steel-component-copy"><strong>DeckSlab</strong><span>{{ locale==='vi'?'Sàn deck · Thi công & sử dụng · ANSI/SDI':'Steel floor deck · Construction & service · ANSI/SDI' }}</span></span><svg class="steel-component-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></a>
+      <a :href="moduleHref('steel/deckslab')" class="steel-component-card" data-component="deckslab" style="text-decoration:none"><span class="steel-component-image" aria-hidden="true"><SteelProfileIcon kind="deckslab" /></span><span class="steel-component-copy"><strong>{{ locale==='vi'?'Sàn deck liên hợp':'Deck Slab' }}</strong><span>{{ locale==='vi'?'Sàn deck thép · Thi công & sử dụng · ANSI/SDI':'Steel floor deck · Construction & service · ANSI/SDI' }}</span></span><svg class="steel-component-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></a>
       <button v-for="component in components" :key="component.id" type="button" class="steel-component-card"
         :class="{ selected: selectedId === component.id }" :data-component="component.id"
         :aria-label="component.title" :aria-pressed="selectedId === component.id" @click="selectSection(component.id, $event)">
@@ -107,7 +107,7 @@ const selected = computed(() => components.find(component => component.id === se
     <div v-if="standardsDialogOpen" class="steel-standards-backdrop" @click.self="closeStandardsDialog">
       <section class="steel-standards-dialog" role="dialog" aria-modal="true" :aria-label="t('chooseStandard')" @keydown.esc.stop.prevent="closeStandardsDialog">
         <header class="steel-standards-header">
-          <div><small>Steel Design › Component › {{ selected?.title }}</small><h3>{{ t('chooseStandard') }}</h3><p>{{ t('standardDescription') }}</p></div>
+          <div><small>{{ t('breadcrumb') }} › {{ selected?.title }}</small><h3>{{ t('chooseStandard') }}</h3><p>{{ t('standardDescription') }}</p></div>
           <button ref="closeDialogButton" type="button" class="steel-standards-close" :aria-label="t('dismiss')" @click="closeStandardsDialog">×</button>
         </header>
         <div class="steel-standards-grid">
@@ -117,7 +117,7 @@ const selected = computed(() => components.find(component => component.id === se
             <span aria-hidden="true">{{ standard.ready ? '→' : '○' }}</span>
           </button>
         </div>
-        <p class="steel-standards-warning">{{ member ? (locale==='vi' ? 'Kiểm tra cấu kiện · LRFD và ASD · Cần thẩm tra' : 'Member checks · LRFD and ASD · Review required') : selectedId === 'crane_beam' ? 'AISC 360-10 ASD / LRFD · J10.2/J10.3 · Elastic member stability (equal flanges only) · REVIEW_REQUIRED' : t('previewNote') }}</p>
+        <p class="steel-standards-warning">{{ member ? (locale==='vi' ? 'Kiểm tra cấu kiện · LRFD và ASD · Cần thẩm tra' : 'Member checks · LRFD and ASD · Review required') : selectedId === 'crane_beam' ? t('craneNote') : t('previewNote') }}</p>
       </section>
     </div>
     <CraneBeamView v-if="selectedId === 'crane_beam' && craneStandardOpen && !standardsDialogOpen" :locale="locale" />

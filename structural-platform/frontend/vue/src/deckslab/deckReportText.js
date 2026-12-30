@@ -2,9 +2,9 @@
 const pick=(entry,locale)=>entry?entry[locale==='vi'?0:1]:''
 const CHECKS={
  C1:['Uốn dương của tôn','Deck positive flexure'],C2:['Uốn âm của tôn tại gối','Deck negative flexure at supports'],
- C3:['Lực cắt bụng tôn','Deck web shear'],C4:['Ép bụng tại gối biên','Web crippling, end support'],
- C5:['Ép bụng tại gối giữa','Web crippling, interior support'],C6:['Tương tác uốn và cắt','Bending and shear interaction'],
- C7:['Tương tác uốn và ép bụng','Bending and web crippling interaction'],C8:['Độ võng khi đổ bê tông','Deflection under wet concrete'],
+ C3:['Lực cắt bụng tôn','Deck web shear'],C4:['Bẹp bụng tại gối biên','Web crippling, end support'],
+ C5:['Bẹp bụng tại gối giữa','Web crippling, interior support'],C6:['Tương tác uốn và cắt','Bending and shear interaction'],
+ C7:['Tương tác uốn và bẹp bụng','Bending and web crippling interaction'],C8:['Độ võng khi đổ bê tông','Deflection under wet concrete'],
  S1:['Uốn dương tiết diện liên hợp','Composite positive flexure'],S2:['Liên kết trượt dọc (thí nghiệm)','Tested longitudinal shear bond'],
  S3:['Uốn âm tại gối giữa','Negative flexure at interior supports'],S4:['Cắt một phương của sàn','Slab one-way shear'],
  S5:['Độ võng do hoạt tải','Live-load deflection'],S6:['Độ võng tổng có xét dài hạn','Total deflection including creep'],

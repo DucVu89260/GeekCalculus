@@ -116,7 +116,7 @@ export function memberReview(data, profile, prepareDesignJob) {
     members.set(m.frame,m)
   }
   job.cases = job.cases.filter(r=>members.has(r.frame))
-  if (!job.cases.length) throw Error('SAP2000 · No matching Frame / Không có Frame phù hợp · '+shapes[profile])
+  if (!job.cases.length) throw Error('SAP2000 · No matching Frame · '+shapes[profile])
   return {model:job.model,pid:job.pid,combinationMethods:data.combinationMethods,times:job.source_times,members,originals:new Map(dataset.rows.map(r=>[r.record_id,r])),
     rows:sapStationChoices(job,dataset),excluded:job.members.length-members.size}
 }
@@ -128,11 +128,11 @@ export function memberInput(review,profile,index,method) {
   if (!canUse(row) || m?.section_type?.key!==shapes[profile] || !['LRFD','ASD'].includes(method))
     throw Error('SAP2000 · Invalid record / section / method')
   const conflict=sapMethodConflict(review,row,method)
-  if (conflict) throw Error('SAP2000 · Combination / design method mismatch · Tổ hợp không khớp phương pháp · '+conflict)
+  if (conflict) throw Error('SAP2000 · Combination / design method mismatch · '+conflict)
   const {t3_mm:h,t2_mm:b,tf_mm:tf,tw_mm:tw}=m.dimensions
   const equal=positive(tf)&&positive(tw)&&Math.abs(tf-tw)<1e-6
   if (['angle','shs_rhs'].includes(profile)&&positive(tf)&&positive(tw)&&!equal)
-    throw Error('tf ≠ tw · Uniform thickness required / Yêu cầu chiều dày đều')
+    throw Error('tf ≠ tw · Uniform thickness required')
   const values={fy:required(m.material.value?.Fy_MPa),fu:required(m.material.value?.Fu_MPa),ae:''}
   const mm=v=>positive(v?.value)&&v.unit==='m'?v.value*1000:''
   const lengths=m.unbraced_lengths

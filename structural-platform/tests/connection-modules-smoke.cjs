@@ -20,7 +20,7 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
     await signIn(page, { demo: process.env.TEST_DEMO === '1' })
     for (const entry of entries) {
       await page.goto(new URL('#/modules/steel', base).href)
-      await page.getByRole('tab', { name: /Connection/ }).click()
+      await page.getByRole('tab', { name: /Liên kết/ }).click()
       await page.locator(`[data-group="${entry.group}"]`).click()
       await page.locator(`button[data-connection="${entry.id}"]`).click()
       await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()

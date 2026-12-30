@@ -16,7 +16,7 @@ const out = process.env.EP_OUTPUT
     await page.goto(base)
     await signIn(page, { demo: process.env.TEST_DEMO === '1' })
     await page.goto(new URL('#/modules/steel', base).href)
-    await page.getByRole('tab', { name: /Connection/ }).click()
+    await page.getByRole('tab', { name: /Liên kết/ }).click()
     await page.locator('[data-group="steel"]').click()
     await page.locator('button[data-connection="extended_end_plate"]').click()
     await page.waitForURL(/#\/modules\/steel\/end-plate$/)
@@ -25,7 +25,7 @@ const out = process.env.EP_OUTPUT
     await page.locator('#ep-loads tbody input').nth(1).fill('900')
     assert.equal(await verdict.innerText(), 'Không đạt')
     await page.locator('#ep-loads tbody input').nth(1).fill('420')
-    await page.getByRole('button', { name: 'Đề xuất bu lông và bản mã' }).click()
+    await page.getByRole('button', { name: 'Đề xuất bu lông và mặt bích' }).click()
     await page.locator('#ep-results .results button').first().click()
     for (const type of ['4ES', '8ES', '4E']) {
       await page.locator('#ep-type .choices button', { hasText: `${type} ·` }).click()

@@ -4,19 +4,19 @@ import { calculate } from './end-plate-form.js'
 
 export const CHECK_TEXT = {
   largeAxial: ['Lực kéo dọc trục lớn', 'Large axial tension'],
-  snugTight: ['Bu lông xiết vừa chặt', 'Snug-tight bolts'],
+  snugTight: ['Bu lông siết chặt vừa', 'Snug-tight bolts'],
   boltTension: ['Bu lông chịu kéo (không có lực bẩy)', 'Bolt tension rupture (no prying)'],
   boltPrying: ['Bu lông chịu kéo có lực bẩy', 'Bolt tension rupture with prying'],
-  plateBending: ['Bản mã chịu uốn (điều kiện bản dày)', 'End-plate bending (thick plate condition)'],
-  plateYield: ['Bản mã chảy dẻo do uốn', 'End-plate flexural yielding'],
-  extensionYield: ['Phần bản mã nhô ra: chảy dẻo do cắt', 'Plate extension: shear yielding'],
-  extensionRupture: ['Phần bản mã nhô ra: phá hoại do cắt', 'Plate extension: shear rupture'],
+  plateBending: ['Mặt bích chịu uốn (điều kiện bản dày)', 'End-plate bending (thick plate condition)'],
+  plateYield: ['Mặt bích chảy dẻo do uốn', 'End-plate flexural yielding'],
+  extensionYield: ['Phần mặt bích nhô ra: chảy dẻo do cắt', 'Plate extension: shear yielding'],
+  extensionRupture: ['Phần mặt bích nhô ra: phá hoại do cắt', 'Plate extension: shear rupture'],
   boltShear: ['Bu lông chịu cắt', 'Bolt shear'],
-  bearingPlate: ['Ép mặt và xé rách tại bản mã', 'Bearing and tearout, end plate'],
+  bearingPlate: ['Ép mặt và xé rách tại mặt bích', 'Bearing and tearout, end plate'],
   bearingColumn: ['Ép mặt và xé rách tại cánh cột', 'Bearing and tearout, column flange'],
   flangeWeld: ['Đường hàn cánh dầm', 'Beam flange weld'],
-  stiffenerFlangeWeld: ['Đường hàn sườn bản mã vào cánh dầm', 'Weld of the end-plate stiffener to the beam flange'],
-  stiffenerPlateWeld: ['Đường hàn sườn bản mã vào bản mã', 'Weld of the end-plate stiffener to the end plate'],
+  stiffenerFlangeWeld: ['Đường hàn sườn mặt bích vào cánh dầm', 'Weld of the end-plate stiffener to the beam flange'],
+  stiffenerPlateWeld: ['Đường hàn sườn gia cường vào mặt bích', 'Weld of the end-plate stiffener to the end plate'],
   webTension: ['Bụng dầm vùng kéo chảy dẻo', 'Beam web tension yielding at the bolts'],
   webWeldTension: ['Đường hàn bụng dầm vùng kéo', 'Beam web weld, tension zone'],
   webWeldShear: ['Đường hàn bụng dầm chịu cắt', 'Beam web weld, shear'],
@@ -24,7 +24,7 @@ export const CHECK_TEXT = {
   webShearRupture: ['Bụng dầm phá hoại do cắt cạnh đường hàn', 'Beam web shear rupture at the weld'],
   columnFlange: ['Cánh cột chịu uốn', 'Column flange bending'],
   webYielding: ['Bụng cột chảy dẻo cục bộ', 'Column web local yielding'],
-  webCrippling: ['Bụng cột bẹp cục bộ', 'Column web local crippling'],
+  webCrippling: ['Bẹp bụng cột', 'Column web local crippling'],
   webBuckling: ['Bụng cột mất ổn định do nén', 'Column web compression buckling'],
   continuityPlate: ['Sườn ngang của cột', 'Column continuity plates'],
   continuityFlangeWeld: ['Đường hàn sườn ngang vào cánh cột', 'Weld of the continuity plates to the column flange'],
@@ -33,39 +33,39 @@ export const CHECK_TEXT = {
   columnWebRupture: ['Bụng cột phá hoại do cắt cạnh sườn ngang', 'Column web shear rupture at the continuity plates'],
   panelZone: ['Vùng bụng cột chịu cắt (panel zone)', 'Column panel zone shear'],
 }
-export const GROUP_TEXT = { bolts: ['Bu lông', 'Bolts'], plate: ['Bản mã', 'End plate'], welds: ['Đường hàn', 'Welds'], column: ['Cột', 'Column'] }
+export const GROUP_TEXT = { bolts: ['Bu lông', 'Bolts'], plate: ['Mặt bích', 'End plate'], welds: ['Đường hàn', 'Welds'], column: ['Cột', 'Column'] }
 export const DETAIL_TEXT = {
   pfi: ['p_{fi}: cánh kéo đến hàng bu lông trong', 'p_{fi}: tension flange to inner bolts'], pfo: ['p_{fo}: cánh kéo đến hàng bu lông ngoài', 'p_{fo}: tension flange to outer bolts'],
   pb: ['p_{b}: bước bu lông', 'p_{b}: bolt pitch'], g: ['g: khoảng cách ngang', 'g: gage'], gFlange: ['g không vượt bề rộng cánh dầm', 'g within the beam flange width'], gColumn: ['g đủ hở bụng và góc bo của cột', 'g clears the column web and fillet'],
-  c: ['Khoảng cách hai hàng bu lông qua cánh dầm', 'Bolt rows across the beam flange'], de: ['d_{e}: khoảng cách mép trên', 'd_{e}: edge distance'], sidePlate: ['Mép bên của bản mã', 'End-plate side edge'], sideColumn: ['Mép bên của cánh cột', 'Column flange side edge'],
+  c: ['Khoảng cách hai hàng bu lông qua cánh dầm', 'Bolt rows across the beam flange'], de: ['d_{e}: khoảng cách mép trên', 'd_{e}: edge distance'], sidePlate: ['Mép bên của mặt bích', 'End-plate side edge'], sideColumn: ['Mép bên của cánh cột', 'Column flange side edge'],
   deMax: ['Khoảng cách mép lớn nhất', 'Largest edge distance'], webLeg: ['Chân hàn bụng tối thiểu', 'Least web fillet'], flangeLeg: ['Chân hàn cánh tối thiểu', 'Least flange fillet'],
-  stiffenerLength: ['Chiều dài sườn bản mã', 'End-plate stiffener length'], stiffenerThickness: ['Chiều dày sườn bản mã', 'End-plate stiffener thickness'], stiffenerSlenderness: ['Độ mảnh sườn bản mã h_{st}/t_{s}', 'End-plate stiffener slenderness h_{st}/t_{s}'],
-  stiffenerLeg: ['Chân hàn sườn bản mã tối thiểu', 'Least end-plate stiffener fillet'], contLeg: ['Chân hàn tối thiểu, sườn ngang vào cánh cột', 'Least fillet, continuity plate to column flange'], contWebLeg: ['Chân hàn tối thiểu, sườn ngang vào bụng cột', 'Least fillet, continuity plate to column web'],
+  stiffenerLength: ['Chiều dài sườn mặt bích', 'End-plate stiffener length'], stiffenerThickness: ['Chiều dày sườn mặt bích', 'End-plate stiffener thickness'], stiffenerSlenderness: ['Độ mảnh sườn mặt bích h_{st}/t_{s}', 'End-plate stiffener slenderness h_{st}/t_{s}'],
+  stiffenerLeg: ['Chân hàn sườn mặt bích tối thiểu', 'Least end-plate stiffener fillet'], contLeg: ['Chân hàn tối thiểu, sườn ngang vào cánh cột', 'Least fillet, continuity plate to column flange'], contWebLeg: ['Chân hàn tối thiểu, sườn ngang vào bụng cột', 'Least fillet, continuity plate to column web'],
   continuityLength: ['Chiều dài sườn ngang ít nhất nửa chiều cao cột', 'Continuity plate length at least half of the column depth'], columnEnd: ['Bu lông ngoài đến đỉnh cột', 'Outer bolts to the column end'],
   stiffenerColumn: ['Độ mảnh KL/r của sườn cột', 'Column stiffener KL/r'], continuityWidth: ['Bề rộng sườn cột b_{s} + t_{cw}/2', 'Continuity plate width b_{s} + t_{cw}/2'], continuityFit: ['Sườn nằm trong cánh cột', 'Continuity plates within the column flange'],
   continuityThickness: ['Chiều dày sườn cột', 'Continuity plate thickness'], continuitySlenderness: ['Độ mảnh sườn cột b_{s}/t_{s}', 'Continuity plate slenderness b_{s}/t_{s}'],
 }
 export const REASON_TEXT = {
   LARGE_AXIAL: ['Mô men tương đương của lực kéo dọc trục lớn hơn một nửa mô men tính toán. Design Guide 39 (mục 3.7.2) cho biết phương pháp có thể không còn áp dụng.', 'The equivalent moment of the axial tension exceeds half of the required moment. Design Guide 39 (Section 3.7.2) says that the method may not apply.'],
-  SNUG: ['Design Guide 39 chỉ cho phép xiết vừa chặt với bu lông A325; khi có lực bẩy chỉ có số liệu đến M24. Hãy dùng bu lông xiết đủ lực.', 'Design Guide 39 allows snug-tight bolts for A325 only, and with prying it gives data up to M24. Use pretensioned bolts.'],
+  SNUG: ['Design Guide 39 chỉ cho phép siết chặt vừa với bu lông A325; khi có lực bẩy chỉ có số liệu đến M24. Hãy dùng bu lông siết đủ lực.', 'Design Guide 39 allows snug-tight bolts for A325 only, and with prying it gives data up to M24. Use pretensioned bolts.'],
   SHORT_STIFFENER: ['Sườn ngang quá ngắn, không còn chiều dài hàn vào bụng cột.', 'The continuity plates are too short to leave a weld to the column web.'],
-  PRYING_MODEL: ['Bản mã bị cắt chi phối tại bu lông nên không đạt theo mô hình lực bẩy của Design Guide 39. Hãy tăng t_{p} hoặc khoảng cách từ bu lông đến cánh.', 'Shear governs the plate at the bolts, so it is not adequate for the prying model of Design Guide 39. Increase t_{p} or the distance from the bolts to the flange.'],
+  PRYING_MODEL: ['Mặt bích bị cắt chi phối tại bu lông nên không đạt theo mô hình lực bẩy của Design Guide 39. Hãy tăng t_{p} hoặc khoảng cách từ bu lông đến cánh.', 'Shear governs the plate at the bolts, so it is not adequate for the prying model of Design Guide 39. Increase t_{p} or the distance from the bolts to the flange.'],
   EDGE: ['Khoảng cách mép hoặc bước bu lông nhỏ hơn lỗ.', 'An edge distance or pitch is smaller than the hole.'],
   SHALLOW: ['Dầm quá thấp, không còn chiều dài hàn bụng chịu cắt.', 'The beam is too shallow to leave a web weld for shear.'],
   COLUMN_TOP: ['Cột kết thúc thấp hơn hàng bu lông ngoài. Cần kéo dài cột.', 'The column ends below the outer bolts. Extend the column.'],
 }
 export const NOTE_TEXT = {
-  EFFECTIVE_WIDTH: ['Bề rộng bản mã dùng để tính được giới hạn ở b_{f} + max(t_{p}; 25 mm) (Design Guide 39, Eq. 4-3).', 'The end-plate width used in the calculation is limited to b_{f} + max(t_{p}; 25 mm) (Design Guide 39, Eq. 4-3).'],
+  EFFECTIVE_WIDTH: ['Bề rộng mặt bích dùng để tính được giới hạn ở b_{f} + max(t_{p}; 25 mm) (Design Guide 39, Eq. 4-3).', 'The end-plate width used in the calculation is limited to b_{f} + max(t_{p}; 25 mm) (Design Guide 39, Eq. 4-3).'],
   PF_LIMITED: ['Khoảng cách p_{f} lớn hơn s được thay bằng s trong công thức Y_{p}.', 'A distance p_{f} larger than s is replaced by s in the formula of Y_{p}.'],
   LARGE_DE: ['d_{e} lớn hơn s, vượt phạm vi của bảng Y_{p}. Kết quả lấy trị nhỏ hơn giữa bảng và dạng có đường chảy dẻo cách bu lông ngoài một đoạn s. Nên giảm d_{e}.', 'd_{e} exceeds s, beyond the range of the Y_{p} table. The lower value of the table and of a pattern with a yield line at s from the outer bolts is used. A smaller d_{e} is advisable.'],
   TEST_RANGE: ['Có kích thước nằm ngoài phạm vi thí nghiệm của Design Guide 39, Table 5-9 (cho phép ±10%): p_{f} 25 đến 64; phần nhô ra 64 đến 190; g 70 đến 178; d 400 đến 1829; b_{p} 127 đến 260; t_{f} 10 đến 25 mm. Cần được bên thẩm tra chấp nhận.', 'Some dimensions are outside the tested range of Design Guide 39, Table 5-9 (±10% allowed): p_{f} 25 to 64; extension 64 to 190; g 70 to 178; d 400 to 1829; b_{p} 127 to 260; t_{f} 10 to 25 mm. The reviewer has to accept this.'],
   HIGH_STRENGTH: ['Thép có F_{y} trên 380 MPa (55 ksi) chưa được đánh giá với phương pháp của Design Guide 39 (mục 4.1).', 'Steel with F_{y} above 380 MPa (55 ksi) has not been evaluated with the method of Design Guide 39 (Section 4.1).'],
-  NARROW_PLATE: ['Bản mã hẹp hơn cánh dầm.', 'The end plate is narrower than the beam flange.'],
+  NARROW_PLATE: ['Mặt bích hẹp hơn cánh dầm.', 'The end plate is narrower than the beam flange.'],
   DOUBLER: ['Bản ốp bụng cột được cộng vào cường độ chịu cắt, giả thiết cùng cấp thép với cột. Đường hàn của bản ốp chưa được kiểm tra.', 'The doubler plate is added to the panel zone strength and is assumed to be of the column steel. Its welds are not checked.'],
   ISO_BOLTS: ['Bu lông 8.8 và 10.9: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). Cần được bên thẩm tra chấp nhận.', '8.8 and 10.9 bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). The reviewer has to accept this.'],
 }
 export const SCOPE_TEXT = [
-  'Liên kết dầm vào cánh cột, bản mã vuông góc trục dầm, bản mã giống nhau ở hai cánh. Không gồm: thiết kế kháng chấn theo AISC 341/358, mỏi, liên kết chống trượt, bản mã nghiêng, đường hàn của bản ốp bụng cột, độ bền của dầm và cột ngoài vùng liên kết.',
+  'Liên kết dầm vào cánh cột, mặt bích vuông góc trục dầm, mặt bích giống nhau ở hai cánh. Không gồm: thiết kế kháng chấn theo AISC 341/358, mỏi, liên kết chống trượt, mặt bích nghiêng, đường hàn của bản ốp bụng cột, độ bền của dầm và cột ngoài vùng liên kết.',
   'Beam to column flange, end plate perpendicular to the beam axis and equal at both flanges. Not covered: seismic design to AISC 341/358, fatigue, slip-critical joints, inclined end plates, welds of doubler plates, strength of the beam and column away from the joint.',
 ]
 const pick = (pair, vi) => pair?.[vi ? 0 : 1] ?? ''
@@ -117,7 +117,7 @@ export function connectionFigure({ form, result, locale }) {
   if (type !== '4E') { rect(fx - 1.5, y(0), 3, ext * k, PLATE); rect(fx - 1.5, y(ext + beam.d), 3, ext * k, PLATE) }
   for (const v of rows) for (const side of [-1, 1]) shapes.push(['circle', { cx: r(fx + side * plate.g * k / 2), cy: r(y(v)), r: r(Math.max(2.5, form.bolt.d * k / 2)), fill: BOLT }])
   line(fx - plate.g * k / 2, 24, fx + plate.g * k / 2, 24); text(fx, 18, `g = ${n(plate.g)}`, 'middle', MUTED)
-  text(fx, bottom + 18, `${vi ? 'Bản mã' : 'End plate'} ${n(plate.bp)} × ${n(plateLength)} × ${n(plate.tp)}`)
+  text(fx, bottom + 18, `${vi ? 'Mặt bích' : 'End plate'} ${n(plate.bp)} × ${n(plateLength)} × ${n(plate.tp)}`)
   const dx = fx + half + 14
   const marks = [0, plate.de, ...(pb ? [plate.de + pb] : []), ext, ext + beam.tf, ext + beam.tf + plate.pfi, ...(pb ? [ext + beam.tf + plate.pfi + pb] : [])]
   const names = ['de', ...(pb ? ['pb'] : []), 'pfo', 'tf', 'pfi', ...(pb ? ['pb'] : [])]
@@ -163,19 +163,19 @@ export function buildReport({ form, locale = 'vi', title = '', author = '', date
       result.checks.map(k => [pick(CHECK_TEXT[k.id], vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? '—' : n(k.ratio, 3), state(k.status), k.clause ?? '—'])),
     result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => pick(DETAIL_TEXT[d.id], vi)).join('; ')}.`))
   add(m('Cơ sở tính toán', 'Basis'),
-    text(m(`Quy trình theo AISC Design Guide 39 (2023), ký hiệu DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'bản mã dày, bu lông không có lực bẩy' : 'bản mã mỏng, bu lông có lực bẩy'}. Các trạng thái giới hạn khác theo AISC 360-10 (Chương G, J). Phương pháp ${form.method}.`, `Procedure of AISC Design Guide 39 (2023), cited as DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'thick end plate, bolts without prying' : 'thin end plate, bolts with prying'}. Other limit states follow AISC 360-10 (Chapters G and J). Method: ${form.method}.`)),
-    text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')),
+    text(m(`Quy trình theo AISC Design Guide 39 (2023), ký hiệu DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'mặt bích dày, bu lông không có lực bẩy' : 'mặt bích mỏng, bu lông có lực bẩy'}. Các trạng thái giới hạn khác theo AISC 360-10 (Chương G, J). Phương pháp ${form.method}.`, `Procedure of AISC Design Guide 39 (2023), cited as DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'thick end plate, bolts without prying' : 'thin end plate, bolts with prying'}. Other limit states follow AISC 360-10 (Chapters G and J). Method: ${form.method}.`)),
+    text(m('Khi thay số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')),
     text(pick(SCOPE_TEXT, vi)), result.notes.map(k => text(pick(NOTE_TEXT[k], vi))))
   const typeName = { '4E': m('4E: 4 bu lông vùng kéo, không sườn', '4E: four tension bolts, unstiffened'), '4ES': m('4ES: 4 bu lông vùng kéo, có sườn', '4ES: four tension bolts, stiffened'), '8ES': m('8ES: 8 bu lông vùng kéo, có sườn', '8ES: eight tension bolts, stiffened') }[form.type]
   add(m('Số liệu đầu vào', 'Input'), connectionFigure({ form, result, locale }), text(`${m('Kiểu liên kết', 'Connection type')} ${typeName}.`),
     table([m('Cấu kiện', 'Part'), m('Kích thước (mm)', 'Dimensions (mm)'), m('Vật liệu (MPa)', 'Material (MPa)')], [
       [m('Dầm', 'Beam'), `d = ${free(beam.d)}; b_{f} = ${free(beam.bf)}; t_{f} = ${free(beam.tf)}; t_{w} = ${free(beam.tw)}`, `F_{yb} = ${free(beam.Fy)}; F_{ub} = ${free(beam.Fu)}`],
       [m('Cột', 'Column'), `d_{c} = ${free(column.d)}; b_{cf} = ${free(column.bf)}; t_{cf} = ${free(column.tf)}; t_{cw} = ${free(column.tw)}; k_{c} = ${free(column.k)}`, `F_{yc} = ${free(column.Fy)}; F_{uc} = ${free(column.Fu)}`],
-      [m('Bản mã', 'End plate'), `b_{p} = ${free(plate.bp)}; t_{p} = ${free(plate.tp)}; g = ${free(plate.g)}; p_{fi} = ${free(plate.pfi)}; p_{fo} = ${free(plate.pfo)}; d_{e} = ${free(plate.de)}${form.type === '8ES' ? `; p_{b} = ${free(plate.pb)}` : ''}`, `F_{yp} = ${free(plate.Fy)}; F_{up} = ${free(plate.Fu)}`],
-      ...(form.type === '4E' ? [] : [[m('Sườn bản mã', 'End-plate stiffener'), `t_{s} = ${free(stiffener.ts)}; L_{st} = ${free(stiffener.L)}; h_{st} = ${free(result.geometry.outerExtension)}`, `F_{ys} = ${free(stiffener.Fy)}`]]),
+      [m('Mặt bích', 'End plate'), `b_{p} = ${free(plate.bp)}; t_{p} = ${free(plate.tp)}; g = ${free(plate.g)}; p_{fi} = ${free(plate.pfi)}; p_{fo} = ${free(plate.pfo)}; d_{e} = ${free(plate.de)}${form.type === '8ES' ? `; p_{b} = ${free(plate.pb)}` : ''}`, `F_{yp} = ${free(plate.Fy)}; F_{up} = ${free(plate.Fu)}`],
+      ...(form.type === '4E' ? [] : [[m('Sườn mặt bích', 'End-plate stiffener'), `t_{s} = ${free(stiffener.ts)}; L_{st} = ${free(stiffener.L)}; h_{st} = ${free(result.geometry.outerExtension)}`, `F_{ys} = ${free(stiffener.Fy)}`]]),
       ...(column.continuity ? [[m('Sườn ngang của cột', 'Continuity plates'), `b_{s} = ${free(column.bs)}; t_{s} = ${free(column.ts)}; clip = ${free(column.clip || column.k - column.tf)}; ${column.Ls ? `L_{s} = ${free(column.Ls)}` : m('hết chiều cao bụng cột', 'full depth of the column web')}`, `F_{ys} = ${free(column.Fys)}`]] : []),
-      [m('Bu lông', 'Bolts'), `M${form.bolt.d}, ${form.bolt.grade}, ${form.bolt.threads === 'N' ? m('ren nằm trong mặt cắt', 'threads in the shear plane') : m('ren nằm ngoài mặt cắt', 'threads excluded from the shear plane')}, ${form.bolt.tightening === 'SNUG' ? m('xiết vừa chặt', 'snug-tight') : m('xiết đủ lực', 'pretensioned')}`, `F_{nt} = ${free(grade.Fnt)}; F_{nv} = ${free(form.bolt.threads === 'X' ? grade.X : grade.N)}`],
-      [m('Đường hàn', 'Welds'), `${weld.flange === 'CJP' ? m('cánh: hàn đối đầu ngấu hoàn toàn', 'flange: complete joint penetration') : `${m('cánh: hàn góc', 'flange: fillet')} ${free(weld.flangeLeg)}`}; ${m('bụng: hàn góc hai phía', 'web: fillets on both sides')} ${free(weld.webLeg)}${form.type === '4E' ? '' : `; ${m('sườn bản mã', 'end-plate stiffener')} ${free(weld.stiffenerLeg)}`}${column.continuity ? `; ${m('sườn ngang vào cánh cột', 'continuity plate to flange')} ${free(weld.contLeg)}, ${m('vào bụng cột', 'to web')} ${free(weld.contWebLeg)}` : ''}`, `F_{EXX} = ${free(weld.Fexx)}`]]),
+      [m('Bu lông', 'Bolts'), `M${form.bolt.d}, ${form.bolt.grade}, ${form.bolt.threads === 'N' ? m('ren nằm trong mặt cắt', 'threads in the shear plane') : m('ren nằm ngoài mặt cắt', 'threads excluded from the shear plane')}, ${form.bolt.tightening === 'SNUG' ? m('siết chặt vừa', 'snug-tight') : m('siết đủ lực', 'pretensioned')}`, `F_{nt} = ${free(grade.Fnt)}; F_{nv} = ${free(form.bolt.threads === 'X' ? grade.X : grade.N)}`],
+      [m('Đường hàn', 'Welds'), `${weld.flange === 'CJP' ? m('cánh: hàn đối đầu ngấu hoàn toàn', 'flange: complete joint penetration') : `${m('cánh: hàn góc', 'flange: fillet')} ${free(weld.flangeLeg)}`}; ${m('bụng: hàn góc hai phía', 'web: fillets on both sides')} ${free(weld.webLeg)}${form.type === '4E' ? '' : `; ${m('sườn mặt bích', 'end-plate stiffener')} ${free(weld.stiffenerLeg)}`}${column.continuity ? `; ${m('sườn ngang vào cánh cột', 'continuity plate to flange')} ${free(weld.contLeg)}, ${m('vào bụng cột', 'to web')} ${free(weld.contWebLeg)}` : ''}`, `F_{EXX} = ${free(weld.Fexx)}`]]),
     column.tdp > 0 && text(m(`Bản ốp bụng cột t_{dp} = ${free(Number(column.tdp))} mm.`, `Column web doubler plate t_{dp} = ${free(Number(column.tdp))} mm.`)),
     column.top !== null && column.top !== '' && text(m(`Đỉnh cột cách mép ngoài cánh kéo của dầm ${free(Number(column.top))} mm.`, `The column ends ${free(Number(column.top))} mm beyond the outer face of the beam tension flange.`)),
     text(m(`Lực dọc cột P_{r} = ${free(Number(column.P) || 0)} kN.${column.bothSides ? ` Có dầm ở cả hai phía, mô men phía đối diện ${free(Number(column.Mother) || 0)} kN·m, cộng dồn vào lực cắt của bụng cột.` : ' Dầm chỉ ở một phía của cột.'}`, `Column axial force P_{r} = ${free(Number(column.P) || 0)} kN.${column.bothSides ? ` Beams on both sides; the moment of the other beam, ${free(Number(column.Mother) || 0)} kN·m, is added to the panel zone shear.` : ' Beam on one side of the column only.'}`)))
@@ -191,5 +191,5 @@ export function buildReport({ form, locale = 'vi', title = '', author = '', date
       result.checks.filter(k => k.group === group).flatMap(k => [{ kind: 'heading', value: `${pick(CHECK_TEXT[k.id], vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
         ...(k.ratio === null ? [text(pick(REASON_TEXT[k.reason], vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}`, value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: k.clause }])]))
   }
-  return { title: title || m('Thuyết minh liên kết bản mã mở rộng', 'Extended end-plate connection'), author, date, method: form.method, blocks }
+  return { title: title || m('Thuyết minh liên kết mặt bích mở rộng', 'Extended end-plate connection'), author, date, method: form.method, blocks }
 }

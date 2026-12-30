@@ -71,7 +71,7 @@ const demo = process.env.TEST_DEMO === '1'
     assert.equal(await crane.locator('#elastic-download').isDisabled(), true)
 
     await crane.getByRole('button', { name: 'VI', exact: true }).click()
-    await crane.getByRole('heading', { name: 'Dầm cầu trục · Crane Beam', exact: true }).waitFor()
+    await crane.getByRole('heading', { name: 'Dầm cầu trục', exact: true }).waitFor()
     for (const width of [390, 320]) {
       await crane.setViewportSize({ width, height: 844 })
       assert.ok(await crane.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Crane overflow at ${width}px`)
@@ -81,7 +81,7 @@ const demo = process.env.TEST_DEMO === '1'
     await crane.evaluate(() => window.scrollTo(0, 0))
     assert.ok((await nav.boundingBox()).y < 1, 'Desktop navigation must start at the viewport top')
     if (process.env.CRANE_SCREENSHOT_PATH) await crane.screenshot({ path: process.env.CRANE_SCREENSHOT_PATH, fullPage: true })
-    await nav.getByRole('link', { name: 'H/I Doubly Symmetric', exact: true }).click()
+    await nav.getByRole('link', { name: 'Symmetric I/H', exact: true }).click()
     await crane.locator('.global-nav').waitFor()
     const hiNav = crane.locator('.sidenav')
     ;[menu, main] = await Promise.all([hiNav.boundingBox(), crane.locator('.shell > .main').boundingBox()])

@@ -621,8 +621,8 @@ async function copyInput() {
               <span><template v-if="vi">Tiết diện hữu hiệu S<sub>eff</sub>⁺ / S<sub>eff</sub>⁻</template><template v-else>Effective section S<sub>eff</sub>⁺ / S<sub>eff</sub>⁻</template></span>
               <span><template v-if="vi">Ổn định khi uốn (F2 / F3 / F4)</template><template v-else>Flexural stability (F2 / F3 / F4)</template></span>
               <span><template v-if="vi">Sức kháng cắt (G2)</template><template v-else>Shear strength (G2)</template></span>
-              <span><template v-if="vi">Ép bụng và phản lực gối (G5)</template><template v-else>Web crippling &amp; support reactions (G5)</template></span>
-              <span><template v-if="vi">Tương tác uốn–cắt, uốn–ép bụng (H2 / H3)</template><template v-else>Bending–shear / bearing interactions (H2 / H3)</template></span>
+              <span><template v-if="vi">Bẹp bụng và phản lực gối (G5)</template><template v-else>Web crippling &amp; support reactions (G5)</template></span>
+              <span><template v-if="vi">Tương tác uốn–cắt, uốn–bẹp bụng (H2 / H3)</template><template v-else>Bending–shear / bearing interactions (H2 / H3)</template></span>
               <span><template v-if="vi">Độ võng khi đổ bê tông (SDI)</template><template v-else>Deflection under wet concrete (SDI)</template></span>
             </div>
             <div class="design-check-grid" v-else>

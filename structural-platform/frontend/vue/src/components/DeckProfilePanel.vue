@@ -93,7 +93,7 @@ function set(key,value,type){
         <label class="profile-toggle"><input type="checkbox" :checked="profile.fasteningConnectionVerified===true"
           @change="set('fasteningConnectionVerified',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Liên kết đã được xác minh':'Fastening / connection verified'}}</label>
       </div>
-      <p class="profile-subnote">{{locale==='vi'?'Ép bụng khi thi công dùng bán kính uốn và liên kết gối thực tế. Đinh chống cắt không thay cho liên kết tôn.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
+      <p class="profile-subnote">{{locale==='vi'?'Bẹp bụng khi thi công dùng bán kính uốn và liên kết gối thực tế. Đinh chống cắt không thay cho liên kết tôn.':'Construction web crippling uses measured bend radius and actual support connection. Shear studs do not automatically qualify fastening.'}}</p>
     </div>
     <div class="profile-subgroup">
       <h4><template v-if="vi">Đinh chống cắt · Hình học</template><template v-else>Shear Studs · Geometry</template></h4>
@@ -189,7 +189,7 @@ function set(key,value,type){
         </tbody>
       </table>
       <p class="warning"><strong>{{deckStatus(locale,designInventory?.status||'REVIEW_REQUIRED')}}.</strong> {{deckMessage(locale,designInventory?.qualification)}} {{deckMessage(locale,designInventory?.scope)}}</p>
-      <p class="warning"><template v-if="vi">Sức kháng ép bụng phụ thuộc gối và liên kết (06.1). Liên kết trượt cần đúng loại tôn đã chứng nhận (06.2).</template><template v-else>Web crippling capacity depends on support bearing/fastening and design reactions (06.1), whereas composite shear bond requires the exact qualified profile and test evidence (06.2). Neither is inferred from Fy or a rectangular plate calculation.</template></p>
+      <p class="warning"><template v-if="vi">Sức kháng bẹp bụng phụ thuộc gối và liên kết (06.1). Liên kết trượt cần đúng loại tôn đã chứng nhận (06.2).</template><template v-else>Web crippling capacity depends on support bearing/fastening and design reactions (06.1), whereas composite shear bond requires the exact qualified profile and test evidence (06.2). Neither is inferred from Fy or a rectangular plate calculation.</template></p>
     </section>
 </template>
 <style scoped>

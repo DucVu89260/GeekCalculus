@@ -917,3 +917,7 @@ CfsDesignView imports two small WebP illustrations for C/Z/box beams and bolted 
 ## Cloud image for Railway (main, base 08ee398)
 
 Root `Dockerfile` serves the native Vue build, Laravel (FrankenPHP) and the section engine from one origin; `structural-platform/docker/cloud` holds start, Caddy, PHP settings, setup guide and `smoke.sh`. SQLite on a volume by default, PostgreSQL when `DATABASE_URL` is set. No route, schema or CORS change. `cloud-image.yml` builds the image and checks login, section calculation, uploads and data after a container restart on both databases. The Pages demo links to the app when the repository variable `APP_URL` is set. Next: the owner creates the Railway project and sets the admin variables.
+
+## Wind Load Chapter 28 artwork (main, base 8ff63bc)
+
+WindLoadView selects three WebP previews by card ID. Other groups retain WindBuildingSketch. No changes to catalog, reports or calculations. Checked IDs against catalog and low-rise.mjs, reviewed ImageMagick montage and confirmed Git blob hashes. Verify Pages assets after push.

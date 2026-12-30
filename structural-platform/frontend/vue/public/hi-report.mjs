@@ -8,7 +8,7 @@ export function showLegacyReport(method) {
   const dialog = document.createElement('dialog')
   dialog.style.cssText = 'width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;margin:0'
   const frame = document.createElement('iframe')
-  frame.title = t('Calculation report','Báo cáo tính toán')
+  frame.title = t('Calculation report','Thuyết minh tính toán')
   frame.style.cssText = 'width:100%;height:100%;border:none;display:block'
   dialog.append(frame)
   document.body.append(dialog)

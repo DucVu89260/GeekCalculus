@@ -16,10 +16,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', [EngineeringController::class, 'health']);
 Route::middleware('web')->group(function () {
     Route::get('/auth/csrf', [AuthController::class, 'csrf']);
-    Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth.session');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
-    Route::middleware('auth')->group(function () {
+    // auth.session ends sessions opened before the account's password was changed.
+    Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::prefix('v1/personal-pdf-notes')->group(function () {
             Route::get('/', [PersonalPdfNoteController::class, 'index']);
             Route::post('/', [PersonalPdfNoteController::class, 'store'])->middleware('throttle:20,1');

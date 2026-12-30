@@ -47,6 +47,11 @@ Sau khi đăng nhập, admin vào **Quản trị dữ liệu → Người dùng*
 tài khoản và gán vai trò. Có thể tạo user qua CLI bằng `--role=user`.
 Không đưa mật khẩu vào mã nguồn, lệnh command-line hoặc Git.
 
+Muốn có sẵn admin trên mọi máy: điền `BOOTSTRAP_ADMIN_EMAIL` và
+`BOOTSTRAP_ADMIN_PASSWORD` (ít nhất 12 ký tự) trong `backend/laravel/.env` của máy đó
+rồi khởi động lại backend. Admin chỉ được tạo khi email chưa tồn tại; tài khoản
+và mật khẩu đã có không bị thay đổi. Không điền giá trị thật vào `.env.example`.
+
 Với UID/GID khác 1000 trên Linux/macOS:
 
 ```sh

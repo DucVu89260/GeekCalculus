@@ -46,6 +46,11 @@ cd structural-platform
 docker compose exec backend php artisan app:create-user YOUR_EMAIL --role=admin --name=Administrator
 ```
 
+Muốn có sẵn admin trên mọi máy: điền `BOOTSTRAP_ADMIN_EMAIL` và
+`BOOTSTRAP_ADMIN_PASSWORD` (ít nhất 12 ký tự) trong `backend/laravel/.env` của máy đó
+rồi khởi động lại backend. Admin chỉ được tạo khi email chưa tồn tại; tài khoản
+và mật khẩu đã có không bị thay đổi. Không điền giá trị thật vào `.env.example`.
+
 Các script Windows được chuẩn bị và kiểm tra tĩnh; chưa thể thực thi trên máy
 Windows từ cloud. Docker, SQLite Web và launcher đã chạy và kiểm chứng trên cloud.
 

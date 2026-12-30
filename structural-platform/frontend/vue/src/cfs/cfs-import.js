@@ -3,12 +3,12 @@
  * The layout was worked out from the bytes of such files and the values CFS shows for them; it is not an official format
  * description. Anything not recognised is refused or reported, never guessed.
  */
-import { gradeValues, buildSection, defaultForm, saveSection } from './beam-form.js'
+import { CASES, gradeValues, buildSection, defaultForm, newLoad, saveSection } from './beam-form.js'
 
 const MM = 25.4 // file lengths are inches
 const MPA = 6.894757 // file stresses are ksi
 const KN_M = 175.12684 // file line loads are kip/in
-const FILE_CASES = ['SELF', 'D', 'L', 'PRODUCT', 'Lr', 'S', 'W', 'E']
+const FILE_CASES = ['SELF', 'D', 'L', 'P', 'Lr', 'S', 'W', 'E']
 const METHODS = { 0x21: 'LRFD', 0x02: 'ASD' }
 const MAX_SPANS = 15
 
@@ -168,6 +168,7 @@ export function modelToForm(model, files, library = []) {
     if (form.laps.some(l => !(l.left > 0 && l.right > 0))) fail('members')
   }
   const braces = model.supports.filter(s => s.code === 5).map(s => s.x)
+  form.braceMode = 'MANUAL'
   form.braces = form.spans.map((_, i) => {
     const own = braces.filter(x => x > at[i] + tol && x < at[i + 1] - tol).map(x => round(x - at[i], 1)).sort((a, b) => a - b)
     return { count: own.length ? own.length : 0, positions: own.join(', ') }
@@ -207,57 +208,53 @@ export function modelToForm(model, files, library = []) {
   if (odd.length) note('thickness', { list: [...new Map(odd.map(o => [o.file, o])).values()] })
 
   // ---- loads ----
-  form.loads = { D: 0, L: 0, W: 0 }
-  form.segmentLoads = []
-  form.weakAxisLoads = []
+  form.loadItems = []
   const loaded = new Set()
+  const beamEnd = Math.floor(form.spans.reduce((a, b) => a + b, 0))
   model.cases.forEach(({ rows: list }, i) => {
-    const source = FILE_CASES[i + 1]
-    const id = source === 'PRODUCT' ? 'L' : source
+    const id = FILE_CASES[i + 1]
     for (const l of list) {
       if (l.w1 === 0 && l.w2 === 0) continue
-      if (l.type !== 1 || !close(l.w1, l.w2, 1e-6) || l.factor !== 1) fail('load')
-      const w = round(-l.w1 * Math.sin(l.angle), 4)
-      const weak = round(l.w1 * Math.cos(l.angle), 4)
-      if (Math.abs(weak) >= 1e-3) {
-        const x1 = Math.max(0, l.x1 - origin); const x2 = Math.min(total, l.x2 - origin)
-        const whole = x1 <= tol && x2 >= total - tol
-        if (x2 - x1 > tol) { loaded.add(source); form.weakAxisLoads.push({ case: id, w: weak, ...(!whole && { x1: round(x1, 0), x2: Math.min(round(x2, 0), Math.floor(form.spans.reduce((a, b) => a + b, 0))) }) }) }
-      }
-      if (w === 0) continue
-      loaded.add(source)
+      if (l.type !== 1 || l.factor !== 1) fail('load')
+      const even = close(l.w1, l.w2, 1e-6)
       const x1 = Math.max(0, l.x1 - origin); const x2 = Math.min(total, l.x2 - origin)
+      if (!even && (l.x1 - origin < -tol || l.x2 - origin > total + tol)) fail('load')
       if (x2 - x1 <= tol) continue
-      if (x1 <= tol && x2 >= total - tol) form.loads[id] = round((form.loads[id] ?? 0) + w, 4)
-      else form.segmentLoads.push({ case: id, w, x1: round(x1, 0), x2: Math.min(round(x2, 0), Math.floor(form.spans.reduce((a, b) => a + b, 0))) })
+      // In the file 90 degrees points up; here 0 points down and 90 to the right.
+      const turn = ((Math.round((l.angle * 180 / Math.PI + 90) * 1e3) / 1e3) % 360 + 360) % 360
+      // Loads along the web and across it keep a plain sign: down and to the right are positive.
+      const [angle, sign] = turn === 180 ? [0, -1] : turn === 270 ? [90, -1] : [turn, 1]
+      const whole = x1 <= tol && x2 >= total - tol
+      loaded.add(id)
+      form.loadItems.push(newLoad(id, round(sign * l.w1, 4), { type: even ? 'UNIFORM' : 'LINEAR', angle, w2: round(sign * l.w2, 4), x1: whole ? null : round(x1, 0), x2: whole ? null : Math.min(round(x2, 0), beamEnd) }))
     }
   })
+  const acrossDead = form.loadItems.some(l => l.case === 'D' && l.angle % 180 !== 0)
+  const alongDead = form.loadItems.some(l => l.case === 'D' && l.angle % 180 !== 90)
 
   // ---- combinations ----
   const factor = (c, id) => c.factors.find(([k]) => k === FILE_CASES.indexOf(id))?.[1] ?? 0
   const known = model.combinations.filter(c => METHODS[c.code])
   if (known.length < model.combinations.length) note('combinations', { names: model.combinations.filter(c => !METHODS[c.code]).map(c => c.name) })
-  if (loaded.has('L') && loaded.has('PRODUCT') && known.some(c => factor(c, 'L') !== factor(c, 'PRODUCT'))) fail('product')
   form.selfWeight = known.some(c => factor(c, 'SELF') !== 0)
-  if (form.selfWeight && form.weakAxisLoads.some(l => l.case === 'D') && !form.loads.D) note('selfWeightAxis')
+  if (form.selfWeight && acrossDead && !alongDead) note('selfWeightAxis')
   if (form.selfWeight && known.some(c => factor(c, 'SELF') !== factor(c, 'D'))) note('selfWeight')
-  form.cases = ['D', 'L', 'Lr', 'S', 'W', 'E'].filter(id => id === 'D' || loaded.has(id) || (id === 'L' && loaded.has('PRODUCT')))
-  form.loads = Object.fromEntries(form.cases.map(id => [id, form.loads[id] ?? 0]))
+  form.cases = CASES.filter(id => id === 'D' || loaded.has(id))
   const seen = new Set()
   const combos = known.flatMap(c => {
     const out = { method: METHODS[c.code] }
-    for (const id of form.cases) out[id] = id === 'L' && !loaded.has('L') ? factor(c, 'PRODUCT') : factor(c, id)
+    for (const id of form.cases) out[id] = factor(c, id)
     if (form.selfWeight) out.D = Math.max(out.D, 0) === 0 ? factor(c, 'SELF') : out.D
     const key = JSON.stringify(out)
     if (seen.has(key) || form.cases.every(id => out[id] === 0)) return []
     seen.add(key)
     return [out]
   })
-  const live = form.cases.filter(id => ['L', 'Lr', 'S'].includes(id))
+  const live = form.cases.filter(id => ['L', 'P', 'Lr', 'S'].includes(id))
   form.combinations = [...combos, ...[live, form.cases.includes('W') ? ['W'] : []].filter(ids => ids.length).map(ids => ({ method: 'deflection', ...Object.fromEntries(form.cases.map(id => [id, id === 'D' ? 1 : ids.includes(id) ? (id === 'W' ? 0.42 : 1) : 0])) }))]
   if (!form.combinations.some(c => c.method === 'deflection')) form.combinations.push({ method: 'deflection', D: 1 })
   note('deflection')
-  if (form.weakAxisLoads.length) note('weakAxis')
+  if (form.loadItems.some(l => l.angle % 180 !== 0)) note('weakAxis')
   return { form, library: rows, method: combos[0]?.method ?? 'LRFD', notes }
 }
 

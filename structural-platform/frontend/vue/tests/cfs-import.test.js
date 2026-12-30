@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as F from '../src/cfs/beam-form.js'
+import { loadComponents, newLoad } from '../src/cfs/beam-form.js'
 import { CfsImportError, addSection, modelToForm, neededFiles, readModel, readSection } from '../src/cfs/cfs-import.js'
 
 // Synthetic bytes in the observed layout; no real project file is stored in this repository.
@@ -76,8 +77,8 @@ test('a lapped beam arrives with its spans, laps, braces, loads and combinations
   assert.deepEqual(form.braces.map(b => b.positions), ['2000, 4000', '3000']); assert.deepEqual(form.spanSections, ['A', 'B'])
   assert.deepEqual(library.map(r => r.name), ['A', 'B']); assert.equal(library[1].section.thickness, 1.6)
   assert.deepEqual([form.topBrace, form.bottomBrace, form.lapsBraced, form.cbAuto, form.selfWeight], ['CONTINUOUS', 'POINTS', false, true, true])
-  assert.deepEqual(form.cases, ['D', 'W']); assert.deepEqual(form.loads, { D: 0.3, W: 0 })
-  assert.deepEqual(form.segmentLoads, [{ case: 'W', w: -3, x1: 0, x2: 3000 }, { case: 'W', w: -2.5, x1: 3000, x2: 12000 }])
+  assert.deepEqual(form.cases, ['D', 'W']); assert.equal(form.braceMode, 'MANUAL')
+  assert.deepEqual(form.loadItems, [newLoad('D', 0.3), newLoad('W', -3, { x1: 0, x2: 3000 }), newLoad('W', -2.5, { x1: 3000, x2: 12000 })])
   assert.deepEqual(form.combinations.filter(c => c.method === 'LRFD'), [{ method: 'LRFD', D: 1.2, W: 0 }, { method: 'LRFD', D: 0.9, W: 1 }])
   assert.deepEqual([form.material.grade, form.material.Fy, form.material.Fu], ['G450', 450, 480]); assert.ok(notes.some(n => n.code === 'material'))
   assert.equal(F.formProblem(form, library), null)
@@ -96,20 +97,20 @@ test('single members: simple beam and continuous beam without laps', () => {
 })
 test('ASD combinations, product load and a combination of unknown method', () => {
   const o = open({ ...base(), loads: { 1: [[-0.3, 0, 12000]], 3: [[-0.2, 0, 12000]], 4: [[-0.5, 0, 12000]] }, combos: [['D+0.75(L+Lr)', 2, [[1, 1], [2, 0.75], [3, 0.75], [4, 0.75]]], ['X', 0x33, [[1, 1]]]] })
-  assert.equal(o.method, 'ASD'); assert.deepEqual(o.form.cases, ['D', 'L', 'Lr']); assert.deepEqual(o.form.loads, { D: 0.3, L: 0.2, Lr: 0.5 })
-  assert.deepEqual(o.form.combinations[0], { method: 'ASD', D: 1, L: 0.75, Lr: 0.75 }); assert.equal(o.form.selfWeight, false)
+  assert.equal(o.method, 'ASD'); assert.deepEqual(o.form.cases, ['D', 'P', 'Lr']); assert.deepEqual(o.form.loadItems, [newLoad('D', 0.3), newLoad('P', 0.2), newLoad('Lr', 0.5)])
+  assert.deepEqual(o.form.combinations[0], { method: 'ASD', D: 1, P: 0.75, Lr: 0.75 }); assert.equal(o.form.selfWeight, false)
   assert.deepEqual(o.notes.find(n => n.code === 'combinations').names, ['X'])
 })
 test('load across the web is computed as biaxial bending', () => {
   const { form, notes } = open({ ...base(), loads: { 1: [[-0.144, 0, 12000, Math.PI]], 6: [[0.5, 0, 12000]] } })
-  assert.deepEqual(form.weakAxisLoads, [{ case: 'D', w: 0.144 }]); assert.equal(form.loads.D, 0); assert.ok(notes.some(n => n.code === 'weakAxis'))
+  assert.deepEqual(form.loadItems[0], newLoad('D', 0.144, { angle: 90 })); assert.ok(notes.some(n => n.code === 'weakAxis'))
   // It bends the beam about its weak axis and enters the biaxial check.
   const result = F.calculate(form); assert.equal(result.status, 'COMPUTED', result.reason); assert.ok(result.LRFD.governing.biaxial.ratio > result.LRFD.governing.flexureY.ratio)
   // A load over part of the beam keeps its extent.
-  assert.deepEqual(open({ ...base(), loads: { 1: [[-0.144, 1000, 6000, Math.PI]] } }).form.weakAxisLoads, [{ case: 'D', w: 0.144, x1: 1000, x2: 6000 }])
+  assert.deepEqual(open({ ...base(), loads: { 1: [[-0.144, 1000, 6000, Math.PI]] } }).form.loadItems, [newLoad('D', 0.144, { angle: 90, x1: 1000, x2: 6000 })])
   // A sloping load splits into both components.
   const slope = open({ ...base(), loads: { 1: [[-1, 0, 12000, rad(60)]] } }).form
-  assert.equal(slope.loads.D, 0.866); assert.equal(slope.weakAxisLoads[0].w, -0.5)
+  assert.deepEqual(loadComponents(slope, 'D', 'WEB').lines.map(l => l.w1.toFixed(3)), ['0.866']); assert.deepEqual(loadComponents(slope, 'D', 'ACROSS').lines.map(l => l.w1.toFixed(3)), ['-0.500'])
 })
 test('beams that cannot be represented are refused', () => {
   const b = base()
@@ -120,8 +121,7 @@ test('beams that cannot be represented are refused', () => {
   assert.equal(refuse({ members: [['A.cfss', -500, 6500], ['B.cfss', 5400, 12000]] }), 'cantilever')
   assert.equal(refuse({ members: [['A.cfss', 0, 6000], ['B.cfss', 6000, 12000]] }), 'members')
   assert.equal(refuse({ supports: [[7, 0], [3, 6000], [7, 12000]] }), 'support')
-  assert.equal(refuse({ loads: { 1: [[-1, 0, 12000, DOWN, -2]] } }), 'load')
-  assert.equal(refuse({ loads: { 2: [[-1, 0, 12000]], 3: [[-1, 0, 12000]] }, combos: [['C', 2, [[2, 1], [3, 0.5]]]] }), 'product')
+  assert.deepEqual(open({ ...base(), loads: { 1: [[-1, 0, 12000, DOWN, -2]] } }).form.loadItems, [newLoad('D', 1, { type: 'LINEAR', w2: 2 })])
   assert.equal(code(() => readModel(modelFile(b).slice(0, 500))), 'damaged')
 })
 test('unrecognised flange bracing falls back to brace points, and newer section files are reported', () => {
@@ -137,7 +137,7 @@ test('an import never overwrites a different library section', () => {
   assert.deepEqual(neededFiles(readModel(modelFile(base()))), ['a.cfss', 'b.cfss'])
 })
 test('switching a load case off clears its loads and factors', () => {
-  const form = F.defaultForm(); form.segmentLoads.push({ case: 'W', w: -1, x1: 0, x2: 100 })
-  F.toggleCase(form, 'W'); assert.deepEqual(form.cases, ['D', 'L']); assert.equal(form.segmentLoads.length, 0); assert.ok(form.combinations.every(c => !('W' in c)))
-  F.toggleCase(form, 'Lr'); assert.deepEqual(form.cases, ['D', 'L', 'Lr']); assert.equal(form.loads.Lr, 0); assert.equal(F.calculate(form).status, 'COMPUTED')
+  const form = F.defaultForm(); form.loadItems.push(F.newLoad('W', -1, { x1: 0, x2: 100 }))
+  F.toggleCase(form, 'W'); assert.deepEqual(form.cases, ['D', 'L']); assert.ok(form.loadItems.every(l => l.case !== 'W')); assert.ok(form.combinations.every(c => !('W' in c)))
+  F.toggleCase(form, 'Lr'); assert.deepEqual(form.cases, ['D', 'L', 'Lr']); assert.equal(F.calculate(form).status, 'COMPUTED')
 })

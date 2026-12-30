@@ -23,6 +23,10 @@
  *               positive to the right (from the web of a C towards its lips), supports: 'BRACES' (default: brace points
  *               also hold the beam sideways, like sag rods fixed to the structure) or 'SUPPORTS'}. Bending about y is
  *               then combined with bending about x, H1.2-1.
+ *   cache       optional {} kept by the caller to reuse strengths between runs that differ only in spans, laps, loads or
+ *               the choice of sections; material and method options must stay the same
+ *   stopAtFailure  optional {first: combination id} for searches: strength checks end with the first combination that
+ *               fails, starting with the given one, so a failing result lists only part of the checks
  *   deflection  {limitRatio: 150 | ..., inertia: 'GROSS' | 'EFFECTIVE' (default)}
  * })
  * Every check states ratio (<= 1 passes) or why it was not computed.
@@ -34,11 +38,13 @@ import { flangeShearStrength, weakAxisStrength } from './weak-axis.mjs';
 
 const TOL = 1e-6; // mm
 const fail = (status, reason) => ({ status, reason });
+const grossCache = new WeakMap();
+const grossOf = (section) => { if (!grossCache.has(section)) grossCache.set(section, grossProperties(section)); return grossCache.get(section); };
 const perItem = (value, count) => (Array.isArray(value) ? value : new Array(count).fill(value));
 
 /** Effective inertia at the service moment: f is the stress on the effective section (L1, Procedure I). */
 export function serviceInertia(section, material, M, sign) {
-  const gross = grossProperties(section).Ix;
+  const gross = grossOf(section).Ix;
   if (!(M > 0)) return gross;
   let f = M / (gross / (section.bounds.height / 2));
   let out;
@@ -160,13 +166,18 @@ export function checkBeam(input) {
   const { beam, material, bracing } = input;
   const members = perItem(input.members, beam.spans.length);
   const supports = perItem(input.supports, beam.spans.length + 1);
-  const gross = members.map((m) => grossProperties(m.section));
+  const gross = members.map((m) => grossOf(m.section));
   const base = { ...beam, elasticModulus: material.E, inertia: gross.map((g) => g.Ix) };
-  let analysis = analyzeBeam(base);
+  // The first run only gives the geometry, so one combination is enough; the later runs read them all.
+  const [group, list] = Object.entries(beam.combinations ?? {}).find(([, l]) => Array.isArray(l) && l.length) ?? [];
+  let analysis = analyzeBeam(group ? { ...base, combinations: { [group]: [list[0]] } } : base);
   if (analysis.status !== 'COMPUTED') return analysis;
   // Lb changes at brace points, so the strength is checked on both sides of each one.
   base.extraStations = [...(beam.extraStations ?? []), ...[bracing.top, bracing.bottom].flatMap((rule) => bracePoints(analysis.geometry, rule, false))];
-  analysis = analyzeBeam(base);
+  const deflectionMode = input.deflection?.inertia ?? 'EFFECTIVE';
+  // With an effective inertia every group is analysed again below, so this run only needs the service moments.
+  const serviceOnly = !input.weakAxis && deflectionMode === 'EFFECTIVE' && beam.combinations?.deflection?.length > 0;
+  analysis = analyzeBeam(serviceOnly ? { ...base, combinations: { deflection: beam.combinations.deflection } } : base);
   if (analysis.status !== 'COMPUTED') return analysis;
 
   let weak = null;
@@ -181,7 +192,6 @@ export function checkBeam(input) {
   }
 
   // Deflection inertia from the largest service moment in each member; one pass, on gross-section moments.
-  const deflectionMode = input.deflection?.inertia ?? 'EFFECTIVE';
   let deflectionInertia = gross.map((g) => g.Ix);
   if (deflectionMode === 'EFFECTIVE' && analysis.deflection.status === 'COMPUTED') {
     const peak = members.map(() => ({ M: 0, sign: 'positive' }));
@@ -190,16 +200,18 @@ export function checkBeam(input) {
     }
     deflectionInertia = members.map((m, i) => serviceInertia(m.section, material, peak[i].M, peak[i].sign));
     analysis = analyzeBeam({ ...base, deflectionInertia });
+    if (analysis.status !== 'COMPUTED') return analysis;
   }
 
-  const cache = new Map();
+  const store = input.cache ?? {};
+  const cache = (store.flexure ??= new Map());
   const flexure = (member, options) => {
     const key = JSON.stringify([members[member].section.input, options]);
     if (!cache.has(key)) cache.set(key, flexuralStrength(members[member].section, material, { analysisMethod: input.analysisMethod, zEquation: input.zEquation, ...options }));
     return cache.get(key);
   };
   const shear = members.map((m) => shearStrength(m.section, material));
-  const weakCache = new Map();
+  const weakCache = (store.weak ??= new Map());
   const flexureY = (member, options) => {
     const key = JSON.stringify([members[member].section.input, options]);
     if (!weakCache.has(key)) weakCache.set(key, weakAxisStrength(members[member].section, material, options));
@@ -209,9 +221,15 @@ export function checkBeam(input) {
   const groups = {};
   for (const method of ['LRFD', 'ASD']) {
     const group = analysis[method];
-    groups[method] = group.status === 'COMPUTED'
-      ? summarise(group.combinations.flatMap((c, i) => checkCombination({ weak: weak?.[method].combinations[i], flexureY, shearY, input, analysis, members, supports, shear, flexure, method, combination: c, bracing, material })))
-      : fail(group.status, group.reason);
+    if (group.status !== 'COMPUTED') { groups[method] = fail(group.status, group.reason); continue; }
+    const checks = [];
+    const order = group.combinations.map((c, i) => i).sort((a, b) => (group.combinations[b].id === input.stopAtFailure?.first) - (group.combinations[a].id === input.stopAtFailure?.first));
+    for (const i of input.stopAtFailure ? order : group.combinations.keys()) {
+      const list = checkCombination({ weak: weak?.[method].combinations[i], flexureY, shearY, input, analysis, members, supports, shear, flexure, method, combination: group.combinations[i], bracing, material });
+      for (const c of list) checks.push(c);
+      if (input.stopAtFailure && list.some((c) => c.ratio > 1)) break;
+    }
+    groups[method] = summarise(checks);
   }
   return { status: 'COMPUTED', LRFD: groups.LRFD, ASD: groups.ASD, deflection: checkDeflection(analysis, input.deflection), deflectionInertia: { mode: deflectionMode, values: deflectionInertia, gross: gross.map((g) => g.Ix) }, analysis, ...(weak && { weakAnalysis: weak }) };
 }
@@ -386,36 +404,4 @@ function summarise(checks) {
   const worst = Object.values(governing).reduce((a, c) => (!a || c.ratio > a.ratio ? c : a), null);
   const verdict = worst?.ratio > 1 ? 'FAIL' : open.size || !worst ? 'INCOMPLETE' : 'PASS';
   return { status: 'COMPUTED', verdict, maxRatio: worst?.ratio ?? null, worst, governing, notComputed: [...open.values()], notes, checks };
-}
-
-/**
- * Lightest passing arrangement by exhaustive search. candidates: [{id, section}], one section for all spans.
- * lapRatios: lap length each side as a fraction of the adjacent span (lapped scheme only).
- * Weight counts the lap overlap. method is 'LRFD' or 'ASD'.
- */
-export function selectLightest(input, { candidates, lapRatios = [], method, unitWeight = 7.7e-5 }) {
-  if (!['LRFD', 'ASD'].includes(method)) return fail('INPUT_REQUIRED', 'method must be LRFD or ASD');
-  if (!candidates?.length) return fail('INPUT_REQUIRED', 'at least one candidate section is required');
-  const { spans, scheme } = input.beam;
-  const lapped = scheme === 'CONTINUOUS_LAPPED';
-  if (lapped && !lapRatios.length) return fail('INPUT_REQUIRED', 'lapRatios are required for the lapped scheme');
-  const total = spans.reduce((a, b) => a + b, 0) + (input.beam.overhangLeft ?? 0) + (input.beam.overhangRight ?? 0);
-  const options = candidates.flatMap(({ id, section }) => {
-    const area = section?.status === 'COMPUTED' ? grossProperties(section).A : NaN;
-    return (lapped ? lapRatios : [null]).map((ratio) => {
-      const laps = ratio === null ? undefined : spans.slice(1).map((L, i) => ({ support: i + 1, left: ratio * spans[i], right: ratio * L }));
-      const length = total + (laps ?? []).reduce((a, l) => a + l.left + l.right, 0);
-      return { id, section, area, lapRatio: ratio, laps, weight: area * length * unitWeight };
-    });
-  }).filter((o) => Number.isFinite(o.weight)).sort((a, b) => a.weight - b.weight);
-  const tried = [];
-  for (const o of options) {
-    const beam = { ...input.beam, ...(o.laps && { laps: o.laps }), ...(input.beam.selfWeight && { selfWeight: { area: o.area, unitWeight } }) };
-    const result = checkBeam({ ...input, beam, members: { section: o.section } });
-    const strength = result[method];
-    const ok = result.status === 'COMPUTED' && strength.verdict === 'PASS' && result.deflection.verdict === 'PASS';
-    tried.push({ id: o.id, lapRatio: o.lapRatio, weight: o.weight, ok, maxRatio: strength?.maxRatio ?? null, deflectionRatio: result.deflection?.maxRatio ?? null, reason: ok ? null : result.reason ?? strength.notComputed?.[0]?.reason ?? result.deflection.reason ?? `${strength.verdict === 'FAIL' ? strength.worst.check : 'deflection'} governs` });
-    if (ok) return { status: 'COMPUTED', selected: { id: o.id, lapRatio: o.lapRatio, laps: o.laps ?? [], weight: o.weight }, result, tried };
-  }
-  return { status: 'NO_SOLUTION', reason: 'no candidate passes every check', tried };
 }

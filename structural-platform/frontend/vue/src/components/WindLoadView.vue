@@ -16,7 +16,32 @@ import domeImage from '../assets/wind/directional-dome.webp'
 import archImage from '../assets/wind/directional-arch.webp'
 import canopyImage from '../assets/wind/directional-canopy.webp'
 
+import solidSignImage from '../assets/wind/solid-sign.webp'
+import attachedSignImage from '../assets/wind/attached-sign.webp'
+import chimneyTankImage from '../assets/wind/chimney-tank.webp'
+import openSignImage from '../assets/wind/open-sign.webp'
+import trussedTowerImage from '../assets/wind/trussed-tower.webp'
+import rooftopEquipmentImage from '../assets/wind/rooftop-equipment.webp'
+import claddingLowRiseImage from '../assets/wind/cladding-low-rise.webp'
+import claddingLowRiseSimplifiedImage from '../assets/wind/cladding-low-rise-simplified.webp'
+import claddingHighRiseImage from '../assets/wind/cladding-high-rise.webp'
+import claddingSimplifiedImage from '../assets/wind/cladding-simplified.webp'
+import claddingOpenImage from '../assets/wind/cladding-open.webp'
+import siteParametersImage from '../assets/wind/site-parameters.webp'
+
 const catalogImages = {
+  'solid-sign': solidSignImage,
+  'attached-sign': attachedSignImage,
+  'chimney-tank': chimneyTankImage,
+  'open-sign': openSignImage,
+  'trussed-tower': trussedTowerImage,
+  'rooftop-equipment': rooftopEquipmentImage,
+  'cladding-low-rise': claddingLowRiseImage,
+  'cladding-low-rise-simplified': claddingLowRiseSimplifiedImage,
+  'cladding-high-rise': claddingHighRiseImage,
+  'cladding-simplified': claddingSimplifiedImage,
+  'cladding-open': claddingOpenImage,
+  'site-parameters': siteParametersImage,
   'directional-building': buildingImage,
   'directional-simplified': simplifiedImage,
   'domed-roof': domeImage,

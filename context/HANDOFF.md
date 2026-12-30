@@ -932,3 +932,7 @@ WindLoadView selects three WebP previews by card ID. Other groups retain WindBui
 ## Wind Load Chapter 27 artwork (main, base 03aa49d)
 
 WindLoadView adds five directional procedure illustrations to the existing catalog image map. Envelope images retained, other groups use WindBuildingSketch. No calculator or routing changes. Checked IDs against directional, directional-simplified and roofs modules, reviewed thumbnail montage and verified WebP hashes. Check Pages deployment after push.
+
+## Wind Load Chapters 26, 29 and 30 artwork (main, base f646a2c)
+
+WindLoadView adds 12 WebP images by calculator ID for site, other structures and cladding. Existing cards and calculator logic unchanged. Matched source IDs, reviewed thumbnail montage and verified Git blob hashes. Verify asset mapping and Pages run after push.

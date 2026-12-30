@@ -13,7 +13,7 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
     await page.goto(base+'#/modules/loads/wind')
     await page.getByRole('button',{name:/ASCE 7-10/}).click()
     await page.locator('[data-wind-building=envelope-low-rise]').waitFor()
-    assert.equal(await page.locator('[data-wind-building=envelope-low-rise] svg').count(),1)
+    assert.equal(await page.locator('[data-wind-building=envelope-low-rise] :is(img,svg)').count(),1)
     await page.locator('.wind-procedures button').filter({hasText:'Directional'}).click()
     assert.equal(await page.locator('.wind-building-card').count(),5)
     await page.locator('.wind-procedures button').filter({hasText:'Envelope'}).click()

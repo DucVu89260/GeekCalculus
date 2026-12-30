@@ -1,4 +1,6 @@
 /** Display and VI/EN report of the wind calculators. Report lines have the shape used by CfsBeamReport.vue. */
+import { MODELS } from '../../../../standards/wind/models.mjs'
+import { VIEW, render } from '../../../../standards/wind/scene.mjs'
 import { EDITIONS, compute, toInput, visible } from '../../../../standards/wind/core.mjs'
 
 /** Decimal comma in Vietnamese; clause numbers such as 27.4-1 and 27.4.7 keep their points. */
@@ -25,6 +27,9 @@ export function formats(locale) {
   return { n, free, value, words, clause, line, table }
 }
 export const figureOf = (calculator, form, result, locale) => { const f = calculator.figure(toInput(calculator, form), result, locale === 'vi'); return { kind: 'figure', ...f, title: locale === 'vi' ? clauseVi(f.title) : f.title } }
+export const modelsOf = (calculator, form, result, locale) => MODELS[calculator.id](toInput(calculator, form), result.geometry, locale === 'vi')
+/** 3D figures of the report, in the view chosen on the page. */
+export const modelFigures = (calculator, form, result, locale, view = {}) => modelsOf(calculator, form, result, locale).map(k => ({ kind: 'figure', ...render(k.scene, { ...VIEW, ...k.view, ...view }), title: k.title }))
 export function fieldValue(field, form, { free }, vi) {
   const v = form[field.key]
   if (field.kind === 'check') return vi ? (v ? 'có' : 'không') : v ? 'yes' : 'no'
@@ -60,7 +65,7 @@ export function checkTable(result, locale) {
   return result.checks.length ? { head: [m('Điều kiện', 'Condition'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Điều khoản', 'Clause'), m('Kết luận', 'Result')], rows: result.checks.map(k => [f.words(k.label), f.value(k.value, k.unit), `${k.op} ${f.value(k.bound, k.unit)}`, f.clause(k.clause), m('Đạt', 'OK')]) } : null
 }
 
-export function buildWindReport({ calculator, form, locale = 'vi', title = '', author = '', date = '' }) {
+export function buildWindReport({ calculator, form, view, locale = 'vi', title = '', author = '', date = '' }) {
   const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
   const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale)
@@ -69,9 +74,10 @@ export function buildWindReport({ calculator, form, locale = 'vi', title = '', a
   const edition = EDITIONS[result.edition].label
   add(m('Kết quả chính', 'Main results'), table([m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], result.main.map(k => [f.words(k.label), f.value(k.value, k.unit)])))
   add(m('Cơ sở tính toán', 'Basis'), text(say(calculator.basis, vi)), text(say(calculator.scope, vi)), text(m('Đơn vị: m, m/s, kPa (kN/m²), kN, kN·m. Góc tính bằng độ.', 'Units: m, m/s, kPa (kN/m²), kN, kN·m. Angles in degrees.')), result.notes.map(k => text(say(k, vi))))
-  add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
+  add(m('Số liệu đầu vào', 'Input'), modelFigures(calculator, form, result, locale, view), table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
   const parameters = parameterTable(result, locale); if (parameters) add(m('Thông số tính được', 'Derived parameters'), table(parameters.head, parameters.rows))
   const checks = checkTable(result, locale); if (checks) add(m('Kiểm tra điều kiện áp dụng', 'Conditions of use'), table(checks.head, checks.rows))
+  add(m('Sơ đồ áp lực', 'Pressure diagram'), figureOf(calculator, form, result, locale))
   for (const b of result.blocks) add(say(b.title, vi), b.items.flatMap(k => { if (k.kind === 'text') return [text(say(k.text, vi))]; if (k.kind === 'calc') return [f.line(k)]; const t = f.table(k); return [{ kind: 'heading', value: `${t.title}${t.clause ? ` (${t.clause})` : ''}` }, t] }))
   const printed = result.blocks.flatMap(b => b.items).map(k => (k.kind === 'calc' ? `${say(k.label, false)} ; ${say(k.formula, false)}` : k.kind === 'table' ? k.head.map(h => say(h, false)).join(' ; ') + ' ; ' + say(k.title, false) : '')).join(' ; ')
   const symbols = SYMBOLS.filter(([symbol]) => symbol.split(', ').some(k => uses(printed, k)))

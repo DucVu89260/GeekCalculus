@@ -1,0 +1,34 @@
+name: Cloud image
+
+on:
+  pull_request:
+    paths: &paths
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/cloud-image.yml
+      - structural-platform/docker/cloud/**
+      - structural-platform/backend/laravel/**
+      - structural-platform/engineering/**
+      - structural-platform/frontend/vue/package*.json
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t geekcalculus-cloud .
+      - name: Refuse to start without a place to keep data
+        run: |
+          if docker run --rm geekcalculus-cloud 2> refused.log; then exit 1; fi
+          grep 'no volume is attached' refused.log
+      - name: SQLite on a volume, limited to 512 MB
+        run: bash structural-platform/docker/cloud/smoke.sh sqlite
+      - name: PostgreSQL
+        run: bash structural-platform/docker/cloud/smoke.sh pgsql

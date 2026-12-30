@@ -1,0 +1,16 @@
+# Context of the root Dockerfile only.
+*
+!structural-platform
+**/node_modules
+**/vendor
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.hypothesis
+**/*.egg-info
+**/storage
+**/*.sqlite*
+**/.env
+**/.env.*
+structural-platform/local

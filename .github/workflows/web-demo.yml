@@ -93,6 +93,8 @@ jobs:
         env:
           VITE_DEMO_MODE: 'true'
           VITE_BASE_PATH: /GeekCalculus/
+          # Address of the deployed app, a repository variable. Empty hides the link.
+          VITE_APP_URL: ${{ vars.APP_URL }}
       - name: Publish built demo to docs directory
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: .

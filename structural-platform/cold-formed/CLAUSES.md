@@ -241,7 +241,8 @@ BOX: two webs, sum of both.
 Pn = C t^2 Fy sin(theta) [1 - CR sqrt(R/t)] [1 + CN sqrt(N/t)] [1 - Ch sqrt(h/t)] (G5-1), **per web**; h = flat web, N >= 19 mm ([S100] p. 118, CONFIRMED).
 
 - One-flange: clear distance between opposite bearing edges >= 1.5h; two-flange: < 1.5h. End: bearing edge to member end <= 1.5h; interior: > 1.5h ([S100] p. 119, CONFIRMED).
-- EOF with overhang on C/Z (G5-2, -3): Pnc = alpha Pn, alpha = 1.34 (Lo/h)^0.26/[0.009(h/t) + 0.3] >= 1.0, not more than the IOF strength; only for 0.5 <= Lo/h <= 1.5 and h/t <= 154, else alpha = 1 (p. 118, CONFIRMED).
+- EOF with overhang on C/Z (G5-2, -3): Pnc = alpha Pn, alpha = 1.34 (Lo/h)^0.26/[0.009(h/t) + 0.3] >= 1.0, not more than the IOF strength; only for 0.5 <= Lo/h <= 1.5 and h/t <= 154, else alpha = 1 (p. 118, CONFIRMED). Used for support reactions. Optional in the standard; CFS 11 does not apply it.
+- Laps: G5 measures to the end of the member, so each lapped member is judged by its own lap past the support, not by the end of the beam line. A lap that ends within 1.5h of the bearing edge is EOF, with G5-2 for the overhang. Exception: two nested Z that meet every H3-3 condition (bolted webs, flanges bolted to the support, webs in contact, limits of H3-3) stay IOF; the Commentary to G5 assigns nested Z over a support to the fastened interior one-flange row.
 - h/t > 200: loads must go directly into the web, for example through bearing stiffeners (p. 118, CONFIRMED).
 - "Stiffened" flanges below include partially stiffened (lipped) flanges. Unlipped C/Z use the unstiffened rows, which exist for unfastened support only.
 
@@ -281,7 +282,7 @@ All rows below: [S100], checked against the rendered page image, **CONFIRMED**.
 | Unfastened | Unstiffened | ETF | 2 | 0.11 | 0.37 | 0.01 | 2.00 | 0.75 | R/t <= 1 |
 | Unfastened | Unstiffened | ITF | 13 | 0.47 | 0.25 | 0.04 | 1.90 | 0.80 | R/t <= 1 |
 
-Both tables, ITF: bearing edge to member end at least 2.5h (fastened) or 1.5h (unfastened). A fastened bearing between 1.5h and 2.5h from the end therefore uses the lower ETF row. The two-flange rows apply when opposite bearings, reactions or point loads with a bearing length, are at most 1.5h apart.
+Both tables, ITF: bearing edge to member end at least 2.5h (fastened) or 1.5h (unfastened). A fastened bearing between 1.5h and 2.5h from the end therefore uses the lower ETF row. The two-flange rows apply when opposite bearings, reactions or point loads with a bearing length, are less than 1.5h apart, clear distance; exactly 1.5h is one-flange.
 
 ### Table G5-1, built-up I from back-to-back C, per web (p. 119). h/t <= 200, N/t <= 210, N/h <= 1.0, theta = 90 deg
 

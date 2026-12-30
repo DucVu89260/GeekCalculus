@@ -159,3 +159,33 @@ test('shear lag, B4.3, and short laps are reported and do not change the ratios'
   const laps = (v) => checkBeam(setup('CONTINUOUS_LAPPED', [6000, 6000], { beam: { laps: [{ support: 1, left: v, right: v }] } })).ASD.checks.filter((c) => c.check === 'lapLength');
   assert.equal(laps(299).length, 1); assert.equal(laps(300).length, 0);
 });
+
+test('lapped support: end or interior crippling is judged on each member, with the G5-2 overhang', () => {
+  const h = make('Z').elements.find((e) => e.role === 'web').length; near(h, 190);
+  const run = (left, right, more = {}) => checkBeam(setup('CONTINUOUS_LAPPED', [3000, 3000], { ...more, beam: { laps: [{ support: 1, left, right }], loadCases: { D: { loads: [{ type: 'uniform', w: 4.5 }] } } } })).ASD.checks.filter((c) => c.support === 1);
+  const crippling = (list) => list.filter((c) => c.check === 'webCrippling');
+  // 13.0 kN by hand from the EOF row; overhang 250 mm: alpha = 1.34 (250/190)^0.26 / (0.009 * 95 + 0.3).
+  const base = 4 * 4 * 350 * (1 - 0.14 * Math.sqrt(1.5)) * (1 + 0.35 * Math.sqrt(50)) * (1 - 0.02 * Math.sqrt(95));
+  const alpha = (1.34 * (250 / 190) ** 0.26) / 1.155;
+  for (const c of crippling(run(300, 300))) { assert.equal(c.loadCase, 'EOF'); near(c.nominal, alpha * base); near(c.capacity, (alpha * base) / 1.75); assert.match(c.clause, /G5-2/); }
+  // 1.5h = 285 mm from the bearing edge is still an end, beyond it is interior.
+  assert.deepEqual(crippling(run(335, 335)).map((c) => c.loadCase), ['EOF', 'EOF']);
+  assert.deepEqual(crippling(run(336, 336)).map((c) => c.loadCase), ['IOF', 'IOF']);
+  // The left member runs past the support by the right lap, and the other way round.
+  assert.deepEqual(crippling(run(600, 300)).map((c) => [c.member, c.loadCase]), [[0, 'EOF'], [1, 'IOF']]);
+  // Short overhang: no increase. Nested Z with every H3-3 condition: interior.
+  near(crippling(run(120, 120))[0].nominal, base);
+  const nested = run(300, 300, { nestedZConfirmed: true });
+  assert.deepEqual(crippling(nested).map((c) => c.loadCase), ['IOF', 'IOF']); assert.equal(nested.find((c) => c.check === 'bendingCrippling').clause, 'H3-3');
+  assert.deepEqual(crippling(run(300, 300, { nestedZConfirmed: true, supports: { bearingLength: 100, fastened: false } })).map((c) => c.loadCase), ['EOF', 'EOF']);
+});
+
+test('exactly 1.5h between opposite bearings is one-flange loading', () => {
+  const at = (x) => checkBeam(setup('SIMPLE', [6000], { beam: { loadCases: { D: { loads: [{ type: 'point', P: 3000, x, bearingLength: 100 }] } } } })).ASD.checks.find((c) => c.support === 0 && c.check === 'webCrippling').loadCase;
+  assert.deepEqual([384, 385, 386].map(at), ['ETF', 'EOF', 'EOF']);
+});
+
+test('a cache kept by the caller does not return strengths of another material', () => {
+  const cache = {}; const run = (Fy, c) => checkBeam(setup('SIMPLE', [5000], { cache: c, material: S.designMaterial({ Fy, Fu: 420 }) })).ASD.governing.flexure.capacity;
+  run(350, cache); near(run(235, cache), run(235, {}));
+});

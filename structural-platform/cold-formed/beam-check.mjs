@@ -26,7 +26,7 @@
  *               also hold the beam sideways, like sag rods fixed to the structure) or 'SUPPORTS'}. Bending about y is
  *               then combined with bending about x, H1.2-1.
  *   cache       optional {} kept by the caller to reuse strengths between runs that differ only in spans, laps, loads or
- *               the choice of sections; material and method options must stay the same
+ *               the choice of sections
  *   stopAtFailure  optional {first: combination id} for searches: strength checks end with the first combination that
  *               fails, starting with the given one, so a failing result lists only part of the checks
  *   deflection  {limitRatio: 150 | ..., inertia: 'GROSS' | 'EFFECTIVE' (default)}
@@ -207,15 +207,17 @@ export function checkBeam(input) {
 
   const store = input.cache ?? {};
   const cache = (store.flexure ??= new Map());
+  // The caller may change the material between runs, so it is part of the key.
+  const base0 = [material.Fy, material.Fu, material.E, material.G, material.nu, input.analysisMethod, input.zEquation];
   const flexure = (member, options) => {
-    const key = JSON.stringify([members[member].section.input, options]);
+    const key = JSON.stringify([base0, members[member].section.input, options]);
     if (!cache.has(key)) cache.set(key, flexuralStrength(members[member].section, material, { analysisMethod: input.analysisMethod, zEquation: input.zEquation, ...options }));
     return cache.get(key);
   };
   const shear = members.map((m) => shearStrength(m.section, material));
   const weakCache = (store.weak ??= new Map());
   const flexureY = (member, options) => {
-    const key = JSON.stringify([members[member].section.input, options]);
+    const key = JSON.stringify([base0, members[member].section.input, options]);
     if (!weakCache.has(key)) weakCache.set(key, weakAxisStrength(members[member].section, material, options));
     return weakCache.get(key);
   };
@@ -328,11 +330,17 @@ function checkCombination(ctx) {
     ...c.reactions.filter((r) => r.R > 0 && supports[r.support]?.webBolted !== true).map((r) => ({ x: r.x, N: supports[r.support]?.bearingLength ?? 0, flange: 'bottom' })),
     ...loads.filter((l) => l.N > 0).map((l) => ({ x: l.x, N: l.N, flange: l.flange })),
   ];
-  // G5: two-flange loading when bearings on opposite flanges are no more than 1.5h apart, clear distance. The interior
+  // G5: two-flange loading when bearings on opposite flanges are less than 1.5h apart, clear distance. The interior
   // two-flange rows need 2.5h to the member end when fastened, 1.5h otherwise; nearer than that the lower end row is used.
   const caseOf = ({ x, N, flange, free, h, fastened }) => {
-    const two = faces.some((q) => q.flange !== flange && Math.abs(q.x - x) - (q.N + N) / 2 <= 1.5 * h);
+    const two = faces.some((q) => q.flange !== flange && Math.abs(q.x - x) - (q.N + N) / 2 < 1.5 * h - TOL);
     return `${free <= (two && fastened ? 2.5 : 1.5) * h ? 'E' : 'I'}${two ? 'TF' : 'OF'}`;
+  };
+
+  // End or interior is judged on the member itself: in a lap each member ends a lap length past the support.
+  const memberFree = (member, x, N) => {
+    const own = input.beam.scheme === 'CONTINUOUS_LAPPED' ? segments.filter((s) => s.members.includes(member)) : segments;
+    return Math.min(x - own[0].x1, own.at(-1).x2 - x) - N / 2;
   };
 
   for (const r of c.reactions) {
@@ -342,39 +350,41 @@ function checkCombination(ctx) {
     if (r.R <= 0) { out.push({ check: 'webCrippling', ...at, status: 'NOT_REQUIRED', reason: 'Uplift reaction: no bearing on the flange. The hold-down connection needs its own check.', demand: r.R }); continue; }
     const station = c.stations.find((s) => Math.abs(s.x - r.x) <= TOL);
     const present = [...new Set([...station.left.members, ...station.right.members].map((m) => m.member))];
-    const h = Math.max(...present.map((i) => members[i].section.elements.find((e) => e.role === 'web').length));
     const N = detail?.bearingLength;
-    const free = Math.min(r.x, geometry.length - r.x) - (N ?? 0) / 2;
     const flange = 'bottom';
-    const loadCase = caseOf({ x: r.x, N: N ?? 0, flange, free, h, fastened: detail?.fastened });
-    const bearing = { N, fastened: detail?.fastened, flange };
-    const parts = present.map((i) => ({ member: i, w: webCripplingStrength(members[i].section, material, { loadCase, bearingLength: N, fastened: detail?.fastened, flange, boxAsSingleWebs: input.boxAsSingleWebs }) }));
+    const lapped = present.length > 1 && inLap(r.x) && station.left.members.length > 1;
+    // Two nested Z that meet every H3-3 condition act as one web over the support: interior loading (Commentary G5, H3).
+    const sections = present.map((i) => members[i].section);
+    const limits = lapped && sections[0].input.type === 'Z' && input.nestedZConfirmed === true ? nestedLimits(sections, material, detail) : null;
+    const nested = limits === '';
+    const parts = present.map((i) => {
+      const h = members[i].section.elements.find((e) => e.role === 'web').length;
+      const own = memberFree(i, r.x, N ?? 0);
+      const free = nested && own > 0 ? Math.min(r.x, geometry.length - r.x) - (N ?? 0) / 2 : own;
+      const loadCase = caseOf({ x: r.x, N: N ?? 0, flange, free, h, fastened: detail?.fastened });
+      const overhang = loadCase === 'EOF' ? Math.max(0, free) : 0;
+      return { member: i, loadCase, bearing: { N, fastened: detail?.fastened, flange, overhang }, w: webCripplingStrength(members[i].section, material, { loadCase, bearingLength: N, fastened: detail?.fastened, flange, boxAsSingleWebs: input.boxAsSingleWebs, overhang }) };
+    });
     const bad = parts.find((p) => p.w.status !== 'COMPUTED');
     if (bad) { out.push({ check: 'webCrippling', ...at, status: bad.w.status, reason: bad.w.reason }); continue; }
     // Lapped members share the reaction in proportion to inertia, like the moment (equal curvature).
     const shareOf = (i) => [...station.left.members, ...station.right.members].find((m) => m.member === i).share;
-    const lapped = present.length > 1 && inLap(r.x) && station.left.members.length > 1;
-    for (const { member, w } of parts) {
+    for (const { member, w, loadCase, bearing } of parts) {
       const share = lapped ? shareOf(member) : 1;
       const Pa = available(w.Pn, w.factor, method);
       out.push({ check: 'webCrippling', ...at, member, status: 'COMPUTED', ratio: (r.R * share) / Pa, demand: r.R * share, capacity: Pa, nominal: w.Pn, loadCase, bearing, clause: w.clause, ...(w.assumption && { assumption: w.assumption }) });
     }
     const M = Math.abs(r.M);
     const sign = r.M >= 0 ? 'positive' : 'negative';
-    const own = parts.map(({ member, w }) => ({ member, w, f: flexure(member, { sign, Lb: 0 }) }));
+    const own = parts.map(({ member, w, loadCase }) => ({ member, w, loadCase, f: flexure(member, { sign, Lb: 0 }) }));
     const badM = own.find((p) => p.f.status !== 'COMPUTED');
     if (badM) { out.push({ check: 'bendingCrippling', ...at, status: badM.f.status, reason: badM.f.reason }); continue; }
-    const both = members[present[0]].section.input;
-    if (lapped && loadCase === 'IOF' && both.type === 'Z' && input.nestedZConfirmed === true) {
-      const limits = nestedLimits(present.map((i) => members[i].section), material, detail);
-      if (!limits) {
-        const nominal = { Mno: own.reduce((a, p) => a + p.f.Mno, 0), Pn: own.reduce((a, p) => a + p.w.Pn, 0) };
-        const j = bendingCrippling({ M, P: r.R, ...nominal, method, nestedZ: true });
-        out.push({ check: 'bendingCrippling', ...at, ...j, nominal, demand: { M: r.M, P: r.R } });
-        continue;
-      }
-      out.push({ check: 'bendingCrippling', ...at, status: 'NOTE', reason: `H3-3 limits not met (${limits}); each member is checked with H3-1.` });
+    if (nested && own.every((p) => p.loadCase === 'IOF')) {
+      const nominal = { Mno: own.reduce((a, p) => a + p.f.Mno, 0), Pn: own.reduce((a, p) => a + p.w.Pn, 0) };
+      out.push({ check: 'bendingCrippling', ...at, ...bendingCrippling({ M, P: r.R, ...nominal, method, nestedZ: true }), nominal, demand: { M: r.M, P: r.R } });
+      continue;
     }
+    if (limits) out.push({ check: 'bendingCrippling', ...at, status: 'NOTE', reason: `H3-3 limits not met (${limits}); each member is checked with H3-1.` });
     for (const { member, w, f } of own) {
       const share = lapped ? shareOf(member) : 1;
       const j = bendingCrippling({ M: M * share, P: r.R * share, Mno: f.Mno, Pn: w.Pn, method });
@@ -391,8 +401,7 @@ function checkCombination(ctx) {
     const bearing = { N: l.N, fastened: l.fastened, flange: l.flange };
     for (const { member, share } of side.members) {
       const h = members[member].section.elements.find((e) => e.role === 'web').length;
-      const own = segments.filter((s) => s.members.includes(member));
-      const free = Math.min(l.x - own[0].x1, own.at(-1).x2 - l.x) - l.N / 2;
+      const free = memberFree(member, l.x, l.N);
       const loadCase = caseOf({ x: l.x, N: l.N, flange: l.flange, free, h, fastened: l.fastened });
       const w = webCripplingStrength(members[member].section, material, { loadCase, bearingLength: l.N, fastened: l.fastened, flange: l.flange, boxAsSingleWebs: input.boxAsSingleWebs });
       if (w.status !== 'COMPUTED') { out.push({ check: 'webCrippling', ...at, member, status: w.status, reason: w.reason }); continue; }
@@ -471,6 +480,7 @@ function nestedLimits(sections, material, detail) {
     if (detail.bearingLength / thickness > 140) bad.push('N/t > 140');
     if (insideRadius / thickness > 5.5) bad.push('R/t > 5.5');
   }
+  if (detail.fastened !== true) bad.push('flanges not fastened to the support');
   if (material.Fy > 483) bad.push('Fy > 483 MPa');
   if (Math.max(...t) / Math.min(...t) > 1.3) bad.push('thickness ratio > 1.3');
   return [...new Set(bad)].join('; ');

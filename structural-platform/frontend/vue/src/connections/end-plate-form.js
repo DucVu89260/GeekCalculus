@@ -5,12 +5,12 @@ export { BOLT_DIAMETERS, BOLT_GRADES, TYPES }
 export const newCase = name => ({ name, M: 0, V: 0, N: 0, Vc: 0 })
 export const defaultForm = () => ({
   method: 'LRFD', type: '4E', plateModel: 'THICK',
-  beam: { d: 600, bf: 200, tf: 12, tw: 8, Fy: 345 },
-  column: { d: 500, bf: 250, tf: 20, tw: 12, k: 28, Fy: 345, Fu: 450, top: null, continuity: false, bs: 110, ts: 12, Fys: 345, P: 0, bothSides: false, Mother: 0 },
+  beam: { d: 600, bf: 200, tf: 12, tw: 8, Fy: 345, Fu: 450 },
+  column: { d: 500, bf: 250, tf: 20, tw: 12, k: 28, Fy: 345, Fu: 450, top: null, continuity: false, bs: 110, ts: 12, Fys: 345, clip: null, Ls: null, tdp: null, P: 0, bothSides: false, Mother: 0 },
   plate: { bp: 220, tp: 22, Fy: 345, Fu: 450, g: 120, pfi: 40, pfo: 40, de: 40, pb: 75 },
-  bolt: { d: 24, grade: '10.9', threads: 'N' },
+  bolt: { d: 24, grade: '10.9', threads: 'N', tightening: 'PRETENSIONED' },
   stiffener: { ts: 10, L: 270, Fy: 345 },
-  weld: { Fexx: 482, flange: 'FILLET', flangeLeg: 10, webLeg: 6 },
+  weld: { Fexx: 482, flange: 'FILLET', flangeLeg: 10, webLeg: 6, stiffenerLeg: 8, contLeg: 8, contWebLeg: 6 },
   cases: [{ name: '1', M: 350, V: 180, N: 0, Vc: 0 }],
 })
 
@@ -23,7 +23,7 @@ export function toInput(form) {
     beam: numbers(form.beam), plate: numbers(form.plate), stiffener: numbers(form.stiffener),
     column: { ...numbers(form.column, { P: 1e3, Mother: 1e6 }), top: top === null || top === '' ? null : num(top) },
     bolt: { ...form.bolt, d: Number(form.bolt.d) },
-    weld: { ...form.weld, Fexx: num(form.weld.Fexx), flangeLeg: num(form.weld.flangeLeg), webLeg: num(form.weld.webLeg) },
+    weld: { ...numbers(form.weld), flange: form.weld.flange },
     cases: form.cases.map((c, i) => ({ name: String(c.name || i + 1), M: num(c.M) * 1e6, V: num(c.V) * 1e3, N: num(c.N) * 1e3, Vc: num(c.Vc) * 1e3 || 0 })),
   }
 }
@@ -44,7 +44,7 @@ export function readProjects(storage, user) {
 }
 export function writeProjects(storage, user, rows) { storage.setItem(key(user), JSON.stringify(rows)) }
 
-const CHOICES = { method: ['LRFD', 'ASD'], type: TYPES, plateModel: ['THICK', 'PRYING'], grade: Object.keys(BOLT_GRADES), threads: ['N', 'X'], flange: ['FILLET', 'CJP'] }
+const CHOICES = { method: ['LRFD', 'ASD'], type: TYPES, plateModel: ['THICK', 'PRYING'], grade: Object.keys(BOLT_GRADES), threads: ['N', 'X'], tightening: ['PRETENSIONED', 'SNUG'], flange: ['FILLET', 'CJP'] }
 /** Files can be edited by hand, so only known fields with the expected kind of value are taken over. */
 function merge(base, given) {
   const out = {}

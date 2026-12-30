@@ -1,0 +1,76 @@
+/**
+ * Cast-in anchors to ACI 318-19 Chapter 17 (SI form), as presented in AISC Design Guide 1, 3rd edition.
+ * All strengths are at strength level (φ of ACI 318); ASD forces have to be raised to strength level first.
+ */
+import { given, limit, step } from './core.mjs'
+
+export const RODS = { F1554_36: [248, 400], F1554_55: [379, 517], F1554_105: [724, 862], 4.6: [240, 400], 5.6: [300, 500], 8.8: [640, 800] }
+export const ROD_DIAMETERS = [16, 20, 22, 24, 27, 30, 36, 42, 48, 56, 64]
+const PITCH = { 16: 2, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5, 36: 4, 42: 4.5, 48: 5, 56: 5.5, 64: 6 }
+const FLATS = { 16: 24, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46, 36: 55, 42: 65, 48: 75, 56: 85, 64: 95 }
+/** Rod of a form: { d, grade, threads, plate } where plate is the side of a square bearing plate at the end (0: hexagon nut). */
+export function rod(g) {
+  const [Fy, Fu] = g.Fu ? [g.Fy, g.Fu] : RODS[g.grade]
+  const Ab = Math.PI * g.d ** 2 / 4; const Ase = g.Ase ?? Math.PI / 4 * (g.d - 0.9382 * PITCH[g.d]) ** 2
+  return { d: g.d, Fy, Fu, futa: Math.min(Fu, 1.9 * Fy, 860), Ab, Ase, Abrg: g.Abrg ?? (g.plate > 0 ? g.plate ** 2 : 0.866 * FLATS[g.d] ** 2) - Ab, Fnt: 0.75 * Fu, Fnv: (g.threads === 'X' ? 0.563 : 0.45) * Fu }
+}
+const three = (values, bound) => values.filter(v => v < bound - 1e-9).length >= 3
+/** Projected length along one axis: edges on both sides and n anchors at spacing s. */
+const reach = (a, n, s, b, h) => Math.min(a, 1.5 * h) + (n - 1) * Math.min(s, 3 * h) + Math.min(b, 1.5 * h)
+
+/** Breakout in tension, 17.6.2. x and y: { a, n, s, b } = edge, anchors, spacing, opposite edge. */
+export function breakoutTension({ x, y, hef, fc, cracked = true, e = 0 }, label = ['Bê tông vỡ chóp do kéo', 'Concrete breakout in tension']) {
+  const edges = [x.a, x.b, y.a, y.b]; const steps = []
+  let h = hef
+  if (three(edges, 1.5 * hef)) {
+    const far = Math.max(...edges.filter(v => v < 1.5 * hef)); const s = Math.max(x.n > 1 ? x.s : 0, y.n > 1 ? y.s : 0)
+    h = Math.min(hef, Math.max(far / 1.5, s / 3)); steps.push(step("h'_{ef}", 'max(c_{a,max}/1.5; s/3)', 'min([h] ; max([c] / 1.5 ; [s] / 3))', { h: hef, c: far, s }, h, 'mm', 'ACI 318-19 17.6.2.1.2'))
+  }
+  const Lx = reach(x.a, x.n, x.s, x.b, h); const Ly = reach(y.a, y.n, y.s, y.b, h); const n = x.n * y.n
+  const Ao = 9 * h * h; const A = Math.min(n * Ao, Lx * Ly); const c = Math.min(...edges)
+  const big = h >= 280 && h <= 635
+  const Nb = big ? Math.max(10 * Math.sqrt(fc) * h ** 1.5, 3.9 * Math.sqrt(fc) * h ** (5 / 3)) : 10 * Math.sqrt(fc) * h ** 1.5
+  const ec = 1 / (1 + e / (1.5 * h)); const ed = c >= 1.5 * h ? 1 : 0.7 + 0.3 * c / (1.5 * h); const cr = cracked ? 1 : 1.25
+  const Rn = A / Ao * ec * ed * cr * Nb
+  steps.push(step('A_{Nc}', 'L_{x}L_{y} ≤ nA_{Nco}', 'min([x] · [y] ; [n] · 9 · [h]^{2})', { x: Lx, y: Ly, n, h }, A, 'mm²', 'ACI 318-19 17.6.2.1'), step('A_{Nco}', '9h_{ef}^{2}', '9 · [h]^{2}', { h }, Ao, 'mm²', 'ACI 318-19 Eq. 17.6.2.1.4'),
+    big ? step('N_{b}', "max(10√f'_{c}·h_{ef}^{1.5}; 3.9√f'_{c}·h_{ef}^{5/3})", 'max(10 · √([fc]) · [h]^{1.5} ; 3.9 · √([fc]) · [h]^{5 / 3})', { fc, h }, Nb, 'kN', 'ACI 318-19 17.6.2.2') : step('N_{b}', "10√f'_{c}·h_{ef}^{1.5}", '10 · √([fc]) · [h]^{1.5}', { fc, h }, Nb, 'kN', 'ACI 318-19 Eq. 17.6.2.2.1'),
+    step('ψ_{ec,N}', "1/(1 + e'_{N}/1.5h_{ef})", '1 / (1 + [e] / (1.5 · [h]))', { e, h }, ec, '', 'ACI 318-19 17.6.2.3'), step('ψ_{ed,N}', '0.7 + 0.3c_{a,min}/1.5h_{ef} ≤ 1', 'min(1 ; 0.7 + 0.3 · [c] / (1.5 · [h]))', { c, h }, ed, '', 'ACI 318-19 17.6.2.4'), given('ψ_{c,N}', cr, '', 'ACI 318-19 17.6.2.5'),
+    step('N_{cbg}', '(A_{Nc}/A_{Nco})ψ_{ec,N}ψ_{ed,N}ψ_{c,N}N_{b}', '[A] / [Ao] · [a] · [b] · [c] · [Nb]', { A, Ao, a: ec, b: ed, c: cr, Nb }, Rn, 'kN', 'ACI 318-19 Eq. 17.6.2.1b'))
+  return limit(label, Rn, 0.7, 'kN', 'ACI 318-19 17.6.2', steps)
+}
+/** Pullout of one headed or hooked anchor, 17.6.3. */
+export function pullout({ r, fc, cracked = true, eh = 0 }, label = ['Tuột neo, một bu lông', 'Pullout, one anchor']) {
+  const k = cracked ? 1 : 1.4
+  if (eh) { const e = Math.min(eh, 4.5 * r.d); const Rn = k * 0.9 * fc * e * r.d; return limit(label, Rn, 0.7, 'kN', 'ACI 318-19 17.6.3', [step('N_{pn}', "ψ_{c,P}·0.9f'_{c}e_{h}d_{a}", '[k] · 0.9 · [fc] · min([e] ; 4.5 · [d]) · [d]', { k, fc, e: eh, d: r.d }, Rn, 'kN', 'ACI 318-19 Eq. 17.6.3.2.2b')]) }
+  const Rn = k * 8 * r.Abrg * fc
+  return limit(label, Rn, 0.7, 'kN', 'ACI 318-19 17.6.3', [given('A_{brg}', r.Abrg, 'mm²', 'DG1 4.3.2'), step('N_{pn}', "ψ_{c,P}·8A_{brg}f'_{c}", '[k] · 8 · [A] · [fc]', { k, A: r.Abrg, fc }, Rn, 'kN', 'ACI 318-19 Eq. 17.6.3.2.2a')])
+}
+/** Side-face blowout of n anchors along an edge at ca1, 17.6.4. Returns null where it does not apply. */
+export function blowout({ r, fc, hef, ca1, n = 1, s = 0, ca2 = Infinity }, label = ['Bê tông vỡ mặt bên cạnh đầu neo', 'Side-face blowout']) {
+  if (hef <= 2.5 * ca1) return null
+  const single = 13 * ca1 * Math.sqrt(r.Abrg) * Math.sqrt(fc); const span = (n - 1) * s
+  const k = n > 1 ? (s < 6 * ca1 ? 1 + span / (6 * ca1) : n) : ca2 < 3 * ca1 ? (1 + ca2 / ca1) / 4 : 1
+  return limit(label, k * single, 0.7, 'kN', 'ACI 318-19 17.6.4', [step('N_{sb}', "13c_{a1}√A_{brg}·√f'_{c}", '13 · [c] · √([A]) · √([fc])', { c: ca1, A: r.Abrg, fc }, single, 'kN', 'ACI 318-19 Eq. 17.6.4.1'), given('k', k, '', 'ACI 318-19 17.6.4', ['hệ số nhóm hoặc góc', 'group or corner factor']), step('N_{sbg}', 'k·N_{sb}', '[k] · [N]', { k, N: single }, k * single, 'kN', 'ACI 318-19 17.6.4')])
+}
+/** Breakout in shear towards the edge at ca1, 17.7.2. y: edges and anchors across the force; parallel: force along the edge. */
+export function breakoutShear({ ca1, y, ha, r, hef, fc, cracked = true, parallel = false }, label = ['Bê tông vỡ do cắt', 'Concrete breakout in shear']) {
+  const steps = []; let c1 = ca1
+  if (Math.max(y.a, y.b) < 1.5 * ca1 && ha < 1.5 * ca1) { c1 = Math.max(Math.max(y.a, y.b) / 1.5, ha / 1.5, y.n > 1 ? y.s / 3 : 0); steps.push(step("c'_{a1}", 'max(c_{a2}/1.5; h_{a}/1.5; s/3)', 'max([c] / 1.5 ; [h] / 1.5 ; [s] / 3)', { c: Math.max(y.a, y.b), h: ha, s: y.n > 1 ? y.s : 0 }, c1, 'mm', 'ACI 318-19 17.7.2.1.2')) }
+  const wide = reach(y.a, y.n, y.s, y.b, c1); const Ao = 4.5 * c1 ** 2; const A = Math.min(y.n * Ao, wide * Math.min(1.5 * c1, ha))
+  const le = Math.min(hef, 8 * r.d); const V1 = 0.6 * (le / r.d) ** 0.2 * Math.sqrt(r.d) * Math.sqrt(fc) * c1 ** 1.5; const V2 = 3.7 * Math.sqrt(fc) * c1 ** 1.5; const Vb = Math.min(V1, V2)
+  const c2 = Math.min(y.a, y.b); const ed = parallel || c2 >= 1.5 * c1 ? 1 : 0.7 + 0.3 * c2 / (1.5 * c1); const th = Math.max(1, Math.sqrt(1.5 * c1 / ha)); const cr = cracked ? 1 : 1.4; const p = parallel ? 2 : 1
+  const Rn = p * A / Ao * ed * cr * th * Vb
+  steps.push(given('c_{a1}', c1, 'mm', 'ACI 318-19 17.7.2'), step('A_{Vc}', 'b_{Vc}·min(1.5c_{a1}; h_{a}) ≤ nA_{Vco}', 'min([n] · 4.5 · [c]^{2} ; [b] · min(1.5 · [c] ; [h]))', { n: y.n, c: c1, b: wide, h: ha }, A, 'mm²', 'ACI 318-19 17.7.2.1'), step('A_{Vco}', '4.5c_{a1}^{2}', '4.5 · [c]^{2}', { c: c1 }, Ao, 'mm²', 'ACI 318-19 Eq. 17.7.2.1.3'),
+    step('V_{b}', "min(0.6(l_{e}/d_{a})^{0.2}√d_{a}; 3.7)√f'_{c}·c_{a1}^{1.5}", 'min(0.6 · ([l] / [d])^{0.2} · √([d]) ; 3.7) · √([fc]) · [c]^{1.5}', { l: le, d: r.d, fc, c: c1 }, Vb, 'kN', 'ACI 318-19 17.7.2.2'), given('ψ_{ed,V}', ed, '', 'ACI 318-19 17.7.2.4'), given('ψ_{c,V}', cr, '', 'ACI 318-19 17.7.2.5'), given('ψ_{h,V}', th, '', 'ACI 318-19 17.7.2.6'),
+    step('V_{cbg}', `${parallel ? '2·' : ''}(A_{Vc}/A_{Vco})ψ_{ed,V}ψ_{c,V}ψ_{h,V}V_{b}`, '[p] · [A] / [Ao] · [a] · [b] · [c] · [Vb]', { p, A, Ao, a: ed, b: cr, c: th, Vb }, Rn, 'kN', 'ACI 318-19 Eq. 17.7.2.1b'))
+  return limit(label, Rn, 0.7, 'kN', 'ACI 318-19 17.7.2', steps)
+}
+/** Pryout, 17.7.3, from the breakout strength in tension of the anchors in shear. */
+export const pryout = (Ncbg, hef, label = ['Bê tông bật ngược do cắt (pryout)', 'Concrete pryout']) => { const k = hef < 65 ? 1 : 2; return limit(label, k * Ncbg, 0.7, 'kN', 'ACI 318-19 17.7.3', [step('V_{cpg}', 'k_{cp}N_{cpg}', '[k] · [N]', { k, N: Ncbg }, k * Ncbg, 'kN', 'ACI 318-19 Eq. 17.7.3.1b')]) }
+export const steelTension = (r, label = ['Thân neo chịu kéo, một bu lông', 'Anchor steel in tension, one anchor']) => limit(label, r.Ase * r.futa, 0.75, 'kN', 'ACI 318-19 17.6.1', [step('N_{sa}', 'A_{se,N}f_{uta}', '[A] · [f]', { A: r.Ase, f: r.futa }, r.Ase * r.futa, 'kN', 'ACI 318-19 Eq. 17.6.1.2')])
+export const steelShear = (r, grout, label = ['Thân neo chịu cắt, một bu lông', 'Anchor steel in shear, one anchor']) => { const g = grout ? 0.8 : 1; const Rn = g * 0.6 * r.Ase * r.futa; return limit(label, Rn, 0.65, 'kN', 'ACI 318-19 17.7.1', [step('V_{sa}', `${grout ? '0.80·' : ''}0.6A_{se,V}f_{uta}`, '[g] · 0.6 · [A] · [f]', { g, A: r.Ase, f: r.futa }, Rn, 'kN', 'ACI 318-19 Eq. 17.7.1.2b')]) }
+/** Interaction of tension and shear, 17.8, from the largest ratios of each. */
+export function anchorInteraction(ctx, group, N, V) {
+  if (N <= 0.2 || V <= 0.2) { ctx.note('ACI 318-19 17.8: tỉ số kéo hoặc cắt không quá 0,2 thì không cần kiểm tra tương tác.', 'ACI 318-19 17.8: no interaction check is needed when the tension or shear ratio is at most 0.2.'); return }
+  ctx.interaction('anchorInteraction', group, ['Neo: kéo và cắt đồng thời', 'Anchors: tension and shear interaction'], (N + V) / 1.2, [step('N_{u}/φN_{n}', '', '[N]', { N }, N), step('V_{u}/φV_{n}', '', '[V]', { V }, V), step(['Tỉ số', 'Ratio'], '(N_{u}/φN_{n} + V_{u}/φV_{n})/1.2', '([N] + [V]) / 1.2', { N, V }, (N + V) / 1.2, '', 'ACI 318-19 Eq. 17.8.3')], 'ACI 318-19 17.8')
+}

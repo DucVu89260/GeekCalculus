@@ -18,6 +18,11 @@ test('reports are complete in both languages', () => {
     if (locale === 'en') assert.equal(text.match(/.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,30}/i)?.[0], undefined, calculator.id)
   }
 })
+test('reports cite only the documents they use and explain their symbols', () => {
+  const report = (id, method) => { const form = defaults(CALCULATORS[id]); form.method = method; const { blocks } = buildModuleReport({ calculator: CALCULATORS[id], form, locale: 'en' }); return h => JSON.stringify(blocks.find(b => b.heading === h)) }
+  const tab = report('shear_tab', 'LRFD'); assert.match(tab('References'), /360-10.*Steel Construction Manual/); assert.doesNotMatch(tab('References'), /341|318|358/); assert.match(tab('Notation'), /φ/); assert.doesNotMatch(tab('Notation'), /Ω|h_\{ef\}/)
+  assert.match(report('rbs', 'LRFD')('References'), /341-16.*358-16/); const anchor = report('headed_anchor', 'ASD'); assert.match(anchor('References'), /318-19/); assert.match(anchor('Notation'), /h_\{ef\}/); assert.match(report('purlin_girt_cleat', 'ASD')('References'), /S100-16/)
+})
 test('projects: round trip, foreign and edited files', () => {
   const calculator = CALCULATORS.shear_tab; const form = defaults(calculator); form.method = 'ASD'; form.cases.push({ name: 'x', ...Object.fromEntries(calculator.loads.map(([k]) => [k, 7])) })
   const file = JSON.stringify(makeProject({ calculator, name: ' A ', form, savedAt: '' }))

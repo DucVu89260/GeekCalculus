@@ -36,9 +36,9 @@ for (const calculator of Object.values(CALCULATORS)) test(calculator.id, () => {
     }
     for (const [k, , unit] of calculator.loads) for (const v of [-50, 0, 80]) { const form = structuredClone(base); form.cases[0][k] = v; if (form.cases.some(c => calculator.loads.some(([q]) => c[q] !== 0))) inspect(calculator, form, `${method} ${k}=${v} ${unit}`) }
   }
-  // Twice the load never lowers a utilisation.
+  // Twice the load never lowers a utilisation. Exception: the seismic panel zone, where the gravity shear raises the column shear that relieves it.
   const one = compute(calculator, defaults(calculator)); const form = defaults(calculator); for (const c of form.cases) for (const [k] of calculator.loads) c[k] *= 2
   const two = compute(calculator, form)
-  for (const k of one.checks) { const q = two.checks.find(x => x.id === k.id); if (q && k.ratio !== null && q.ratio !== null) assert.ok(q.ratio >= k.ratio - 1e-9, `${k.id}: ${k.ratio} then ${q.ratio}`) }
+  for (const k of one.checks) { const q = two.checks.find(x => x.id === k.id); if (q && k.ratio !== null && q.ratio !== null && !(calculator.id === 'wuf_w' && k.id === 'panel')) assert.ok(q.ratio >= k.ratio - 1e-9, `${k.id}: ${k.ratio} then ${q.ratio}`) }
   assert.ok(fieldsOf(calculator).every(f => read(form, f.key) !== undefined))
 })

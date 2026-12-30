@@ -23,7 +23,7 @@ async function showProjects() {
 <template>
   <main class="platform-page">
     <header class="topbar">
-      <a class="wordmark" href="#home">GeekCalculus<span class="brand-dot">.</span></a>
+      <a class="wordmark" href="#home"><span class="beam-mark" aria-hidden="true"></span>Geek<span class="brand-accent">Calculus</span></a>
       <div class="topbar-actions">
         <button class="quiet-button" type="button" @click="showProjects">{{ t('projects') }}</button>
         <button v-if="isAdmin" class="quiet-button admin-switch-button" type="button" @click="emit('open-admin')">{{ t('openAdmin') }}</button>
@@ -38,7 +38,7 @@ async function showProjects() {
 
     <section id="home" class="platform-card" :aria-label="t('modulesLabel')">
       <div class="platform-heading">
-        <h1>GeekCalculus</h1>
+        <h1>Geek<span class="brand-accent">Calculus</span></h1>
         <p>{{ t('structureIntro') }}</p>
         <h2 class="structure-heading">{{ t('structureChoose') }}</h2>
       </div>
@@ -56,11 +56,10 @@ async function showProjects() {
       <p>{{ t('selectGroup') }}</p>
       <button type="button" class="primary-button" @click="showProjects">{{ t('newProject') }}</button>
     </div>
-    <p v-if="demoMode" class="demo-notice" role="note">{{ t('demoNotice') }}</p>
-    <p class="service-status" :class="apiStatus" role="status"><span class="status-dot"></span>{{ t(apiStatus === 'online' ? 'apiOnline' : apiStatus === 'offline' ? 'apiOffline' : 'apiChecking') }}</p>
+    <p v-if="!demoMode" class="service-status" :class="apiStatus" role="status"><span class="status-dot"></span>{{ t(apiStatus === 'online' ? 'apiOnline' : apiStatus === 'offline' ? 'apiOffline' : 'apiChecking') }}</p>
 
     <section v-if="projectOpen" id="project-workspace" class="project-workspace">
-      <div class="section-heading"><div><h2>{{ t('projectSetup') }}</h2><p>{{ t('setupText') }}</p></div><button type="button" class="quiet-button" @click="projectOpen = false">{{ t('close') }}</button></div>
+      <div class="section-heading"><div><h2>{{ t('projectSetup') }}</h2><p>{{ t('setupText') }}</p><p v-if="demoMode">{{ t('localProjectStorage') }}</p></div><button type="button" class="quiet-button" @click="projectOpen = false">{{ t('close') }}</button></div>
       <form class="project-form" @submit.prevent="createProject">
         <label class="field full-field"><span>{{ t('projectName') }}</span><input v-model="projectName" name="name" type="text" maxlength="160" :placeholder="t('projectNamePlaceholder')" /></label>
         <label class="field"><span>{{ t('projectType') }}</span><select v-model="selections.project_type"><option v-for="option in selectOptions('project_types')" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
@@ -85,7 +84,61 @@ async function showProjects() {
 </template>
 
 <style scoped>
-.structure-heading { margin-top: 18px; font-size: 21px; }
+.wordmark, .platform-heading {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #163653;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -.045em;
+}
+.beam-mark {
+  width: 1.12em;
+  height: 1.12em;
+  margin-right: .38em;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #146ca4 0 40%, #173c5e 40%);
+  clip-path: polygon(0 0,100% 0,100% 21%,63% 21%,63% 79%,100% 79%,100% 100%,0 100%,0 79%,37% 79%,37% 21%,0 21%);
+}
+.brand-accent { color: #12679a; }
+.platform-heading h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  color: inherit;
+}
+.platform-heading p {
+  margin: 10px auto 22px;
+  font-size: clamp(.98rem, 1.4vw, 1.125rem);
+  line-height: 1.55;
+  color: #45596b;
+  text-wrap: balance;
+}
+.structure-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  font-size: clamp(1.06rem, 1.6vw, 1.3rem);
+  font-weight: 650;
+  letter-spacing: -.015em;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+@media (min-width: 640px) {
+  .structure-heading::before, .structure-heading::after {
+    content: "";
+    width: 64px;
+    height: 1px;
+    background: #8ca3b5;
+  }
+}
 .structure-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
 .structure-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 18px; min-width: 0; padding: 22px; background: var(--workspace-bg); border-radius: 16px; box-shadow: 0 3px 12px #23395d08; transition: transform .22s ease, box-shadow .22s ease, background .18s ease, color .18s ease; }
 .structure-number { color: var(--muted-ink); font-size: 12px; font-weight: 700; letter-spacing: .1em; }

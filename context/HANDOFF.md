@@ -874,3 +874,7 @@ StructureIllustration.vue uses steel.webp and rc.webp for the two structural car
 ## Loading illustration (main, base f799ca1)
 
 Replaced the Loading SVG in StructureIllustration.vue with loading.webp. Isolated Vite 6 build emitted all three illustrations. Check Pages deployment and browser rendering after push.
+
+## Workspace typography and demo UI (main, base 001d48d)
+
+Removed sample sign-in controls and demo notices, kept the browser-only project storage disclosure inside Projects. Scoped workspace typography and steel section mark. No account or storage migration. Vue SFC compile, isolated Vite build and VI/EN login and workspace SSR checks passed with stub API. Check Pages deployment and live landing page.

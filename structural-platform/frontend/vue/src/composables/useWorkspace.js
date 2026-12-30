@@ -5,7 +5,7 @@ import { copy } from '../i18n'
 export function useWorkspace(sharedLocale = null) {
   const locale = sharedLocale ?? ref(localStorage.getItem('geekcalculus-locale') === 'en' ? 'en' : 'vi')
   const t = (key) => {
-    const resolved = demoMode && ['apiOnline', 'apiHint'].includes(key) ? 'demoStatus' : key
+    const resolved = demoMode && ['apiOnline', 'apiHint'].includes(key) ? 'localProjectStorage' : key
     return copy[locale.value][resolved] ?? copy.en[resolved] ?? resolved
   }
   const apiStatus = ref('checking')

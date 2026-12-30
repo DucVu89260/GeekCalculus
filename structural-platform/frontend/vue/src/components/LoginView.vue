@@ -14,11 +14,6 @@ const password = ref('')
 const t = (key) => copy[props.locale]?.[key] ?? copy.en[key] ?? key
 const errorText = computed(() => props.errorKey ? t(props.errorKey) : '')
 
-function useDemoAccount(role) {
-  email.value = role === 'admin' ? 'admin@demo.geekcalculus.test' : 'user@demo.geekcalculus.test'
-  password.value = 'demo'
-}
-
 function submit() {
   emit('submit', { email: email.value.trim(), password: password.value })
 }
@@ -72,15 +67,7 @@ function submit() {
           </button>
         </form>
 
-        <section v-if="demoMode" class="demo-login-note" :aria-label="t('demoLoginTitle')">
-          <div class="demo-note-heading"><span class="demo-lock">!</span><div><strong>{{ t('demoLoginTitle') }}</strong><p>{{ t('demoLoginWarning') }}</p></div></div>
-          <div class="demo-account-actions">
-            <button type="button" class="demo-account-button" @click="useDemoAccount('admin')"><span><strong>{{ t('demoAdmin') }}</strong><small>admin@demo.geekcalculus.test</small></span><i>↗</i></button>
-            <button type="button" class="demo-account-button" @click="useDemoAccount('user')"><span><strong>{{ t('demoUser') }}</strong><small>user@demo.geekcalculus.test</small></span><i>↗</i></button>
-          </div>
-          <p class="demo-password-hint">{{ t('demoPasswordHint') }}</p>
-        </section>
-        <p v-else class="auth-account-setup">{{ t('authAccountSetup') }}</p>
+        <p v-if="!demoMode" class="auth-account-setup">{{ t('authAccountSetup') }}</p>
       </div>
 
       <footer class="auth-footer"><span>{{ t('authFooter') }}</span><span>© 2026 GeekCalculus</span></footer>

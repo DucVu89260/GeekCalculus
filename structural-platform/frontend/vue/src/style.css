@@ -55,7 +55,7 @@ h1 { margin: 0; font-size: 33px; font-weight: 700; letter-spacing: -.8px; color:
 .primary-button:hover:not(:disabled) { background: #32679e; }
 .quiet-button { padding: 8px 10px; border: 1px solid transparent; background: transparent; color: #47698c; font-size: 17px; border-radius: 6px; }
 .quiet-button:hover:not(:disabled) { background: #e3eefb; }
-.demo-notice { font-size: 15px; line-height: 1.7; color: var(--muted-ink); margin: 18px 4px 8px; }
+.module-note { font-size: 15px; line-height: 1.7; color: var(--muted-ink); margin: 18px 4px 8px; }
 .service-status { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--muted-ink); margin: 10px 4px 24px; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #c6a052; }
 .online .status-dot { background: #519783; }.offline .status-dot { background: #bc7373; }
@@ -122,19 +122,6 @@ input::placeholder { color: var(--muted-ink); }
 .auth-submit span:last-child { margin-left: 3px; }
 .auth-submit .auth-spinner { width: 15px; height: 15px; border-color: var(--surface-border); border-right-color: transparent; }
 .auth-error { margin: -4px 0 0; color: #a4434c; font-size: 15px; line-height: 1.6; }
-.demo-login-note { margin-top: 26px; padding: 14px; border: 1px solid #ead8b2; border-radius: 8px; background: #fffbf2; }
-.demo-note-heading { display: flex; align-items: flex-start; gap: 9px; }
-.demo-lock { display: grid; flex: 0 0 auto; width: 20px; height: 20px; place-items: center; border-radius: 50%; color: #8e6c2d; background: #f3e5c1; font-size: 14px; font-weight: 800; }
-.demo-note-heading strong { color: #6f592f; font-size: 14px; }
-.demo-note-heading p, .demo-password-hint { margin: 4px 0 0; color: #8b7956; font-size: 14px; line-height: 1.6; }
-.demo-account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
-.demo-account-button { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 6px; padding: 9px; border: 1px solid #e8dec9; border-radius: 6px; color: #6c614e; background: #fffefa; text-align: left; }
-.demo-account-button:hover { border-color: #d6bd83; background: #fff9e9; }
-.demo-account-button span { display: grid; min-width: 0; gap: 4px; }
-.demo-account-button strong { color: #665230; font-size: 14px; }
-.demo-account-button small { overflow: hidden; color: #96866a; font-size: 12px; text-overflow: ellipsis; }
-.demo-account-button i { color: #a58b50; font-size: 15px; font-style: normal; }
-.demo-password-hint { margin-top: 8px; font-size: 13px; }
 .auth-account-setup { margin: 24px 0 0; padding: 12px 13px; border-left: 3px solid #9db9d2; color: var(--muted-ink); background: var(--soft-bg); font-size: 14px; line-height: 1.65; }
 .auth-footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--surface-border); color: var(--muted-ink); font-size: 13px; }
 
@@ -272,7 +259,6 @@ input::placeholder { color: var(--muted-ink); }
   .auth-wordmark-dark { display: inline-block; font-size: 18px; }
   .login-card { padding: 25px 18px; border-radius: 12px; }
   .login-heading h2 { font-size: 29px; }
-  .demo-account-actions { grid-template-columns: 1fr; }
   .auth-footer { margin-top: auto; }
   .interface-page { padding: 0 16px 36px; }
   .interface-topline { min-height: 70px; }
@@ -328,7 +314,7 @@ button[role="tab"]:hover:not(:disabled) :is(strong, small, span) { color: #fff; 
 /* Paper-colored inner panels retain warmth within the light workspaces. */
 .platform-card, .project-workspace, .chooser-card, .admin-panel, .library-editor, .library-table-wrap { border-color: var(--surface-border); }
 :is(.platform-heading, .section-heading, .login-heading, .admin-heading, .user-admin-heading) p,
-.demo-notice, .service-status, .chooser-subtitle, .signed-in-label, .field, .auth-field,
+.module-note, .service-status, .chooser-subtitle, .signed-in-label, .field, .auth-field,
 .library-caveat, .read-only-hint, .field-hint, .library-table th, .library-related small,
 .property-details dt, .property-source, .property-placeholder, .source-help { color: var(--muted-ink); }
 .library-table tbody tr:nth-child(even) { background: #f7f5f0; }

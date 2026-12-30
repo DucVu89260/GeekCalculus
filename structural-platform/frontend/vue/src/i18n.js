@@ -1,7 +1,7 @@
 export const copy = {
   vi: {
     platformSubtitle: 'Thương hiệu chính / Engineering Platform', steelDescription: 'Cấu kiện và liên kết thép', concreteDescription: 'Kết cấu bê tông cốt thép', analysisDescription: 'Mô hình hình học và đặc trưng tiết diện', loadDescription: 'Tạo tổ hợp tải trọng', libraryDescription: 'Tiêu chuẩn và thư viện', futureDescription: 'Các module nghiên cứu', modulesLabel: 'Các nhóm chức năng', close: 'Đóng', selectGroup: 'Chọn một nhóm chức năng để bắt đầu.', developmentNote: 'Nhóm chức năng đang được phát triển. Hiện chưa hỗ trợ tính toán hoặc kết nối phần mềm.', libraryNote: 'Danh mục ban đầu để tham khảo và thiết lập dự án.',
-    demoNotice: 'Bản demo web: dự án chỉ lưu trong trình duyệt này, chưa kết nối database Laravel. Không nhập dữ liệu cần lưu lâu dài.', demoStatus: 'Demo trên trình duyệt', browserData: 'Trình duyệt',
+    localProjectStorage: 'Dự án chỉ được lưu trên trình duyệt này.', browserData: 'Trình duyệt',
     brand: 'GeekCalculus', brandSub: 'KỸ THUẬT KẾT CẤU', workspace: 'Không gian làm việc',
     overview: 'Tổng quan', projects: 'Dự án', integrations: 'Tích hợp', settings: 'Cài đặt',
     workspaceLabel: 'KHÔNG GIAN LÀM VIỆC', greeting: 'Chào mừng trở lại',
@@ -38,7 +38,7 @@ export const copy = {
   },
   en: {
     platformSubtitle: 'Main brand / Engineering Platform', steelDescription: 'Steel members and connections', concreteDescription: 'Reinforced concrete structures', analysisDescription: 'Geometry models and section properties', loadDescription: 'Load combinations', libraryDescription: 'Standards and resources', futureDescription: 'Research modules', modulesLabel: 'Platform modules', close: 'Close', selectGroup: 'Choose a module to get started.', developmentNote: 'This module is in development. Calculations and software connections are not available yet.', libraryNote: 'Initial catalogs for reference and project setup.',
-    demoNotice: 'Web demo: projects are stored only in this browser, without a Laravel database connection. Avoid entering data you need to keep long term.', demoStatus: 'Browser demo', browserData: 'Browser',
+    localProjectStorage: 'Projects are saved only in this browser.', browserData: 'Browser',
     brand: 'GeekCalculus', brandSub: 'STRUCTURAL ENGINEERING', workspace: 'Workspace',
     overview: 'Overview', projects: 'Projects', integrations: 'Integrations', settings: 'Settings',
     workspaceLabel: 'WORKSPACE', greeting: 'Welcome back', title: 'Design starts here.',
@@ -137,9 +137,6 @@ Object.assign(copy.vi, {
   authTooManyAttempts: 'Bạn đã thử đăng nhập quá nhiều lần. Hãy đợi một lúc rồi thử lại.',
   authServerError: 'Dịch vụ đăng nhập hiện không khả dụng. Vui lòng thử lại sau.',
   authSessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-  demoLoginTitle: 'Tài khoản demo',
-  demoLoginWarning: 'Dữ liệu demo chỉ nằm trong trình duyệt và có thể bị chỉnh sửa. Xuất thư viện JSON để sao lưu/chuyển sang Docker. Không nhập thông tin nhạy cảm.',
-  demoAdmin: 'Điền tài khoản quản trị', demoUser: 'Điền tài khoản người dùng', demoPasswordHint: 'Mật khẩu demo cho cả hai tài khoản: demo',
   authAccountSetup: 'Hệ thống không tạo sẵn tài khoản hoặc mật khẩu. Quản trị viên phải tạo tài khoản đầu tiên trên máy chủ.',
   interfaceEyebrow: 'TÀI KHOẢN QUẢN TRỊ', chooseInterfaceTitle: 'Bạn muốn mở không gian nào?',
   chooseInterfaceSubtitle: 'Bạn có thể chuyển giữa giao diện quản trị và giao diện sử dụng bất cứ lúc nào.',
@@ -205,9 +202,6 @@ Object.assign(copy.en, {
   authTooManyAttempts: 'Too many sign-in attempts. Wait a moment, then try again.',
   authServerError: 'The sign-in service is unavailable. Please try again later.',
   authSessionExpired: 'Your session expired. Please sign in again.',
-  demoLoginTitle: 'Demo accounts',
-  demoLoginWarning: 'Demo data lives only in editable browser storage. Export the library as JSON to back it up or move to Docker. Do not enter sensitive information.',
-  demoAdmin: 'Fill admin account', demoUser: 'Fill user account', demoPasswordHint: 'Demo password for both accounts: demo',
   authAccountSetup: 'No accounts or passwords are created by default. An administrator must create the first account on the server.',
   interfaceEyebrow: 'ADMIN ACCOUNT', chooseInterfaceTitle: 'Which workspace do you want to open?',
   chooseInterfaceSubtitle: 'You can switch between the admin and usage interfaces at any time.',

@@ -5,6 +5,7 @@ import { BOLT_DIAMETERS, BOLT_GRADES, calculate, defaultForm, makeProject, newCa
 import { CHECK_TEXT, DETAIL_TEXT, GROUP_TEXT, NOTE_TEXT, REASON_TEXT, SCOPE_TEXT, buildReport, connectionFigure, formats } from '../connections/end-plate-report.js'
 import { markup } from '../cfs/beam-report.js'
 import { moduleHref } from '../modules.js'
+import { WORKSPACE, takeOpen } from '../sap/handoff.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
@@ -52,6 +53,7 @@ function use(p) {
   if (!p) { problem.value = m('Không đọc được dự án này.', 'This project cannot be read.'); return }
   Object.assign(form, p.form); projectName.value = p.name; problem.value = ''; message.value = m(`Đã mở ${p.name}.`, `Opened ${p.name}.`)
 }
+const asked = takeOpen(); const fromSap = projects.value.find(r => r.name === asked); if (fromSap) use(openProject(fromSap))
 function remove(row) { if (window.confirm(m(`Xóa ${row.name}?`, `Delete ${row.name}?`))) store(projects.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
 function download() {
   const p = current(); const link = document.createElement('a')
@@ -74,6 +76,7 @@ const report = { form, method: 'LRFD' }
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">0{{ i + 1 }}</span><span>{{ label }}</span></button></nav>
       <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
+      <a v-if="fromSap" :href="moduleHref(WORKSPACE)" data-back-sap>← {{ m('Cửa sổ SAP2000 (lưu trước khi quay lại)', 'SAP2000 workspace (save first)') }}</a>
       <a :href="moduleHref('steel')">← {{ m('Thiết kế thép', 'Steel design') }}</a>
     </aside>
 

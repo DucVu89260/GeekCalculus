@@ -78,6 +78,8 @@ def create_app(token=None,operation_runner=None,instance_scanner=None):
     def combinations():return call('combinations')
     @app.get(API_PREFIX+'/selection',dependencies=auth)
     def selection():return call('selection')
+    @app.get(API_PREFIX+'/frames',dependencies=auth)
+    def frames():return call('inventory')
     @app.get(API_PREFIX+'/members',dependencies=auth)
     def members():return call('members')
     @app.post(API_PREFIX+'/frame-forces',dependencies=auth)

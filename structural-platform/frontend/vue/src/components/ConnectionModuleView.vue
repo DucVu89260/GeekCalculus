@@ -13,6 +13,7 @@ import { makeProject, newCase, openProject, parseProject, readProjects, writePro
 import { moduleHref } from '../modules.js'
 import { CONNECTION_TYPES } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
+import { WORKSPACE, takeOpen } from '../sap/handoff.js'
 
 /** One page for every calculator of steel-connections/modules: inputs, results and report follow the calculator's description. */
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true }, connection: { type: String, required: true } })
@@ -69,6 +70,7 @@ function use(p) {
   if (!p) { problem.value = m('Không đọc được dự án này, hoặc tệp thuộc loại liên kết khác.', 'This project cannot be read, or it belongs to another connection type.'); return }
   Object.assign(form, p.form); projectName.value = p.name; problem.value = ''; message.value = m(`Đã mở ${p.name}.`, `Opened ${p.name}.`)
 }
+const asked = takeOpen(); const fromSap = projects.value.find(r => r.name === asked); if (fromSap) use(openProject(calculator, fromSap))
 function remove(row) { if (window.confirm(m(`Xóa ${row.name}?`, `Delete ${row.name}?`))) store(projects.value.filter(r => r !== row), m(`Đã xóa ${row.name}.`, `Deleted ${row.name}.`)) }
 function download() {
   const p = current(); const link = document.createElement('a')
@@ -91,6 +93,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">{{ index(i) }}</span><RichText :value="label" /></button></nav>
       <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
+      <a v-if="fromSap" :href="moduleHref(WORKSPACE)" data-back-sap>← {{ m('Cửa sổ SAP2000 (lưu trước khi quay lại)', 'SAP2000 workspace (save first)') }}</a>
       <a :href="moduleHref('steel')">← {{ m('Danh sách liên kết', 'Connection list') }}</a>
     </aside>
 

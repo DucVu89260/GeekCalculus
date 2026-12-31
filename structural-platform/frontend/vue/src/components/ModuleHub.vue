@@ -8,6 +8,7 @@ const DeckSlabView = defineAsyncComponent(() => import('./DeckSlabView.vue'))
 import CfsDesignView from './CfsDesignView.vue'
 const ConnectionModuleView = defineAsyncComponent(() => import('./ConnectionModuleView.vue'))
 import EndPlateView from './EndPlateView.vue'
+const Sap2000DesignView = defineAsyncComponent(() => import('./Sap2000DesignView.vue'))
 import SectionPropertiesPanel from './SectionPropertiesPanel.vue'
 import LibraryBrowser from './LibraryBrowser.vue'
 import SteelLibrary from './SteelLibrary.vue'
@@ -86,6 +87,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
     <ConnectionModuleView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'connection'" :key="currentTool.connection" :connection="currentTool.connection" :locale="locale" :user="user" />
     <CfsDesignView v-else-if="currentGroup.code === 'steel' && currentTool.code === 'cfs'" :locale="locale" :user="user" :show-beam="moduleCode === 'steel/cfs/beam'" :show-add-in="moduleCode === 'steel/cfs/lapping-node'" @update-locale="locale = $event" />
     <section v-else-if="currentTool.code === 'sap2000-api'" class="module-panel"><a :href="sap2000ApiHref(locale)" @click="showSapLaunchGuide" rel="noopener noreferrer">SAP2000-API ↗</a><p>Compatible with SAP2000v26.2.0</p></section>
+    <Sap2000DesignView v-else-if="currentTool.code === 'sap2000-design'" :locale="locale" :user="user" />
     <SectionPropertiesPanel v-else-if="currentTool.code === 'section-properties'" :key="currentGroup.code" :locale="locale" />
     <section v-else-if="currentTool.code === 'standards'" class="module-panel"><p class="standards-breadcrumb"><a :href="moduleHref('steel')">Steel Design</a> / <a :href="moduleHref('steel/library')">Library</a> / <strong>Standards</strong></p><StandardsExplorer :locale="locale" :can-edit="isAdmin" /></section>
     <section v-else-if="currentTool.code === 'vietnam-location'" class="module-panel"><VietnamLocationLookup :locale="locale" /></section>
@@ -134,7 +136,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
 .workspace-group-navigation a.active { border-color: #9cb0c6; background: var(--navigation-bg); color: #23395d; }
 .workspace-group-navigation a:hover, .workspace-group-navigation a:focus-visible { background: #23395d; color: #fff; }
 .module-navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 6px; border: 1px solid var(--surface-border); background: var(--surface-bg); border-radius: 10px; }
-.module-navigation.loading-navigation { grid-template-columns: repeat(7, minmax(0, 1fr)); } .module-navigation.steel-navigation { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.module-navigation.loading-navigation { grid-template-columns: repeat(7, minmax(0, 1fr)); } .module-navigation.steel-navigation { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .module-navigation a { text-align: center; display: flex; justify-content: center; align-items: center; padding: 13px 9px; border-radius: 6px; color: #547491; font-size: 16px; line-height: 1.5; text-decoration: none; transition: background .15s, color .15s; }
 .module-navigation a[aria-current="page"], .module-navigation a:hover, .module-navigation a:focus-visible { color: white; background: #23395d; }
 .module-heading { padding: 28px 0 22px; }.module-heading h1 { font-size: 29px; }.module-heading p { font-size: 17px; margin: 10px 0 0; color: var(--muted-ink); }

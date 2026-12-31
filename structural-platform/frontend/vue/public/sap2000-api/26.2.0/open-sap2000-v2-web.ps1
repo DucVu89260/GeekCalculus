@@ -1,4 +1,4 @@
-param([string]$Uri, [switch]$Elevated, [switch]$Embedded, [ValidateSet('vi','en')][string]$Language='vi')
+param([string]$Uri, [switch]$Elevated, [switch]$Embedded, [switch]$Design, [ValidateSet('vi','en')][string]$Language='vi')
 function Read-ConnectorToken([string]$Path) {
     # Set-Content in older kits appended CR/LF to the serialized DPAPI value.
     # ConvertTo-SecureString expects hex without trailing whitespace.
@@ -14,15 +14,17 @@ $stage = 'validate launcher address'
 $root = 'C:\geek_calculus\SAP2000-API'
 try {
     if ($Uri) {
-        if ($Uri -cnotmatch '^geekcalculus-sap2000://launch/26\.2\.0/\?lang=(vi|en)(&view=embedded)?$') { throw 'Unsupported SAP2000 launcher address.' }
+        if ($Uri -cnotmatch '^geekcalculus-sap2000://launch/26\.2\.0/\?lang=(vi|en)(&view=(?:embedded|design))?$') { throw 'Unsupported SAP2000 launcher address.' }
         $Language = $Matches[1]
         $Embedded = ($Matches[2] -eq '&view=embedded')
+        $Design = ($Matches[2] -eq '&view=design')
     } elseif (-not $Elevated) { throw 'Use the SAP2000-API button on GeekCalculus.' }
     if ($PSScriptRoot -ine $root) { throw "Extract the full kit to $root first." }
     if (-not $Elevated) {
         # Only validated language is forwarded; never execute a URL as shell code.
         $launchArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$root\open-sap2000-v2-web.ps1`"",'-Elevated','-Language',$Language)
         if ($Embedded) { $launchArgs += '-Embedded' }
+        if ($Design) { $launchArgs += '-Design' }
         Start-Process powershell.exe -Verb RunAs -ArgumentList $launchArgs
         exit
     }
@@ -42,7 +44,7 @@ try {
         $token = [BitConverter]::ToString($bytes).Replace('-','').ToLowerInvariant()
         ConvertTo-SecureString $token -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $tokenFile -NoNewline
     }
-    $web = 'https://ducvu89260.github.io/GeekCalculus/sap2000-api/26.2.0/?lang=' + $Language
+    $web = 'https://ducvu89260.github.io/GeekCalculus/sap2000-api/26.2.0/?' + $(if ($Design) { 'design=' } else { 'lang=' }) + $Language # one parameter: cmd.exe would split at an ampersand
     $stage = 'check running connector'
     $ready = $false
     try {

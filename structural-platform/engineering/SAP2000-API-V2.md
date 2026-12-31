@@ -1,6 +1,17 @@
 # SAP2000-API V2 — Web / Local
 
-Build `2026.10.20-v2-segments.1` · Compatible with SAP2000 v26.2.0 · Windows64-bit, Python3.11–3.13 x64.
+Build `2026.12.31-v2-design-workspace.1` · Compatible with SAP2000 v26.2.0 · Windows64-bit, Python3.11–3.13 x64.
+
+## Cửa sổ thiết kế SAP2000 Design — Design workspace
+
+Trên web: **Steel Structure → SAP2000 Design → Mở kết nối SAP2000**. Bộ kết nối cũ không có lệnh đọc danh sách thanh; tải lại kit này, giải nén đè lên và chạy `install-web-launcher.cmd`.
+
+- `GET /api/v1/API_IF_SAP26.2.0_V2/frames` trả danh sách thanh, tiết diện, tọa độ nút, gối đỡ và thành phần non-prismatic. Chỉ đọc, không đổi model.
+- Loại cấu kiện nhận theo tiền tố tên tiết diện, rồi tên thanh (mặc định cột `SC, C`; kèo `R, RF`; tường chắn mái `PA`; canopy `CN, CAN`), sửa được trên trang. Trang cảnh báo khi trục địa phương ngược quy ước.
+- Tính trong trình duyệt theo AISC 360-10 với các tổ hợp LRFD hoặc ASD đã chọn; tổ hợp bao không dùng được vì nội lực không đồng thời. Cấu kiện vát được kiểm tra theo tiết diện tại từng station và luôn ghi "Cần xem lại".
+- Liên kết đầu I/J chỉ thiết lập được khi module phù hợp với nút, tiết diện và nội lực.
+
+On the web: **Steel Structure → SAP2000 Design → Open SAP2000 connection**. Older kits lack the read-only frame list; extract this kit over them and run `install-web-launcher.cmd`. Members are recognised by name prefix, checked to AISC 360-10 for the chosen LRFD or ASD combinations, and a connection calculator can be set at ends I/J only where it suits the joint.
 
 ## Nonprismatic nhiều đoạn / Multi-segment reference
 

@@ -23,6 +23,7 @@ WEB_ORIGINS = (
     'http://geekcalculus.com', 'https://geekcalculus.com',
     'http://geekcalculus.test', 'https://geekcalculus.test',
     'https://ducvu89260.github.io',
+    'http://localhost:5173', 'http://127.0.0.1:5173',  # GeekCalculus running on the same PC
 )
 
 

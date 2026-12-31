@@ -67,7 +67,7 @@ export function canvas(width = 760, height = 380) {
   const shapes = []
   const r = v => Number(v.toFixed(1))
   const fig = { shapes, width, height }
-  fig.text = (x, y, value, more = {}) => shapes.push(['text', { x: r(x), y: r(y), 'font-size': 11, 'text-anchor': 'middle', fill: INK, ...more }, value])
+  fig.text = (x, y, value, more = {}) => shapes.push(['text', { x: r(x), y: r(y), 'font-size': 13, 'text-anchor': 'middle', fill: INK, ...more }, value])
   fig.view = (ox, oy, k) => {
     const X = x => ox + x * k; const Y = y => oy + y * k
     const v = {

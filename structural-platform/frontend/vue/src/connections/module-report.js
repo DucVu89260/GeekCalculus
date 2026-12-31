@@ -1,5 +1,6 @@
 /** VI/EN calculation report of the connection modules, built from the calculator's own description. Lines have the shape used by CfsBeamReport.vue. */
 import { compute, read, toInput } from '../../../../steel-connections/modules/base.mjs'
+import { MODELS, draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { formats as baseFormats } from './end-plate-report.js'
 
 export const GROUP_TEXT = {
@@ -39,6 +40,10 @@ export const figureOf = (calculator, form, result, locale) => {
   const f = calculator.figure(toInput(calculator, form), result, locale === 'vi')
   return { kind: 'figure', title: locale === 'vi' ? 'Cấu tạo liên kết, mm' : 'Connection layout, mm', width: f.width, height: f.height, shapes: f.shapes }
 }
+/** 3D models of a calculator that has them, else null. */
+export const modelsOf = (calculator, form, locale) => (MODELS[calculator.id] ? MODELS[calculator.id](toInput(calculator, form), locale === 'vi') : null)
+/** 3D figures of the report, in the view chosen on the page. */
+export const modelFigures = (calculator, form, locale, view = {}) => (modelsOf(calculator, form, locale) ?? []).map(k => ({ kind: 'figure', title: k.title, ...draw(k.scene, { ...k.view, ...view }) }))
 /** Shown value of an input field. */
 export function fieldValue(field, form, { free }, vi) {
   const v = read(form, field.key)
@@ -48,7 +53,7 @@ export function fieldValue(field, form, { free }, vi) {
 }
 export const visible = (field, form) => !field.show || field.show(form)
 
-export function buildModuleReport({ calculator, form, locale = 'vi', title = '', author = '', date = '' }) {
+export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', title = '', author = '', date = '' }) {
   const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
   const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const { n, value, line } = f
@@ -63,7 +68,7 @@ export function buildModuleReport({ calculator, form, locale = 'vi', title = '',
     result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => say(d.label, vi)).join('; ')}.`))
   add(m('Cơ sở tính toán', 'Basis'), text(`${say(calculator.basis, vi)} ${m('Phương pháp', 'Method')}: ${form.method}.`), text(say(calculator.scope, vi)),
     text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
-  add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
+  add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), modelFigures(calculator, form, locale, view), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
     table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
   add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
     table([m('Tổ hợp', 'Combination'), ...calculator.loads.map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...calculator.loads.map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))

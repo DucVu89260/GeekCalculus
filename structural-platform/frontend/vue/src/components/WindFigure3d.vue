@@ -1,10 +1,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import RichText from './RichText.vue'
-import { VIEW, render } from '../../../../standards/wind/index.mjs'
+import { VIEW, render } from '../../../../standards/wind/scene.mjs'
 
-/** To-scale 3D figures of the entered dimensions. Drag, arrow keys or the buttons turn them; `view` is shared with the report. */
-const props = defineProps({ models: { type: Array, required: true }, view: { type: Object, required: true }, locale: { type: String, required: true }, stale: { type: Boolean, default: false } })
+/** To-scale 3D figures of the entered dimensions. Drag, arrow keys or the buttons turn them; `view` is shared with the report. `draw` replaces the wind renderer on other pages. */
+const props = defineProps({ models: { type: Array, required: true }, view: { type: Object, required: true }, locale: { type: String, required: true }, stale: { type: Boolean, default: false }, draw: { type: Function, default: render } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
 const tab = ref(0); const drag = shallowRef(null)
 const current = computed(() => Math.min(tab.value, props.models.length - 1))
@@ -13,7 +13,7 @@ const camera = computed(() => ({ ...VIEW, ...model.value.view, ...props.view }))
 const root = ref(null); const narrow = ref(false); let observer
 onMounted(() => { observer = new ResizeObserver(([entry]) => { narrow.value = entry.contentRect.width < 520 }); observer.observe(root.value) })
 onBeforeUnmount(() => observer?.disconnect())
-const figure = computed(() => render(model.value.scene, camera.value, narrow.value ? { width: 400, height: 300 } : {}))
+const figure = computed(() => props.draw(model.value.scene, camera.value, narrow.value ? { width: 400, height: 300 } : {}))
 const clean = text => text.replace(/[_^]\{([^}]*)\}/g, '$1')
 const turn = (az, el) => { props.view.az = ((az + 540) % 360) - 180; props.view.el = Math.min(89, Math.max(4, el)) }
 const reset = () => { delete props.view.az; delete props.view.el }

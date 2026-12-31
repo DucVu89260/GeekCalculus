@@ -1,8 +1,7 @@
 {
   "sap2000_version": "26.2.0",
   "api_name": "API_IF_SAP26.2.0_V2",
-  "build_id": "2026.10.20-v2-segments.1",
-  "distribution_sha256": "841bbc1b2ea5ed9bfa694c12ee3aea0cdb778a7bf93447f2162c05217660438b",
+  "distribution_sha256": "39f138a12e6740e021721a121f5bc9f759ef9278225378610bda33111f4042a0",
   "panel_layout": "Shared V2 package source and CSS",
   "transport": "authenticated loopback Windows connector",
   "local_root": "C:\\geek_calculus\\SAP2000-API"

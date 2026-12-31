@@ -90,7 +90,7 @@ function sapReviewDataset(data){
  checkSapData({...data,dataset})
  return dataset
 }
-export { acceptsPanelMessage, sapRowMethod, sapStationTag, sapSeriesKey, sapOrderedPair }
+export { acceptsPanelMessage, sapRowMethod, sapStationTag, sapSeriesKey, sapOrderedPair, sapStationChoices, sapCanDesign, sapEndData }
 export const shapes = { shs_rhs: 'tube', chs: 'pipe', angle: 'angle', circle: 'circular' }
 export const axes = { n:'P', mx:'M3', my:'M2', vy:'V2', vx:'V3', torque:'T' }
 const positive = n => Number.isFinite(n) && n > 0

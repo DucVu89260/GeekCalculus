@@ -6,10 +6,7 @@ import { memberInput, memberReview, acceptsPanelMessage } from '../../src/compon
 
 test('Station and popup helpers stay identical to I/H', () => {
   const code = readFileSync(new URL('../../src/components/memberSap.js', import.meta.url), 'utf8')
-  const html = readFileSync(
-    new URL('../../public/hi-doubly-symmetric-aisc360-10.html', import.meta.url),
-    'utf8',
-  )
+  const html = ['ih-sap-station.js', 'hi-doubly-symmetric-aisc360-10.html'].map(f => readFileSync(new URL('../../public/' + f, import.meta.url), 'utf8')).join('\n')
   for (const fn of code.split('export {')[0].split('\nfunction ').slice(1))
     assert.ok(html.includes('function ' + fn.trim()), fn.split('(')[0])
   const frame = { contentWindow: {} },

@@ -4,6 +4,12 @@
 
 Branch `claude/project-thread-vnlzt8`. Independent recalculation of C1 to C8, S1, S3 to S6 and S11 (`tests/independentReference.test.js`). Fixed: web height h in AISI G2 and G5 is the flat portion between bends; S8 has the crack-control spacing of ACI 318-19 Table 24.3.2. Checks: `npm test`, typecheck, demo build, browser VI/EN. Open: service concentrated loads and punching (SDI C-2017 §2.4.B.10, §2.4.B.11) are not checked.
 
+## SAP2000 Design workspace, 2026-12-31
+
+New page `Sap2000DesignView.vue` with its logic in `frontend/vue/src/sap/`: `roles` (prefixes, axis direction), `joints` (what meets each end), `design` (positions, lengths, governing case), `fit` (which connection calculator suits an end, form filling, sizing), `workspace` (state, working file). The connector gained the read-only route `/frames` (`inventory.py`), so users must install the new kit. Rules: member checks use AISC 360-10 whatever the ASCE edition of the combinations; envelopes are refused; tapered members are always `REVIEW`; an unsuitable connection is never stored. The page takes the frames selected in the SAP2000 window (`/selection`) on reading and on request. Checks: `npm test`, typecheck, `engineering` pytest, and `tests/sap2000-design-smoke.cjs` with `engineering/tests/sap_portal_server.py` (port 8010) and `VITE_DEMO_MODE=true npx vite`. Rebuild the fixture with `engineering/tests/sap_portal_export.py`. First run on a real model (build `.1`) failed in the frame list; build `2027.01.01-v2-design-workspace.2` skips frames without a section (`None`) or with an unreadable section, tolerates an empty selection, and names the failing API call. Build `.3` changes no connector route; it only carries the shared block below.
+
+Symmetric I/H members run on the I/H Symmetric calculator itself. `public/ih-sap-station.js` holds the one copy of "SAP2000 station to input and check" (lengths, K = 1, Cb by F1-1 or 1, Lz = Ly, nonprismatic profile over the clear length, material, forces); `hi-doubly-symmetric-aisc360-10.html` and `src/sap/ih-design.js` both call it, and `ih-design.js` adds only the loop and the worst case. Do not write a second preparation. Lengths come from the Unbraced Length Ratios in SAP2000 (project convention: always filled in); a frame without them gets a warning and `REVIEW`. The page also shows SAP2000's own steel design ratio (`design_results`). The browser smoke compares both pages station by station. Next: confirm against a real SAP2000 model.
+
 ## Deck Slab longitudinal bond and shear studs, 2026-12-31
 
 Branch `claude/project-thread-vnlzt8`. S2 now has a D/C with the K method; S11 and S12 add headed studs per SDI C-2017 Appendix 4 (`shearStud.js`). Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: composite beam design (AISC 360 Chapter I) if requested.
@@ -45,6 +51,10 @@ A calculator is one object: title, scope, sections of fields, loads, `run(ctx, i
 ## I/H AISC 360-10 calculation report
 
 Branch claude/project-thread-88rmad. New hi-aisc-report.mjs (pure builder), hi-aisc-report-view.mjs (A4 pages, VI/EN toggle, print), hi-report-tex.mjs, hi-report-reasons.mjs and a bundled STIX math font. Formula and substituted values come from one template; tests evaluate every printed substitution against its result. hi-report.mjs now serves only the legacy 360-05 report. No resistance rules changed. Mirrors rebuilt with scripts/build-sap2000-web.cjs. Checks: from frontend/vue, node --test tests/geometry/hi-*.test.js; tests/hi-report-smoke.cjs in Chromium. Already failing on main: tests/hi-bilingual-smoke.cjs (legacy percentage wait) and tests/sap2000-component-picker.test.cjs. Next check Pages after release.
+
+## CFS beam design, ready-made Z flanges
+
+User correction: ready-made Z sections have the flange pairs 62/68 and 72/78 only; 72/68 was removed (Z: 56 sections, 182 in all). Saved projects carry their sections, so older ones still open and keep the removed size as an own section.
 
 ## CFS beam design, note on the optimiser
 

@@ -7,13 +7,14 @@ import sys
 from ..member_forces.dotnet import ConnectionSettings, connect_dotnet
 from ..member_forces.sap2000 import SapError, ExtractionRequest
 from .models import SnapshotRequest, TableRequest
-from .reader import SteelReader
+from .inventory import inventory
+from .reader import SteelReader, units_session
 from .reflection import RuntimeReader
 from .registry import GETTERS
 from .contract import API_NAME, BUILD_ID
 
 MARKER=b'SAP2000_V2_RESULT:'
-OPERATIONS={'model','cases','selection','members','extract','capabilities','snapshot','tables','table','combinations'}
+OPERATIONS={'model','cases','selection','members','extract','capabilities','snapshot','tables','table','combinations','inventory'}
 
 
 def execute(operation,settings,payload=None,*,opener=None,runtime_factory=None):
@@ -27,6 +28,7 @@ def execute(operation,settings,payload=None,*,opener=None,runtime_factory=None):
         if operation=='selection':return {**sap.model_info(),'api_name':API_NAME,'frames':sap.selection()}
         if operation=='members':return {**sap.model_info(),'api_name':API_NAME,'data':[m.model_dump(mode='json') for m in sap.member_info()]}
         if operation=='extract':return sap.extract(ExtractionRequest.model_validate(payload)).model_dump(mode='json')
+        if operation=='inventory':return inventory(sap,units_session)
         runtime=(runtime_factory or RuntimeReader)(sap.model)
         reader=SteelReader(sap,runtime)
         if operation=='capabilities':
@@ -45,7 +47,7 @@ def run_worker(operation,settings,payload=None):
             input=json.dumps({'operation':operation,'settings':asdict(settings),'payload':payload},ensure_ascii=False).encode(),
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=False,
             cwd=str(Path(__file__).resolve().parents[2]),
-            timeout=None if operation in ('extract','snapshot','table') else 110 if operation=='combinations' else 60,
+            timeout=None if operation in ('extract','snapshot','table','inventory') else 110 if operation=='combinations' else 60,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     except subprocess.TimeoutExpired as error:raise SapError('SAP2000_V2_TIMEOUT: SAP is not responding; close its dialog and retry') from error
     except OSError as error:raise SapError('SAP2000_V2_WORKER: Cannot start Python worker') from error

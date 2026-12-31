@@ -358,3 +358,7 @@ Add Channel, Angle, Tee, Double Angle and solid Circle to Steel Component using 
 
 ## RHS / CHS / D / V — SAP V2
 Use the shared member workspace, reviewed local vectors, station provenance, plots and five report sections. Verify against I/H station fixtures and browser imports. Preserve strength scope.
+
+## SAP2000 Design workspace — 2026-12-31
+One web window (`#/modules/steel/sap2000-design`): recognise columns, rafters, parapets and canopies by name prefix, take forces at start, middle, end or custom positions, call the calculator of each section type, report the worst LRFD or ASD combination, and set a suitable connection calculator at ends I and J. Status: built and tested with a synthetic portal; still to be run against SAP2000 on Windows. Later: AISC 360-16/22, stability of tapered members as a whole, Cb other than 1, connection types that have no calculator (canopy tee, box column cap).
+- Symmetric I/H members reuse the I/H Symmetric calculator through one shared block (`public/ih-sap-station.js`), including the SAP2000 preparation. Lengths from the SAP2000 Unbraced Length Ratios.

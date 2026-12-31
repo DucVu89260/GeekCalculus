@@ -20,6 +20,12 @@ def main():
         print('API_IF_SAP26.2.0_V2 - local capability report')
         print('PID:',result['pid'],'- available:',len(available),'- unsupported:',len(missing))
         for item in missing:print('UNSUPPORTED:',item['source'],item['reason'])
+        listed=run_worker('inventory',ConnectionSettings(pid=args.pid,dll_path=args.dll))
+        unreadable={name:s['error'] for name,s in listed['sections'].items() if 'error' in s}
+        print('Frame list:',len(listed['frames']),'frames -',len(listed['skipped']),'without a section -',len(unreadable),'unreadable sections')
+        for name,reason in list(unreadable.items())[:20]:print('SECTION:',name,'-',reason)
+        combos=run_worker('combinations',ConnectionSettings(pid=args.pid,dll_path=args.dll))
+        print('Load combinations:',len(combos['data']))
         if args.json:
             target=Path(args.json)
             with target.open('x',encoding='utf-8') as stream:json.dump(result,stream,ensure_ascii=False,indent=2,allow_nan=False)

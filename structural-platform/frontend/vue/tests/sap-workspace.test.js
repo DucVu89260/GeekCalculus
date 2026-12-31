@@ -4,10 +4,15 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
 import * as report from '../public/sap-steel-report.mjs'
+import * as bridge from '../public/sap-component-bridge.mjs'
+import * as strengthIH from '../public/aisc360-10-verified-hi.mjs'
+import * as sectionIH from '../public/hi-section-properties-core.mjs'
+import { designActions } from '../public/hi-design-steps.mjs'
 import * as handoff from '../../../engineering/structural_engine/sap2000_v2/design_handoff.mjs'
 import { classifyFrames, directionOf, roleOfName } from '../src/sap/roles.js'
 import { endContext, kindText } from '../src/sap/joints.js'
-import { defaultPositions, designMember, parsePositions, prepareMembers, rowsAt } from '../src/sap/design.js'
+import { defaultPositions, designMember, parsePositions, prepareMembers, rowsAt, segmentLayout } from '../src/sap/design.js'
+import { stationBlock } from '../src/sap/ih-design.js'
 import { CONNECTIONS, checkForm, endData, fillForm, judge, refreshForm, sectionAt, sizeForm } from '../src/sap/fit.js'
 import { blockedReason, codesOf } from '../src/sap/combos.js'
 import { SapClientError, connectClient, readForces, readSelection, sortSelection } from '../src/sap/client.js'
@@ -18,7 +23,8 @@ const root = new URL('../', import.meta.url).pathname
 const { outputFiles } = await createRequire(import.meta.url)('esbuild').build({ stdin: { contents: "export {calculateHss} from '../../standards/aisc360-10-hss';export {calculateOpen} from '../../standards/aisc360-10-open'", resolveDir: root, loader: 'ts' }, bundle: true, nodePaths: [`${root}node_modules`], format: 'esm', platform: 'node', write: false })
 const strength = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 const sandbox = { window: {} }; vm.runInNewContext(fs.readFileSync(new URL('../public/aisc360-10-resistance.js', import.meta.url), 'utf8'), sandbox)
-const engines = { ...strength, report, factors: sandbox.window.Aisc36010Resistance ?? sandbox.Aisc36010Resistance }
+vm.runInThisContext(fs.readFileSync(new URL('../public/ih-sap-station.js', import.meta.url), 'utf8')); const block = stationBlock(globalThis.IhSapStation); const layout = job => segmentLayout(job, block)
+const engines = { block, layout, ...strength, ih: { ...report, ...bridge, ...strengthIH, ...sectionIH, designActions }, factors: sandbox.window.Aisc36010Resistance ?? sandbox.Aisc36010Resistance }
 const all = classifyFrames(portal.inventory)
 const contexts = Object.fromEntries(all.flatMap(f => ['I', 'J'].map(e => [f.frame + e, endContext(f, e, all, portal.inventory.points[e === 'I' ? f.point_i : f.point_j].restraint)])))
 const itemsFor = (method, extra = {}) => prepareMembers({ snapshot: portal.snapshot, dataset: { ...portal.forces, rows: portal.forces.rows.filter(r => r.output_case.startsWith(method)) }, list: { all, selected: all.map(f => f.frame) }, handoff, method, ...extra })
@@ -56,7 +62,7 @@ test('own and member type lengths replace the automatic ones', () => {
   const [a] = itemsFor('LRFD'); const [b] = itemsFor('LRFD', { lengths: { column: { Lb: 2 } }, own: { 1: { Ly: 3 } } })
   assert.equal(a.lengths.Lb.value, 8); assert.equal(b.lengths.Lb.value, 2); assert.equal(b.lengths.Ly.value, 3); assert.equal(b.lengths.Lz.value, 3)
 })
-const items = itemsFor('LRFD'); const layout = report.nonprismaticSegmentLayout
+const items = itemsFor('LRFD')
 const end = (frame, e) => endData(items.find(i => i.frame === frame), e, contexts[frame + e], portal.snapshot, layout)
 const at = o => { const item = items.find(i => i.frame === o.frame); return o.at === 'span' ? { item, end: 'span', station: o.x, rows: rowsAt(item, [['end', o.x]]).filter(r => Number.isFinite(r.forces?.P)), section: sectionAt(item, o.x, portal.snapshot, layout) } : end(o.frame, o.at) }
 const suits = (frame, e) => CONNECTIONS.filter(c => judge(c.id, end(frame, e), contexts[frame + e], at).ok).map(c => c.id)

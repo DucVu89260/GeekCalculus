@@ -5,7 +5,7 @@ import RichText from './RichText.vue'
 import { CONNECTIONS } from '../sap/fit.js'
 import { FAMILIES, lengthSourceText, positionMarks } from '../sap/design.js'
 import { kindText } from '../sap/joints.js'
-import { CHECKS, MARKS, reasonText } from '../sap/words.js'
+import { CHECKS, MARKS, SAP_RATIO, reasonText } from '../sap/words.js'
 import { contextOf, copyLink, endOf, forcesAt, itemOf, judgeEnd, openLink, setLink, showReport, state } from '../sap/workspace.js'
 import { moduleHref } from '../modules.js'
 
@@ -21,6 +21,7 @@ const rows = computed(() => {
   const marks = positionMarks({ ...state.positions[i.role], start: true, middle: true, end: true }, i.length_m, i.ends.faces, { I: base('I'), J: base('J') })
   return forcesAt(props.frame, marks, shown.value)
 })
+const cb = computed(() => result.value.governing?.cb); const sameCombo = computed(() => result.value.combos.find(c => c.name === result.value.sap?.combo))
 const own = key => state.own[props.frame]?.[key] ?? ''
 function setOwn(key, value) { const next = { ...state.own[props.frame], [key]: value === '' ? '' : Number(value) }; for (const k of Object.keys(next)) if (next[k] === '') delete next[k]; state.own = { ...state.own, [props.frame]: next } }
 const refused = ref({})
@@ -45,7 +46,11 @@ async function report() { reportError.value = ''; if (result.value.detail.kind =
         <button type="button" data-action="report" @click="report">{{ result.detail.kind === 'i' ? m('Thuyết minh trường hợp này', 'Report of this case') : m('Mở module tính, thuyết minh', 'Open the calculator, report') }}</button></div>
       <p v-if="reportError" class="alert" role="alert">{{ reportError }}</p>
     </template>
-    <ul v-if="result.blockedReasons.length || result.reference" class="alert">
+    <p v-if="result.sap" class="compare" data-sap-compare><strong>{{ m('SAP2000 Steel Design', 'SAP2000 Steel Design') }}:</strong> D/C = <strong>{{ n(result.sap.ratio, 3) }}</strong>, {{ result.sap.combo }}<template v-if="Number.isFinite(result.sap.station)">, x = {{ n(result.sap.station) }} m</template><template v-if="SAP_RATIO[result.sap.type]">, {{ say(SAP_RATIO[result.sap.type]) }}</template><template v-if="result.sap.code">, {{ result.sap.code }}</template>.
+      <template v-if="sameCombo">{{ m('Web, cùng tổ hợp', 'Here, same combination') }}: {{ n(sameCombo.ratio, 3) }}, x = {{ n(sameCombo.station) }} m.</template><template v-else>{{ m('Tổ hợp này chưa được chọn trên web.', 'This combination is not picked here.') }}</template> <template v-if="result.sap.message">{{ result.sap.message }}</template></p>
+    <p v-else class="hint">{{ m('SAP2000 chưa có kết quả Steel Design cho thanh này nên chưa đối chiếu được.', 'SAP2000 has no Steel Design result for this frame, so there is nothing to compare with.') }}</p>
+    <ul v-if="result.blockedReasons.length || result.reference || result.notes.length" class="alert" data-notes>
+      <li v-for="t in result.notes" :key="t[0]">{{ say(t) }}.</li>
       <li v-if="result.reference">{{ m('Cấu kiện vát: kiểm tra theo tiết diện tại từng station, chưa kiểm tra ổn định của cả thanh vát.', 'Tapered member: checked with the section at each station; stability of the tapered member as a whole is not verified.') }}</li>
       <li v-for="r in result.blockedReasons" :key="r.text">{{ reasonText(r.text, vi) }} ({{ r.count }} {{ m('dòng nội lực', 'force rows') }})</li></ul>
 
@@ -57,7 +62,8 @@ async function report() { reportError.value = ''; if (result.value.detail.kind =
     </div>
 
     <h4>{{ m('Chiều dài tính toán (m)', 'Design lengths (m)') }}</h4>
-    <div class="fields"><label v-for="k in ['Lx', 'Ly', 'Lb', 'Lz']" :key="k">{{ k }}: {{ n(item.lengths[k].value) }} ({{ say(lengthSourceText[item.lengths[k].source]) }})<input :value="own(k)" type="number" min="0" step="any" :placeholder="m('nhập riêng', 'own value')" :data-own="k" @change="setOwn(k, $event.target.value)"></label></div>
+    <div class="fields"><label v-for="k in ['Lx', 'Ly', 'Lb', 'Lz']" :key="k">{{ k }}: {{ n(item.lengths[k].value) }} ({{ say(lengthSourceText[item.lengths[k].source]) }}<template v-if="item.lengths[k].ratio"> {{ n(item.lengths[k].ratio, 3) }} × {{ n(item.length_m, 3) }}</template>)<input :value="own(k)" type="number" min="0" step="any" :placeholder="m('nhập riêng', 'own value')" :data-own="k" @change="setOwn(k, $event.target.value)"></label></div>
+    <p v-if="cb" class="hint" data-cb>K = 1. Cb = {{ n(cb.value, 3) }} {{ cb.basis === 'F11' ? m(`theo F1-1 từ biểu đồ M3 của tổ hợp, đoạn giằng x = ${n(cb.start)} đến ${n(cb.start + item.lengths.Lb.value)} m`, `by F1-1 from the M3 diagram of the combination, brace interval x = ${n(cb.start)} to ${n(cb.start + item.lengths.Lb.value)} m`) : m('(thiên về an toàn)', '(conservative)') }}<template v-if="cb.reason">: {{ reasonText(say(cb.reason), vi) }}</template>.</p>
 
     <div class="pair ends"><section v-for="end in ['I', 'J']" :key="end" :data-end="end"><h4>{{ m('Liên kết đầu', 'Connection at end') }} {{ end }} · {{ [...new Set(context(end).kinds.map(k => say(kindText[k.kind])))].join(', ') }}</h4>
       <p class="hint"><template v-if="meets(end)">{{ m('Nối với', 'Meets') }} {{ meets(end) }}. </template><template v-if="data(end)?.rows.length">{{ m('Lớn nhất tại', 'Largest at') }} x = {{ n(data(end).station) }} m: P {{ n(data(end).peak.P, 1) }}, V2 {{ n(data(end).peak.V2, 1) }} kN, M3 {{ n(data(end).peak.M3, 1) }} kN·m.</template></p>

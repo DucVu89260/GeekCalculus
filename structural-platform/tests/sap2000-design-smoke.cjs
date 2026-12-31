@@ -36,6 +36,27 @@ const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻ�
     await page.locator('[data-result="7"] .open').click(); await page.locator('[data-action=report]').click(); await page.locator('.sap-sheet .hss').waitFor(); await shot('3-module-hop'); await page.locator('.sap-sheet .bar button').click()
     // Working file: everything again without SAP2000.
     const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=save]').click()]); const file = await saved.path(); const table = await page.locator('[data-result]').allInnerTexts(); assert.ok(!fs.readFileSync(file, 'utf8').includes(token))
+    // The same station through the SAP2000 panel of the I/H Symmetric page gives the same input and the same D/C.
+    const work = JSON.parse(fs.readFileSync(file, 'utf8')); const ih = await context.newPage(); ih.on('dialog', d => d.accept()); await ih.goto(base + 'hi-doubly-symmetric-aisc360-10.html')
+    for (const frame of ['1', '3', '5']) {
+      if (!(await page.locator(`[data-result="${frame}"].opened`).count())) await page.locator(`[data-result="${frame}"] .open`).click()
+      const cells = await page.locator(`[data-result="${frame}"] td`).allInnerTexts(); const lengths = await page.locator('[data-member-detail] .fields label').allInnerTexts(); const number = t => Number(t.replace(/\s/g, '').replace(',', '.'))
+      const old = await ih.evaluate(async ({ work, frame, combo, station, own }) => {
+        /* global readSapData, showSapData, find, sapReview, writeForceDisplay, resetSapReview, verifiedResult:writable, run */
+        const review = await readSapData({ model: work.model.model, pid: work.model.pid, snapshot: work.snapshot, dataset: work.dataset, positions: { model: work.model.model, data: [] } }); showSapData(review)
+        const list = sapReview.job.cases.map((r, i) => [r, i]).filter(([r]) => r.frame === frame && r.output_case === combo && Math.abs(r.station_m - station) < 0.006 && r.concurrency === 'concurrent'); const out = []
+        for (const [, i] of list) {
+          find('sap-row').selectedIndex = i; find('sap-row').onchange(); find('sap-method').value = 'LRFD'; for (const [k, v] of Object.entries(own)) writeForceDisplay(find('sap-' + k), v)
+          resetSapReview(); if (find('sap-apply').disabled) { out.push(find('sap-feedback').textContent); continue }
+          // Exactly what the user does: confirm, apply, calculate.
+          find('sap-reviewed').checked = true; verifiedResult = null; await find('sap-apply').onclick(); run(); for (let k = 0; k < 100 && !verifiedResult; k++) await new Promise(r => setTimeout(r, 50))
+          out.push(verifiedResult?.member_compliance.utilization ?? document.getElementById('aisc-review-status').textContent)
+        }
+        return out
+      }, { work, frame, combo: cells[6], station: number(cells[7]), own: frame === '3' ? {} : { major: number(lengths[0].match(/: ([\d,.]+)/)[1]), minor: number(lengths[1].match(/: ([\d,.]+)/)[1]), ltb: number(lengths[2].match(/: ([\d,.]+)/)[1]) } })
+      console.log('I/H Symmetric page', frame, cells[6], cells[7], cells[3], old.map(v => typeof v === 'number' ? v.toFixed(3) : v)); assert.ok(old.some(v => typeof v === 'number' && Math.abs(v - number(cells[3])) < 0.0015), `frame ${frame}`)
+    }
+    await ih.close()
     const [sheet] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=csv]').click()]); assert.equal(fs.readFileSync(await sheet.path(), 'utf8').split('\r\n').length, 8)
     const other = await context.newPage(); other.on('pageerror', e => errors.push(e.message)); await other.goto(base + '#/modules/steel/sap2000-design'); await other.locator('[data-open-file]').setInputFiles(file); await other.locator('[data-result]').first().waitFor(); await other.locator('[data-result="2"] .tag.pass').last().waitFor()
     assert.deepEqual((await other.locator('[data-result]').allInnerTexts()).map(t => t.split('\t').slice(0, 8)), table.map(t => t.split('\t').slice(0, 8)))

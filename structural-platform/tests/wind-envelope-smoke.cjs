@@ -57,6 +57,15 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
     for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.ok(await page.locator('.envelope-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile report fits '+width)}
     await page.locator('.envelope-toolbar>a').click()
     await page.goto(base+'#/modules/loads/wind/directional-walls');await page.locator('.wind-content').waitFor()
+    // Optional QCVN 02:2022 step on the two older pages.
+    const place=async()=>{await page.locator('[data-vn-field=on]').check();await page.locator('#wind-vn-province').fill('hai duong');await page.locator('#wind-vn-province-options li').first().click();await page.locator('[data-vn-field=place]').selectOption({index:1})}
+    await page.setViewportSize({width:1440,height:1000});await place()
+    const speed=page.locator('.wind-content input[type=number]:disabled');assert.equal(await speed.inputValue(),'62.84');await page.locator('[data-vn-field=on]').uncheck();assert.equal(await speed.count(),0)
+    await page.goto(base+'#/modules/loads/wind/envelope-low-rise');await page.locator('input[name=windSpeed]').waitFor()
+    await page.locator('[data-vn-field=on]').check();const v=page.locator('input[name=windSpeed]');assert.equal(await v.isDisabled(),true);assert.equal(await v.inputValue(),'226.224')
+    // The label holds the locked speed too, so Playwright takes the unit list as disabled; it is not.
+    await page.locator('.speed-control select').focus();await page.keyboard.press('ArrowDown');assert.equal(await v.inputValue(),'62.84');
+    await page.goto(base+'#/modules/loads/wind/directional-walls');await speed.waitFor();assert.equal(await speed.inputValue(),'62.84','kept step fills a page opened later');await page.goto(base+'#/modules/loads/wind/envelope-low-rise');await v.waitFor();assert.equal(await v.inputValue(),'226.224');await page.setViewportSize({width:320,height:844});assert.ok(await page.locator('.envelope-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'QCVN step fits 320')
     assert.deepEqual(errors,[])
     console.log('PASS: illustrated catalog, Chapter28 deep link, five report sections, independent values, reactive pressures, rejection, partial enclosure, bilingual, JSON export, reload, 320/390px and existing Chapter27')
   }finally{await browser.close()}

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { reasonText } from '../cfs/reasons.js'
-import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText } from '../cfs/beam-form.js'
+import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText, overhangLengths } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, method: { type: String, required: true }, problem: { type: String, default: '' }, checkNames: { type: Object, required: true }, f: { type: Function, required: true } })
 const emit = defineEmits(['applied'])
@@ -44,6 +44,18 @@ function halt() {
 }
 function use(option) { applyArrangement(props.form, option, props.sections); emit('applied') }
 
+/** What searchBeam in cold-formed/optimise.mjs does, for the options in view. Keep in step with it. */
+const principle = computed(() => {
+  const search = lapped.value && !options.keepLaps
+  return [
+    m('Chia thư viện thành từng loại cùng dạng, chiều cao và bề rộng cánh, chỉ khác chiều dày. Trong một phương án, mọi nhịp dùng cùng một loại; chiều dày có thể khác nhau. Loại nhẹ được thử trước.', 'The library is split into shapes: same type, depth and flange widths, differing only in thickness. All spans of an arrangement use one shape; their thicknesses may differ. Light shapes are tried first.'),
+    m(`Với mỗi loại, bắt đầu từ chiều dày nhỏ nhất${search ? ' và lần lượt với đoạn nối ngắn nhất, trung bình, dài nhất' : ''}. Nếu không đạt, tăng một cấp chiều dày ở nhịp có tỉ số lớn nhất rồi tính lại, đến khi mọi kiểm tra đều đạt.`, `For each shape, start from the smallest thickness${search ? ', with the shortest, middle and longest laps in turn' : ''}. If it fails, the span with the largest ratio goes up one thickness and the beam is calculated again, until every check passes.`),
+    m(`Khi đã đạt, thử bớt thép: giảm chiều dày từng nhịp, đổi chiều dày giữa hai nhịp cạnh nhau${search ? ', rút ngắn đoạn nối (bước 50 mm), hoặc giảm chiều dày kèm kéo dài đoạn nối' : ''}. Chỉ giữ thay đổi vừa nhẹ hơn vừa đạt mọi kiểm tra. Dừng khi không còn thay đổi nào như vậy.`, `Once it passes, steel is removed: a thinner section in a span, thickness traded between neighbouring spans${search ? ', shorter laps (50 mm steps), or a thinner section with longer laps' : ''}. A change is kept only if it is lighter and passes every check. The search stops when no such change is left.`),
+    m(`Mỗi lần thử đều tính lại nội lực cả dầm, vì chiều dày${lapped.value ? ' và đoạn nối' : ''} làm thay đổi độ cứng và sự phân phối mô men, rồi kiểm tra theo AISI S100 với mọi tổ hợp ${props.method} và độ võng.`, `Every trial analyses the whole beam again, since thickness${lapped.value ? ' and laps change' : ' changes'} the stiffness and the moment distribution, then checks it to AISI S100 for all ${props.method} combinations and deflection.`),
+    m('Bảng kết quả liệt kê phương án nhẹ nhất tìm được của từng loại, xếp theo khối lượng. Loại đang thử nặng hơn phương án tốt nhất từ 15 % trở lên thì được bỏ qua.', 'The result table lists the lightest arrangement found for each shape, by mass. A shape is dropped once its trial is 15 % or more heavier than the best arrangement.'),
+  ]
+})
+
 const ranges = list => { const out = []; for (const i of list) { const last = out.at(-1); if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]) } return out.map(([a, b]) => (a === b ? `${a + 1}` : `${a + 1}–${b + 1}`)).join(', ') }
 const grouped = (values, offset = 0) => [...new Set(values)].map(v => ({ value: v, at: ranges(values.flatMap((x, i) => (x === v ? [i + offset] : []))) }))
 const sectionsOf = o => grouped(o.sections)
@@ -54,7 +66,7 @@ const currentWeight = computed(() => {
     const name = props.form.spanSections[i]
     const s = buildSection({ ...(name ? props.sections.find(r => r.name === name)?.section : props.form.section) })
     if (s.status !== 'COMPUTED') return null
-    sum += grossProperties(s).A * 7.85e-6 * (Number(L) + (lapped.value ? (Number(props.form.laps[i - 1]?.left) || 0) + (Number(props.form.laps[i]?.right) || 0) : 0))
+    sum += grossProperties(s).A * 7.85e-6 * (Number(L) + (i === 0 ? overhangLengths(props.form).left : 0) + (i === props.form.spans.length - 1 ? overhangLengths(props.form).right : 0) + (lapped.value ? (Number(props.form.laps[i - 1]?.left) || 0) + (Number(props.form.laps[i]?.right) || 0) : 0))
   }
   return sum
 })
@@ -65,6 +77,10 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
 <template>
   <section id="cfs-optimise" class="panel"><h3>06 · {{ m('Tối ưu tiết diện và nối chồng', 'Optimise sections and laps') }}</h3>
     <p class="hint">{{ m(`Tiêu chí: khối lượng thép nhỏ nhất, kể cả phần nối chồng, với tải trọng, tổ hợp ${method}, giằng và giới hạn võng đang nhập. Mỗi phương án đưa ra đều đạt mọi kiểm tra ở mục 07.`, `Criterion: least steel mass, laps included, for the entered loads, ${method} combinations, bracing and deflection limit. Every arrangement offered passes all checks of part 07.`) }}</p>
+    <details class="principle" open><summary>{{ m('Note: nguyên lý tối ưu', 'Note: how the optimiser works') }}</summary>
+      <p><strong>{{ m('Khối lượng = Σ A × 7850 kg/m³ × (chiều dài nhịp + đoạn nối + công xôn)', 'Mass = Σ A × 7850 kg/m³ × (span length + laps + overhang)') }}</strong></p>
+      <ol><li v-for="(step, i) in principle" :key="i">{{ step }}</li></ol>
+      <p>{{ m('Giới hạn: đây là cách tìm từng bước, không thử hết mọi tổ hợp chiều dày của các nhịp, nên không bảo đảm nhẹ nhất tuyệt đối. Khối lượng chưa gồm bu lông, bản đỡ, hệ giằng và hao hụt khi cắt.', 'Limits: this is a step-by-step search that does not try every combination of span thicknesses, so the absolute minimum is not guaranteed. The mass leaves out bolts, cleats, bracing and cutting waste.') }}</p></details>
     <div class="fields options">
       <label>{{ m('Loại tiết diện', 'Section type') }}<select v-model="options.type"><option v-for="t in types" :key="t" :value="t">{{ t === 'BOX' ? m('Hộp', 'Box') : t }}</option></select></label>
       <label v-if="form.spans.length > 1">{{ m('Tiết diện các nhịp', 'Sections of the spans') }}<select v-model="options.grouping"><option value="ENDS">{{ m('Nhịp biên và nhịp giữa', 'End spans and inner spans') }}</option><option value="EACH">{{ m('Mỗi nhịp một tiết diện (lâu hơn)', 'One per span (slower)') }}</option><option value="ALL">{{ m('Cả dầm một tiết diện', 'One for the whole beam') }}</option></select></label>
@@ -95,5 +111,6 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
 .options{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.shapes{margin-top:10px}summary{cursor:pointer;font-size:15px}td small{display:block;color:var(--muted-ink)}.best{background:#eaf3ee}
+.principle{margin:12px 0;padding:10px 14px;border-left:3px solid #35608f;background:var(--workspace-bg);font-size:15px;line-height:1.6}.principle summary{font-weight:700}.principle p{margin:8px 0 0}.principle ol{margin:8px 0 0;padding-left:22px}.principle li+li{margin-top:4px}
 .unchecked{margin:12px 0 0;padding:10px 14px;border-left:3px solid #b0673a;font-size:15px;line-height:1.6}.unchecked ul{margin:4px 0 0;padding-left:20px}
 </style>

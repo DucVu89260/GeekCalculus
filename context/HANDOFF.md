@@ -36,6 +36,24 @@ A calculator is one object: title, scope, sections of fields, loads, `run(ctx, i
 
 Branch claude/project-thread-88rmad. New hi-aisc-report.mjs (pure builder), hi-aisc-report-view.mjs (A4 pages, VI/EN toggle, print), hi-report-tex.mjs, hi-report-reasons.mjs and a bundled STIX math font. Formula and substituted values come from one template; tests evaluate every printed substitution against its result. hi-report.mjs now serves only the legacy 360-05 report. No resistance rules changed. Mirrors rebuilt with scripts/build-sap2000-web.cjs. Checks: from frontend/vue, node --test tests/geometry/hi-*.test.js; tests/hi-report-smoke.cjs in Chromium. Already failing on main: tests/hi-bilingual-smoke.cjs (legacy percentage wait) and tests/sap2000-component-picker.test.cjs. Next check Pages after release.
 
+## CFS beam design, note on the optimiser
+
+User request: explain the principle of the optimiser on the page. `CfsOptimisePanel.vue` shows it in `principle`, worded for the options in view. It describes `searchBeam` in `cold-formed/optimise.mjs`; change both together.
+
+## CFS beam design, envelope of internal forces
+
+User request: show the internal force envelope. The combination list on the results page starts with the envelope (`chosen === -1`): Max and Min of M and V over all combinations of the method (`envelopeTraces`, both sides of a jump kept). The most critical mark and the right click work there too: `designAt` with `index: -1` returns the worst of each check over all combinations and the extremes of M and V with their combinations. The report's envelope section now also has shear. `npm test` 1022 pass.
+
+## CFS beam design, overhangs, collateral load and design at a point
+User request: product load P counts as collateral, so it takes the factor of D; overhangs as geometry only; the most critical location; design results by right click on the force diagram.
+- `load-combinations.js`: P follows D. Where 0.9D or 0.6D resists W or E, a second row without P is added, because a collateral load may be absent. CFS 11 gives P the factors of L; this differs on purpose.
+- `form.overhangs.left/right = {length, braces}`. In the form, load positions run from support 1 (negative in the left overhang), as in CFS, so adding an overhang does not move loads. `loadComponents`, `bracePositions` and everything in `cold-formed/` measure from the left end of the beam. The page and report subtract `geometry.supports[0]`.
+- `beam-check.mjs`: free end K = 2, Cb = 1 (see CLAUSES.md); deflection limit 2L/n. Against CFS 11 with two 6 m spans and 1.5 m overhangs: moments and shears equal to the printed digits, moment strengths within about 0.6 % for the same Cb.
+- `design-at.js` recomputes one combination with the chosen place as an output station. `ForceDiagram.vue` has opt-in props `origin`, `critical`, `pinned`, `inspect`; Deck Slab does not use them.
+
+## CFS beam design, load table
+User request: enter loads as in CFS. `CfsLoadGrid.vue` shows one table per load pattern with an empty last row; `src/cfs/load-grid.js` holds the cell logic. The table uses metres and the CFS angle (0 right, 90 up, 180 left, 270 down); the form, projects and report values stay in mm and degrees from the downward web direction, so saved projects are unchanged. Uniform and linear loads are both "distributed", told apart by equal end values. An end position at the end of the beam follows the spans. Pasted text is tab separated; unknown units or text are refused as a whole.
+
 ## CFS beam design, combinations by ASCE 7 edition
 The page chooses ASCE 7-10, 7-16 or 7-22 (`combinationCode`, kept in projects, default 7-16) and builds the basic combinations for the load cases in use. Differences: strength-level snow in 7-22; roof live load with 0.525E only in 7-10 (12.4.2.3). 7-22 factors come from ICC EC-85122 part 1, slides 62 and 63, and 0.7S for deflection from a manufacturer's note on IBC 2024 Table 1604.3; the 7-16 and 7-22 originals were not read. E must be entered with 0.2SDS D and rho included. The report names the edition, or says that the user entered the combinations.
 

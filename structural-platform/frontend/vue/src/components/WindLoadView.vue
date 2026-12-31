@@ -64,8 +64,8 @@ const calculator = computed(()=>WIND_BUILDINGS.some(item=>item.id===props.worksp
 watch(calculator,id=>{const item=WIND_BUILDINGS.find(b=>b.id===id);if(item) group.value=item.group},{immediate:true})
 </script>
 <template>
-  <WindEnvelopeWorkspace v-if="workspace === 'envelope'" :locale="locale" />
-  <div v-else-if="workspace === 'directional'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Loại công trình','Building types') }}</a><WindDirectionalView :locale="locale" /></div>
+  <WindEnvelopeWorkspace v-if="workspace === 'envelope'" :locale="locale" :user="user" />
+  <div v-else-if="workspace === 'directional'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Loại công trình','Building types') }}</a><WindDirectionalView :locale="locale" :user="user" /></div>
   <div v-else-if="workspace === 'speed'"><a class="wind-back" :href="moduleHref('loads/wind')">← {{ t('Tải trọng gió','Wind loads') }}</a><WindSpeedConversionView :locale="locale" :user="user" /></div>
   <WindModuleView v-else-if="calculator" :key="calculator" :calculator="calculator" :locale="locale" :user="user" />
   <section v-else class="wind-picker" aria-label="Wind Load Generator">

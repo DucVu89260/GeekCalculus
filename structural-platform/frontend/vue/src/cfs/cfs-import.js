@@ -3,7 +3,7 @@
  * The layout was worked out from the bytes of such files and the values CFS shows for them; it is not an official format
  * description. Anything not recognised is refused or reported, never guessed.
  */
-import { CASES, gradeValues, buildSection, defaultForm, newLoad, saveSection } from './beam-form.js'
+import { CASES, beamRange, gradeValues, buildSection, defaultForm, newLoad, saveSection } from './beam-form.js'
 
 const MM = 25.4 // file lengths are inches
 const MPA = 6.894757 // file stresses are ksi
@@ -151,10 +151,12 @@ export function modelToForm(model, files, library = []) {
   const at = model.supports.filter(s => s.code === 7).map(s => s.x).sort((a, b) => a - b)
   if (at.length < 2) fail('damaged')
   const origin = at[0]
-  const total = at.at(-1) - origin
   const members = model.members.toSorted((a, b) => a.start - b.start)
   const tol = 1 // mm
-  if (!close(members[0].start, origin, tol) || !close(Math.max(...members.map(m => m.end)), at.at(-1), tol)) fail('cantilever')
+  const past = v => (Math.abs(v) <= tol ? 0 : round(v, 1))
+  const left = past(origin - members[0].start)
+  const right = past(Math.max(...members.map(m => m.end)) - at.at(-1))
+  if (left < 0 || right < 0) fail('short')
   form.spans = at.slice(1).map((x, i) => round(x - at[i], 1))
   if (form.spans.length > MAX_SPANS) fail('spans', { count: form.spans.length })
   if (members.length === 1) {
@@ -173,6 +175,9 @@ export function modelToForm(model, files, library = []) {
     const own = braces.filter(x => x > at[i] + tol && x < at[i + 1] - tol).map(x => round(x - at[i], 1)).sort((a, b) => a - b)
     return { count: own.length ? own.length : 0, positions: own.join(', ') }
   })
+  // Brace points of an overhang are measured from its support; one at the free end is kept inside the length.
+  const outside = (length, list) => ({ length, braces: list.filter(d => d > tol && d <= length + tol).map(d => Math.min(length, round(d, 1))).sort((a, b) => a - b).join(', ') })
+  form.overhangs = { left: outside(left, braces.map(x => origin - x)), right: outside(right, braces.map(x => x - at.at(-1))) }
   const top = members.every(m => m.flange === 2)
   form.topBrace = top ? 'CONTINUOUS' : 'POINTS'
   form.bottomBrace = 'POINTS'
@@ -210,23 +215,23 @@ export function modelToForm(model, files, library = []) {
   // ---- loads ----
   form.loadItems = []
   const loaded = new Set()
-  const beamEnd = Math.floor(form.spans.reduce((a, b) => a + b, 0))
+  const { start, end } = beamRange(form)
   model.cases.forEach(({ rows: list }, i) => {
     const id = FILE_CASES[i + 1]
     for (const l of list) {
       if (l.w1 === 0 && l.w2 === 0) continue
       if (l.type !== 1 || l.factor !== 1) fail('load')
       const even = close(l.w1, l.w2, 1e-6)
-      const x1 = Math.max(0, l.x1 - origin); const x2 = Math.min(total, l.x2 - origin)
-      if (!even && (l.x1 - origin < -tol || l.x2 - origin > total + tol)) fail('load')
+      const x1 = Math.max(start, l.x1 - origin); const x2 = Math.min(end, l.x2 - origin)
+      if (!even && (l.x1 - origin < start - tol || l.x2 - origin > end + tol)) fail('load')
       if (x2 - x1 <= tol) continue
       // In the file 90 degrees points up; here 0 points down and 90 to the right.
       const turn = ((Math.round((l.angle * 180 / Math.PI + 90) * 1e3) / 1e3) % 360 + 360) % 360
       // Loads along the web and across it keep a plain sign: down and to the right are positive.
       const [angle, sign] = turn === 180 ? [0, -1] : turn === 270 ? [90, -1] : [turn, 1]
-      const whole = x1 <= tol && x2 >= total - tol
+      const whole = x1 <= start + tol && x2 >= end - tol
       loaded.add(id)
-      form.loadItems.push(newLoad(id, round(sign * l.w1, 4), { type: even ? 'UNIFORM' : 'LINEAR', angle, w2: round(sign * l.w2, 4), x1: whole ? null : round(x1, 0), x2: whole ? null : Math.min(round(x2, 0), beamEnd) }))
+      form.loadItems.push(newLoad(id, round(sign * l.w1, 4), { type: even ? 'UNIFORM' : 'LINEAR', angle, w2: round(sign * l.w2, 4), x1: whole ? null : Math.max(round(x1, 0), Math.ceil(start)), x2: whole ? null : Math.min(round(x2, 0), Math.floor(end)) }))
     }
   })
   const acrossDead = form.loadItems.some(l => l.case === 'D' && l.angle % 180 !== 0)

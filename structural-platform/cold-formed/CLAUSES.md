@@ -46,7 +46,7 @@ Page references are physical PDF pages of [S100] unless stated.
 | B7.1 | Delivered thickness >= 95 % of design thickness | [S100] p. 80 | CONFIRMED |
 | F1 | Available flexural strength = smallest from F2, F3, F4 as applicable. Z-sections may be designed about the centroidal axis perpendicular to the web; load through the shear centre or twisting restrained | [S100] p. 100 | CONFIRMED |
 
-B4.3 as applied (`shearLagRatio`): the length runs between zero moments around an interior reaction or point load. Reducing both flange widths to a part r of the full width lowers the strength by no more than about r, so places where the flexure ratio exceeds r are reported and the reduced strength is not computed.
+B4.3 as applied (`shearLagRatio`): the length runs between zero moments around an interior reaction or point load, not more than twice an overhang. Reducing both flange widths to a part r of the full width lowers the strength by no more than about r, so places where the flexure ratio exceeds r are reported and the reduced strength is not computed.
 
 ### Table B4.1-1, applicability limits ([S100] p. 78, CONFIRMED)
 
@@ -141,6 +141,7 @@ phi_b = 0.90, Omega_b = 1.67 ([S100] p. 100, CONFIRMED). F2.3 round tubes use 0.
 | F2.1-5 | Fcre <= 0.56 Fy: Fn = Fcre | [S100] p. 101 | CONFIRMED |
 | F2.1.1-1 | C about the symmetry axis: Fcre = Cb ro A sqrt(sigma_ey sigma_t)/Sf | [S100] p. 101 | CONFIRMED |
 | F2.1.1-2 | Cb = 12.5 Mmax/(2.5 Mmax + 3 MA + 4 MB + 3 MC), absolute values; 1.0 always allowed; 1.0 required for a cantilever/overhang with unbraced free end | [S100] p. 101 | CONFIRMED |
+| F2.1 (overhang) | As applied: the segment next to a free overhang end has K = 2 for L_b, L_x and L_t, and Cb = 1; a brace given at the end makes K = 1, Cb stays 1. CFS 11 also uses K = 2 there but computes Cb (1.667 under uniform load), so its overhang moment strength is a few percent higher | [S100] p. 101; comparison with CFS 11, 2026-12-31 | OUR CHOICE for K |
 | F2.1.1-3 | ro = sqrt(rx^2 + ry^2 + xo^2) | [S100] p. 101 | CONFIRMED |
 | F2.1.1-4, -5 | sigma_ey = pi^2 E/(Ky Ly/ry)^2; sigma_t = [G J + pi^2 E Cw/(Kt Lt)^2]/(A ro^2) | [S100] p. 102 | CONFIRMED |
 | F2.1.1-6 | Cb pi^2 E d Iyc/(Sf (Ky Ly)^2): **doubly-symmetric I only** in S100-16; no longer allowed for C | [S100] p. 7, 102 | CONFIRMED |

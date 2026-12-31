@@ -1,4 +1,5 @@
 /** Display and VI/EN report of the wind calculators. Report lines have the shape used by CfsBeamReport.vue. */
+import { vietnamBasis } from '../../../../standards/wind/vietnam-basis.mjs'
 import { MODELS } from '../../../../standards/wind/models.mjs'
 import { VIEW, render } from '../../../../standards/wind/scene.mjs'
 import { EDITIONS, compute, toInput, visible } from '../../../../standards/wind/core.mjs'
@@ -65,15 +66,23 @@ export function checkTable(result, locale) {
   return result.checks.length ? { head: [m('Điều kiện', 'Condition'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Điều khoản', 'Clause'), m('Kết luận', 'Result')], rows: result.checks.map(k => [f.words(k.label), f.value(k.value, k.unit), `${k.op} ${f.value(k.bound, k.unit)}`, f.clause(k.clause), m('Đạt', 'OK')]) } : null
 }
 
-export function buildWindReport({ calculator, form, view, locale = 'vi', title = '', author = '', date = '' }) {
+/** Lines of the QCVN 02:2022 step, or nothing when it is not used. */
+export function vietnamLines(basis, locale) {
+  if (basis?.status !== 'COMPUTED') return []
+  const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const p = basis.place; const text = value => ({ kind: 'text', value })
+  return [{ kind: 'table', head: [m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], rows: [[m('Địa điểm (tên năm 2022)', 'Place (2022 names)'), `${p.location}, ${p.province}`], [m('Vùng gió', 'Wind zone'), p.zone], [m('Nguồn', 'Source'), m(`QCVN 02:2022/BXD, Bảng 5.1, trang ${p.source.printed_page}`, `QCVN 02:2022/BXD, Table 5.1, page ${p.source.printed_page}`)], [m('Chu kỳ lặp, cấp rủi ro', 'Return period, Risk Category'), `${basis.years} ${m('năm', 'years')}, ${basis.risk} (${basis.label})`], [m('Dạng địa hình', 'Terrain'), `${basis.terrain} (TCVN 2737:2023) = Exposure ${basis.exposure} (ASCE 7)`], [m('V dùng để tính', 'V used'), f.value(basis.V, 'm/s')]] }, ...basis.items.map(f.line), ...basis.notes.map(k => text(say(k, vi)))]
+}
+
+export function buildWindReport({ calculator, form, view, vietnam = null, place = null, locale = 'vi', title = '', author = '', date = '' }) {
   const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
   const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale)
   const text = value => ({ kind: 'text', value }); const table = (head, rows) => ({ kind: 'table', head, rows })
   const blocks = []; const add = (heading, ...lines) => blocks.push({ heading, lines: lines.flat().filter(Boolean) })
-  const edition = EDITIONS[result.edition].label
+  const edition = EDITIONS[result.edition].label; const basis = vietnam ? vietnamBasis(vietnam, place) : null
   add(m('Kết quả chính', 'Main results'), table([m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], result.main.map(k => [f.words(k.label), f.value(k.value, k.unit)])))
   add(m('Cơ sở tính toán', 'Basis'), text(say(calculator.basis, vi)), text(say(calculator.scope, vi)), text(m('Đơn vị: m, m/s, kPa (kN/m²), kN, kN·m. Góc tính bằng độ.', 'Units: m, m/s, kPa (kN/m²), kN, kN·m. Angles in degrees.')), result.notes.map(k => text(say(k, vi))))
+  if (basis?.status === 'COMPUTED') add(m(`Quy đổi vận tốc gió QCVN 02:2022 sang ${basis.label}`, `Wind speed from QCVN 02:2022 to ${basis.label}`), vietnamLines(basis, locale))
   add(m('Số liệu đầu vào', 'Input'), modelFigures(calculator, form, result, locale, view), table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
   const parameters = parameterTable(result, locale); if (parameters) add(m('Thông số tính được', 'Derived parameters'), table(parameters.head, parameters.rows))
   const checks = checkTable(result, locale); if (checks) add(m('Kiểm tra điều kiện áp dụng', 'Conditions of use'), table(checks.head, checks.rows))
@@ -82,6 +91,6 @@ export function buildWindReport({ calculator, form, view, locale = 'vi', title =
   const printed = result.blocks.flatMap(b => b.items).map(k => (k.kind === 'calc' ? `${say(k.label, false)} ; ${say(k.formula, false)}` : k.kind === 'table' ? k.head.map(h => say(h, false)).join(' ; ') + ' ; ' + say(k.title, false) : '')).join(' ; ')
   const symbols = SYMBOLS.filter(([symbol]) => symbol.split(', ').some(k => uses(printed, k)))
   add(m('Ký hiệu', 'Notation'), table([m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning')], symbols.map(([symbol, a, b]) => [symbol, m(a, b)])))
-  add(m('Tài liệu viện dẫn', 'References'), text(`[1] ${edition}, Minimum Design Loads for Buildings and Other Structures, American Society of Civil Engineers.`))
+  add(m('Tài liệu viện dẫn', 'References'), text(`[1] ${edition}, Minimum Design Loads for Buildings and Other Structures, American Society of Civil Engineers.`), basis?.status === 'COMPUTED' && text(m('[2] QCVN 02:2022/BXD, Số liệu điều kiện tự nhiên dùng trong xây dựng.', '[2] QCVN 02:2022/BXD, National technical regulation on natural physical and climatic data for construction.')), basis?.status === 'COMPUTED' && text(m('[3] TCVN 2737:2023, Tải trọng và tác động.', '[3] TCVN 2737:2023, Loads and actions.')))
   return { title: title || `${m('Thuyết minh tải gió', 'Wind load calculation')}: ${say(calculator.title, vi).replace(/[_^]\{([^}]*)\}/g, '$1')}`, author, date, method: edition, blocks }
 }

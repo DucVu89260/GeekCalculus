@@ -12,6 +12,7 @@ const variants = {
   'continuous box': f => { f.section = F.defaultSection('BOX'); f.scheme = 'CONTINUOUS'; f.boxAsSingleWebs = true; f.topBrace = 'SUPPORTS' },
   'biaxial C': f => { f.section = F.defaultSection('C'); f.topBrace = 'POINTS'; f.bottomBrace = 'POINTS'; f.loadItems.push(F.newLoad('D', 0.1, { angle: 90 }), F.newLoad('L', 1, { type: 'POINT', x1: 2500 }), F.newLoad('W', 0.2, { type: 'LINEAR', w2: -0.4, x1: 1000, x2: 9000, angle: 20 })) },
   'biaxial Z girt': f => { f.section.flangeTop = 60; f.bottomBrace = 'SUPPORTS'; f.selfWeightAcross = true; f.loadItems.push(F.newLoad('W', -0.05, { angle: 90, x1: 500, x2: 4000 })) },
+  overhangs: f => { f.spans = [4000, 4000, 4000]; f.overhangs = { left: { length: 2400, braces: '' }, right: { length: 900, braces: '900' } }; f.cbAuto = true; f.loadItems.push(F.newLoad('L', 1, { x1: -2400, x2: 0 })) },
   'G450, web bolted': f => { f.material = { grade: 'G450', ...F.gradeValues('G450'), ductilityTests: false }; f.support.webBolted = true },
 }
 for (const [name, change] of Object.entries(variants)) for (const method of ['LRFD', 'ASD']) test(`report repeats the checked values: ${name}, ${method}`, () => {
@@ -46,4 +47,12 @@ test('web crippling at a short lap shows the end case and the overhang factor', 
   const report = buildReport({ form, library: [], result, method: 'LRFD', locale: 'vi' })
   assert.ok(Math.abs(report.recomputed.webCrippling / c.nominal - 1) < 1e-9)
   assert.match(JSON.stringify(report.blocks), /G5-3/); assert.match(JSON.stringify(report.blocks), /không quá 1,5h/)
+})
+test('report of a beam with overhangs: places from support 1, doubled length, limit 2L', () => {
+  const form = F.defaultForm(); variants.overhangs(form); const result = F.calculate(form)
+  const report = buildReport({ form, result, method: 'ASD', locale: 'en' }); const lines = report.blocks.flatMap(b => b.lines); const all = JSON.stringify(report)
+  assert.equal(result.deflection.worst.zone, 'overhangLeft'); assert.ok(lines.some(l => l.formula === '2L/150')); assert.ok(all.includes('left overhang'))
+  assert.ok(lines.some(l => l.kind === 'table' && l.rows.some(r => r[0] === 'right overhang' && r[3] === '900')))
+  const c = result.ASD.governing.flexure; if (c.K) assert.ok(lines.some(l => l.kind === 'calc' && l.value.startsWith('2 × 2,400 = 4,800 mm')))
+  assert.ok(all.includes('-2,400 – 0')); assert.equal(c.K, 2)
 })

@@ -1,7 +1,9 @@
 <script setup>
 import ForceDiagram from './ForceDiagram.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, sectionTypes, setBraceMode, setScheme, spanBraces, uncheckedItems, uncheckedText, writeLibrary } from '../cfs/beam-form.js'
+import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, sectionTypes, setBraceMode, setScheme, spanBraces, overhangLengths, uncheckedItems, uncheckedText, writeLibrary, zoneName } from '../cfs/beam-form.js'
+import { envelopeTraces } from '../cfs/beam-figures.js'
+import { designAt, worstByCombination } from '../cfs/design-at.js'
 import { reasonText } from '../cfs/reasons.js'
 import { allSections, ownSections, readAssumptions, writeAssumptions } from '../cfs/standard-sections.js'
 import CfsBeamImport from './CfsBeamImport.vue'
@@ -47,7 +49,7 @@ function assume(value) {
   assumed.value = value
   try { writeAssumptions(localStorage, props.user, value); message.value = m('Đã cập nhật thư viện có sẵn.', 'The ready-made library was updated.') } catch { message.value = m('Đã áp dụng cho phiên này; trình duyệt không cho lưu.', 'Applied for this session; the browser refused to store it.') }
 }
-function run() { chosen.value = 0; result.value = inputProblem.value ? { status: 'INPUT_REQUIRED' } : calculate(form, sections.value) }
+function run() { picked.value = null; result.value = inputProblem.value ? { status: 'INPUT_REQUIRED' } : calculate(form, sections.value); showWorst() }
 // Edits clear results in a watcher, so calculate after it has run.
 async function runApplied() { await nextTick(); run(); goTo('cfs-results') }
 
@@ -63,9 +65,11 @@ const inputProblem = computed(() => {
   return {
     braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
     section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
+    overhang: m(`${zoneName(p.side === 'left' ? 'overhangLeft' : 'overhangRight', true)}: chiều dài phải từ 0 trở lên (mm).`, `${zoneName(p.side === 'left' ? 'overhangLeft' : 'overhangRight', false)}: the length must be 0 or more (mm).`),
+    overhangBraces: m(`${zoneName(p.side === 'left' ? 'overhangLeft' : 'overhangRight', true)}: tối đa ${MAX_BRACES} điểm giằng, vị trí tính từ gối biên và không vượt chiều dài đoạn (mm).`, `${zoneName(p.side === 'left' ? 'overhangLeft' : 'overhangRight', false)}: use up to ${MAX_BRACES} brace points, measured from the end support and within the length (mm).`),
     lapType: m(`Nhịp ${n}: sơ đồ có nối chồng chỉ dùng xà gồ Z; hãy chọn lại tiết diện.`, `Span ${n}: the lapped scheme uses Z sections only; choose another section.`),
     lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same depth.`),
-    load: m(`Load Pattern ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (0 ≤ từ < đến ≤ chiều dài dầm).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (0 ≤ from < to ≤ beam length).`),
+    load: m(`Load Pattern ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (tính từ gối 1, từ < đến).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (measured from support 1, from < to).`),
     factor: m(`Tổ hợp dòng ${n}: có hệ số đang trống; nhập 0 nếu không dùng.`, `Combination ${n}: a factor is empty; enter 0 if it is not used.`),
   }[p.code]
 })
@@ -79,12 +83,14 @@ const sectionGroups = computed(() => [
 ].filter(([, rows]) => rows.length))
 function lapAllSupports() { form.laps = form.laps.map(() => ({ ...form.laps[0] })) }
 const layout = computed(() => {
-  const total = form.spans.reduce((a, b) => a + Number(b), 0)
+  const over = overhangLengths(form)
+  const total = over.left + form.spans.reduce((a, b) => a + Number(b), 0) + over.right
   if (!(total > 0)) return null
   const x = v => 30 + 940 * v / total
-  const at = form.spans.reduce((list, L) => [...list, list.at(-1) + Number(L)], [0])
+  const at = form.spans.reduce((list, L) => [...list, list.at(-1) + Number(L)], [over.left])
   return {
     supports: at.map(x),
+    overhangs: [['left', 0, at[0]], ['right', at.at(-1), total]].filter(([side]) => over[side] > 0).map(([side, a, b]) => ({ side, x1: x(a), x2: x(b) })),
     spans: form.spans.map((_, i) => ({ x1: x(at[i]), x2: x(at[i + 1]), label: form.spanSections[i] || m('đang chọn ở mục 02', 'as chosen in 02') })),
     laps: form.scheme === 'CONTINUOUS_LAPPED' ? form.laps.map((l, i) => ({ x1: x(at[i + 1] - (Number(l.left) || 0)), x2: x(at[i + 1] + (Number(l.right) || 0)) })) : [],
     braces: [form.topBrace, form.bottomBrace].includes('POINTS') ? bracePositions(form).filter(Number.isFinite).map(x) : [],
@@ -97,7 +103,7 @@ const outline = computed(() => [
   { id: 'cfs-project', number: '01', label: m('Dự án', 'Project'), children: [['cfs-saved', m('Lưu và mở dự án', 'Save and open')], ['cfs-import', m('Nhập tệp CFS', 'Import CFS files')]] },
   { id: 'cfs-section', number: '02', label: m('Tiết diện', 'Section'), children: [['cfs-library', m('Thư viện có sẵn', 'Ready-made library')], ['cfs-dimensions', m('Kích thước', 'Dimensions')]] },
   { id: 'cfs-material', number: '03', label: m('Vật liệu', 'Material') },
-  { id: 'cfs-scheme', number: '04', label: m('Sơ đồ tính', 'Beam scheme'), children: [['cfs-spans', m('Nhịp và tiết diện', 'Spans and sections')], ...(form.scheme === 'CONTINUOUS_LAPPED' ? [['cfs-laps', m('Đoạn nối chồng', 'Laps')]] : []), ['cfs-braces', m('Điểm giằng ngoài mặt phẳng', 'Out-of-plane braces')], ['cfs-supports', m('Giằng cánh và gối', 'Flange bracing, supports')]] },
+  { id: 'cfs-scheme', number: '04', label: m('Sơ đồ tính', 'Beam scheme'), children: [['cfs-spans', m('Nhịp và tiết diện', 'Spans and sections')], ['cfs-overhangs', m('Đoạn công xôn (Overhang)', 'Overhangs')], ...(form.scheme === 'CONTINUOUS_LAPPED' ? [['cfs-laps', m('Đoạn nối chồng', 'Laps')]] : []), ['cfs-braces', m('Điểm giằng ngoài mặt phẳng', 'Out-of-plane braces')], ['cfs-supports', m('Giằng cánh và gối', 'Flange bracing, supports')]] },
   { id: 'cfs-loads', number: '05', label: m('Tải trọng', 'Loads'), children: [['cfs-patterns', 'Load Pattern'], ['cfs-load-diagram', m('Sơ đồ tải trọng', 'Load diagram')], ['cfs-combinations', m('Tổ hợp', 'Combinations')]] },
   { id: 'cfs-optimise', number: '06', label: m('Tối ưu', 'Optimise') },
   { id: 'cfs-results', number: '07', label: m('Kết quả và thuyết minh', 'Results and report') },
@@ -144,13 +150,32 @@ const amount = (check, v) => {
   if (typeof v === 'object') return `${f(Math.abs(v.M) / 1e6)} kN·m; ${f(Math.abs(v.V ?? v.P) / 1e3)} kN`
   return `${f(Math.abs(v) / 1e3)} kN`
 }
-const place = c => c.check === 'deflection' ? `${m('nhịp', 'span')} ${c.zone + 1}` : c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${f(c.x / 1000)} m`
+/** Places are shown from support 1, as in the load table. */
+const origin = computed(() => result.value?.analysis?.geometry.supports[0] ?? 0)
+const place = c => c.check === 'deflection' ? zoneName(c.zone, props.locale === 'vi') : c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${f((c.x - origin.value) / 1000)} m`
 
 const runs = computed(() => result.value?.status === 'COMPUTED' && result.value.analysis[method.value].status === 'COMPUTED' ? result.value.analysis[method.value].combinations : [])
+/** `chosen` is a combination, or this value for the envelope of all of them. */
+const ENVELOPE = -1
+/** Envelope values at x for the read-out; at a jump both sides count. */
+function envelopeAt(traces, x) {
+  const value = (points, key, pick) => {
+    const near = points.filter(p => Math.abs(p.x - x) < 1e-9)
+    if (near.length) return pick(...near.map(p => p[key]))
+    const i = points.findIndex(p => p.x > x)
+    if (i < 1) return points.at(i ? -1 : 0)[key]
+    const [a, b] = [points[i - 1], points[i]]
+    return a[key] + (b[key] - a[key]) * (x - a.x) / (b.x - a.x)
+  }
+  return traces.map((points, i) => ({ name: i ? 'Min' : 'Max', M: value(points, 'M', i ? Math.min : Math.max), V: value(points, 'V', i ? Math.min : Math.max) }))
+}
 const diagram = computed(() => {
+  if (chosen.value === ENVELOPE && runs.value.length) {
+    const traces = envelopeTraces(runs.value).map(points => points.map(p => ({ x: p.x / 1000, M: p.M / 1e6, V: p.V / 1000 })))
+    return { ...frame.value, traces, lookup: x => envelopeAt(traces, x) }
+  }
   const c = runs.value[chosen.value]
   if (!c) return null
-  const { length, supports, laps } = result.value.analysis.geometry
   const points = []
   for (const { x, left, right } of c.stations) {
     const point = side => ({ x: x / 1000, M: side.M / 1e6, V: side.V / 1000 })
@@ -158,11 +183,35 @@ const diagram = computed(() => {
     if (left.M !== right.M || left.V !== right.V) points.push(point(right))
   }
   if (!points.length) return null
+  return { ...frame.value, traces: [points] }
+})
+/** What every diagram shares. */
+const frame = computed(() => {
+  const { length, supports, laps } = result.value.analysis.geometry
   return {
-    length: length / 1000, supports: supports.map(x => x / 1000), traces: [points],
+    length: length / 1000, origin: supports[0] / 1000, supportNames: supports.map((_, i) => String(i + 1)), supports: supports.map(x => x / 1000),
     laps: laps.map(l => [(supports[l.support] - l.left) / 1000, (supports[l.support] + l.right) / 1000]),
   }
 })
+
+// ---- most critical places and the design at a chosen one ----
+const worst = computed(() => worstByCombination(group.value))
+const critical = computed(() => {
+  const c = chosen.value === ENVELOPE ? group.value?.worst : worst.value[runs.value[chosen.value]?.id]
+  return c && { ...c, metres: c.x / 1000 }
+})
+const mostCritical = computed(() => rows.value.reduce((a, c) => (!a || c.ratio > a.ratio ? c : a), null))
+/** Opens the diagrams at the combination that holds the largest strength ratio. */
+function showWorst() { picked.value = null; chosen.value = Math.max(0, runs.value.findIndex(c => c.id === group.value?.worst?.combination)) }
+const picked = shallowRef(null)
+const panel = ref(null)
+function inspect(x) {
+  picked.value = designAt({ form, library: sections.value, method: method.value, index: chosen.value, x: x * 1000 })
+  nextTick(() => panel.value?.scrollIntoView({ block: 'nearest' }))
+}
+watch([chosen, method, result], () => { picked.value = null })
+const toTheRight = computed(() => picked.value && picked.value.x < result.value.analysis.geometry.length / 2)
+const detail = c => [states.value[c.governing], c.member !== undefined && form.spans.length > 1 && `${m('thanh nhịp', 'member of span')} ${c.member + 1}`, c.loadCase, c.Lb > 0 && `Lb = ${f(c.Lb, 0)} mm${c.K ? ` (K = ${c.K})` : ''}`, c.Lb > 0 && c.Cb && `Cb = ${f(c.Cb)}`].filter(Boolean).join('; ')
 </script>
 
 <template>
@@ -197,11 +246,12 @@ const diagram = computed(() => {
       <div class="fields"><label v-if="form.scheme !== 'SIMPLE'">{{ m('Số nhịp', 'Number of spans') }}<input type="number" min="2" max="15" :value="form.spans.length" @change="resizeSpans(form, Number($event.target.value))"></label></div>
       <svg v-if="layout" class="layout" viewBox="0 0 1000 110" role="img" :aria-label="m('Sơ đồ dầm: gối, đoạn nối và điểm giằng', 'Beam layout: supports, laps and brace points')">
         <g v-for="(s, i) in layout.spans" :key="`p${i}`" class="pick" @click="focusField(`cfs-brace-${i}`)"><rect :x="s.x1" y="28" :width="s.x2 - s.x1" height="52" fill="transparent" /><path :d="`M${s.x1} 54H${s.x2}`" stroke="#355e86" stroke-width="7" /><text :x="(s.x1 + s.x2) / 2" y="20" text-anchor="middle">{{ i + 1 }}<title>{{ s.label }}</title></text></g>
+        <g v-for="o in layout.overhangs" :key="o.side" class="pick" @click="focusField(`cfs-overhang-${o.side}`)"><rect :x="o.x1" y="28" :width="o.x2 - o.x1" height="52" fill="transparent" /><path :d="`M${o.x1} 54H${o.x2}`" stroke="#7f9dba" stroke-width="7" /></g>
         <rect v-for="(l, i) in layout.laps" :key="`l${i}`" class="pick" :x="l.x1" y="44" :width="Math.max(4, l.x2 - l.x1)" height="20" fill="#dea23b" fill-opacity=".65" @click="focusField(`cfs-lap-${i}`)" />
         <g v-for="(x, i) in layout.braces" :key="`b${i}`"><path :d="`M${x} 38V70`" stroke="#14816f" stroke-dasharray="3 3" /><circle :cx="x" cy="38" r="4" fill="#14816f" /></g>
         <g v-for="(x, i) in layout.supports" :key="`s${i}`"><path :d="`M${x} 66l-8 14h16z`" fill="#23395d" /><text :x="x" y="98" text-anchor="middle">{{ i + 1 }}</text></g>
       </svg>
-      <p class="hint">{{ m('Vàng: đoạn nối. Xanh lá: điểm giằng ngoài mặt phẳng. Bấm vào nhịp hoặc đoạn nối để tới ô nhập.', 'Yellow: laps. Green: out-of-plane brace points. Click a span or a lap to reach its input.') }}</p>
+      <p class="hint">{{ m('Vàng: đoạn nối. Xanh lá: điểm giằng ngoài mặt phẳng. Xanh nhạt: đoạn công xôn. Bấm vào nhịp, đoạn nối hoặc công xôn để tới ô nhập.', 'Yellow: laps. Green: out-of-plane brace points. Light blue: overhangs. Click a span, a lap or an overhang to reach its input.') }}</p>
       <h4 id="cfs-spans">{{ m('Nhịp và tiết diện', 'Spans and sections') }}</h4>
       <div class="table-wrap"><table><thead><tr><th>{{ m('Nhịp', 'Span') }}</th><th>{{ m('Chiều dài (mm)', 'Length (mm)') }}</th><th>{{ m('Tiết diện', 'Section') }}</th></tr></thead>
         <tbody><tr v-for="(_, i) in form.spans" :key="i"><td>{{ i + 1 }}</td>
@@ -209,6 +259,12 @@ const diagram = computed(() => {
           <td><select v-model="form.spanSections[i]" :aria-label="`${m('Tiết diện nhịp', 'Section of span')} ${i + 1}`"><option value="">{{ m('Tiết diện đang chọn ở mục 02', 'As chosen in 02') }}</option><option v-if="form.spanSections[i] && !offered.some(r => r.name === form.spanSections[i])" :value="form.spanSections[i]">{{ form.spanSections[i] }} ({{ sections.some(r => r.name === form.spanSections[i]) ? m('không dùng cho nối chồng', 'not for laps') : m('không còn', 'missing') }})</option><optgroup v-for="[label, rows] in sectionGroups" :key="label" :label="label"><option v-for="r in rows" :key="r.name" :value="r.name">{{ r.name }}</option></optgroup></select></td></tr></tbody></table></div>
       <div v-if="form.spans.length > 1" class="line"><label>{{ m('Gán nhanh tiết diện', 'Assign a section') }}<select v-model="wanted"><option value="">{{ m('Tiết diện đang chọn ở mục 02', 'As chosen in 02') }}</option><optgroup v-for="[label, rows] in sectionGroups" :key="label" :label="label"><option v-for="r in rows" :key="r.name" :value="r.name">{{ r.name }}</option></optgroup></select></label>
         <button type="button" @click="assignSection('ALL')">{{ m('Mọi nhịp', 'Every span') }}</button><template v-if="form.spans.length > 2"><button type="button" @click="assignSection('ENDS')">{{ m('Nhịp biên', 'End spans') }}</button><button type="button" @click="assignSection('INNER')">{{ m('Nhịp giữa', 'Inner spans') }}</button></template></div>
+      <h4 id="cfs-overhangs">{{ m('Đoạn công xôn (Overhang)', 'Overhangs') }}</h4>
+      <div class="table-wrap"><table><thead><tr><th>{{ m('Đầu dầm', 'End') }}</th><th>{{ m('Chiều dài (mm)', 'Length (mm)') }}</th><th>{{ m('Điểm giằng, cách gối biên (mm)', 'Brace points from the end support (mm)') }}</th></tr></thead>
+        <tbody><tr v-for="[side, label] in [['left', m('Trái', 'Left')], ['right', m('Phải', 'Right')]]" :key="side"><td>{{ label }}</td>
+          <td><input :id="`cfs-overhang-${side}`" v-model.number="form.overhangs[side].length" type="number" min="0" step="any" :aria-label="`${m('Chiều dài công xôn', 'Overhang length')} ${label}`"></td>
+          <td><input v-model="form.overhangs[side].braces" type="text" class="wide" :disabled="!(form.overhangs[side].length > 0)" :placeholder="m('không có điểm giằng', 'no brace points')" :aria-label="`${m('Điểm giằng công xôn', 'Overhang brace points')} ${label}`"></td></tr></tbody></table></div>
+      <p class="hint">{{ m('0 là không có công xôn. Dùng tiết diện của nhịp biên; tải phủ toàn dầm tự kéo ra hết đoạn này. Đầu tự do không giằng được tính K = 2; nếu có giằng tại đầu mút, nhập vị trí bằng chiều dài đoạn.', '0 means no overhang. It takes the section of the end span, and full-length loads extend over it. An unbraced free end is taken with K = 2; if the end is braced, enter a position equal to the length.') }}</p>
       <template v-if="form.scheme === 'CONTINUOUS_LAPPED'"><h4 id="cfs-laps">{{ m('Đoạn nối chồng', 'Laps') }}</h4>
         <div class="table-wrap"><table><thead><tr><th>{{ m('Gối', 'Support') }}</th><th>{{ m('Nối trái (mm)', 'Lap left (mm)') }}</th><th>{{ m('Nối phải (mm)', 'Lap right (mm)') }}</th><th>{{ m('Tổng (mm)', 'Total (mm)') }}</th></tr></thead>
           <tbody><tr v-for="(lap, i) in form.laps" :key="i"><td>{{ i + 2 }}</td><td><input :id="`cfs-lap-${i}`" v-model.number="lap.left" type="number" min="0" step="any" :aria-label="`${m('Nối trái gối', 'Lap left of support')} ${i + 2}`"></td><td><input v-model.number="lap.right" type="number" min="0" step="any" :aria-label="`${m('Nối phải gối', 'Lap right of support')} ${i + 2}`"></td><td>{{ f((Number(lap.left) || 0) + (Number(lap.right) || 0), 0) }}</td></tr></tbody></table></div>
@@ -238,7 +294,7 @@ const diagram = computed(() => {
     <CfsOptimisePanel :locale="locale" :form="form" :sections="sections" :method="method" :problem="inputProblem" :check-names="checkNames" :f="f" @applied="runApplied" />
 
     <section id="cfs-results" class="panel"><h3>07 · {{ m('Kết quả và thuyết minh', 'Results and report') }}</h3>
-      <div class="actions"><div class="choices"><button v-for="k in ['ASD', 'LRFD']" :key="k" type="button" :class="{ active: method === k }" :aria-pressed="method === k" @click="method = k; chosen = 0">{{ k }}</button></div>
+      <div class="actions"><div class="choices"><button v-for="k in ['ASD', 'LRFD']" :key="k" type="button" :class="{ active: method === k }" :aria-pressed="method === k" @click="method = k; showWorst()">{{ k }}</button></div>
         <button type="button" class="primary" @click="run">{{ m('Tính toán', 'Calculate') }}</button></div>
       <template v-if="result">
         <p v-if="verdict" class="verdict" :class="verdict.toLowerCase()" role="status">{{ method }}: {{ verdicts[verdict] }}</p>
@@ -246,11 +302,24 @@ const diagram = computed(() => {
         <p v-if="group?.status === 'COMPUTED'"><button type="button" @click="showReport = true">{{ m('Xem thuyết minh và lưu PDF', 'Open the report and save as PDF') }}</button></p>
         <CfsBeamReport v-if="showReport" :source="{ form, library: sections, result, method }" :name="projectName" :locale="locale" @close="showReport = false" />
         <ul v-if="problems.length" class="alert"><li v-for="p in problems" :key="p">{{ p }}</li></ul>
+        <p v-if="mostCritical" class="critical"><strong>{{ m('Vị trí nguy hiểm nhất', 'Most critical location') }}: {{ place(mostCritical) }}</strong> · {{ checkNames[mostCritical.check] }} · {{ mostCritical.combination }} · {{ m('tỉ số', 'ratio') }} <strong>{{ f(mostCritical.ratio, 3) }}</strong></p>
         <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
           <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.check === 'deflection' ? m('theo dự án', 'project limit') : m(c.clause.replace('Table', 'Bảng'), c.clause) }}</td></tr></tbody></table></div>
-        <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}</option></select></label>
-          <ForceDiagram v-bind="diagram" :locale="locale" />
-          <small>{{ m('M dương vẽ xuống. Nội suy tuyến tính giữa các điểm tính của tổ hợp đã chọn.', 'Positive M plots downward. Values between analysis stations are linearly interpolated for the selected combination.') }}</small></template>
+        <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option :value="ENVELOPE">{{ m('Envelope: bao của mọi tổ hợp', 'Envelope of all combinations') }}</option><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}{{ worst[c.id] ? ` · ${m('tỉ số', 'ratio')} ${f(worst[c.id].ratio, 3)}` : '' }}</option></select></label>
+          <p v-if="critical" class="line here"><span>{{ chosen === ENVELOPE ? m('Nguy hiểm nhất của mọi tổ hợp', 'Most critical of all combinations') : m('Nguy hiểm nhất của tổ hợp này', 'Most critical in this combination') }}: <strong>{{ place(critical) }}</strong>, <template v-if="chosen === ENVELOPE">{{ critical.combination }}, </template>{{ checkNames[critical.check] }}, {{ m('tỉ số', 'ratio') }} <strong>{{ f(critical.ratio, 3) }}</strong></span> <button type="button" @click="inspect(critical.metres)">{{ m('Xem design tại đây', 'Show the design here') }}</button></p>
+          <p class="hint">{{ m('Click chuột phải trên biểu đồ (hoặc nhấn giữ, hoặc Enter) để xem kết quả design tại vị trí đó.', 'Right-click the diagram (or press and hold, or Enter) for the design results at that place.') }}</p>
+          <div class="chart"><ForceDiagram v-bind="diagram" :locale="locale" inspect :critical="critical && { x: critical.metres, label: `${m('Nguy hiểm nhất', 'Most critical')} ${f(critical.ratio, 3)}` }" :pinned="picked ? picked.x / 1000 : null" @inspect="inspect" />
+            <div v-if="picked" ref="panel" class="picked" :class="{ right: toTheRight }" role="dialog" :aria-label="m('Kết quả design tại vị trí đã chọn', 'Design results at the chosen place')" @keydown.esc="picked = null">
+              <header><strong>{{ picked.support === null ? '' : `${m('Gối', 'Support')} ${picked.support + 1}, ` }}x = {{ f((picked.x - origin) / 1000, 3) }} m</strong><button type="button" class="remove" :aria-label="m('Đóng', 'Close')" @click="picked = null">×</button></header>
+              <p>{{ method }} {{ picked.combination ?? m('Envelope: kiểm tra bất lợi nhất trong mọi tổ hợp', 'Envelope: worst of all combinations for each check') }}</p>
+              <p v-for="[key, unit, scale] in picked.envelope ? [['M', 'kN·m', 1e6], ['V', 'kN', 1e3]] : []" :key="key"><span v-for="k in ['max', 'min']" :key="k" class="extreme">{{ key }} {{ k }} = {{ f(picked.envelope[key][k].value / scale, 3) }} {{ unit }} <small>({{ picked.envelope[key][k].combination }})</small></span></p>
+              <p v-for="(q, i) in picked.envelope ? [] : picked.forces" :key="i">{{ picked.forces.length > 1 ? (q.side === 'left' ? m('Bên trái: ', 'Left: ') : m('Bên phải: ', 'Right: ')) : '' }}M = {{ f(q.M / 1e6, 3) }} kN·m; V = {{ f(q.V / 1e3, 3) }} kN</p>
+              <p v-if="picked.lapped" class="hint">{{ m('Trong đoạn nối, từng thanh được kiểm tra với phần nội lực của nó.', 'In a lap each member is checked with its share of the forces.') }}</p>
+              <table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th></tr></thead>
+                <tbody><tr v-for="c in picked.checks" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="picked.envelope">{{ c.combination }}</small><small>{{ detail(c) }}</small></td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td></tr></tbody></table>
+              <p v-for="c in picked.notComputed" :key="c.reason" class="alert">{{ checkNames[c.check] }}: {{ reasonText(c.reason, locale === 'vi') }}</p>
+            </div></div>
+          <small>{{ m('M dương vẽ xuống. Nội suy tuyến tính giữa các điểm tính.', 'Positive M plots downward. Values between analysis stations are linearly interpolated.') }}</small></template>
         <ul v-if="group?.notes?.length" class="hint"><li v-for="n in group.notes" :key="n">{{ reasonText(n, locale === 'vi') }}</li></ul>
       </template>
       <p v-else class="hint">{{ m('Bấm Tính toán để xem kết quả. Sửa số liệu sẽ xóa kết quả cũ.', 'Press Calculate to see results. Editing an input clears the previous results.') }}</p>
@@ -270,6 +339,8 @@ const diagram = computed(() => {
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .verdict{display:inline-block;margin:16px 0 4px;padding:7px 14px;border-radius:7px;font-weight:700}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.incomplete{background:#f6ead0;color:#6b4b07}
 .unchecked{margin:12px 0;padding:10px 14px;border-left:3px solid #b0673a;font-size:15px;line-height:1.6}.unchecked ul{margin:4px 0 0;padding-left:20px}
-.run{max-width:360px;margin-top:14px}
+.run{max-width:460px;margin-top:14px}.extreme{display:block}.here{align-items:center;font-size:15px}.critical{margin:12px 0;padding:10px 14px;border-left:3px solid #b3261e;background:var(--workspace-bg);font-size:15px;line-height:1.6}
+.chart{position:relative}.picked{position:absolute;z-index:2;top:48px;left:12px;width:min(560px,calc(50% + 20px));max-height:calc(100% - 60px);overflow:auto;padding:12px 14px;border:1px solid #14816f;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgb(35 57 93 / 22%);font-size:14px}.picked.right{left:auto;right:12px}.picked header{display:flex;justify-content:space-between;align-items:center;font-size:16px}.picked p{margin:4px 0}.picked table{width:100%;min-width:0;margin-top:8px}.picked :is(td,th){padding:5px 6px;font-size:14px}
+@media(max-width:900px){.picked{position:static;width:auto;max-height:none;margin-top:10px}}
 @media(max-width:1030px){.cfs-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline .leaf{display:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.outline nav{grid-template-columns:minmax(0,1fr)}}
 </style>

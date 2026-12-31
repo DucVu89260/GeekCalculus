@@ -7,6 +7,7 @@ const setup = () => {
   const form = F.defaultForm()
   const library = [{ name: 'Z thin', section: { ...form.section, thickness: 1.5 } }, { name: 'unused', section: form.section }]
   form.spanSections = ['Z thin', '', '']; F.setBraceMode(form, 'MANUAL'); form.braces[1].positions = '1000, 2000'; form.selfWeightAcross = true
+  form.overhangs.left = { length: 900, braces: '450, 900' }
   form.loadItems.push(F.newLoad('W', -0.2, { x1: 0, x2: 2000 }), F.newLoad('D', 0.1, { angle: 90 }), F.newLoad('W', 2, { type: 'POINT', angle: 45, x1: 900 }))
   return { form, library }
 }
@@ -42,7 +43,7 @@ test('projects are stored per account, newest first, replaced by name', () => {
 })
 test('version 1 projects open with their three load lists and brace points', () => {
   const { form, library } = setup(); const old = makeProject({ name: 'A', form, library, method: 'ASD' }); old.version = 1
-  for (const k of ['loadItems', 'braceMode']) delete old.form[k]
+  for (const k of ['loadItems', 'braceMode', 'overhangs']) delete old.form[k]
   Object.assign(old.form, { loads: { D: 0.3, L: 0, W: -1 }, segmentLoads: [{ case: 'W', w: -0.2, x1: 0, x2: 2000 }], weakAxisLoads: [{ case: 'D', w: 0.1 }], braces: [{ count: 2, positions: '' }, { count: 5, positions: '1500' }, { count: 0, positions: '' }] })
   const out = openProject(old, []).form
   assert.deepEqual(out.loadItems, [F.newLoad('D', 0.3), F.newLoad('W', -1), F.newLoad('W', -0.2, { x1: 0, x2: 2000 }), F.newLoad('D', 0.1, { angle: 90 })])
@@ -53,4 +54,8 @@ test('a project keeps its combination standard; older ones open with ASCE 7-16',
   const project = makeProject({ name: 'a', form, library: [], method: 'ASD', savedAt: '' })
   assert.equal(openProject(project, []).form.combinationCode, '7-22')
   for (const value of [undefined, '7-05', '__proto__']) assert.equal(openProject({ ...project, form: { ...project.form, combinationCode: value } }, []).form.combinationCode, '7-16')
+})
+test('projects saved before overhangs open without any', () => {
+  const { form, library } = setup(); const project = makeProject({ name: 'Old', form, library, method: 'ASD', savedAt: '' }); delete project.form.overhangs
+  assert.deepEqual(openProject(project, []).form.overhangs, F.defaultForm().overhangs)
 })

@@ -23,7 +23,7 @@ function describe({ code, detail = {} }) {
     geometry: () => detail.reason,
     section: () => `${detail.file}: ${describe(detail.cause)}`,
     support: () => m(`Loại gối tại x = ${detail.x} mm chưa được hỗ trợ.`, `The support type at x = ${detail.x} mm is not supported.`),
-    cantilever: () => m('Dầm có đầu thừa hoặc không bắt đầu tại gối, chưa hỗ trợ.', 'Beams that extend past the end supports are not supported.'),
+    short: () => m('Các thanh không kéo tới gối đầu hoặc gối cuối.', 'The members do not reach the first or the last support.'),
     spans: () => m(`Dầm có ${detail.count} nhịp, tối đa 15.`, `The beam has ${detail.count} spans; the maximum is 15.`),
     members: () => m('Cách ghép thanh khác sơ đồ mỗi nhịp một thanh, nối chồng tại gối giữa.', 'The members do not follow one member per span with a lap at every interior support.'),
     load: () => m('Có dạng tải chưa nhận ra hoặc hệ số tải khác 1, chưa hỗ trợ.', 'A load type that is not recognised, or a load multiplier other than 1, is not supported.'),

@@ -43,6 +43,13 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
         const before = await drawing.innerHTML(); await drawing.focus(); await page.keyboard.press('ArrowLeft'); assert.notEqual(await drawing.innerHTML(), before, `${entry.id}: the 3D model turns`)
         assert.ok(!/NaN|Infinity/.test(await drawing.innerHTML()), `${entry.id}: 3D drawing`)
         if (out) await page.locator('.drawing').screenshot({ path: path.join(out, `${entry.id}-3d.png`) })
+        if (entry === entries[0]) {
+          // A change of language redraws the 3D legend even while a field is empty.
+          const marks = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i; const legend = () => drawing.evaluate(svg => [...svg.querySelectorAll('text')].map(n => n.textContent).join(' '))
+          assert.match(await legend(), marks); await input.fill(''); await page.locator('#cm-results .alert').waitFor()
+          await page.getByRole('button', { name: 'EN', exact: true }).click(); await assert.doesNotReject(page.waitForFunction(m => !new RegExp(m, 'i').test([...document.querySelectorAll('.drawing svg text')].map(n => n.textContent).join(' ')), marks.source, { timeout: 5000 }), `${entry.id}: 3D legend follows the language`)
+          await page.getByRole('button', { name: 'VI', exact: true }).click(); await input.fill(old); assert.match(await legend(), marks)
+        }
         await page.locator('[data-figure="2d"]').click(); await page.locator('.drawing figure svg').waitFor()
         await mode3d.click()
       }

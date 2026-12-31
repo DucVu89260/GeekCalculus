@@ -1,5 +1,6 @@
 /** VI/EN calculation report of the connection modules, built from the calculator's own description. Lines have the shape used by CfsBeamReport.vue. */
 import { compute, read, toInput } from '../../../../steel-connections/modules/base.mjs'
+import { MODELS, draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { formats as baseFormats } from './end-plate-report.js'
 
 export const GROUP_TEXT = {
@@ -24,6 +25,8 @@ const DOCUMENTS = [
   [/341/, 'ANSI/AISC 341-16, Seismic Provisions for Structural Steel Buildings'], [/358/, 'ANSI/AISC 358-16, Prequalified Connections for Special and Intermediate Steel Moment Frames for Seismic Applications'],
   [/ACI 318/, 'ACI 318-19, Building Code Requirements for Structural Concrete, Chapter 17'], [/S100/, 'AISI S100-16, North American Specification for the Design of Cold-Formed Steel Structural Members'],
   [/Manual/, 'AISC Steel Construction Manual, 14th edition'], [/DG ?1\b|Design Guide 1\b/, 'AISC Design Guide 1, Base Plate and Anchor Rod Design'], [/DG ?4\b|Design Guide 4\b/, 'AISC Design Guide 4, Extended End-Plate Moment Connections'],
+  [/ACI 355\.2/, 'ACI 355.2, Qualification of Post-Installed Mechanical Anchors in Concrete'], [/ESR-4266/, 'ICC-ES ESR-4266, Hilti Kwik Bolt TZ2 Carbon and Stainless Steel Anchors in Cracked and Uncracked Concrete'], [/ESR-1545/, 'ICC-ES ESR-1545, Hilti HSL-3 Carbon and Stainless Steel Heavy Duty Expansion Anchors'],
+  [/ETA-11\/0374/, 'ETA-11/0374, Hilti stud anchor HSA, mechanical fastener for use in uncracked concrete (EN 1992-4)'], [/TCVN 5574/, 'TCVN 5574:2018, Design of concrete and reinforced concrete structures'],
   [/DG ?29|Design Guide 29/, 'AISC Design Guide 29, Vertical Bracing Connections'], [/DG ?39|Design Guide 39/, 'AISC Design Guide 39, End-Plate Moment Connections'], [/DG ?24|Design Guide 24/, 'AISC Design Guide 24, Hollow Structural Section Connections'],
 ]
 /** Symbols explained at the end of a report when its formulas use them. */
@@ -39,6 +42,10 @@ export const figureOf = (calculator, form, result, locale) => {
   const f = calculator.figure(toInput(calculator, form), result, locale === 'vi')
   return { kind: 'figure', title: locale === 'vi' ? 'Cấu tạo liên kết, mm' : 'Connection layout, mm', width: f.width, height: f.height, shapes: f.shapes }
 }
+/** 3D models of a calculator that has them, else null. */
+export const modelsOf = (calculator, form, locale) => (MODELS[calculator.id] ? MODELS[calculator.id](toInput(calculator, form), locale === 'vi') : null)
+/** 3D figures of the report, in the view chosen on the page. */
+export const modelFigures = (calculator, form, locale, view = {}) => (modelsOf(calculator, form, locale) ?? []).map(k => ({ kind: 'figure', title: k.title, ...draw(k.scene, { ...k.view, ...view }) }))
 /** Shown value of an input field. */
 export function fieldValue(field, form, { free }, vi) {
   const v = read(form, field.key)
@@ -48,7 +55,7 @@ export function fieldValue(field, form, { free }, vi) {
 }
 export const visible = (field, form) => !field.show || field.show(form)
 
-export function buildModuleReport({ calculator, form, locale = 'vi', title = '', author = '', date = '' }) {
+export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', title = '', author = '', date = '' }) {
   const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
   const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const { n, value, line } = f
@@ -63,7 +70,7 @@ export function buildModuleReport({ calculator, form, locale = 'vi', title = '',
     result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => say(d.label, vi)).join('; ')}.`))
   add(m('Cơ sở tính toán', 'Basis'), text(`${say(calculator.basis, vi)} ${m('Phương pháp', 'Method')}: ${form.method}.`), text(say(calculator.scope, vi)),
     text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
-  add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
+  add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), modelFigures(calculator, form, locale, view), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
     table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
   add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
     table([m('Tổ hợp', 'Combination'), ...calculator.loads.map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...calculator.loads.map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))
@@ -71,8 +78,10 @@ export function buildModuleReport({ calculator, form, locale = 'vi', title = '',
   for (const group of groupsOf(result)) add(say(GROUP_TEXT[group], vi) || group, result.checks.filter(k => k.group === group).flatMap(k => [
     { kind: 'heading', value: `${say(k.label, vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
     ...(k.ratio === null ? [text(say(k.reason, vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: k.unit ? `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}` : '', value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: say(k.clause, vi) }])]))
-  const steps = result.checks.flatMap(k => k.steps ?? []); const formulas = steps.map(k => `${say(k.label, vi)} ${say(k.formula, vi)}`).join(' ; ') + (form.method === 'LRFD' ? ' φ ' : ' Ω ')
-  const symbols = SYMBOLS.filter(([symbol]) => usesSymbol(formulas, symbol))
+  const steps = result.checks.flatMap(k => k.steps ?? []); const formulas = steps.map(k => `${say(k.label, vi)} ${say(k.formula, vi)}`).join(' ; '); const phi = steps.some(k => /^φ/.test(say(k.label, vi))); const all = formulas
+  // Strength-level checks to ACI 318 print φR_n in ASD too; Ω is listed only where a check uses it.
+  const listed = all + (form.method === 'LRFD' || phi ? ' φ ' : '') + (form.method !== 'LRFD' && (!phi || /Ω/.test(all)) ? ' Ω ' : '')
+  const symbols = SYMBOLS.filter(([symbol]) => usesSymbol(listed, symbol))
   if (symbols.length) add(m('Ký hiệu', 'Notation'), table([m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning')], symbols.map(([symbol, a, b]) => [symbol, m(a, b)])))
   const clauses = [say(calculator.basis, false), ...[...result.checks, ...result.detail, ...steps].map(k => say(k.clause, false)), ...result.notes.map(k => say(k, false))].join(' ; ')
   add(m('Tài liệu viện dẫn', 'References'), ...['ANSI/AISC 360-10, Specification for Structural Steel Buildings', ...DOCUMENTS.filter(([pattern]) => pattern.test(clauses)).map(([, name]) => name)].map((name, i) => text(`[${i + 1}] ${name}`)))

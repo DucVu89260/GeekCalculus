@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { readMenu, saveMenu } from '../connections/menu-state.js'
 import SectionPropertiesPanel from './SectionPropertiesPanel.vue'
 import SteelComponentMenu from './SteelComponentMenu.vue'
 import SteelConnectionMenu from './SteelConnectionMenu.vue'
@@ -28,7 +29,8 @@ const text = {
 }
 
 const t = (key) => text[props.locale]?.[key] ?? text.en[key] ?? key
-const activeTab = ref('component')
+const activeTab = ref(['component', 'connection', 'section-properties'].includes(readMenu().tab) ? readMenu().tab : 'component')
+watch(activeTab, tab => saveMenu({ tab }))
 </script>
 
 <template>

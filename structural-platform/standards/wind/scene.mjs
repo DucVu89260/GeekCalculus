@@ -89,7 +89,10 @@ const shade = (hex, normal, eye) => { const n = dot(normal, eye) < 0 ? normal.ma
 export const VIEW = { az: -55, el: 24 }
 /** Subscripts have their own characters, so figure text can stay plain. */
 const plain = text => String(text).replace(/_\{e\}/g, 'ₑ').replace(/_\{r\}/g, 'ᵣ').replace(/_\{p\}/g, 'ₚ').replace(/[_^]\{([^}]*)\}/g, '$1')
-export function render(s, { az, el } = VIEW, { width = 760, height = 360 } = {}) {
+export function render(s, { az, el } = VIEW, { width = 760, height = 360, ground = true, font = 13 } = {}) {
+  // The legend is laid out first: with more than two lines the drawing starts below it.
+  const lines = ['']; for (const t of s.legend.map(plain)) { const n = lines.length - 1; if (!lines[n]) lines[n] = t; else if (lines[n].length + t.length < width / (6.8 * font / 13)) lines[n] += ` · ${t}`; else lines.push(t) }
+  const head = Math.max(46, 14 + 16 * lines.length)
   // A narrow figure has its colour key below the drawing instead of beside it.
   const below = width < 560 && s.zones.length > 0; const rows = Math.ceil(s.zones.length / 2); const total = height + (below ? 20 * rows + 6 : 0); const f = canvas(width, total); const A = az * Math.PI / 180; const E = el * Math.PI / 180
   const eye = [Math.cos(E) * Math.cos(A), Math.cos(E) * Math.sin(A), Math.sin(E)]; const right = [-Math.sin(A), Math.cos(A), 0]; const up = [-Math.sin(E) * Math.cos(A), -Math.sin(E) * Math.sin(A), Math.cos(E)]
@@ -104,10 +107,10 @@ export function render(s, { az, el } = VIEW, { width = 760, height = 360 } = {})
   })
   const flat = p => [dot(p, right), -dot(p, up)]
   const all = [...solid, ...dims.flatMap(d => [add(d.p, d.out), add(d.q, d.out)]), ...arrows.flatMap(a => a.points)].map(flat)
-  const box = [0, 1].map(k => [Math.min(...all.map(p => p[k])), Math.max(...all.map(p => p[k]))]); const area = { x: 44, y: 46, w: width - 44 - (s.zones.length && !below ? 190 : 44), h: height - 46 - 24 }
+  const box = [0, 1].map(k => [Math.min(...all.map(p => p[k])), Math.max(...all.map(p => p[k]))]); const area = { x: 44, y: head, w: width - 44 - (s.zones.length && !below ? 190 : 44), h: height - head - 24 }
   const k = Math.min(area.w / (box[0][1] - box[0][0]), area.h / (box[1][1] - box[1][0])); const shift = [area.x + (area.w - k * (box[0][0] + box[0][1])) / 2, area.y + (area.h - k * (box[1][0] + box[1][1])) / 2]
   const at = p => { const [x, y] = flat(p); return [shift[0] + k * x, shift[1] + k * y] }
-  const g = 0.9 * off; f.poly([[low[0] - g, low[1] - g], [high[0] + g, low[1] - g], [high[0] + g, high[1] + g], [low[0] - g, high[1] + g]].map(([x, y]) => at([x, y, 0])), '#eef3f7', { stroke: 'none' })
+  const g = 0.9 * off; if (ground) f.poly([[low[0] - g, low[1] - g], [high[0] + g, low[1] - g], [high[0] + g, high[1] + g], [low[0] - g, high[1] + g]].map(([x, y]) => at([x, y, 0])), '#eef3f7', { stroke: 'none' })
   for (const a of arrows) { f.poly(a.points.map(at), WIND, { stroke: 'none' }); const [x, y] = at(a.tail); f.text(x, y + (dot(sub(a.tail, a.points[3]), up) > 0 ? -6 : 14), a.text, { fill: WIND, 'font-weight': 600 }) }
   const order = []; const eps = 1e-6 * size
   // Lines move a little toward the viewer, which does not change their projection, so the faces they bound cannot cover them.
@@ -130,7 +133,6 @@ export function render(s, { az, el } = VIEW, { width = 760, height = 360 } = {})
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let u = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; if (u[0] * o[0] + u[1] * o[1] < 0) u = u.map(v => -v)
     f.text((a[0] + b[0]) / 2 + 9 * u[0], (a[1] + b[1]) / 2 + 12 * u[1] + 4, plain(d.text), { 'font-weight': 600, fill: '#36506b', 'text-anchor': u[0] > 0.35 ? 'start' : u[0] < -0.35 ? 'end' : 'middle' })
   }
-  const lines = ['']; for (const t of s.legend.map(plain)) { const n = lines.length - 1; if (!lines[n]) lines[n] = t; else if (lines[n].length + t.length < width / 6.8) lines[n] += ` · ${t}`; else lines.push(t) }
   lines.forEach((t, n) => f.text(14, 18 + 16 * n, t, { 'text-anchor': 'start' }))
   s.zones.forEach((z, n) => { const y = below ? height + 20 * (n % rows) : 44 + n * 21; const x = below ? 14 + (n >= rows ? width / 2 : 0) : width - 168; const end = below ? x + width / 2 - 32 : width - 14; f.rect(x, y, 16, 13, z.fill, { 'stroke-width': 0.6 }); f.text(x + 23, y + 11, plain(z.name), { 'text-anchor': 'start' }); if (z.value) f.text(end, y + 11, plain(z.value), { 'text-anchor': 'end', 'font-weight': 600 }) })
   return f

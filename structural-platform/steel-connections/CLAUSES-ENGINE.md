@@ -19,6 +19,7 @@ Units N, mm, MPa. The interface offers AISC 360-10 only. `EDITIONS` in `engine/c
 | AISC Manual, 14th edition: conventional shear tab eccentricity and plate limit, prying, coped beams, seats, Whitmore width | `engine/plates.mjs`, `modules/shear.mjs`; cited as "AISC Manual Part n" | compare with the Manual. Prying, Whitmore and the group coefficients agree with the values printed in Design Guide 29 |
 | AISC 358-16, chapters 5 and 8 | `modules/seismic.mjs`; the RBS limits, M_pr and C_pr were read from the AISC web copy, the rest of both chapters from secondary sources. Every report says so | compare with the standard |
 | ACI 318-19, Chapter 17 | `engine/anchors.mjs`, as presented in Design Guide 1. Cracked concrete, breakout, pullout, blowout, pryout, interaction. Not covered: seismic anchors 17.10, splitting | compare with ACI 318-19 |
+| ACI 318-19, Chapter 17, post-installed anchors; ACI 355.2 | `modules/bases.mjs` (`expansionAnchor`), `engine/anchors.mjs` (`post` option). k_c = 7, ψ_c,N = 1.4, ψ_cp,N with c_ac = 4h_ef, φ by anchor category (0.65, 0.55, 0.45), pullout and optional V_sa, A_se, k_c, c_ac from the product report, minimum spacing 6d_a, edge 8d_a or 10d_a, h_ef ≤ max(2h_a/3; h_a − 100). Not covered: seismic 17.10, sustained load, lever arm, supplementary reinforcement | the ACI 318-19 and ACI 355.2 documents were not available; values were checked against hand calculations and secondary sources only |
 | AISI S100-16 J3.3.1, J6.1 | purlin cleat web bearing and shear-out | compare with the standard |
 | JIS G 3192 sizes, steel grades | `modules/library.mjs`; A, Z and k are computed from size and fillet radius; F_y and F_u are the values for t ≤ 16 mm | mill certificate or the standard of the grade |
 | AISC 360-22 | every value repeats 360-16 | not compared with the standard, not in the interface |
@@ -42,3 +43,18 @@ Units N, mm, MPa. The interface offers AISC 360-10 only. `EDITIONS` in `engine/c
 ## Tests
 
 `tests/engine.test.mjs` and `tests/bracing-seismic.test.mjs`: printed examples of Design Guide 29 and a published RBS modulus. `tests/bases.test.mjs`: Design Guide 1 examples 4.7-2, 4.7-3, 4.7-5, 4.7-11. `tests/autosize.test.mjs`: section areas against published ones, and sizing of every calculator. `tests/modules.test.mjs`: every option of every calculator in both methods and all editions; each printed substitution is evaluated and must equal the value used.
+
+## Expansion anchors: product library and concrete conversion
+
+`modules/anchor-products.mjs`. Values were read from published text through a text extraction, never from a printed page, and each set was read a second time by an independent check. They must be compared with the current report of the manufacturer before use; the calculator says so in every report.
+
+| Product | Source | Notes |
+| --- | --- | --- |
+| Hilti HSL-3 M8 to M24, carbon steel | ICC-ES ESR-1545 (reissued 03/2026), Tables 2 and 3 | Case A of Table 3 (thicker member, smaller c_ac). Taken as a sleeve anchor with l_e = 2d_a. k_cp not read: the calculator uses 17.7.3. |
+| Hilti Kwik Bolt TZ2 3/8 to 3/4 in, carbon steel | ICC-ES ESR-4266 (reissued 12/2025), Tables 3, 4, 6 | k_uncr, k_cr and V_sa sit in merged cells; they were confirmed against the factored tables of the Hilti technical guide except k_uncr = 24 at 3/8 h_ef 64, 5/8 h_ef 70 and 5/8 h_ef 102 (24 is the lowest value in the table). The row 3/4 at h_ef 121 is left out because its k_cr could not be confirmed. Edge and spacing values in mm are conversions. Pullout exponent n by size. |
+| Hilti HSA and HSA-R, M6 to M20 | ETA-11/0374 of 23/05/2022 (Tables B6, C1, C2, compared on the pages of the document), Hilti data sheet 11/2023 for A_s, f_uk, f_yk | EN 1992-4 characteristic values, uncracked concrete only; no ACI 355.2 report was found. Used as an approximation and labelled so: geometry, N_Rk,s, V_Rk,s, N_Rk,p at C20/25 (raised by at most 1.55) and c_cr,sp from the ETA; k_c = 7 with ψ_c,N = 1.4, φ of ACI 318-19 for category 1, steel not ductile. Pryout uses min(k_8; k_cp of 17.7.3). The h_ef 30 rows (redundant fixings only) are left out. |
+
+Not included: Simpson Strong-Bolt 2 (ESR-3037) and DeWalt Power-Stud+ SD2 (ESR-2502), whose member thickness, edge, spacing and category columns could not be read reliably; Hilti HST3. No product named "RSA" was found; HSA-R is the nearest name.
+
+Concrete: f'c ≈ 0.8B for class B of TCVN 5574:2018 (150 mm cube, 95 % assurance), 35 MPa at B45; grade M takes the lower of its customary class and 0.061M. Basis: class B is defined like the cube strength of EN 1992-1-1 Table 3.1, whose cylinder values 0.8B never exceeds; Nguyen Dai Minh, Tạp chí KHCN Xây dựng 3/2023 states f'c = 0.8 f_cu; TCVN 3118:1993 gives 1/1.2 for the cylinder, which is 4 % higher and was not used. The 5 % against about 9 % fractile gain of ACI is ignored. Not an official conversion; TCVN 5574:2018 Annex A, EN 206 and ACI 318-19 were not read in the original. Checks added from the review: f'c ≤ 55 MPa for post-installed anchors (17.3.1), f'c ≥ 17 MPa (Table 19.2.1.1, from memory).
+

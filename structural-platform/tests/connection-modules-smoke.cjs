@@ -24,6 +24,12 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       await page.locator(`[data-group="${entry.group}"]`).click()
       await page.locator(`button[data-connection="${entry.id}"]`).click()
       await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+      if (entry === entries[0]) {
+        // Back, by the browser or by the link on the page, returns to the connection list and this group, not to Component.
+        const onList = async how => { await page.getByRole('tab', { name: /Connection/ }).waitFor(); assert.equal(await page.getByRole('tab', { name: /Connection/ }).getAttribute('aria-selected'), 'true', `${how}: Connection tab`); assert.equal(await page.locator(`button[data-connection="${entry.id}"]`).isVisible(), true, `${how}: connection group`) }
+        await page.goBack(); await onList('browser back'); await page.goForward(); await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+        await page.getByRole('link', { name: /Danh sách liên kết/ }).click(); await onList('page link'); await page.locator(`button[data-connection="${entry.id}"]`).click(); await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+      }
       const verdict = page.locator('#cm-results .verdict')
       assert.equal(await verdict.innerText(), 'Đạt', entry.id)
       const input = page.locator('.panel .fields input[type=number]').first()
@@ -32,10 +38,39 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       await page.locator('#cm-results .alert').waitFor()
       assert.equal(await page.locator('.outline .primary').isDisabled(), true)
       await input.fill(old)
+      if (entry.id === 'expansion_anchor') {
+        // A product from the library and a TCVN concrete class fill the fields they govern; the fields stay editable.
+        const field = key => page.locator(`[data-field="${key}"]`)
+        await field('rod.product').selectOption('HSA-M16-80'); assert.equal(await field('rod.hef').inputValue(), '80'); assert.equal(await field('rod.Nsa').inputValue(), '82.6')
+        await page.locator('#cm-results').getByText(/chỉ được đánh giá cho bê tông không nứt/).first().waitFor()
+        await field('conc.class').selectOption('B30'); assert.equal(await field('conc.fc').inputValue(), '24')
+        await field('conc.cracked').uncheck(); assert.equal(await field('rod.Npun').inputValue(), '35.2')
+        await page.locator('#cm-results').getByText(/quy đổi gần đúng từ cấp B30/).first().waitFor()
+        if (out) await page.screenshot({ path: path.join(out, 'expansion_anchor-hsa-b30.png'), fullPage: true })
+        await field('conc.cracked').check(); await field('conc.class').selectOption(''); await field('conc.fc').fill('25'); await field('rod.product').selectOption('HSL3-M16'); assert.equal(await field('rod.hef').inputValue(), '100')
+        assert.equal(await verdict.innerText(), 'Đạt', 'expansion anchor back to its defaults')
+      }
       assert.equal(await verdict.innerText(), 'Đạt', entry.id)
       await page.locator('#cm-results .results button').first().click()
       assert.ok(await page.locator('.steps .step').count() > 0)
       if (out) await page.screenshot({ path: path.join(out, `${entry.id}.png`), fullPage: true })
+      const mode3d = page.locator('[data-figure="3d"]')
+      assert.equal(await mode3d.count(), 1, `${entry.id}: 3D mode`)
+      {
+        await mode3d.click(); const drawing = page.locator('.drawing svg'); await drawing.waitFor()
+        const before = await drawing.innerHTML(); await drawing.focus(); await page.keyboard.press('ArrowLeft'); assert.notEqual(await drawing.innerHTML(), before, `${entry.id}: the 3D model turns`)
+        assert.ok(!/NaN|Infinity/.test(await drawing.innerHTML()), `${entry.id}: 3D drawing`)
+        if (out) await page.locator('.drawing').screenshot({ path: path.join(out, `${entry.id}-3d.png`) })
+        if (entry === entries[0]) {
+          // A change of language redraws the 3D legend even while a field is empty.
+          const marks = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i; const legend = () => drawing.evaluate(svg => [...svg.querySelectorAll('text')].map(n => n.textContent).join(' '))
+          assert.match(await legend(), marks); await input.fill(''); await page.locator('#cm-results .alert').waitFor()
+          await page.getByRole('button', { name: 'EN', exact: true }).click(); await assert.doesNotReject(page.waitForFunction(m => !new RegExp(m, 'i').test([...document.querySelectorAll('.drawing svg text')].map(n => n.textContent).join(' ')), marks.source, { timeout: 5000 }), `${entry.id}: 3D legend follows the language`)
+          await page.getByRole('button', { name: 'VI', exact: true }).click(); await input.fill(old); assert.match(await legend(), marks)
+        }
+        await page.locator('[data-figure="2d"]').click(); await page.locator('.drawing figure svg').waitFor()
+        await mode3d.click()
+      }
       await page.locator('#cm-results .primary').click()
       for (const code of ['VI', 'EN']) {
         await page.locator('.cfs-report-bar').getByRole('button', { name: code, exact: true }).click()

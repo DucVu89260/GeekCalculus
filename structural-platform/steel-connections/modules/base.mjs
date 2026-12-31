@@ -32,9 +32,12 @@ export const analysisField = pick('analysis', 'Phân tích nhóm lệch tâm', '
 export const LOAD = { V: ['V', ['Lực cắt V', 'Shear V'], 'kN'], N: ['N', ['Lực dọc N (+ kéo)', 'Axial N (+ tension)'], 'kN'], M: ['M', ['Mô men M', 'Moment M'], 'kN·m'] }
 
 export const fieldsOf = calculator => calculator.sections.flatMap(s => s.fields)
-export function defaults(calculator) {
+export function defaults(calculator, fill = true) {
   const form = { method: 'LRFD', edition: '360-10' }
   for (const f of fieldsOf(calculator)) write(form, f.key, f.value)
+  // A choice from a library fills the fields it governs.
+  if (fill) for (const f of fieldsOf(calculator)) for (const [k, v] of Object.entries(f.fill?.(f.value) ?? {})) write(form, k, v)
+  else for (const f of fieldsOf(calculator)) if (f.fill && f.options.some(o => o[0] === '')) write(form, f.key, '')
   form.cases = calculator.cases.map((c, i) => ({ name: String(i + 1), ...Object.fromEntries(calculator.loads.map(([k]) => [k, c[k] ?? 0])) }))
   return form
 }
@@ -67,7 +70,7 @@ export function canvas(width = 760, height = 380) {
   const shapes = []
   const r = v => Number(v.toFixed(1))
   const fig = { shapes, width, height }
-  fig.text = (x, y, value, more = {}) => shapes.push(['text', { x: r(x), y: r(y), 'font-size': 11, 'text-anchor': 'middle', fill: INK, ...more }, value])
+  fig.text = (x, y, value, more = {}) => shapes.push(['text', { x: r(x), y: r(y), 'font-size': 13, 'text-anchor': 'middle', fill: INK, ...more }, value])
   fig.view = (ox, oy, k) => {
     const X = x => ox + x * k; const Y = y => oy + y * k
     const v = {

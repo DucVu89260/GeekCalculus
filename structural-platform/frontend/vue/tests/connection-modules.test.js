@@ -30,3 +30,19 @@ test('projects: round trip, foreign and edited files', () => {
   const p = JSON.parse(file); p.form.bolt.grade = '<b>'; p.form.edition = '360-22'; p.form.cases[0].V = 'x'
   const q = openProject(calculator, p); assert.equal(q.form.bolt.grade, form.bolt.grade); assert.equal(q.form.edition, '360-10'); assert.equal(q.form.cases[0].V, 0)
 })
+
+test('the report shows the 3D model in the view chosen on the page, for every type', () => {
+  const figures = (id, view) => buildModuleReport({ calculator: CALCULATORS[id], form: defaults(CALCULATORS[id]), view, locale: 'en' }).blocks.flatMap(b => b.lines).filter(l => l.kind === 'figure')
+  const [flat, model] = figures('shear_tab', {})
+  assert.equal(figures('shear_tab', {}).length, 2); assert.equal(model.title, '3D model of the connection, mm'); assert.ok(flat.shapes.length > 0 && model.shapes.length > 50)
+  assert.notDeepEqual(figures('shear_tab', { az: 20, el: 40 })[1].shapes, model.shapes)
+  for (const id of Object.keys(CALCULATORS)) assert.equal(figures(id, {}).length, 2, id)
+})
+
+test('a saved expansion anchor project without the library fields opens as manual input', () => {
+  const calculator = CALCULATORS.expansion_anchor
+  const old = { format: makeProject({ calculator, name: 'x', form: defaults(calculator) }).format, version: 1, connection: 'expansion_anchor', name: 'old', form: { method: 'LRFD', rod: { type: 'TORQUE', d: 12, hef: 70, category: '2', kc: 7 }, conc: { fc: 25 }, cases: [{ name: '1', N: 5, V: 1, M: 0 }] } }
+  const opened = openProject(calculator, old).form; assert.equal(opened.rod.product, ''); assert.equal(opened.rod.Nsa, 0); assert.equal(opened.rod.noPullout, false); assert.equal(opened.rod.sleeve, false); assert.equal(opened.rod.d, 12)
+  assert.equal(openProject(calculator, { ...old, form: { ...old.form, rod: { ...old.form.rod, product: 'UNKNOWN' } } }).form.rod.product, '')
+  const kept = openProject(calculator, makeProject({ calculator, name: 'new', form: defaults(calculator) })).form; assert.equal(kept.rod.product, 'HSL3-M16'); assert.equal(kept.rod.Nsa, 125.4)
+})

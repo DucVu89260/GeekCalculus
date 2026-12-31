@@ -37,8 +37,10 @@ function duplicate(row) { props.form.loadItems.splice(row.index + 1, 0, { ...row
 function changeDirection(load, value) { load.angle = value === 'OTHER' ? 30 : Number(value) }
 
 // ---- diagram ----
+/** Load patterns that hold a load; D also when only self weight acts. */
+const assigned = computed(() => props.form.cases.filter(id => props.form.loadItems.some(l => l.case === id) || (id === 'D' && props.form.selfWeight)))
 const view = ref('ALL') // 'ALL', 'COMBINATION' or a load case
-const shown = computed(() => (view.value === 'ALL' || view.value === 'COMBINATION' || props.form.cases.includes(view.value) ? view.value : 'ALL'))
+const shown = computed(() => (view.value === 'ALL' || view.value === 'COMBINATION' || assigned.value.includes(view.value) ? view.value : 'ALL'))
 const combination = ref(0)
 const own = computed(() => props.form.spans.map((_, i) => {
   const wanted = props.form.spanSections[i]
@@ -88,7 +90,8 @@ const figure = computed(() => {
     <div v-if="hasLoadAcross(form)" class="fields wide-fields"><label>{{ m('Gối theo phương ngang bản bụng', 'Lateral supports across the web') }}<select v-model="form.weakSupports"><option value="BRACES">{{ m('Gối chính và các điểm giằng (ty giằng phải truyền tải vào kết cấu)', 'Main supports and brace points (sag rods must carry the load to the structure)') }}</option><option value="SUPPORTS">{{ m('Chỉ gối chính', 'Main supports only') }}</option></select></label></div>
 
     <h4 id="cfs-load-diagram">{{ m('Sơ đồ tải trọng', 'Load diagram') }}</h4>
-    <div class="line"><div class="choices"><button v-for="[id, text] in [['ALL', m('Mọi Load Pattern', 'All load patterns')], ['COMBINATION', m('Theo tổ hợp', 'By combination')], ...form.cases.map(id => [id, title(id)])]" :key="id" type="button" :class="{ active: shown === id }" :aria-pressed="shown === id" @click="view = id">{{ text }}</button></div>
+    <div class="line diagram"><select :value="assigned.includes(shown) ? shown : ''" :class="{ active: assigned.includes(shown) }" :aria-label="m('Sơ đồ của Load Pattern', 'Diagram of load pattern')" @change="view = $event.target.value"><option value="" disabled>{{ m('Chọn Load Pattern', 'Choose a load pattern') }}</option><option v-for="id in assigned" :key="id" :value="id">{{ title(id) }}</option></select>
+      <div class="choices"><button v-for="[id, text] in [['ALL', m('Mọi Load Pattern', 'All load patterns')], ['COMBINATION', m('Theo tổ hợp', 'By combination')]]" :key="id" type="button" :class="{ active: shown === id }" :aria-pressed="shown === id" @click="view = id">{{ text }}</button></div>
       <label v-if="shown === 'COMBINATION'">{{ m('Tổ hợp', 'Combination') }}<select v-model.number="combination"><option v-for="(c, i) in form.combinations" :key="i" :value="i">{{ c.method === 'deflection' ? m('Độ võng', 'Deflection') : c.method }}: {{ combinationName(c) }}</option></select></label></div>
     <CfsFigure v-if="figure" :figure="figure" />
 
@@ -107,6 +110,7 @@ const figure = computed(() => {
 <style scoped>
 .loads .case th{padding:8px;background:#e6edf4;color:#23395d}.loads .case.off th{background:transparent}.case th>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
 .loads td input{min-width:84px}.loads .case input,.loads .own input{min-width:0}.case label{display:flex;min-width:190px;align-items:center;gap:9px;font-size:15px}.case.off label{color:var(--muted-ink);font-weight:400}.case input{width:auto;min-width:0;flex:none}.add{display:flex;flex-wrap:wrap;gap:6px}.add button{padding:5px 10px;font-size:14px}
+.diagram{align-items:center}.diagram>select{width:auto;min-width:210px;flex:none}.diagram>select.active{border-color:#23395d;box-shadow:inset 0 0 0 1px #23395d;font-weight:700}
 .own .check{margin:3px 0}.own input{width:auto;min-width:0}.rebuild{margin-left:8px}
 td select{min-width:172px}.direction{display:flex;gap:6px}.direction input{width:76px}.row-tools{white-space:nowrap}.row-tools button{margin-left:4px;padding:8px 11px}
 </style>

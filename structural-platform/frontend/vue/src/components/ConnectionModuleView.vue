@@ -1,12 +1,14 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 import RichText from './RichText.vue'
+import WindFigure3d from './WindFigure3d.vue'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import { compute, defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
 import { SECTIONS, STEELS, fillShape, fillSteel, shapesIn, steelsIn } from '../../../../steel-connections/modules/library.mjs'
-import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, say as pick, visible } from '../connections/module-report.js'
+import { draw } from '../../../../steel-connections/modules/models3d.mjs'
+import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
 
@@ -23,6 +25,9 @@ const result = computed(() => compute(calculator, form))
 const done = computed(() => result.value.status === 'COMPUTED')
 const show = computed(() => formats(props.locale))
 const figure = computed(() => { try { return done.value ? figureOf(calculator, form, result.value, props.locale) : null } catch { return null } })
+// The 3D model keeps the last valid input while a field is being edited; its view is shared with the report.
+const models = shallowRef(null); const view = reactive({}); const figureMode = ref('2d')
+watch([result, () => props.locale], () => { if (done.value) try { models.value = modelsOf(calculator, form, props.locale) } catch { models.value = null } }, { immediate: true })
 const groups = computed(() => (done.value ? groupsOf(result.value).map(id => ({ id, checks: result.value.checks.filter(k => k.group === id) })) : []))
 const badDetail = computed(() => (done.value ? result.value.detail.filter(d => d.status === 'FAIL') : []))
 const missing = key => !done.value && result.value.missing.includes(key)
@@ -70,7 +75,7 @@ async function pickFile(event) { const [file] = event.target.files; event.target
 const index = i => String(i + 1).padStart(2, '0')
 const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...calculator.sections.map((s, i) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
-const report = { calculator, form, method: 'LRFD' }
+const report = { calculator, form, view, method: 'LRFD' }
 const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, form))
 </script>
 
@@ -97,16 +102,19 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <ul v-if="projects.length" class="saved"><li v-for="row in projects" :key="row.name"><button type="button" @click="use(openProject(calculator, row))">{{ row.name }}</button><button type="button" class="remove" :aria-label="`${m('Xóa', 'Delete')} ${row.name}`" @click="remove(row)">×</button></li></ul>
         <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
 
-      <section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
+      <div class="inputs"><section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
         <div v-if="libraryOf[i].shapes.length || libraryOf[i].steels.length" class="line library">
           <label v-for="g in libraryOf[i].shapes" :key="g">{{ m('Lấy từ thư viện thép H', 'Fill from H sections') }}{{ forPart(g, libraryOf[i].shapes) }}<select :data-library="`${g}.shape`" @change="fromLibrary(fillShape, g, $event)"><option value="">—</option><option v-for="r in SECTIONS" :key="r.name">{{ r.name }}</option></select></label>
           <label v-for="g in libraryOf[i].steels" :key="g">{{ m('Lấy từ mác thép', 'Fill from steel grade') }}{{ forPart(g, libraryOf[i].steels) }}<select :data-library="`${g}.steel`" @change="fromLibrary(fillSteel, g, $event)"><option value="">—</option><option v-for="r in STEELS" :key="r.name">{{ r.name }}</option></select></label></div>
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
           <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="write(form, f.key, chosen(f, $event.target.value))"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
           <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>
-        <template v-if="hasChecks(s.fields)"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input type="checkbox" :checked="read(form, f.key)" :data-field="f.key" @change="write(form, f.key, $event.target.checked)"><RichText :value="say(f.label)" /></label></template></template></section>
+        <template v-if="hasChecks(s.fields)"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input type="checkbox" :checked="read(form, f.key)" :data-field="f.key" @change="write(form, f.key, $event.target.checked)"><RichText :value="say(f.label)" /></label></template></template></section></div>
 
-      <section v-if="figure" class="panel"><figure><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
+      <section v-if="figure || models" class="panel drawing">
+        <div v-if="models" class="modes" role="group" :aria-label="m('Kiểu hình vẽ', 'Drawing mode')"><button v-for="k in ['2d', '3d']" :key="k" type="button" :data-figure="k" :aria-pressed="figureMode === k" @click="figureMode = k">{{ k.toUpperCase() }}</button></div>
+        <WindFigure3d v-if="models && figureMode === '3d'" :models="models" :view="view" :locale="locale" :stale="!done" :draw="draw" />
+        <figure v-else-if="figure"><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
 
       <section id="cm-loads" class="panel"><h3>{{ index(calculator.sections.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
         <p class="hint">{{ m(`Nhập nội lực của các tổ hợp ${form.method}. Lực dọc dương là kéo.`, `Enter forces of ${form.method} combinations. Positive axial force is tension.`) }}</p>
@@ -148,6 +156,12 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 .saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
 .library{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #c6d0db}.sizing{margin:14px 0}.sizing>.hint{margin-left:10px}.proposal{margin-top:10px;padding:10px 14px;border-radius:8px;background:var(--soft-bg)}.proposal p{margin:0 0 6px}.proposal ul{margin:0 0 10px}
 figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
+.modes{display:flex;gap:4px;margin-bottom:8px}.modes button{padding:6px 16px}.modes button[aria-pressed=true]{background:#23395d;color:#fff}
+/* Inputs: one column per part, each quantity on its own row with the value at the right. */
+.inputs{columns:340px;column-gap:16px}.inputs .panel{break-inside:avoid;margin:0 0 16px}.inputs .panel:last-child{margin-bottom:0}.inputs .panel h3{font-size:17px}
+.inputs .fields{grid-template-columns:minmax(0,1fr);gap:6px;margin:8px 0}.inputs .fields label{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;line-height:1.35}
+.inputs .fields input,.inputs .fields select{flex:none;width:124px;padding:6px 8px}.inputs .fields select{width:168px}.inputs .library label{max-width:none}
+@media print{.modes{display:none}}
 .verdict{display:inline-block;margin:12px 0 4px;padding:7px 14px;border-radius:7px;font-size:15px;font-weight:700}.verdict small{display:block;font-weight:400}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.review{background:#f6ead0;color:#6b4b07}
 .results td{font-variant-numeric:tabular-nums}.results td button{padding:5px 9px;font-size:13px}.results small{display:block;color:var(--muted-ink)}.results tr.fail strong{color:#b3261e}.results .group th{padding-top:14px;color:#355e86;font-size:15px}
 .steps td{background:var(--soft-bg)}.step{display:grid;grid-template-columns:110px minmax(0,1fr) 130px 150px;gap:10px;padding:5px 0;border-bottom:1px dotted #c6d0db}.step>span:nth-child(3){font-weight:600}.step>span:last-child{color:var(--muted-ink);font-size:13px}

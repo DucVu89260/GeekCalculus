@@ -30,3 +30,11 @@ test('projects: round trip, foreign and edited files', () => {
   const p = JSON.parse(file); p.form.bolt.grade = '<b>'; p.form.edition = '360-22'; p.form.cases[0].V = 'x'
   const q = openProject(calculator, p); assert.equal(q.form.bolt.grade, form.bolt.grade); assert.equal(q.form.edition, '360-10'); assert.equal(q.form.cases[0].V, 0)
 })
+
+test('the report shows the 3D model in the view chosen on the page, only where a model exists', () => {
+  const figures = (id, view) => buildModuleReport({ calculator: CALCULATORS[id], form: defaults(CALCULATORS[id]), view, locale: 'en' }).blocks.flatMap(b => b.lines).filter(l => l.kind === 'figure')
+  const [flat, model] = figures('shear_tab', {})
+  assert.equal(figures('shear_tab', {}).length, 2); assert.equal(model.title, '3D model of the connection, mm'); assert.ok(flat.shapes.length > 0 && model.shapes.length > 50)
+  assert.notDeepEqual(figures('shear_tab', { az: 20, el: 40 })[1].shapes, model.shapes)
+  assert.equal(figures('bolt_group', {}).length, 1)
+})

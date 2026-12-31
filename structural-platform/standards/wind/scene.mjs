@@ -89,7 +89,7 @@ const shade = (hex, normal, eye) => { const n = dot(normal, eye) < 0 ? normal.ma
 export const VIEW = { az: -55, el: 24 }
 /** Subscripts have their own characters, so figure text can stay plain. */
 const plain = text => String(text).replace(/_\{e\}/g, 'ₑ').replace(/_\{r\}/g, 'ᵣ').replace(/_\{p\}/g, 'ₚ').replace(/[_^]\{([^}]*)\}/g, '$1')
-export function render(s, { az, el } = VIEW, { width = 760, height = 360 } = {}) {
+export function render(s, { az, el } = VIEW, { width = 760, height = 360, ground = true } = {}) {
   // A narrow figure has its colour key below the drawing instead of beside it.
   const below = width < 560 && s.zones.length > 0; const rows = Math.ceil(s.zones.length / 2); const total = height + (below ? 20 * rows + 6 : 0); const f = canvas(width, total); const A = az * Math.PI / 180; const E = el * Math.PI / 180
   const eye = [Math.cos(E) * Math.cos(A), Math.cos(E) * Math.sin(A), Math.sin(E)]; const right = [-Math.sin(A), Math.cos(A), 0]; const up = [-Math.sin(E) * Math.cos(A), -Math.sin(E) * Math.sin(A), Math.cos(E)]
@@ -107,7 +107,7 @@ export function render(s, { az, el } = VIEW, { width = 760, height = 360 } = {})
   const box = [0, 1].map(k => [Math.min(...all.map(p => p[k])), Math.max(...all.map(p => p[k]))]); const area = { x: 44, y: 46, w: width - 44 - (s.zones.length && !below ? 190 : 44), h: height - 46 - 24 }
   const k = Math.min(area.w / (box[0][1] - box[0][0]), area.h / (box[1][1] - box[1][0])); const shift = [area.x + (area.w - k * (box[0][0] + box[0][1])) / 2, area.y + (area.h - k * (box[1][0] + box[1][1])) / 2]
   const at = p => { const [x, y] = flat(p); return [shift[0] + k * x, shift[1] + k * y] }
-  const g = 0.9 * off; f.poly([[low[0] - g, low[1] - g], [high[0] + g, low[1] - g], [high[0] + g, high[1] + g], [low[0] - g, high[1] + g]].map(([x, y]) => at([x, y, 0])), '#eef3f7', { stroke: 'none' })
+  const g = 0.9 * off; if (ground) f.poly([[low[0] - g, low[1] - g], [high[0] + g, low[1] - g], [high[0] + g, high[1] + g], [low[0] - g, high[1] + g]].map(([x, y]) => at([x, y, 0])), '#eef3f7', { stroke: 'none' })
   for (const a of arrows) { f.poly(a.points.map(at), WIND, { stroke: 'none' }); const [x, y] = at(a.tail); f.text(x, y + (dot(sub(a.tail, a.points[3]), up) > 0 ? -6 : 14), a.text, { fill: WIND, 'font-weight': 600 }) }
   const order = []; const eps = 1e-6 * size
   // Lines move a little toward the viewer, which does not change their projection, so the faces they bound cannot cover them.

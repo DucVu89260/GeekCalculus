@@ -13,6 +13,7 @@
  *   lapGroups  the same for interior supports, 0 being the first one: supports whose laps must be equal
  *   laps       {min, max, step} mm each side of a support; min and max are numbers or (span length, depth) => mm
  *   sameSides  true (default) keeps the left and right lap of a support equal
+ *   fixedLaps  [{left, right}] per interior support: keep these laps and search the sections only
  *   unitWeight N/mm3
  * })
  * is a generator: it yields {family, families, runs, best} after every checkBeam run and returns
@@ -45,17 +46,19 @@ function outcome(result, method, spanCount) {
   return { ok, failing, worst, reason: bad.find((c) => c.status !== 'COMPUTED')?.reason ?? null };
 }
 
-export function* searchBeam(input, { families, method, groups, lapGroups, laps: lapRule, sameSides = true, unitWeight = 7.7e-5 }) {
+export function* searchBeam(input, { families, method, groups, lapGroups, laps: lapRule, sameSides = true, fixedLaps = null, unitWeight = 7.7e-5 }) {
   if (!['LRFD', 'ASD'].includes(method)) return fail('INPUT_REQUIRED', 'method must be LRFD or ASD');
   const { spans, scheme } = input.beam;
   const lapped = scheme === 'CONTINUOUS_LAPPED';
   const sets = groups ?? spans.map((_, i) => [i]);
   if (sets.flat().sort((a, b) => a - b).join() !== spans.map((_, i) => i).join()) return fail('INPUT_REQUIRED', 'groups must contain every span once');
-  const lapSets = lapped ? lapGroups ?? spans.slice(1).map((_, i) => [i]) : [];
-  if (lapped && lapSets.flat().sort((a, b) => a - b).join() !== spans.slice(1).map((_, i) => i).join()) return fail('INPUT_REQUIRED', 'lapGroups must contain every interior support once');
+  const free = lapped && !fixedLaps;
+  const lapSets = free ? lapGroups ?? spans.slice(1).map((_, i) => [i]) : [];
+  if (lapped && fixedLaps && fixedLaps.length !== spans.length - 1) return fail('INPUT_REQUIRED', 'fixedLaps must give one lap per interior support');
+  if (free && lapSets.flat().sort((a, b) => a - b).join() !== spans.slice(1).map((_, i) => i).join()) return fail('INPUT_REQUIRED', 'lapGroups must contain every interior support once');
   const usable = (families ?? []).map((f) => ({ ...f, sections: f.sections.filter((s) => s.section?.status === 'COMPUTED').map((s) => ({ ...s, area: grossProperties(s.section).A })).sort((a, b) => a.area - b.area) })).filter((f) => f.sections.length);
   if (!usable.length) return fail('INPUT_REQUIRED', 'at least one candidate section is required');
-  if (lapped && !(lapRule?.step > 0)) return fail('INPUT_REQUIRED', 'lap limits and a step are required for the lapped scheme');
+  if (free && !(lapRule?.step > 0)) return fail('INPUT_REQUIRED', 'lap limits and a step are required for the lapped scheme');
   const other = method === 'LRFD' ? 'ASD' : 'LRFD';
   const base = { ...input, cache: {}, beam: { ...input.beam, combinations: { ...input.beam.combinations, [other]: [] } } };
   let runs = 0;
@@ -67,7 +70,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
   usable.sort((a, b) => a.sections[0].area - b.sections[0].area);
   for (const [index, family] of usable.entries()) {
     const depth = family.sections[0].section.input.depth;
-    const sides = lapped ? spans.slice(1).map((L, i) => [spans[i], L].map((span) => {
+    const sides = free ? spans.slice(1).map((L, i) => [spans[i], L].map((span) => {
       const min = valueOf(lapRule.min, span, depth);
       return { min, max: Math.max(min, valueOf(lapRule.max, span, depth)) };
     })) : [];
@@ -81,7 +84,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
     const describe = ({ pick, lap }) => {
       const chosen = [];
       sets.forEach((spansOfSet, g) => spansOfSet.forEach((i) => { chosen[i] = family.sections[pick[g]]; }));
-      const laps = [];
+      const laps = lapped && fixedLaps ? fixedLaps.map(({ left, right }, i) => ({ support: i + 1, left, right })) : [];
       lapSets.forEach((supports, g) => supports.forEach((i) => { laps[i] = { support: i + 1, left: lap[g][0], right: lap[g][1] }; }));
       return { chosen, laps, weight: arrangementWeight(spans, laps, chosen.map((c) => c.area), unitWeight) };
     };
@@ -104,7 +107,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
     };
 
     // Long laps cost steel but can save a whole thickness step, so the descent starts from several lap lengths.
-    for (const ratio of lapped ? [0, 0.5, 1] : [0]) {
+    for (const ratio of free ? [0, 0.5, 1] : [0]) {
       let state = { pick: sets.map(() => 0), lap: lapsAt(ratio) };
       let current;
       for (;;) {

@@ -133,3 +133,14 @@ test('edited combinations are kept, and a load they never use is pointed out', (
   assert.deepEqual(unusedLoads(form), [{ case: 'S', methods: ['LRFD', 'ASD'] }])
   form.combinations.push({ method: 'ASD', D: 1, L: 0, S: 1, W: 0 }); assert.deepEqual(unusedLoads(form), [{ case: 'S', methods: ['LRFD'] }])
 })
+test('the search can keep laps set by hand and then picks sections only', () => {
+  const form = F.defaultForm(); form.support.webBolted = true; form.laps = [{ left: 450, right: 730 }, { left: 500, right: 900 }]
+  const rows = [1.5, 2, 2.5, 3].map(t => { const section = { ...F.defaultSection('Z'), thickness: t }; return { name: F.suggestedName(section), section } })
+  const find = more => { const s = F.searchLightest(structuredClone(F.searchArguments(form, rows, 'ASD', { ...F.defaultSearch(), ...more }))); let step = s.next(); while (!step.done) step = s.next(); return step.value }
+  const kept = find({ keepLaps: true, grouping: 'ALL' }); assert.equal(kept.status, 'COMPUTED', kept.reason)
+  assert.deepEqual(kept.selected.laps.map(({ left, right }) => ({ left, right })), form.laps)
+  // One section for the whole beam: the lightest that passes, found by trying each.
+  const passing = rows.filter(r => { const f = { ...structuredClone(form), section: r.section }; const c = F.calculate(f, rows); return c.ASD.verdict === 'PASS' && c.deflection.verdict === 'PASS' })
+  assert.equal(kept.selected.sections[0], passing[0].name)
+  const auto = find({ grouping: 'ALL' }); assert.ok(auto.selected.laps.every(l => l.left === l.right && l.left % 50 === 0))
+})

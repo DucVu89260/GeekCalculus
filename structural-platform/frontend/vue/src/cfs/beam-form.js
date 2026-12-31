@@ -199,7 +199,7 @@ export const calculate = (form, library) => checkBeam(toCheckInput(form, library
 
 // ---- lightest arrangement ----
 export const OPTIMISE_STEP = 50
-export const defaultSearch = () => ({ type: 'Z', families: [], grouping: 'ENDS', minLap: null, maxLapPercent: 15, sameSides: true })
+export const defaultSearch = () => ({ type: 'Z', families: [], grouping: 'ENDS', keepLaps: false, minLap: null, maxLapPercent: 15, sameSides: true })
 /** Families of one type in the library: sections that differ in thickness only, so any two can be lapped. */
 export function sectionFamilies(library, type) {
   const map = new Map()
@@ -222,18 +222,19 @@ export function searchArguments(form, library, method, options) {
   return {
     form: JSON.parse(JSON.stringify(form)),
     families: JSON.parse(JSON.stringify(sectionFamilies(library, options.type).filter(f => !wanted.size || wanted.has(f.id)))),
-    method, sameSides: options.sameSides, minLap: options.minLap, maxLapPercent: options.maxLapPercent,
+    method, sameSides: options.sameSides, minLap: options.minLap, maxLapPercent: options.maxLapPercent, keepLaps: options.keepLaps,
     ...(pick && { groups: pick(n), ...(n > 1 && { lapGroups: pick(n - 1) }) }),
   }
 }
 const up = v => Math.ceil(v / OPTIMISE_STEP - 1e-9) * OPTIMISE_STEP
 /** The search itself, a generator; see cold-formed/optimise.mjs. */
-export function searchLightest({ form, families, method, groups, lapGroups, sameSides, minLap, maxLapPercent }) {
+export function searchLightest({ form, families, method, groups, lapGroups, sameSides, minLap, maxLapPercent, keepLaps }) {
   // Each span takes its section from the search, so the entered one only has to be valid.
   const own = { ...form, section: families[0]?.sections[0]?.section ?? form.section, spanSections: form.spans.map(() => '') }
   return searchBeam(toCheckInput(own), {
     families: families.map(f => ({ ...f, sections: f.sections.map(s => ({ id: s.id, section: buildSection(s.section) })) })),
     method, groups, lapGroups, sameSides, unitWeight: UNIT_WEIGHT,
+    ...(keepLaps && form.scheme === 'CONTINUOUS_LAPPED' && { fixedLaps: form.laps }),
     laps: { step: OPTIMISE_STEP, min: (span, depth) => (minLap > 0 ? minLap : up(1.5 * depth)), max: span => Math.floor(maxLapPercent / 100 * span / OPTIMISE_STEP + 1e-9) * OPTIMISE_STEP },
   })
 }

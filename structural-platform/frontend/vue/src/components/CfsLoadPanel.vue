@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import CfsFigure from './CfsFigure.vue'
 import { CASES, UNIT_WEIGHT, bracePositions, buildSection, caseName, combinationName, grossProperties, hasLoadAcross, newLoad, toggleCase } from '../cfs/beam-form.js'
 import { asceCombinations, isPreset, unusedLoads } from '../cfs/load-combinations.js'
+import { PURLIN_LIMITS, limitName, sourceName } from '../cfs/deflection-limits.js'
 import { formGeometry, loadFigure, loadRows } from '../cfs/beam-figures.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, f: { type: Function, required: true } })
@@ -103,6 +104,13 @@ const figure = computed(() => {
     <button type="button" class="rebuild" :disabled="preset" @click="rebuild">{{ m('Lập lại tổ hợp ASCE 7-16', 'Rebuild ASCE 7-16 combinations') }}</button>
     <p class="hint">{{ m('Tổ hợp có sẵn theo ASCE 7-16 mục 2.3 và 2.4, tự cập nhật khi thêm Load Pattern cho tới khi bạn sửa. W và E ở mức cường độ; E xét cả hai chiều, W theo dấu đã nhập. P không có trong ASCE 7, lấy hệ số như L. Hãy kiểm tra theo tiêu chuẩn tải trọng của dự án.', 'The preset combinations follow ASCE 7-16 sections 2.3 and 2.4 and are updated with the load patterns until you edit them. W and E are strength-level; E acts either way, W with the sign entered. P is not in ASCE 7 and takes the factors of L. Check them against the project loading code.') }}</p>
     <div class="fields"><label>{{ m('Giới hạn võng L /', 'Deflection limit L /') }}<input v-model.number="form.deflectionLimit" type="number" min="1" step="any"></label></div>
+    <details><summary>{{ m('Giới hạn võng thường dùng cho xà gồ mái', 'Usual deflection limits of roof purlins') }}</summary>
+      <div class="table-wrap"><table class="limits"><thead><tr><th>{{ m('Mái', 'Roof') }}</th><th>{{ m('Riêng L, Lr, S hoặc W', 'L, Lr, S or W alone') }}</th><th>{{ m('Có kể tĩnh tải D', 'With dead load D') }}</th><th>{{ m('Nguồn', 'Source') }}</th></tr></thead><tbody>
+        <tr v-for="r in PURLIN_LIMITS" :key="r.id"><td>{{ limitName(r.id, locale === 'vi') }}</td><td v-for="k in ['alone', 'total']" :key="k"><button v-if="r[k]" type="button" :class="{ active: form.deflectionLimit === r[k] }" :aria-label="`${m('Dùng', 'Use')} L/${r[k]}`" @click="form.deflectionLimit = r[k]">L/{{ r[k] }}</button><template v-else>—</template></td><td>{{ r.sources.map(s => sourceName(s, locale === 'vi')).join('; ') }}</td></tr></tbody></table></div>
+      <ul class="hint"><li>{{ m('MBMA dẫn các giới hạn của IBC và AISC Design Guide 3; L/150 là mức thường dùng cho xà gồ đỡ mái tôn. Hãy đối chiếu bản MBMA của dự án.', 'MBMA refers to the limits of IBC and AISC Design Guide 3; L/150 is the usual value for purlins under metal roofing. Check the MBMA edition of the project.') }}</li>
+        <li>{{ m('Bấm một giá trị để dùng. Một giới hạn áp dụng cho mọi tổ hợp độ võng ở trên; để kiểm tra riêng L, Lr, S hoặc W, đặt hệ số D bằng 0.', 'Click a value to use it. One limit applies to every deflection combination above; to check L, Lr, S or W alone, set the factor of D to 0.') }}</li>
+        <li>{{ m('Gió khi tính võng: 0,42 lần gió mức cường độ (IBC, ghi chú f).', 'Wind for deflection: 0.42 times the strength-level wind (IBC, note f).') }}</li>
+        <li>{{ m('Mái dốc ít: kiểm tra thêm thoát nước và đọng nước với D + 0,5S (AISC Design Guide 3); các giới hạn trên không bảo đảm điều này.', 'Low slopes: also check drainage and ponding with D + 0.5S (AISC Design Guide 3); the limits above do not ensure it.') }}</li></ul></details>
   </section>
 </template>
 
@@ -111,6 +119,7 @@ const figure = computed(() => {
 .loads .case th{padding:8px;background:#e6edf4;color:#23395d}.loads .case.off th{background:transparent}.case th>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
 .loads td input{min-width:84px}.loads .case input,.loads .own input{min-width:0}.case label{display:flex;min-width:190px;align-items:center;gap:9px;font-size:15px}.case.off label{color:var(--muted-ink);font-weight:400}.case input{width:auto;min-width:0;flex:none}.add{display:flex;flex-wrap:wrap;gap:6px}.add button{padding:5px 10px;font-size:14px}
 .diagram{align-items:center}.diagram>select{width:auto;min-width:210px;flex:none}.diagram>select.active{border-color:#23395d;box-shadow:inset 0 0 0 1px #23395d;font-weight:700}
+.limits button{padding:5px 12px}details{margin-top:10px}summary{cursor:pointer;font-size:15px}
 .own .check{margin:3px 0}.own input{width:auto;min-width:0}.rebuild{margin-left:8px}
 td select{min-width:172px}.direction{display:flex;gap:6px}.direction input{width:76px}.row-tools{white-space:nowrap}.row-tools button{margin-left:4px;padding:8px 11px}
 </style>

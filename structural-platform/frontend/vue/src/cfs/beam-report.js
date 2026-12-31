@@ -3,6 +3,7 @@
  * {label, formula, value, clause} and drawings (beam-figures.js). A formula is followed by the numbers put into it. In formulas and labels _{..} is a subscript and ^{..} a superscript.
  * Strengths are recomputed from the governing check, so a test can compare the report with the result.
  */
+import { gridAngle, plainLoad } from './load-grid.js'
 import { EDITIONS, isPreset } from './load-combinations.js'
 import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
@@ -85,14 +86,14 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const own = input.members.map(x => grossProperties(x.section).A * 7.7e-5) // kN/m
   const ownText = form.selfWeight ? [...new Set(own.map(v => n(v, 3)))].join('; ') : ''
   const extent = l => { if (l.type === 'POINT') return `x = ${n(l.x1, 0)}; ${l.bearing > 0 ? `N = ${n(l.bearing, 0)}` : m('truyền vào bụng', 'to the web')}`; const [a, b] = extentOf(l, geometry.length); return a === 0 && Math.abs(b - geometry.length) < 1 ? m('toàn dầm', 'full length') : `${n(a, 0)} – ${n(b, 0)}` }
-  const directionName = a => ({ 0: m('theo bản bụng', 'along the web'), 90: m('ngang bản bụng', 'across the web') }[a] ?? `${n(a, 1)}°`)
+  const directionName = a => ({ 0: m('theo bản bụng', 'along the web'), 90: m('ngang bản bụng', 'across the web') }[a] ?? `${n(gridAngle(a), 1)}°`)
   const sides = { WEB: '', ACROSS: `, ${m('ngang bản bụng', 'across the web')}` }
   const drawn = factors => ['WEB', 'ACROSS'].map(direction => ({ direction, ...loadRows({ form, factors, direction }) })).filter(r => r.parts.length || r.points.length)
   const caseRows = form.cases.flatMap(k => drawn({ [k]: 1 }).map(r => ({ ...r, name: names[k] + sides[r.direction] })))
   add(m('Tải trọng và tổ hợp', 'Loads and combinations'),
-    text(m('Tải dương hướng xuống; tải ngang dương hướng sang phải tiết diện. Tải nghiêng được tách thành hai thành phần.', 'Positive loads act downwards; positive loads across the web act to the right of the section. Inclined loads are split into both components.') + (form.selfWeight ? ` ${m(`D còn cộng trọng lượng bản thân ${ownText} kN/m${form.selfWeightAcross ? ', tác dụng ngang bản bụng' : ''} (không vẽ trên sơ đồ tải).`, `D also includes the self weight of ${ownText} kN/m${form.selfWeightAcross ? ', acting across the web' : ''} (not drawn in the load diagram).`)}` : '')),
+    text(m('Tải dương hướng xuống; tải ngang dương hướng sang phải tiết diện. Tải nghiêng được tách thành hai thành phần; góc 0° hướng sang phải, 90° hướng lên.', 'Positive loads act downwards; positive loads across the web act to the right of the section. Inclined loads are split into both components; 0° points right and 90° up.') + (form.selfWeight ? ` ${m(`D còn cộng trọng lượng bản thân ${ownText} kN/m${form.selfWeightAcross ? ', tác dụng ngang bản bụng' : ''} (không vẽ trên sơ đồ tải).`, `D also includes the self weight of ${ownText} kN/m${form.selfWeightAcross ? ', acting across the web' : ''} (not drawn in the load diagram).`)}` : '')),
     caseRows.length > 0 && loadFigure({ geometry, rows: caseRows, n, dimensions: true, braces: anyPoints ? bracePositions(form) : [], title: m('Sơ đồ tải trọng theo từng loại tải; tải phân bố kN/m, tải tập trung kN, chiều dài mm', 'Load diagram of each load case; line loads kN/m, point loads kN, lengths mm') }),
-    table([m('Loại tải', 'Load case'), m('Dạng', 'Type'), m('Hướng', 'Direction'), m('Giá trị', 'Value'), m('Phạm vi (mm)', 'Extent (mm)')], form.loadItems.map(l => [names[l.case], { UNIFORM: m('phân bố đều', 'uniform'), LINEAR: m('phân bố tuyến tính', 'linear'), POINT: m('tập trung', 'point') }[l.type], directionName(l.angle), l.type === 'POINT' ? `${n(l.w, 3)} kN` : l.type === 'LINEAR' ? `${n(l.w, 3)} → ${n(l.w2, 3)} kN/m` : `${n(l.w, 3)} kN/m`, extent(l)])),
+    table([m('Loại tải', 'Load case'), m('Dạng', 'Type'), m('Hướng', 'Direction'), m('Giá trị', 'Value'), m('Phạm vi (mm)', 'Extent (mm)')], form.loadItems.map(plainLoad).map(l => [names[l.case], { UNIFORM: m('phân bố đều', 'uniform'), LINEAR: m('phân bố tuyến tính', 'linear'), POINT: m('tập trung', 'point') }[l.type], directionName(l.angle), l.type === 'POINT' ? `${n(l.w, 3)} kN` : l.type === 'LINEAR' ? `${n(l.w, 3)} → ${n(l.w2, 3)} kN/m` : `${n(l.w, 3)} kN/m`, extent(l)])),
     text(isPreset(form)
       ? m(`Tổ hợp cơ bản theo ASCE ${form.combinationCode}, mục ${EDITIONS[form.combinationCode].clauses[method]}; W và E ở mức cường độ.`, `Basic combinations of ASCE ${form.combinationCode}, section ${EDITIONS[form.combinationCode].clauses[method]}; W and E are strength-level.`)
       : m('Tổ hợp do người dùng nhập.', 'Combinations entered by the user.')),

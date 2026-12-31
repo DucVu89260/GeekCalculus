@@ -44,8 +44,12 @@ def end_rows(values):
 
 
 def outputs(result, count):
-    if not isinstance(result, (tuple, list)) or len(result) != count + 1 or result[-1] != 0:
-        raise SapError('SAP2000 API operation failed or returned an unsupported COM signature; run diagnose-sap2000.cmd to inspect GetVersion and COM attachment')
+    call = getattr(result, 'call', '') or 'SAP2000 API'
+    if not isinstance(result, (tuple, list)) or len(result) != count + 1:
+        size = len(result) if isinstance(result, (tuple, list)) else type(result).__name__
+        raise SapError(f'SAP2000_API_SIGNATURE: {call} returned {size} values, expected {count + 1}. Run diagnose-sap2000-v2.cmd')
+    if result[-1] != 0:
+        raise SapError(f'SAP2000_API_CALL: {call} failed (return code {str(result[-1])[:20]}). Run diagnose-sap2000-v2.cmd')
     return result[:-1]
 
 
@@ -308,7 +312,7 @@ def com_operation(stage, operation):
         cause = getattr(error, 'InnerException', None) or error
         hresult = getattr(cause, 'hresult', getattr(cause, 'HResult', None))
         code = f' HRESULT=0x{hresult & 0xffffffff:08X}' if isinstance(hresult, int) else ''
-        raise SapError(f'{stage}: {type(error).__name__}{code}. Run diagnose-sap2000.cmd; check the SAP2000 Windows session and elevation level.') from error
+        raise SapError(f'{stage}: {type(error).__name__}{code}. Run diagnose-sap2000-v2.cmd; check the SAP2000 Windows session and elevation level.') from error
 
 
 @contextmanager

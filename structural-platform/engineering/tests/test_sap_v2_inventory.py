@@ -47,3 +47,28 @@ def test_portal_fixture_supplies_snapshot_forces_and_combinations():
     assert {r['concurrency'] for r in forces['rows'] if r['output_case'] == 'ENV'} == {'nonconcurrent'}
     methods = {c['name']: c['method'] for c in run('combinations')['data']}
     assert methods['LRFD3'] == 'LRFD' and methods['ASD2'] == 'ASD'
+
+
+def test_null_frames_unreadable_sections_and_empty_selection_do_not_stop_the_list():
+    model = PortalModel(); section, kind = model.FrameObj.GetSection, model.PropFrame.GetTypeOAPI
+    model.FrameObj.GetSection = lambda name: ('None', '', 0) if name == '8' else section(name)
+    def typed(name):
+        assert name != 'None', 'SAP2000 has no type for the null property'
+        return (0, 1) if name == 'PA1' else kind(name)
+    model.PropFrame.GetTypeOAPI = typed
+    model.SelectObj.GetSelected = lambda: (0, None, None, 1)
+    result = run('inventory', model=model)
+    assert result['skipped'] == [{'frame': '8', 'section': 'None', 'reason': 'no_section'}, {'frame': '5', 'section': 'PA1', 'reason': 'unreadable_section'}]
+    assert [f['frame'] for f in result['frames']] == [f for f in FRAMES if f not in ('5', '8')]
+    assert 'return code 1' in result['sections']['PA1']['error'] and result['selected'] == []
+
+
+def test_failed_calls_name_the_api_call():
+    import pytest
+    from structural_engine.member_forces.dotnet import api_result
+    from structural_engine.member_forces.sap2000 import SapError, outputs
+    assert outputs(api_result(('a', 0), 'PropFrame.X()'), 1) == ('a',)
+    with pytest.raises(SapError, match=r"PropFrame.GetTypeOAPI\('None'\) failed \(return code 1\)"):
+        outputs(api_result((0, 1), "PropFrame.GetTypeOAPI('None')"), 1)
+    with pytest.raises(SapError, match='returned 2 values, expected 4'):
+        outputs(api_result((0, 0), 'X'), 3)

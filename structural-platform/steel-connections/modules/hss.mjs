@@ -32,7 +32,10 @@ function stress(ctx, i, load, kind, beta = 1) {
   if (U > 1) ctx.interaction('chord', 'chord', ['Ứng suất thanh cánh', 'Chord stress'], U, steps, 'Eq. K1-6')
   return { Q: Math.max(0.001, Q), U, steps }
 }
-const materialRules = (ctx, name, m, id) => { ctx.rule(`${id}Fy`, [`${name[0]}: F_{y} ≤ 360 MPa`, `${name[1]}: F_{y} ≤ 360 MPa`], m.Fy, 360, 'max', 'Table K1.1A, K1.2A, K2.1A, K2.2A', 'MPa'); ctx.rule(`${id}Duct`, [`${name[0]}: F_{y}/F_{u} ≤ 0,8`, `${name[1]}: F_{y}/F_{u} ≤ 0.8`], m.Fy / m.Fu, 0.8, 'max', 'Table K1.1A, K1.2A, K2.1A, K2.2A', '') }
+/** F_y/F_u of ASTM A500 Grade C shaped HSS in SI, accepted by the notes of the tables. */
+const GRADE_C = 345 / 425
+const materialRules = (ctx, name, m, id) => { ctx.rule(`${id}Fy`, [`${name[0]}: F_{y} ≤ 360 MPa`, `${name[1]}: F_{y} ≤ 360 MPa`], m.Fy, 360, 'max', 'Table K1.1A, K1.2A, K2.1A, K2.2A', 'MPa'); const gradeC = m.Fy / m.Fu > 0.8 && m.Fy / m.Fu <= GRADE_C + 1e-9; ctx.rule(`${id}Duct`, gradeC ? [`${name[0]}: F_{y}/F_{u} ≤ 345/425, chấp nhận như ASTM A500 Grade C`, `${name[1]}: F_{y}/F_{u} ≤ 345/425, accepted as ASTM A500 Grade C`] : [`${name[0]}: F_{y}/F_{u} ≤ 0,8`, `${name[1]}: F_{y}/F_{u} ≤ 0.8`], m.Fy / m.Fu, gradeC ? GRADE_C : 0.8, 'max', 'Table K1.1A, K1.2A, K2.1A, K2.2A', '')
+  if (gradeC) ctx.note(`${name[0]}: F_{y}/F_{u} vượt 0,8 nhưng không vượt 345/425 của ASTM A500 Grade C, mác thép mà ghi chú của các bảng Chương K chấp nhận. Với mác thép khác, giới hạn là 0,8.`, `${name[1]}: F_{y}/F_{u} is above 0.8 but within 345/425 of ASTM A500 Grade C, the grade that the notes of the Chapter K tables accept. For any other grade the limit is 0.8.`) }
 const CH = ['Thanh cánh', 'Chord']; const BR = ['Thanh nhánh', 'Branch']
 const range = (ctx, id, label, value, lo, hi, clause) => { ctx.rule(`${id}Min`, [`${label} (nhỏ nhất)`, `${label} (minimum)`], value, lo, 'min', clause, ''); ctx.rule(`${id}Max`, [`${label} (lớn nhất)`, `${label} (maximum)`], value, hi, 'max', clause, '') }
 const yielding = (label, Rn, phi, clause, steps) => limit(label, Rn, phi, 'kN', clause, steps)

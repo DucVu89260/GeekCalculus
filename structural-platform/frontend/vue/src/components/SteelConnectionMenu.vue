@@ -13,14 +13,14 @@ const words = {
     groupLabel: 'Connection groups', searchLabel: 'Search connections', searchPlaceholder: 'Search by connection name',
     families: 'Connection families', workspace: 'Prepared workspace', pending: 'This illustrative workspace is prepared for future connection design tools.',
     noResults: 'No connection types match this search.',
-    prepared: 'Illustrative catalog entry', available: 'Calculation available · AISC', open: 'Open the calculation', types: 'connection types', anchorage: 'Anchorage & column bases', steel: 'Structural steel connections',
+    prepared: 'Illustrative catalog entry', unsupported: 'Not supported', proprietary: 'This is a proprietary system: its design data and method belong to the manufacturer or licensor. GeekCalculus does not calculate it; use the design service or software of the supplier.', available: 'Calculation available · AISC', open: 'Open the calculation', types: 'connection types', anchorage: 'Anchorage & column bases', steel: 'Structural steel connections',
   },
   vi: {
     title: 'Danh mục liên kết thép', description: 'Chọn nhóm liên kết, sau đó chọn loại liên kết minh họa.',
     groupLabel: 'Nhóm liên kết', searchLabel: 'Tìm liên kết', searchPlaceholder: 'Tìm theo tên liên kết',
     families: 'Họ liên kết', workspace: 'Không gian làm việc đã chuẩn bị', pending: 'Không gian minh họa này được chuẩn bị cho các công cụ thiết kế liên kết trong tương lai.',
     noResults: 'Không tìm thấy loại liên kết phù hợp.',
-    prepared: 'Mục minh họa trong danh mục', available: 'Đã có tính toán · AISC', open: 'Mở trang tính toán', types: 'loại liên kết', anchorage: 'Bu-lông neo & chân cột', steel: 'Liên kết kết cấu thép',
+    prepared: 'Mục minh họa trong danh mục', unsupported: 'Không hỗ trợ', proprietary: 'Đây là hệ độc quyền: số liệu và phương pháp thiết kế thuộc nhà sản xuất hoặc bên cấp phép. GeekCalculus không tính loại này; hãy dùng dịch vụ hoặc phần mềm thiết kế của nhà cung cấp.', available: 'Đã có tính toán · AISC', open: 'Mở trang tính toán', types: 'loại liên kết', anchorage: 'Bu-lông neo & chân cột', steel: 'Liên kết kết cấu thép',
   },
 }
 const t = key => words[props.locale]?.[key] ?? words.en[key]
@@ -141,7 +141,7 @@ function matchesSearch(query, fields) {
             @click="selectConnection(connection)"
           >
             <ConnectionThumbnail :connection="connection" :label="label(connection)" />
-            <span class="connection-type-copy"><strong>{{ label(connection) }}</strong><small>{{ t(pages[connection.id] ? 'available' : 'prepared') }}</small></span>
+            <span class="connection-type-copy"><strong>{{ label(connection) }}</strong><small>{{ t(pages[connection.id] ? 'available' : connection.status === 'not_supported' ? 'unsupported' : 'prepared') }}</small></span>
           </button>
         </div>
       </section>
@@ -153,7 +153,7 @@ function matchesSearch(query, fields) {
         <span v-if="selectedFamily" class="connection-workspace-family">{{ label(selectedFamily) }}</span>
         <h4>{{ label(selectedConnection) }}</h4>
         <a v-if="pages[selectedConnection.id]" class="connection-open" :href="moduleHref(pages[selectedConnection.id])">{{ t('open') }} →</a>
-        <p v-else>{{ t('pending') }}</p>
+        <p v-else>{{ t(selectedConnection?.status === 'not_supported' ? 'proprietary' : 'pending') }}</p>
       </div>
     </section>
   </section>

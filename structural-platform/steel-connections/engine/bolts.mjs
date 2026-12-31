@@ -81,14 +81,18 @@ export function boltLine(ctx, b, { rows, columns = 1, pitch, planes = 1, plies, 
   const shear = planes * b.Fnv * b.Ab * lengthFactor
   const steps = [step('r_{nv}', lengthFactor < 1 ? 'n_{s}F_{nv}A_{b}·0.833' : 'n_{s}F_{nv}A_{b}', '[n] · [Fnv] · [Ab] · [k]', { n: planes, Fnv: b.Fnv, Ab: b.Ab, k: lengthFactor }, shear, 'kN', 'Eq. J3-1')]
   let edge = shear; let inner = shear
+  // In a lap the free edge of the connecting plies and that of the member (the last ply) lie at opposite ends: two different end bolts tear out.
+  const last = plies.length - 1; const lap = rows > 1 && last > 0 && Number.isFinite(plies[last].edge) && plies.slice(0, last).some(p => Number.isFinite(p.edge)); let near = shear; let far = shear
   plies.forEach((p, i) => {
     const tag = plies.length > 1 ? `${i + 1}` : ''
     // Without an edge ahead of the end bolt, its strength is that of an inner bolt.
-    if (Number.isFinite(p.edge) || rows < 2) { const one = boltBearing(ctx, b, { lc: Number.isFinite(p.edge) ? p.edge - b.dl / 2 : 2 * b.d, t: p.t, Fu: p.Fu }, `r_{ne${tag}}`); edge = Math.min(edge, one.Rn / (p.share ?? 1)); steps.push(...one.steps) }
-    if (rows > 1) { const two = boltBearing(ctx, b, { lc: pitch - b.dl, t: p.t, Fu: p.Fu }, `r_{ni${tag}}`); inner = Math.min(inner, two.Rn / (p.share ?? 1)); if (!Number.isFinite(p.edge)) edge = Math.min(edge, two.Rn / (p.share ?? 1)); steps.push(...two.steps) }
+    let free = Infinity
+    if (Number.isFinite(p.edge) || rows < 2) { const one = boltBearing(ctx, b, { lc: Number.isFinite(p.edge) ? p.edge - b.dl / 2 : 2 * b.d, t: p.t, Fu: p.Fu }, `r_{ne${tag}}`); free = one.Rn / (p.share ?? 1); edge = Math.min(edge, free); steps.push(...one.steps) }
+    if (rows > 1) { const two = boltBearing(ctx, b, { lc: pitch - b.dl, t: p.t, Fu: p.Fu }, `r_{ni${tag}}`); inner = Math.min(inner, two.Rn / (p.share ?? 1)); if (!Number.isFinite(p.edge)) edge = Math.min(edge, two.Rn / (p.share ?? 1)); steps.push(...two.steps); if (!Number.isFinite(free)) free = two.Rn / (p.share ?? 1); near = Math.min(near, i < last ? free : two.Rn / (p.share ?? 1)); far = Math.min(far, i < last ? two.Rn / (p.share ?? 1) : free) }
   })
-  const Rn = columns * (edge + (rows - 1) * inner)
-  steps.push(step('R_{n}', 'n_{c}[r_{e} + (n_{r} − 1)r_{i}]', '[c] · ([e] + ([r] − 1) · [i])', { c: columns, e: edge, r: rows, i: inner }, Rn, 'kN', 'J3.6, J3.10'))
+  const Rn = lap ? columns * (near + far + (rows - 2) * inner) : columns * (edge + (rows - 1) * inner)
+  if (lap) steps.push(step('R_{n}', 'n_{c}[r_{a} + r_{o} + (n_{r} − 2)r_{i}]', '[c] · ([a] + [o] + ([r] − 2) · [i])', { c: columns, a: near, o: far, r: rows, i: inner }, Rn, 'kN', 'J3.6, J3.10'))
+  else steps.push(step('R_{n}', 'n_{c}[r_{e} + (n_{r} − 1)r_{i}]', '[c] · ([e] + ([r] − 1) · [i])', { c: columns, e: edge, r: rows, i: inner }, Rn, 'kN', 'J3.6, J3.10'))
   return limit(['Nhóm bu lông: cắt, ép mặt và xé rách', 'Bolt group: shear, bearing and tearout'], Rn, 0.75, 'kN', 'J3.6, J3.10', steps)
 }
 

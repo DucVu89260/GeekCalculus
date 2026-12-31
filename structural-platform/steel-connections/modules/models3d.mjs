@@ -6,6 +6,21 @@
 import { VIEW, render, scene } from '../../standards/wind/scene.mjs'
 import { BOLT, CONCRETE, LIGHT, PLATE, STEEL, WELD, show } from './base.mjs'
 import { MORE } from './models3d-more.mjs'
+import { model3d as adhesiveAnchor } from './adhesive.mjs'
+import { model3d as stiffenedBase } from './stiffened-base.mjs'
+import { model3d as embeddedPlate } from './embedded-plate.mjs'
+import { model3d as flushEndPlate } from './flush-end-plate.mjs'
+import { model3d as flangeAngleMoment } from './flange-angle.mjs'
+import { model3d as partiallyRestrained } from './pr-moment.mjs'
+import { model3d as doubleTeeMoment } from './double-tee.mjs'
+import { model3d as haunchedKnee } from './haunch-knee.mjs'
+import { model3d as hssSplice } from './hss-splice.mjs'
+import { model3d as hssThroughPlate } from './hss-through-plate.mjs'
+import { model3d as hssFaceBolted } from './hss-face-bolted.mjs'
+import { model3d as trussNode } from './truss-node.mjs'
+import { model3d as crossBrace } from './cross-brace.mjs'
+import { model3d as craneRail } from './crane-rail.mjs'
+import { model3d as facadeAttachment } from './facade.mjs'
 
 const GROUT = '#f3efe4'; const FONT = 14
 const AXES = { x: p => p, y: ([a, b, c]) => [c, a, b], z: ([a, b, c]) => [b, c, a] }
@@ -153,7 +168,8 @@ function columnBase(i, vi) {
   return [{ title: vi ? 'Mô hình 3D của chân cột, mm' : '3D model of the column base, mm', scene: s, view: { az: -55, el: 22 } }]
 }
 
-const ALL = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE }
+const ALL = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE,
+  adhesive_anchor: adhesiveAnchor, stiffened_base: stiffenedBase, embedded_plate: embeddedPlate, flush_end_plate: flushEndPlate, flange_angle_moment: flangeAngleMoment, partially_restrained: partiallyRestrained, double_tee_moment: doubleTeeMoment, haunched_frame_joint: haunchedKnee, hss_splice: hssSplice, hss_through_plate: hssThroughPlate, hss_face_bolted: hssFaceBolted, truss_node: trussNode, cross_brace: crossBrace, crane_rail_attachment: craneRail, facade_attachment: facadeAttachment }
 /** A field hidden by another choice can be empty: it counts as 0 so the figure never holds an invalid number. */
 const clean = v => (v === null || (typeof v === 'number' && !Number.isFinite(v)) ? 0 : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, clean(w)])) : v)
 export const MODELS = Object.fromEntries(Object.entries(ALL).map(([id, model]) => [id, (input, vi) => model(clean(input), vi)]))

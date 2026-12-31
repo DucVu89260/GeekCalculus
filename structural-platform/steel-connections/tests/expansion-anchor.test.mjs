@@ -1,7 +1,7 @@
 /** Post-installed expansion anchors against hand calculations to ACI 318-19 Chapter 17 (SI form). */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compute, defaults, write } from '../modules/base.mjs'
+import { compute, defaults, toInput, write } from '../modules/base.mjs'
 import { expansionAnchor } from '../modules/bases.mjs'
 import { ANCHOR_PRODUCTS, CONCRETE_TCVN, productValues, spacingAt } from '../modules/anchor-products.mjs'
 
@@ -146,4 +146,23 @@ test('TCVN 5574:2018 concrete classes to f\'c', () => {
   assert.ok(solve({ 'conc.class': 'B30', 'conc.fc': 28 }).r.notes.some(n => /differs from the converted value/.test(n[1])))
   // B15 and B20 convert to less than the 17 MPa of structural concrete.
   assert.equal(solve({ 'conc.class': 'B20', 'conc.fc': 16 }).rule('fcMin').status, 'FAIL'); assert.equal(solve().rule('fcMin').status, 'PASS')
+})
+
+test('sign of V, printed demand, input limits and figure', () => {
+  // c_x2 = 130, V = −10 kN, h_ef 100: c_a1 = 130, b = 195 + 150 + 195 = 540, depth 195: A_Vc = 105 300, A_Vco = 4.5 · 130² = 76 050, ψ_ed = 1 (200 ≥ 195);
+  // V_b = 0.6 · (100/16)^0.2 · 4 · 5 · 130^1.5 = 25 662 N; φV_cbg = 0.7 · 1.3846 · V_b.
+  const Vb = 0.6 * (100 / 16) ** 0.2 * 4 * 5 * 130 ** 1.5
+  for (const method of ['LRFD', 'ASD']) {
+    const neg = solve({ cx2: 130 }, { N: 20, V: -10 }, method); const mirror = solve({ cx1: 130 }, { N: 20, V: 10 }, method)
+    near(neg.at('shearBreakout').capacity, 0.7 * 105300 / 76050 * Vb, 'towards c_x2'); for (const c of neg.r.checks) near(c.ratio, mirror.at(c.id).ratio, c.id)
+    near(solve({ cx2: 130 }, { N: 20, V: 10 }, method).at('shearBreakout').capacity, solve().at('shearBreakout').capacity, 'positive V keeps c_x1')
+  }
+  const steel = solve({}, { N: 20, V: 10 }, 'ASD').at('aciSteel'); near(steel.steps.find(s => s.label === 'r_{t,u}').value, steel.demand, 'r_t,u'); near(steel.demand, 7500, '1.5 · 20/4')
+  assert.ok(!/ạ|ớ|ị/.test(JSON.stringify(solve({ 'rod.Npcr': 20, 'rod.pmax': 1.1 }).at('pullout').steps.find(s => s.label === 'N_{pn}'))))
+  assert.deepEqual(run({ sx: 10 }).missing, ['sx']); assert.deepEqual(run({ 'rod.Ase': 500 }).missing, ['rod.Ase']); assert.deepEqual(run({ factor: 0.5 }, undefined, 'ASD').missing, ['factor'])
+  assert.equal(solve().rule('fcMin').unit, 'MPa')
+  // An inch-pound k_c in the SI formula is reported; SI values are not.
+  assert.ok(solve({ 'rod.kc': 24 }).r.notes.some(n => /above every value of the SI form/.test(n[1]))); assert.ok(!solve({ 'rod.kc': 10 }).r.notes.some(n => /SI form/.test(n[1])))
+  const f = defaults(expansionAnchor); Object.assign(f, { cx1: 210, cx2: 260, cy1: 140, cy2: 230, sx: 180, sy: 120 }); const texts = expansionAnchor.figure(toInput(expansionAnchor, f), null, false).shapes.filter(s => s[0] === 'text').map(s => s[2])
+  for (const t of ['cx1 = 210', 'cx2 = 260', '140', '230', '180', '120', 'ha = 300', 'hef = 100']) assert.ok(texts.includes(t), t)
 })

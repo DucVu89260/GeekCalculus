@@ -17,7 +17,7 @@ Units N, mm, MPa. The interface offers AISC 360-10 only. `EDITIONS` in `engine/c
 | Item | Where | Check before relying on it |
 |---|---|---|
 | AISC Manual, 14th edition: conventional shear tab eccentricity and plate limit, prying, coped beams, seats, Whitmore width | `engine/plates.mjs`, `modules/shear.mjs`; cited as "AISC Manual Part n" | compare with the Manual. Prying, Whitmore and the group coefficients agree with the values printed in Design Guide 29 |
-| AISC 358-16, chapters 5 and 8 | `modules/seismic.mjs`; the RBS limits, M_pr and C_pr were read from the AISC web copy, the rest of both chapters from secondary sources. Every report says so | compare with the standard |
+| AISC 358-16, chapters 5 and 8 (the document became available on 2027-01-01; this comparison is still to be made) | `modules/seismic.mjs`; the RBS limits, M_pr and C_pr were read from the AISC web copy, the rest of both chapters from secondary sources. Every report says so | compare with the standard |
 | ACI 318-19, Chapter 17 | `engine/anchors.mjs`, as presented in Design Guide 1. Cracked concrete, breakout, pullout, blowout, pryout, interaction. Not covered: seismic anchors 17.10, splitting | compare with ACI 318-19 |
 | ACI 318-19, Chapter 17, post-installed anchors; ACI 355.2 | `modules/bases.mjs` (`expansionAnchor`), `engine/anchors.mjs` (`post` option). k_c = 7, ψ_c,N = 1.4, ψ_cp,N with c_ac = 4h_ef, φ by anchor category (0.65, 0.55, 0.45), pullout and optional V_sa, A_se, k_c, c_ac from the product report, minimum spacing 6d_a, edge 8d_a or 10d_a, h_ef ≤ max(2h_a/3; h_a − 100). Not covered: seismic 17.10, sustained load, lever arm, supplementary reinforcement | the ACI 318-19 and ACI 355.2 documents were not available; values were checked against hand calculations and secondary sources only |
 | AISI S100-16 J3.3.1, J6.1 | purlin cleat web bearing and shear-out | compare with the standard |
@@ -60,3 +60,28 @@ Not included: Simpson Strong-Bolt 2 (ESR-3037) and DeWalt Power-Stud+ SD2 (ESR-2
 
 Concrete: f'c ≈ 0.8B for class B of TCVN 5574:2018 (150 mm cube, 95 % assurance), 35 MPa at B45; grade M takes the lower of its customary class and 0.061M. Basis: class B is defined like the cube strength of EN 1992-1-1 Table 3.1, whose cylinder values 0.8B never exceeds; Nguyen Dai Minh, Tạp chí KHCN Xây dựng 3/2023 states f'c = 0.8 f_cu; TCVN 3118:1993 gives 1/1.2 for the cylinder, which is 4 % higher and was not used. The 5 % against about 9 % fractile gain of ACI is ignored. Not an official conversion; TCVN 5574:2018 Annex A, EN 206 and ACI 318-19 were not read in the original. Checks added from the review: f'c ≤ 55 MPa for post-installed anchors (17.3.1), f'c ≥ 17 MPa (Table 19.2.1.1, from memory).
 
+
+## The 17 types added on 2027-01-01
+
+Each was built with hand calculations in its own test file, then checked by a separate review that recomputed the default case without calling the module; the faults found were fixed with a test. The reviews were made by software agents, not by an engineer.
+
+| Calculator | Basis read as a document | Still from secondary sources or a model of this program |
+| --- | --- | --- |
+| `adhesive_anchor` | none (ESR-3814 and ESR-4868 read as extracted text) | ACI 318-19 17.6.5 and Table 17.6.5.2.5; product tables |
+| `undercut_anchor`, `screw_anchor` | none | ACI 318-19 17.3.4, 17.9.2, 17.9.5; no product library |
+| `stiffened_base` | Design Guide 1 (bearing, rods) | plate panels (Timoshenko coefficients), stiffener shares: DG1 gives no method for stiffened plates |
+| `embedded_plate` | Design Guide 1, 45 degree rule | effective bearing area; AWS D1.1 stud values |
+| `flush_end_plate` | Design Guide 39 | top of column pattern |
+| `haunched_frame_joint` | Design Guide 39 sections 3.3 to 3.7 | rows beyond the DG39 patterns are tee stubs with the Manual Part 9 prying model |
+| `flange_angle_moment`, `double_tee_moment` | AISC 360-10; AISC 358-16 Chapter 13 for the double tee | Manual Part 9 prying model; seismic design not covered |
+| `partially_restrained` | AISC 360-10 Commentary B3.6, Design Guide 8 Table 6 | Kishi et al. (1993) constants read as extracted text |
+| `hss_splice`, `hss_face_bolted` | Design Guide 24 | spread of compression through the end plate |
+| `hss_through_plate` | AISC 360-10 Tables K1.1, K1.2, Design Guide 24 Chapter 7 | Manual Part 10 shear tab |
+| `truss_node` | Design Guide 29 | limit between overlapping Whitmore sections |
+| `cross_brace` | AISC 360-10 | K factors after Picard and Beaulieu (1987), El-Tayem and Goel (1986) |
+| `crane_rail_attachment` | Design Guide 7 sections 12, 18.7 | web and flange twist model; wheel load spread after Ricker (1982); rail sizes from supplier tables. Fatigue not covered |
+| `facade_attachment` | Design Guide 22 Example 7.5 | toe bearing and prying of the supporting flange. Thermal movement, fatigue and fire not covered |
+
+Proprietary systems are not calculated: `anchor_channel`, `slotted_web`, `special_moment_system`.
+
+Shared engine: `boltLine` used one end bolt for the free edges of both plies of a lap. The two edges lie at opposite ends, so two different bolts can tear out; `n_c[r_a + r_o + (n_r − 2)r_i]` is used where both edges are given.

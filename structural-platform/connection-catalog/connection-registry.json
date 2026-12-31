@@ -423,7 +423,7 @@
         "Self-undercutting",
         "Qualified product data"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -443,7 +443,7 @@
         "Screw geometry and qualification",
         "Single anchor / group"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -463,7 +463,7 @@
         "Bonded threaded rod",
         "Qualified adhesive / installation system"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -526,7 +526,7 @@
         "Box / built-up base",
         "Base plate and anchor checks"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -566,7 +566,7 @@
         "Headed studs / anchors",
         "Welded or bolted steel attachment"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -584,7 +584,7 @@
         "Channel with anchors and channel bolts",
         "Qualified proprietary product; applicability to be verified"
       ],
-      "status": "planned",
+      "status": "not_supported",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -786,7 +786,7 @@
         "Multiple bolt rows",
         "Actual rotational stiffness to be established"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -870,7 +870,7 @@
         "Top-and-seat flange angles",
         "Web angles; joint stiffness assessment"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -890,7 +890,7 @@
         "Steel angle/plate configuration",
         "Composite participation only if modeled later"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1005,7 +1005,7 @@
         "CHS or RHS/SHS",
         "End plate / sleeve / welded variant"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1089,7 +1089,7 @@
         "Multiple braces meeting a gusset",
         "Chord and support attachments"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1110,7 +1110,7 @@
         "Connected / unconnected crossing",
         "Intermediate restraint must be modeled explicitly"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1230,7 +1230,7 @@
         "Through plate",
         "Internal / external diaphragm variants"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1250,7 +1250,7 @@
         "Through bolts / sleeve",
         "One-sided proprietary fasteners require product qualification"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1310,7 +1310,7 @@
         "Bolted tees at beam flanges",
         "Applicable qualification limits"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1330,7 +1330,7 @@
         "Documented slotted-web system",
         "Proprietary/qualification conditions where applicable"
       ],
-      "status": "planned",
+      "status": "not_supported",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1350,7 +1350,7 @@
         "AISC 358 systems to be verified against the selected edition",
         "Manufacturer details and authorized data required"
       ],
-      "status": "planned",
+      "status": "not_supported",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1412,7 +1412,7 @@
         "Steel-supported bracket",
         "Concrete anchorage variant belongs in Anchorage group"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1433,7 +1433,7 @@
         "Eaves/knee and apex application",
         "Bolted end plate or welded haunch configuration"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     },
     {
@@ -1472,7 +1472,7 @@
         "Rail clips / clamps",
         "Rail splice and restraint configuration"
       ],
-      "status": "planned",
+      "status": "calculation_available",
       "reference_review": "pending_primary_sources"
     }
   ]

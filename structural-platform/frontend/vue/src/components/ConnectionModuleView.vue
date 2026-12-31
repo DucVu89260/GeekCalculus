@@ -101,7 +101,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 
     <div class="content">
       <h2 class="title">{{ say(calculator.title) }}</h2>
-      <p class="scope">{{ say(calculator.scope) }}<br>{{ say(calculator.basis) }}</p>
+      <p class="scope"><RichText :value="say(calculator.scope)" /><br><RichText :value="say(calculator.basis)" /></p>
       <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
 
       <section id="cm-project" class="panel"><h3>01 · {{ m('Dự án', 'Project') }}</h3>

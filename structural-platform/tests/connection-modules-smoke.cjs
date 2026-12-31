@@ -37,7 +37,8 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       assert.ok(await page.locator('.steps .step').count() > 0)
       if (out) await page.screenshot({ path: path.join(out, `${entry.id}.png`), fullPage: true })
       const mode3d = page.locator('[data-figure="3d"]')
-      if (await mode3d.count()) {
+      assert.equal(await mode3d.count(), 1, `${entry.id}: 3D mode`)
+      {
         await mode3d.click(); const drawing = page.locator('.drawing svg'); await drawing.waitFor()
         const before = await drawing.innerHTML(); await drawing.focus(); await page.keyboard.press('ArrowLeft'); assert.notEqual(await drawing.innerHTML(), before, `${entry.id}: the 3D model turns`)
         assert.ok(!/NaN|Infinity/.test(await drawing.innerHTML()), `${entry.id}: 3D drawing`)

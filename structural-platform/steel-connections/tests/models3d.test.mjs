@@ -21,7 +21,7 @@ test('every 3D model belongs to a calculator and draws finite shapes in each pre
       }
     }
   }
-  assert.equal(hasModel('bolt_group'), false)
+  for (const id of Object.keys(CALCULATORS)) assert.ok(hasModel(id) || id === 'extended_end_plate', id)
 })
 
 test('the models follow the entered dimensions', () => {
@@ -41,4 +41,29 @@ test('the models follow the entered dimensions', () => {
 test('a coped beam loses its flange over the cope', () => {
   const xs = change => Math.min(...modelOf('shear_tab', change).scene.items.filter(i => i.fill && i.points.every(p => Math.abs(p[2] - (400 + 150)) < 1e-9)).flatMap(i => i.points.map(p => p[0])))
   assert.equal(Math.round(xs({ 'beam.dct': 40, 'beam.c': 120 }) - xs({})), 120)
+})
+
+const VARIANTS = {
+  double_angle_shear: [{ atBeam: 'WELD' }, { atSupport: 'WELD' }, { 'beam.dct': 40, 'beam.c': 120 }], single_angle_shear: [{ atBeam: 'WELD', atSupport: 'WELD' }], unstiffened_seat: [{ atSupport: 'WELD' }],
+  direct_welded_moment: [{ 'flange.weld': 'FILLET' }, { 'column.stiff': true }], bolted_beam_splice: [{ 'inner.on': true }, { 'web.columns': 2 }], bolted_column_splice: [{ 'inner.on': true }],
+  bolt_group: [{ e: 0 }, { e: -200 }, { columns: 1 }], weld_group: [{ shape: 'LINES' }, { shape: 'L' }, { shape: 'BOX' }, { shape: 'HORIZ' }, { shape: 'LINE' }, { e: -100 }],
+  headed_anchor: [{ 'rod.plate': 80 }, { nx: 1, ny: 1 }, { nx: 3, ny: 3 }], hooked_anchor: [{ nx: 1 }],
+  hss_t_y: [{ shape: 'ROUND' }, { 'branch.theta': 45 }], hss_x: [{ shape: 'ROUND', 'branch.theta': 60 }], hss_k_n: [{ shape: 'ROUND' }, { layout: 'OVERLAP' }, { layout: 'OVERLAP', over: '1', shape: 'ROUND' }, { 'tens.theta': 90 }],
+  hss_longitudinal_plate: [{ shape: 'ROUND' }, { through: true }], hss_transverse_plate: [{ shape: 'ROUND' }, { kind: 'X' }, { shape: 'ROUND', kind: 'X', 'plate.l': 219 }],
+  brace_gusset: [{ attach: 'WELD' }, { planes: 1 }, { side: 'WEB' }, { columns: 2 }, { theta: 30 }], hss_slotted_gusset: [{ shape: 'ROUND' }, { side: 'WEB', theta: 60 }],
+  rbs: [{ sides: '1' }, { top: 'TOP' }, { 'cp.t': 0, 'dp.t': 0 }], wuf_w: [{ sides: '2' }, { top: 'TOP' }], support_bracket: [{ attach: 'BOLT' }], hanger_connection: [{ 'tee.kind': 'WELDED' }, { n: 3 }], purlin_girt_cleat: [{ plies: 2 }, { columns: 1, rows: 3 }],
+}
+test('the models draw for the other input options', () => {
+  for (const [id, list] of Object.entries(VARIANTS)) for (const change of list) {
+    const model = modelOf(id, change); const f = draw(model.scene, model.view)
+    assert.ok(!/NaN|Infinity|null|undefined/.test(JSON.stringify(f.shapes)) && !/NaN|undefined/.test(model.scene.legend.join()), `${id} ${JSON.stringify(change)}`)
+  }
+  // A cross joint has two branches, a round chord has no flat wall, bolts of a splice follow the rows.
+  const faces = (id, change) => modelOf(id, change).scene.items.filter(i => i.fill).length
+  assert.ok(faces('hss_x') > faces('hss_t_y')); assert.ok(faces('hss_t_y', { shape: 'ROUND' }) > faces('hss_t_y'))
+  assert.equal(faces('bolted_beam_splice', { 'plate.rows': 5 }) - faces('bolted_beam_splice'), 8 * 24)
+  assert.equal(faces('bolt_group', { rows: 5 }) - faces('bolt_group'), 2 * 24)
+  // A column splice stands upright: its longest side is vertical.
+  const size = (id, axis) => extent(modelOf(id).scene, axis)
+  assert.ok(size('bolted_column_splice', 2) > size('bolted_column_splice', 0)); assert.ok(size('bolted_beam_splice', 0) > size('bolted_beam_splice', 2))
 })

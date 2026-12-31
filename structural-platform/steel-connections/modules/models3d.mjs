@@ -5,6 +5,7 @@
  */
 import { VIEW, render, scene } from '../../standards/wind/scene.mjs'
 import { BOLT, CONCRETE, LIGHT, PLATE, STEEL, WELD, show } from './base.mjs'
+import { MORE } from './models3d-more.mjs'
 
 const GROUT = '#f3efe4'; const FONT = 14
 const AXES = { x: p => p, y: ([a, b, c]) => [c, a, b], z: ([a, b, c]) => [b, c, a] }
@@ -152,9 +153,9 @@ function columnBase(i, vi) {
   return [{ title: vi ? 'Mô hình 3D của chân cột, mm' : '3D model of the column base, mm', scene: s, view: { az: -55, el: 22 } }]
 }
 
-export const MODELS = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase }
+export const MODELS = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE }
 export const hasModel = id => Boolean(MODELS[id])
-export { VIEW }
+export { VIEW, beam, beamDim, bolt, column, frame, hexagon, lengthOf, prism, section, support, weld }
 /** Draws a model in the given view. Text is larger than in the wind figures and there is no ground under a joint. */
 export function draw(model, view = {}, size = {}) {
   const f = render(model, { ...VIEW, ...view }, { ...size, ground: false })

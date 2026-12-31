@@ -9,6 +9,7 @@ export const groupTools = {
     { code: 'design', title: 'toolSteelDesign', description: 'steelDescription', route: 'steel' },
     { code: 'cfs', title: 'toolCfsDesign', description: 'cfsDescription', route: 'steel/cfs' },
     { code: 'sap2000-api', title: 'toolSap2000Api', description: 'sap2000ApiDescription', route: 'steel/sap2000-api', external: true },
+    { code: 'sap2000-design', title: 'toolSap2000Design', description: 'sap2000DesignDescription', route: 'steel/sap2000-design' },
     { code: 'section-properties', title: 'toolSectionProperties', description: 'analysisDescription', route: 'steel/section-properties' },
     { code: 'library', title: 'toolSteelLibrary', description: 'libraryDescription', route: 'steel/library' },
 
@@ -64,4 +65,6 @@ export function moduleFromHash() {
   return match && resolveModuleRoute(match[1]) ? match[1] : null
 }
 
+/** The launcher hands its private code to the design workspace in a new tab. */
+export const sap2000DesignHref = locale => `${sap2000ApiHref(locale)}&view=design`
 export const sap2000ApiHref = locale => `geekcalculus-sap2000://launch/26.2.0/?lang=${locale === 'en' ? 'en' : 'vi'}`

@@ -9,7 +9,7 @@ import { calculateOpen } from '../../../../standards/aisc360-10-open'
 import { calculateHss, hssEquations } from '../../../../standards/aisc360-10-hss'
 import SectionGeometrySketch from './SectionGeometrySketch.vue'
 
-const props = defineProps({ profile: String, locale: String })
+const props = defineProps({ profile: String, locale: String, initial: { type: Object, default: null } })
 const tr = (en, vi) => (props.locale === 'vi' ? vi : en)
 const round = props.profile === 'chs'
 const open = Boolean(openNames[props.profile])
@@ -39,6 +39,8 @@ const form = reactive(
         torque: 0,
       },
 )
+// Opened from the SAP2000 workspace: the governing case is the starting input.
+if (props.initial) Object.assign(form, props.initial)
 const hollowFields = computed(() => [
   ...(round
     ? [['diameter', 'D', 'mm', tr('Outside diameter', 'Đường kính ngoài')]]

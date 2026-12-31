@@ -1,0 +1,44 @@
+// Browser check of the SAP2000 design workspace against the synthetic portal (engineering/tests/sap_portal_server.py on port 8010).
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path')
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const base = process.env.SAP_WEB_BASE || 'http://127.0.0.1:5173/'; const token = process.env.SAP_V2_TOKEN || 'portal-browser-test-token-0000000000000000'; const shots = process.env.SAP_SHOTS
+const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,30}/i
+;(async () => {
+  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM, args: ['--no-sandbox'] } : {})
+  try {
+    const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true }); const page = await context.newPage(); page.setDefaultTimeout(15000); const errors = []; page.on('pageerror', e => errors.push(e.message))
+    page.on('dialog', d => d.accept())
+    const shot = async (name, target = page) => { if (shots) await target.screenshot({ path: path.join(shots, `${name}.png`), ...(target === page ? { fullPage: true } : {}) }) }
+    // The launcher opens the hosted panel with the private code after '#'; the panel hands it to the workspace.
+    await page.goto(new URL(`sap2000-api/26.2.0/index.html?design=vi#token=${token}`, base).href); await page.waitForURL(/#\/modules\/steel\/sap2000-design/)
+    await page.locator('[data-model]').waitFor(); assert.match(await page.locator('[data-model]').innerText(), /Portal\.sdb · 8 /); assert.ok(!page.url().includes(token))
+    assert.deepEqual(await page.locator('[data-role]').allInnerTexts(), ['Cột thép 3', 'Kèo thép 2', 'Tường chắn mái 1', 'Canopy 1', 'Khác 1']); assert.match(await page.locator('[data-chosen]').innerText(), /7$/)
+    await page.locator('[data-method=LRFD]').click(); assert.match(await page.locator('[data-picked]').innerText(), /2\/6/); await page.locator('[data-wind]').selectOption('700'); assert.match(await page.locator('[data-picked]').innerText(), /3\/6/)
+    await page.locator('[data-set=column] [data-custom]').fill('0.25L; 3.2'); await shot('1-chon-cau-kien'); await page.locator('[data-action=run]').click(); await page.locator('#sap-results').waitFor()
+    assert.equal(await page.locator('[data-result]').count(), 7); assert.equal(await page.locator('[data-stale]').count(), 0)
+    await page.locator('[data-result="1"] .open').click(); const I = page.locator('[data-end=I]'), J = page.locator('[data-end=J]'); assert.equal(await page.locator('.forces tbody tr').count(), 5, 'start, middle, end and two custom positions')
+    // An unsuitable calculator is refused with a reason and nothing is set.
+    await J.locator('select').selectOption('moment_base'); await J.locator('[data-refused]').waitFor(); assert.equal(await J.locator('select').inputValue(), ''); assert.equal(await J.locator('.badge').count(), 0)
+    await J.locator('select').selectOption('direct_welded_moment'); await J.locator('.badge.pass').waitFor(); await I.locator('select').selectOption('moment_base'); await I.locator('.badge').waitFor(); await shot('2-lien-ket', page.locator('[data-member-detail]'))
+    await J.locator('[data-action=copy-link]').click(); assert.notEqual(await page.locator('[data-result="2"] td').last().innerText(), '—')
+    // Change a size in the calculator, save, come back.
+    const before = await J.locator('.badge').innerText(); await J.locator('[data-action=open-link]').click(); await page.waitForURL(/connection\/direct-welded-moment/); await page.locator('[data-back-sap]').waitFor()
+    const method = page.locator('select').filter({ has: page.locator('option', { hasText: /^ASD$/ }) }).first(); await method.selectOption('ASD'); await page.getByRole('button', { name: 'Lưu', exact: true }).click(); await page.locator('[data-back-sap]').click()
+    await page.locator('[data-result="1"] .open').click(); assert.notEqual(await J.locator('.badge').innerText(), before, 'the saved form comes back')
+    // I/H report, and the calculator of another section type.
+    await page.locator('[data-action=report]').click(); await page.locator('dialog[open] iframe').contentFrame().getByText('THUYẾT MINH TÍNH TOÁN').first().waitFor(); await page.locator('dialog[open] iframe').contentFrame().getByRole('button', { name: /Đóng/ }).click()
+    await page.locator('[data-result="7"] .open').click(); await page.locator('[data-action=report]').click(); await page.locator('.sap-sheet .hss').waitFor(); await shot('3-module-hop'); await page.locator('.sap-sheet .bar button').click()
+    // Working file: everything again without SAP2000.
+    const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=save]').click()]); const file = await saved.path(); const table = await page.locator('[data-result]').allInnerTexts(); assert.ok(!fs.readFileSync(file, 'utf8').includes(token))
+    const [sheet] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=csv]').click()]); assert.equal(fs.readFileSync(await sheet.path(), 'utf8').split('\r\n').length, 8)
+    const other = await context.newPage(); other.on('pageerror', e => errors.push(e.message)); await other.goto(base + '#/modules/steel/sap2000-design'); await other.locator('[data-open-file]').setInputFiles(file); await other.locator('[data-result]').first().waitFor(); await other.locator('[data-result="2"] .tag.pass').last().waitFor()
+    assert.deepEqual((await other.locator('[data-result]').allInnerTexts()).map(t => t.split('\t').slice(0, 8)), table.map(t => t.split('\t').slice(0, 8)))
+    await other.locator('[data-set=column] [data-length=Lb]').fill('2'); await other.locator('[data-stale]').waitFor()
+    // English, and a phone.
+    await other.getByRole('button', { name: 'EN', exact: true }).click(); await other.locator('[data-result="1"] .open').click(); await other.locator('[data-end=J] details summary').click(); assert.equal((await other.locator('[data-sap-design]').innerText()).match(VIETNAMESE)?.[0], undefined); await shot('4-english', other)
+    await other.setViewportSize({ width: 390, height: 844 }); await other.waitForTimeout(300); assert.ok(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone'); await shot('5-mobile', other.locator('[data-sap-design]'))
+    // A stopped connector gives a clear message.
+    await context.route('http://127.0.0.1:8010/**', r => r.abort()); await page.locator('[data-action=read]').click(); await page.locator('[data-error]').waitFor(); assert.match(await page.locator('[data-error]').innerText(), /Không kết nối được/)
+    assert.deepEqual(errors, []); console.log('SAP2000 design workspace: PASS')
+  } finally { await browser.close() }
+})().catch(e => { console.error(e); process.exit(1) })

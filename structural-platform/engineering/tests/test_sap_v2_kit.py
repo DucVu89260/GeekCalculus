@@ -39,3 +39,10 @@ def test_v2_web_url_reuses_exact_approved_panel_validation():
     assert checked_web_url(good)==good
     for bad in ['https://attacker.example/sap2000-api/26.2.0/',good+'#token=private','https://ducvu89260.github.io/GeekCalculus/other/']:
         with pytest.raises(argparse.ArgumentTypeError):checked_web_url(bad)
+
+
+def test_launcher_and_panel_open_the_design_workspace():
+    root=Path(__file__).resolve().parents[1]
+    launch=(root/'open-sap2000-v2-web.ps1').read_text(); panel=(root/'structural_engine/sap2000_v2/panel.html').read_text()
+    assert '&view=design' in launch and "'design='" in launch
+    assert "#/modules/steel/sap2000-design" in panel and 'id="open-design"' in panel

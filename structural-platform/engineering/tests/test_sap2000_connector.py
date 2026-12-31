@@ -475,7 +475,7 @@ def test_zero_length_member_geometry_fails_and_restores_sap_state():
 def test_web_panel_cors_is_restricted_to_geekcalculus_and_still_requires_token():
     client=TestClient(create_app('x'*32))
     path='/API_IF_SAP26.2.0_V1/connection'
-    for origin in ('http://geekcalculus.com','https://ducvu89260.github.io'):
+    for origin in ('http://geekcalculus.com','https://ducvu89260.github.io','http://localhost:5173'):
         response=client.options(path,headers={'Origin':origin,'Access-Control-Request-Method':'PUT',
             'Access-Control-Request-Headers':'Authorization, Content-Type','Access-Control-Request-Private-Network':'true'})
         assert response.status_code==200

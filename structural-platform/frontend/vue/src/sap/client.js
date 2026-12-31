@@ -32,6 +32,22 @@ export async function readSnapshot(api, model, frames, onProgress = () => {}) {
   }
   return all
 }
+/** Frames selected in the SAP2000 window. SAP2000 may answer an empty selection with a failed call. */
+export async function readSelection(api, model) {
+  let reply
+  try { reply = await api('/selection') } catch (error) {
+    if (/GetSelected/.test(error.message)) return []
+    if (/MODEL_CHANGED/.test(error.message)) error.code = 'MODEL_CHANGED'
+    throw error
+  }
+  if (reply.model !== model.model) throw new SapClientError('MODEL_CHANGED', reply.model)
+  return reply.frames
+}
+/** Sorts the names from SAP2000 into frames of the page's list, frames left out of it and names the page has not read yet. */
+export function sortSelection(names, list, skipped = []) {
+  const known = new Set(list.map(f => f.frame)); const out = new Set(skipped.map(f => f.frame))
+  return { found: names.filter(n => known.has(n)), left: names.filter(n => out.has(n)), unknown: names.filter(n => !known.has(n) && !out.has(n)) }
+}
 /** Forces at every exported station. Reads fewer frames at a time when SAP2000-API reports too many rows. */
 export async function readForces(api, model, frames, combos, onProgress = () => {}) {
   const output_cases = combos.map(name => ({ name, kind: 'combination' })); let all = null; let done = 0

@@ -5,7 +5,7 @@ import { calculateOpen } from '../../../../standards/aisc360-10-open'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import * as endPlate from '../connections/end-plate-form.js'
 import { makeProject, openProject, readProjects, writeProjects } from '../connections/module-projects.js'
-import { connectClient, keepToken, readForces, readSnapshot, readToken } from './client.js'
+import { connectClient, keepToken, readForces, readSelection, readSnapshot, readToken, sortSelection } from './client.js'
 import { blockedReason, codesOf, confirmMethod, methodOf, readConfirmed, readWind, saveWind } from './combos.js'
 import { DEFAULT_PREFIXES, ROLES, classifyFrames } from './roles.js'
 import { endContext, endNeighbours } from './joints.js'
@@ -19,7 +19,7 @@ export const state = reactive({
   token: readToken(), instances: [], pid: null, model: null, inventory: null, combos: null, busy: '', progress: 0, error: null, notice: null,
   prefixes: { ...DEFAULT_PREFIXES }, manual: {}, chosen: {}, method: 'LRFD', code: '7-10', confirmed: {}, wind: '', picked: {},
   positions: perRole(defaultPositions), lengths: perRole(() => ({ Lx: '', Ly: '', Lb: '', Lz: '' })), own: {}, settings: defaultModuleSettings(),
-  results: {}, runKey: '', links: {}, offline: false, stage: '', readAt: null, listVersion: 0,
+  results: {}, runKey: '', links: {}, offline: false, onlyChosen: false, stage: '', readAt: null, listVersion: 0,
 })
 /** Large SAP2000 replies are kept outside Vue's deep reactivity. */
 const data = { snapshot: null, dataset: null, items: new Map(), engines: null, list: [] }
@@ -48,15 +48,28 @@ export const readModel = () => task('model', async progress => {
   await api('/connection', { pid: chosen.pid, dll_path: now.dll_path, expected_model: chosen.model }, 'PUT')
   const model = await api('/model'); const inventory = await api('/frames'); progress(0.5); const combos = await api('/load-combinations')
   reset(); state.offline = false; useModel(model, inventory, combos)
+  // A selection made in SAP2000 before reading is what the user wants to work on.
+  if (inventory.selected?.length) pickFrames(inventory.selected)
 })
-function reset() { Object.assign(data, { snapshot: null, dataset: null, items: new Map() }); Object.assign(state, { results: {}, links: {}, own: {}, manual: {}, runKey: '' }) }
+function reset() { Object.assign(data, { snapshot: null, dataset: null, items: new Map() }); Object.assign(state, { results: {}, links: {}, own: {}, manual: {}, runKey: '', onlyChosen: false }) }
 function useModel(model, inventory, combos) {
   Object.assign(state, { model, inventory: markRaw(inventory), combos: markRaw(combos) })
   state.confirmed = readConfirmed(localStorage, model.model); state.wind = readWind(localStorage, model.model, combos.wind_patterns)
   if (combos.design_method) state.method = combos.design_method
-  classify(); state.chosen = Object.fromEntries(data.list.filter(f => f.role !== 'other' && f.direction !== 'SHAPE').map(f => [f.frame, true])); chooseMethod()
+  classify(); pickRecognised(); chooseMethod()
 }
 export const frames = () => data.list
+/** Picks the frames SAP2000 reports as selected, replacing the present choice or adding to it. */
+function pickFrames(names, add = false) {
+  const { found, left, unknown } = sortSelection(names, data.list, state.inventory.skipped)
+  if (found.length) { state.chosen = { ...(add ? state.chosen : {}), ...Object.fromEntries(found.map(f => [f, true])) }; state.onlyChosen = true }
+  const parts = [found.length ? [`Đã lấy ${found.length} thanh đang chọn trong SAP2000.`, `Took the ${found.length} frames selected in SAP2000.`] : ['Không có thanh nào đang chọn trong SAP2000 dùng được. Danh sách giữ nguyên.', 'No usable frame is selected in SAP2000. The list is unchanged.']]
+  if (left.length) parts.push([`Bỏ qua ${left.length} thanh không có tiết diện đọc được.`, `${left.length} frames without a readable section were left out.`])
+  if (unknown.length) parts.push([`${unknown.length} thanh chưa có trong danh sách; bấm "Đọc lại model".`, `${unknown.length} frames are not in the list yet; press "Read the model again".`])
+  state.notice = [0, 1].map(k => parts.map(p => p[k]).join(' '))
+}
+export const pickFromSap = add => task('selection', async () => { pickFrames(await readSelection(client(), state.model), add) })
+export function pickRecognised() { state.chosen = Object.fromEntries(data.list.filter(f => f.role !== 'other' && f.direction !== 'SHAPE').map(f => [f.frame, true])); state.onlyChosen = false }
 export function classify() { data.list = classifyFrames(state.inventory, state.prefixes, state.manual).map(markRaw); contexts.clear(); state.listVersion++ }
 export const setRole = (frame, role) => { state.manual = { ...state.manual, [frame]: role }; classify() }
 export const shapeOf = f => sectionFamily(data.snapshot?.sections[f.section] ? data.snapshot.sections : state.inventory.sections, f.section)

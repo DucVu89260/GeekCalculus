@@ -6,7 +6,7 @@ import { FAMILIES, parsePositions } from '../sap/design.js'
 import { ROLES, directionText, roleText } from '../sap/roles.js'
 import { CODES, WIND_PERIODS, factorText, hasWind } from '../sap/combos.js'
 import { CHECKS, DIRECTIONS, STATUS, reasonText } from '../sap/words.js'
-import { classify, chooseMethod, collectLinks, comboMethod, confirmCombo, frames, inputKey, openFile, pickAll, readModel, run, scan, setRole, setToken, setWind, shapeOf, state, why, workingFile } from '../sap/workspace.js'
+import { classify, chooseMethod, collectLinks, comboMethod, confirmCombo, frames, inputKey, openFile, pickAll, pickFromSap, pickRecognised, readModel, run, scan, setRole, setToken, setWind, shapeOf, state, why, workingFile } from '../sap/workspace.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const vi = computed(() => props.locale === 'vi'); const m = (a, b) => (vi.value ? a : b); const say = v => (Array.isArray(v) ? v[vi.value ? 0 : 1] : v ?? '')
@@ -14,7 +14,7 @@ const n = (v, k = 2) => (Number.isFinite(v) ? v.toLocaleString(vi.value ? 'vi-VN
 const role = ref('all'); const query = ref(''); const open = ref(''); const filter = ref('all'); const typed = ref(''); const file = ref(null)
 const list = computed(() => (void state.listVersion, state.inventory ? frames() : []))
 const counts = computed(() => Object.fromEntries(ROLES.map(r => [r, list.value.filter(f => f.role === r).length])))
-const shown = computed(() => { const q = query.value.trim().toLowerCase(); return list.value.filter(f => (role.value === 'all' || f.role === role.value) && (!q || `${f.frame} ${f.section}`.toLowerCase().includes(q))) })
+const shown = computed(() => { const q = query.value.trim().toLowerCase(); return list.value.filter(f => (!state.onlyChosen || state.chosen[f.frame]) && (role.value === 'all' || f.role === role.value) && (!q || `${f.frame} ${f.section}`.toLowerCase().includes(q))) })
 const LIMIT = 300 // table rows drawn at once; the filter reaches the rest
 const chosen = computed(() => list.value.filter(f => state.chosen[f.frame]).length)
 const wrong = computed(() => list.value.filter(f => f.role !== 'other' && f.direction !== 'OK'))
@@ -35,9 +35,11 @@ const results = computed(() => list.value.filter(f => state.results[f.frame]).ma
 const tally = computed(() => { const all = Object.values(state.results); return ['PASS', 'FAIL', 'REVIEW', 'INPUT', 'UNSUPPORTED'].map(s => [s, all.filter(r => r.status === s).length]).filter(([, k]) => k) })
 const linkText = (frame, end) => { const l = state.links[`${frame}:${end}`]; return l ? (l.result.status === 'COMPUTED' ? n(l.result.ratio, 2) : '?') : '—' }
 const linkTone = (frame, end) => { const l = state.links[`${frame}:${end}`]; return l ? (l.result.status === 'COMPUTED' ? l.result.verdict.toLowerCase() : 'review') : '' }
-const stage = computed(() => ({ scan: m('Đang tìm SAP2000…', 'Looking for SAP2000…'), model: m('Đang đọc model…', 'Reading the model…'), file: m('Đang mở file…', 'Opening the file…'), run: { snapshot: m('Đang đọc tiết diện…', 'Reading the sections…'), forces: m('Đang đọc nội lực…', 'Reading the forces…'), design: m('Đang tính…', 'Calculating…') }[state.stage] })[state.busy] ?? '')
+const stage = computed(() => ({ scan: m('Đang tìm SAP2000…', 'Looking for SAP2000…'), model: m('Đang đọc model…', 'Reading the model…'), selection: m('Đang đọc lựa chọn trong SAP2000…', 'Reading the SAP2000 selection…'), file: m('Đang mở file…', 'Opening the file…'), run: { snapshot: m('Đang đọc tiết diện…', 'Reading the sections…'), forces: m('Đang đọc nội lực…', 'Reading the forces…'), design: m('Đang tính…', 'Calculating…') }[state.stage] })[state.busy] ?? '')
 async function calculate(fresh) { await run({ fresh }); if (!state.error) { await nextTick(); document.getElementById('sap-results')?.scrollIntoView({ block: 'start' }) } }
 async function useCode() { if (typed.value.trim()) setToken(typed.value); await scan(); if (!state.error && state.instances.length === 1) await readModel() }
+/** The member type and name filters are cleared so that every taken frame is visible. */
+async function takeSelection(add) { await pickFromSap(add); if (!state.error) { role.value = 'all'; query.value = '' } }
 function save(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
 const stem = () => (state.model?.filename ?? 'model').replace(/\.sdb$/i, '')
 function csv() {
@@ -73,8 +75,10 @@ onMounted(() => { collectLinks(props.user); if (state.token && !state.model && !
     <template v-if="state.model">
       <section class="panel"><h3>2. {{ m('Chọn cấu kiện', 'Pick members') }}</h3>
         <div class="fields"><label v-for="r in ROLES.slice(0, 4)" :key="r">{{ say(roleText[r]) }}: {{ m('tiền tố', 'prefix') }}<input v-model="state.prefixes[r]" type="text" maxlength="40" :data-prefix="r" @change="classify"><small>{{ m('Trục', 'Axis') }} {{ say(directionText[r]) }}</small></label></div>
+        <div class="line from-sap"><button v-if="!state.offline" type="button" class="primary" :disabled="!!state.busy" data-action="pick-sap" @click="takeSelection(false)">{{ m('Lấy thanh đang chọn trong SAP2000', 'Take the frames selected in SAP2000') }}</button><button v-if="!state.offline" type="button" :disabled="!!state.busy" data-action="add-sap" @click="takeSelection(true)">{{ m('Thêm vào lựa chọn', 'Add to the choice') }}</button><button type="button" data-action="pick-recognised" @click="pickRecognised">{{ m('Chọn mọi cấu kiện đã nhận loại', 'Pick all recognised members') }}</button></div>
+        <p v-if="!state.offline" class="hint">{{ m('Quét chọn thanh trong cửa sổ SAP2000, rồi bấm nút này. Không cần đọc lại model.', 'Select frames in the SAP2000 window, then press this button. The model need not be read again.') }}</p>
         <div class="choices" role="group" :aria-label="m('Loại cấu kiện', 'Member type')"><button type="button" :class="{ active: role === 'all' }" :aria-pressed="role === 'all'" @click="role = 'all'">{{ m('Tất cả', 'All') }} {{ list.length }}</button><button v-for="r in ROLES" :key="r" type="button" :class="{ active: role === r }" :aria-pressed="role === r" :data-role="r" @click="role = r">{{ say(roleText[r]) }} {{ counts[r] }}</button></div>
-        <div class="line"><label>{{ m('Lọc theo tên thanh hoặc tiết diện', 'Filter by frame or section name') }}<input v-model="query" type="search"></label><strong class="count" data-chosen>{{ m('Đã chọn', 'Picked') }} {{ chosen }}</strong></div>
+        <div class="line"><label>{{ m('Lọc theo tên thanh hoặc tiết diện', 'Filter by frame or section name') }}<input v-model="query" type="search"></label><label class="check only"><input v-model="state.onlyChosen" type="checkbox" data-only-chosen>{{ m('Chỉ hiện thanh đã chọn', 'Show picked frames only') }}</label><strong class="count" data-chosen>{{ m('Đã chọn', 'Picked') }} {{ chosen }}</strong></div>
         <p v-if="wrong.length" class="alert" data-direction>{{ m('Trục địa phương cần xem lại', 'Local axes to review') }}: {{ wrong.slice(0, 12).map(f => f.frame).join(', ') }}{{ wrong.length > 12 ? '…' : '' }}. {{ m('Đầu I và J của các thanh này không theo quy ước, nên đầu/cuối và liên kết sẽ đổi chỗ.', 'Ends I and J of these frames do not follow the convention, so start/end and the connections are swapped.') }}</p>
         <div class="table-wrap tall"><table><thead><tr><th><input type="checkbox" :checked="allShown" :aria-label="m('Chọn tất cả thanh đang hiện', 'Pick all shown frames')" @change="mark($event.target.checked)"></th><th>{{ m('Thanh', 'Frame') }}</th><th>{{ m('Loại', 'Type') }}</th><th>{{ m('Tiết diện', 'Section') }}</th><th>{{ m('Module tính', 'Calculator') }}</th><th>L (m)</th><th>{{ m('Chiều trục', 'Axis direction') }}</th></tr></thead>
           <tbody><tr v-for="f in shown.slice(0, LIMIT)" :key="f.frame"><td><input type="checkbox" :checked="!!state.chosen[f.frame]" :aria-label="`${m('Chọn', 'Pick')} ${f.frame}`" @change="toggle(f.frame, $event.target.checked)"></td><td>{{ f.frame }}</td><td><select :value="f.role" :aria-label="`${m('Loại', 'Type')} ${f.frame}`" @change="setRole(f.frame, $event.target.value)"><option v-for="r in ROLES" :key="r" :value="r">{{ say(roleText[r]) }}</option></select></td>
@@ -121,9 +125,9 @@ onMounted(() => { collectLinks(props.user); if (state.token && !state.model && !
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
 .sap-design{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px;color:#23395d}header h2{margin:0;font-size:22px}header .hint{margin-bottom:0}
-.notice{margin:0;padding:10px 14px;border-radius:7px;background:#e4edf6;font-size:15px}.sap-design>.alert{margin:0}
+.notice{margin:0;padding:10px 14px;border-radius:7px;background:#e4edf6;font-size:15px}.sap-design>.alert{margin:0}.sap-design>.alert,.notice{position:sticky;top:8px;z-index:5}
 .button{display:inline-block;padding:8px 14px;border:1px solid #9cb0c6;border-radius:7px;background:var(--field-bg);color:#23395d;font-size:15px;text-decoration:none}.button.primary{background:#23395d;color:#fff}.button:focus-visible{outline:3px solid #8bb6df;outline-offset:2px}
-.big{padding:11px 22px;font-size:16px}.count{padding:9px 0;background:none;font-size:15px}small{display:block;color:var(--muted-ink);font-size:12px}td{color:#23395d}
+.big{padding:11px 22px;font-size:16px}.line .only{flex:0 0 auto;flex-direction:row;align-items:center;margin:0;padding:9px 0}.only input{margin:0;width:18px;height:18px}.from-sap{margin-bottom:0}.count{padding:9px 0;background:none;font-size:15px}small{display:block;color:var(--muted-ink);font-size:12px}td{color:#23395d}
 .tall{max-height:380px;overflow:auto;border:1px solid var(--surface-border);border-radius:7px}.tall thead th{position:sticky;top:0;z-index:1;background:var(--navigation-bg)}
 td input[type=checkbox],th input[type=checkbox]{width:18px;min-width:0;height:18px}.fields{align-items:start}.set td input[type=number]{width:104px;min-width:0}.wide{min-width:130px!important}input[aria-invalid=true]{border-color:#b3261e!important}
 .num{text-align:right;font-variant-numeric:tabular-nums}.warn{color:#9a4a12;font-weight:600}tr.off td{color:var(--muted-ink)}details{margin-top:8px;font-size:15px}summary{cursor:pointer;color:#355e86}

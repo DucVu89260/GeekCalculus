@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { envelopeTraces } from '../src/cfs/beam-figures.js'
 import { designAt, worstByCombination } from '../src/cfs/design-at.js'
 import * as F from '../src/cfs/beam-form.js'
 import { asceCombinations, isPreset, unusedLoads } from '../src/cfs/load-combinations.js'
@@ -200,4 +201,24 @@ test('design at a chosen place repeats the checks of the calculation', () => {
   const between = designAt({ form, method: 'ASD', index: 1, x: 4321 })
   assert.equal(between.x, 4321); assert.equal(between.support, null); assert.equal(between.forces.length, 1); assert.deepEqual(between.checks.map(c => c.check), ['flexure', 'shear', 'bendingShear'])
   const tip = designAt({ form, method: 'ASD', index: 1, x: 0 }); assert.equal(tip.x, 0); assert.ok(Math.abs(tip.forces[0].M) < 1e-3)
+})
+test('the envelope of M and V holds every combination, with both sides of a jump', () => {
+  const form = overhung(); form.loadItems.push(F.newLoad('L', 5, { type: 'POINT', x1: 3000 })); const r = F.calculate(form)
+  for (const method of ['LRFD', 'ASD']) {
+    const runs = r.analysis[method].combinations; const [max, min] = envelopeTraces(runs)
+    for (const key of ['M', 'V']) {
+      const [high, low] = [Math.max(...runs.map(c => c.extrema[key].max.value)), Math.min(...runs.map(c => c.extrema[key].min.value))]
+      assert.ok(Math.abs(Math.max(...max.map(p => p[key])) - high) < 1e-6 * high); assert.ok(Math.abs(Math.min(...min.map(p => p[key])) - low) < 1e-6 * -low)
+      for (const c of runs) for (const s of c.stations) {
+        const at = t => t.filter(p => Math.abs(p.x - s.x) < 1e-2); const [a, b] = [at(max), at(min)]
+        for (const [side, i] of [['left', 0], ['right', -1]]) { assert.ok(a.at(i)[key] >= s[side][key] - 1e-3); assert.ok(b.at(i)[key] <= s[side][key] + 1e-3) }
+      }
+    }
+    assert.equal(max.filter(p => Math.abs(p.x - 4200) < 1e-2).length, 2) // shear jump under the point load
+    // All combinations at one place: the worst of the single ones, and the extremes of their forces.
+    const every = designAt({ form, method, index: -1, x: 7200 }); const single = runs.map((_, index) => designAt({ form, method, index, x: 7200 }))
+    assert.equal(every.combination, null)
+    for (const c of every.checks) assert.ok(Math.abs(c.ratio - Math.max(...single.flatMap(d => d.checks.filter(q => q.check === c.check).map(q => q.ratio)))) < 1e-9)
+    assert.ok(Math.abs(every.envelope.V.max.value - Math.max(...single.flatMap(d => d.forces.map(q => q.V)))) < 1e-3)
+  }
 })

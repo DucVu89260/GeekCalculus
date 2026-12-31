@@ -121,8 +121,10 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const run = runs.find(c => c.id === worst?.combination)
   const envelope = envelopePoints(runs, 'M')
   const checkName = () => labels[worst.check]
-  add(m('Biểu đồ bao mô men', 'Moment envelope'),
+  const shears = envelopePoints(runs, 'V')
+  add(m('Biểu đồ bao nội lực', 'Envelope of internal forces'),
     diagramFigure({ geometry, curves: [{ points: envelope.max }, { points: envelope.min, color: '#b0673a' }], n, divisor: 1e6, unit: 'kN·m', title: m(`Biểu đồ bao M_{x} của ${runs.length} tổ hợp ${method}, vẽ về phía thớ kéo`, `M_{x} envelope of ${runs.length} ${method} combinations, drawn on the tension side`) }),
+    diagramFigure({ geometry, curves: [{ points: shears.max }, { points: shears.min, color: '#b0673a' }], n, divisor: 1e3, unit: 'kN', flip: -1, peaksAtSupports: true, title: m(`Biểu đồ bao lực cắt V của ${runs.length} tổ hợp ${method}`, `Shear V envelope of ${runs.length} ${method} combinations`) }),
     result.weakAnalysis && (() => { const e = envelopePoints(result.weakAnalysis[method].combinations, 'M'); return diagramFigure({ geometry, curves: [{ points: e.max }, { points: e.min, color: '#b0673a' }], n, divisor: 1e6, digits: 3, unit: 'kN·m', title: m('Biểu đồ bao M_{y}', 'M_{y} envelope') }) })())
   if (run) add(m('Tổ hợp bất lợi nhất', 'Worst combination'),
     text(m(`Tổ hợp ${run.id} cho tỉ số lớn nhất ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} tại ${place(worst)}. Nét đứt đỏ là vị trí này.`, `Combination ${run.id} gives the largest ratio, ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} at ${place(worst)}. The dashed red line marks it.`)),

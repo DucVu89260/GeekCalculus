@@ -148,25 +148,39 @@ export function diagramFigure({ geometry, curves, title, unit, n, divisor, digit
 /** Both sides of every station of a combination as [x, value]. */
 export const stationPoints = (combination, key) => combination.stations.flatMap(s => [[s.x, s.left[key]], [s.x, s.right[key]]])
 
-/** Highest and lowest value over the combinations at every place any of them reports, linear in between. */
-export function envelopePoints(combinations, key) {
+/**
+ * Highest and lowest value over the combinations at every place any of them reports, linear in between: {max, min} as
+ * [x, value], two points per place, left and right of it. `clamp` keeps max from going below zero and min above it.
+ */
+export function envelopePoints(combinations, key, { clamp = true } = {}) {
+  const zero = clamp ? [0] : []
   const lists = combinations.map(c => c.stations)
   const places = [...new Set(lists.flatMap(l => l.map(s => Number(s.x.toFixed(3)))))].sort((a, b) => a - b)
   const cursor = lists.map(() => 0)
   const max = []
   const min = []
   for (const x of places) {
-    const values = lists.flatMap((l, i) => {
+    const values = lists.map((l, i) => {
       while (cursor[i] < l.length - 2 && l[cursor[i] + 1].x < x - 1e-3) cursor[i] += 1
       const near = [l[cursor[i]], l[cursor[i] + 1]].find(s => s && Math.abs(s.x - x) <= 1e-3)
       if (near) return [near.left[key], near.right[key]]
       const [a, b] = [l[cursor[i]], l[cursor[i] + 1]]
-      return [a.right[key] + ((b.left[key] - a.right[key]) * (x - a.x)) / (b.x - a.x)]
+      const v = a.right[key] + ((b.left[key] - a.right[key]) * (x - a.x)) / (b.x - a.x)
+      return [v, v]
     })
-    max.push([x, Math.max(0, ...values)])
-    min.push([x, Math.min(0, ...values)])
+    for (const side of [0, 1]) {
+      const own = values.map(v => v[side])
+      max.push([x, Math.max(...zero, ...own)])
+      min.push([x, Math.min(...zero, ...own)])
+    }
   }
   return { max, min }
+}
+
+/** The envelope of M and V as two traces of {x, M, V}, Max then Min, in N·mm and N. */
+export function envelopeTraces(combinations) {
+  const [M, V] = ['M', 'V'].map(key => envelopePoints(combinations, key, { clamp: false }))
+  return ['max', 'min'].map(k => M[k].map(([x, m], i) => ({ x, M: m, V: V[k][i][1] })).filter((p, i, all) => i % 2 === 0 || p.M !== all[i - 1].M || p.V !== all[i - 1].V))
 }
 
 /** Outlines of the sections side by side with their main dimensions; items: [{name, section}], section from buildSection. */

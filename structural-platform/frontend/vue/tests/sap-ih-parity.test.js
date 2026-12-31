@@ -33,7 +33,20 @@ test('Cb by F1-1 over the brace interval of the station', () => {
   // Lb = 4: moment triples from the end; quarter points 70, 120, 150 of 160.
   const half = 12.5 * 160 / (2.5 * 160 + 3 * 70 + 4 * 120 + 3 * 150); const at = cbAt(block, review, rows[4], member(), 4, 'F11'); assert.ok(Math.abs(at.value - half) < 1e-9); assert.equal(at.start, 0)
   assert.equal(cbAt(block, review, rows[12], member(), 4, 'F11').start, 4)
-  for (const [lb, faces] of [[9, null], [8, { i: 0.3, j: 0.4, end: 7.6, clear: 7.3 }]]) { const cb = cbAt(block, review, rows[8], member(faces), lb, 'F11'); assert.equal(cb.value, 1); assert.ok(cb.reason[0]) }
+  const long = cbAt(block, review, rows[8], member(), 9, 'F11'); assert.equal(long.value, 1); assert.ok(long.reason[0])
+})
+test('Lb = L with an end offset: Cb over the clear length, not 1', () => {
+  // A 6 m column with a 0.8 m offset at the top; M3 runs from 40 to 1000 kN·m between 0 and 5.2 m.
+  const column = Array.from({ length: 5 }, (_, i) => { const x = 1.3 * i; return { ...rows[0], record_id: String(i), station: x, station_m: x, element_station: x, M3: 40 + (960 * x) / 5.2 } })
+  const at = faces => cbAt(block, { ...review, dataset: { rows: column } }, column[4], { ...member(faces), length: { value: 6, unit: 'm' } }, 6, 'F11')
+  const m = [0.25, 0.5, 0.75].map(k => 40 + 960 * k); const hand = (12.5 * 1000) / (2.5 * 1000 + 3 * m[0] + 4 * m[1] + 3 * m[2])
+  for (const [faces, pattern] of [[{ i: 0, j: 0.8, end: 5.2, clear: 5.2 }, 'FACES'], [null, 'CUSTOM']]) { const cb = at(faces); assert.ok(Math.abs(cb.value - hand) < 1e-9); assert.ok(cb.value > 1.6); assert.ok(Math.abs(cb.lb - 5.2) < 1e-9); assert.equal(cb.pattern, pattern) }
+})
+test('at a support face the record of the end offset gives way to the one inside the interval', () => {
+  // Offset 1 m at the top of the 8 m member: two records at 7 m, the second on the element inside the offset.
+  const outer = { ...rows[14], record_id: 'outer', element: '1-2', element_station: 0 }; const all = [...rows.slice(0, 15), outer, { ...outer, record_id: 'end', station: 8, station_m: 8, element_station: 1, M3: 0 }]
+  const at = (row, lb) => cbAt(block, { ...review, job: { cases: all }, dataset: { rows: all } }, row, member({ i: 0, j: 1, end: 7, clear: 7 }), lb, 'F11')
+  for (const lb of [8, 3.5]) { assert.equal(at(outer, lb).inward, '14'); assert.ok(at(rows[14], lb).value > 1); assert.equal(at(rows[14], lb).basis, 'F11') }
 })
 test('nonprismatic segments cover the clear length', () => {
   const seg = (length, length_type) => ({ start_section: 'A', end_section: 'A', length, length_type }); const faces = { i: 0.5, j: 0.5, end: 7.5, clear: 7 }

@@ -6,7 +6,7 @@ import { FAMILIES, parsePositions } from '../sap/design.js'
 import { ROLES, directionText, roleText } from '../sap/roles.js'
 import { CODES, WIND_PERIODS, factorText, hasWind } from '../sap/combos.js'
 import { CHECKS, DIRECTIONS, STATUS, reasonText } from '../sap/words.js'
-import { classify, chooseMethod, collectLinks, comboMethod, confirmCombo, frames, inputKey, openFile, pickAll, pickFromSap, pickRecognised, readModel, run, scan, setRole, setToken, setWind, shapeOf, state, why, workingFile } from '../sap/workspace.js'
+import { classify, chooseMethod, collectLinks, comboMethod, confirmCombo, frames, inputKey, itemOf, openFile, pickAll, pickFromSap, pickRecognised, readModel, run, scan, setRole, setToken, setWind, shapeOf, state, why, workingFile } from '../sap/workspace.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const vi = computed(() => props.locale === 'vi'); const m = (a, b) => (vi.value ? a : b); const say = v => (Array.isArray(v) ? v[vi.value ? 0 : 1] : v ?? '')
@@ -43,10 +43,13 @@ async function takeSelection(add) { await pickFromSap(add); if (!state.error) { 
 function save(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
 const stem = () => (state.model?.filename ?? 'model').replace(/\.sdb$/i, '')
 function csv() {
+  // Inputs of the governing case, so that a difference from SAP2000 can be traced from the file alone.
+  const inputs = (frame, r) => { const i = itemOf(frame); const cb = r.governing?.cb; const s = r.detail?.packet?.input.section; const L = k => i?.lengths[k].value.toFixed(3)
+    return [L('Lx'), L('Ly'), cb ? cb.lb.toFixed(3) : L('Lb'), L('Lz'), cb?.value.toFixed(3), ...['h_mm', 'bf_mm', 'tw_mm', 'tf_mm'].map(k => s?.[k]?.toFixed(1)), i?.job.material.value?.Fy_MPa, r.sap?.combo, r.sap?.station?.toFixed(3), [...r.notes.map(say), cb?.reason && reasonText(say(cb.reason), vi.value)].filter(Boolean).join('; ')] }
   // A leading quote keeps a name taken from the model from being read as a spreadsheet formula.
   const cell = v => { const t = String(v ?? ''); return `"${(/^[=+\-@\t]/.test(t) && !Number.isFinite(Number(t)) ? `'${t}` : t).replaceAll('"', '""')}"` }
-  const head = ['Frame', m('Loại', 'Type'), m('Tiết diện', 'Section'), 'L (m)', m('Tổ hợp', 'Combination'), 'x (m)', 'P (kN)', 'V2 (kN)', 'V3 (kN)', 'T (kN·m)', 'M2 (kN·m)', 'M3 (kN·m)', m('Kiểm tra', 'Check'), m('Điều khoản', 'Clause'), 'D/C', 'D/C SAP2000', m('Kết quả', 'Result'), m('Liên kết I', 'Connection I'), 'D/C I', m('Liên kết J', 'Connection J'), 'D/C J']
-  const rows = list.value.filter(f => state.results[f.frame]).map(f => { const r = state.results[f.frame]; const g = r.governing; const links = ['I', 'J'].flatMap(e => { const l = state.links[`${f.frame}:${e}`]; return [l?.id, l?.result.ratio?.toFixed(3)] }); return [f.frame, say(roleText[f.role]), f.section, f.length_m.toFixed(3), g?.row.output_case, g?.row.station_m.toFixed(3), ...['P', 'V2', 'V3', 'T', 'M2', 'M3'].map(k => g?.row.forces[k]?.toFixed(2)), g && (say(CHECKS[g.check]) || g.check), g?.clause, g?.ratio?.toFixed(3), r.sap?.ratio.toFixed(3), say(STATUS[r.status]), ...links] })
+  const head = ['Frame', m('Loại', 'Type'), m('Tiết diện', 'Section'), 'L (m)', m('Tổ hợp', 'Combination'), 'x (m)', 'P (kN)', 'V2 (kN)', 'V3 (kN)', 'T (kN·m)', 'M2 (kN·m)', 'M3 (kN·m)', m('Kiểm tra', 'Check'), m('Điều khoản', 'Clause'), 'D/C', 'D/C SAP2000', m('Kết quả', 'Result'), m('Liên kết I', 'Connection I'), 'D/C I', m('Liên kết J', 'Connection J'), 'D/C J', 'Lx (m)', 'Ly (m)', 'Lb (m)', 'Lz (m)', 'Cb', 'h (mm)', 'bf (mm)', 'tw (mm)', 'tf (mm)', 'Fy (MPa)', m('Tổ hợp SAP2000', 'SAP2000 combination'), 'x SAP2000 (m)', m('Ghi chú', 'Notes')]
+  const rows = list.value.filter(f => state.results[f.frame]).map(f => { const r = state.results[f.frame]; const g = r.governing; const links = ['I', 'J'].flatMap(e => { const l = state.links[`${f.frame}:${e}`]; return [l?.id, l?.result.ratio?.toFixed(3)] }); return [f.frame, say(roleText[f.role]), f.section, f.length_m.toFixed(3), g?.row.output_case, g?.row.station_m.toFixed(3), ...['P', 'V2', 'V3', 'T', 'M2', 'M3'].map(k => g?.row.forces[k]?.toFixed(2)), g && (say(CHECKS[g.check]) || g.check), g?.clause, g?.ratio?.toFixed(3), r.sap?.ratio.toFixed(3), say(STATUS[r.status]), ...links, ...inputs(f.frame, r)] })
   save(`${stem()}-design.csv`, '\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n'), 'text/csv')
 }
 async function load(event) { const f = event.target.files[0]; event.target.value = ''; if (f) await openFile(await f.text()) }

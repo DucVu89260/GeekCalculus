@@ -25,6 +25,8 @@ const q200 = (hft, exposure, floor30) => velocityQuiet({ V: 200 * 0.44704, expos
 test('independent reference program: directional and envelope procedures', () => {
   let r = run('directional-building'); const g = reference.gable
   near(value(r, 'Wind normal to the ridge: F'), g.F); near(value(r, 'Wind normal to the ridge: uplift'), g.uplift); near(value(r, 'Wind parallel to the ridge: F'), g.along, 1e-5)
+  // Moments integrated over the gable height by a separate program: the load above the eave acts at the centroid of the triangle.
+  near(value(r, 'Wind parallel to the ridge: M'), 1303.7449, 2e-4); near(value(run('directional-building', { D: 24, W: 36, he: 12, theta: 30, V: 54.5, exposure: 'B', enclosure: 'partial' }), 'Wind parallel to the ridge: M'), 3541.1959, 2e-4)
   r = run('low-rise-envelope'); const e = reference.envelope
   near(value(r, 'Normal to the ridge: horizontal force F'), e.normal); near(value(r, 'Parallel to the ridge: horizontal force F'), e.parallel); near(value(r, 'Largest pressure, zone 1E'), e.maxPressure); near(value(r, 'Largest suction, zone 2E'), e.maxSuction)
 })
@@ -185,4 +187,13 @@ test('envelope figure: 2a strips on the long sides, a on the end walls, areas us
 })
 test('hip roof strips: a wide in plan for either orientation', () => {
   for (const [L, B] of [[40, 20], [20, 40]]) { const h = hipStrips(L, B, 2); assert.equal(h.strips.length, 4); assert.ok(h.strips.concat(h.corners).flat().every(([u, v]) => u > -1e-9 && u < L + 1e-9 && v > -1e-9 && v < B + 1e-9)) }
+})
+
+test('dome: Cp interpolated by angle or by arc length', () => {
+  // 568.7386 and 526.3380 kN come from a separate integration over the sphere with Cp linear along the arc (case B constant up to θ = 25°).
+  const angle = run('domed-roof'); const arc = run('domed-roof', { interpolation: 'arc' }); const notes = r => r.notes.map(n => n[1]).join(' ')
+  near(value(arc, 'Case A: uplift'), 568.7386, 1e-3); near(value(arc, 'Case B: uplift'), 526.338, 1e-3); assert.match(notes(arc), /\(conservative\)/); assert.doesNotMatch(notes(arc), /WARNING/); assert.match(notes(angle), /larger uplift/)
+  const half = { D: 30, f: 15 }; near(value(run('domed-roof', { ...half, interpolation: 'arc' }), 'Case A: uplift'), value(run('domed-roof', half), 'Case A: uplift'), 1e-9)
+  const flat = { D: 40, f: 3, hD: 12 }; assert.ok(value(run('domed-roof', { ...flat, interpolation: 'arc' }), 'Case A: uplift') < value(run('domed-roof', flat), 'Case A: uplift')); assert.match(notes(run('domed-roof', { ...flat, interpolation: 'arc' })), /WARNING/)
+  for (let f = 0.2; f < 0.501; f += 0.05) for (const h of [0.02, 0.1, 0.25, 0.5, 0.8, 1.2]) for (const load of ['A', 'B']) { const form = { D: 30, f: Math.min(30 * f, 15), hD: 30 * h }; assert.ok(value(run('domed-roof', { ...form, interpolation: 'arc' }), `Case ${load}: uplift`) >= value(run('domed-roof', form), `Case ${load}: uplift`) * (1 - 1e-4), JSON.stringify(form)) }
 })

@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { reasonText } from '../cfs/reasons.js'
-import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, uncheckedItems, uncheckedText } from '../cfs/beam-form.js'
+import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, method: { type: String, required: true }, problem: { type: String, default: '' }, checkNames: { type: Object, required: true }, f: { type: Function, required: true } })
 const emit = defineEmits(['applied'])
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
-const options = reactive({ ...defaultSearch(), type: props.form.section.type })
+const types = computed(() => sectionTypes(props.form.scheme))
+const wantedType = () => (types.value.includes(props.form.section.type) ? props.form.section.type : types.value[0])
+const options = reactive({ ...defaultSearch(), type: wantedType() })
 const progress = shallowRef(null)
 const result = shallowRef(null)
 const running = ref(false)
@@ -14,7 +16,7 @@ let worker = null
 
 const lapped = computed(() => props.form.scheme === 'CONTINUOUS_LAPPED')
 const families = computed(() => sectionFamilies(props.sections, options.type))
-watch(() => props.form.section.type, type => { options.type = type })
+watch([() => props.form.section.type, types], () => { options.type = wantedType() })
 watch(() => options.type, () => { options.families = [] })
 function stop() { worker?.terminate(); worker = null; running.value = false }
 onBeforeUnmount(stop)
@@ -64,7 +66,7 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
   <section id="cfs-optimise" class="panel"><h3>06 · {{ m('Tối ưu tiết diện và nối chồng', 'Optimise sections and laps') }}</h3>
     <p class="hint">{{ m(`Tìm phương án nhẹ nhất với tải trọng, tổ hợp ${method}, giằng và giới hạn võng đang nhập. Mỗi phương án đưa ra đều đạt mọi kiểm tra ở mục 07.`, `Finds the lightest arrangement for the entered loads, ${method} combinations, bracing and deflection limit. Every arrangement offered passes all checks of part 07.`) }}</p>
     <div class="fields options">
-      <label>{{ m('Loại tiết diện', 'Section type') }}<select v-model="options.type"><option>C</option><option>Z</option><option value="BOX">{{ m('Hộp', 'Box') }}</option></select></label>
+      <label>{{ m('Loại tiết diện', 'Section type') }}<select v-model="options.type"><option v-for="t in types" :key="t" :value="t">{{ t === 'BOX' ? m('Hộp', 'Box') : t }}</option></select></label>
       <label v-if="form.spans.length > 1">{{ m('Tiết diện các nhịp', 'Sections of the spans') }}<select v-model="options.grouping"><option value="ENDS">{{ m('Nhịp biên và nhịp giữa', 'End spans and inner spans') }}</option><option value="EACH">{{ m('Mỗi nhịp một tiết diện (lâu hơn)', 'One per span (slower)') }}</option><option value="ALL">{{ m('Cả dầm một tiết diện', 'One for the whole beam') }}</option></select></label>
       <template v-if="lapped"><label>{{ m('Nối mỗi bên tối thiểu (mm)', 'Smallest lap each side (mm)') }}<input v-model.number="options.minLap" type="number" min="0" step="50" :placeholder="m('1,5 × chiều cao', '1.5 × depth')"></label>
         <label>{{ m('Nối mỗi bên tối đa (% nhịp)', 'Largest lap each side (% of span)') }}<input v-model.number="options.maxLapPercent" type="number" min="1" max="30" step="any"></label></template>

@@ -3,6 +3,7 @@ import { buildSection, grossProperties } from '../../../../cold-formed/geometry.
 import { MATERIAL_PRESETS, designMaterial } from '../../../../cold-formed/strength.mjs'
 import { checkBeam } from '../../../../cold-formed/beam-check.mjs'
 import { searchBeam } from '../../../../cold-formed/optimise.mjs'
+import { asceCombinations, isPreset } from './load-combinations.js'
 import { familyName } from './standard-sections.js'
 
 export const UNIT_WEIGHT = 7.7e-5 // N/mm3, 7850 kg/m3
@@ -49,13 +50,33 @@ export const defaultForm = () => ({
   // What holds the beam sideways when some load acts across the web.
   weakSupports: 'BRACES',
   // Starting set only; the project's loading code decides. W is strength-level wind.
-  combinations: [
-    { method: 'LRFD', D: 1.4, L: 0, W: 0 }, { method: 'LRFD', D: 1.2, L: 1.6, W: 0 }, { method: 'LRFD', D: 1.2, L: 0.5, W: 1 }, { method: 'LRFD', D: 0.9, L: 0, W: 1 },
-    { method: 'ASD', D: 1, L: 1, W: 0 }, { method: 'ASD', D: 1, L: 0.75, W: 0.45 }, { method: 'ASD', D: 0.6, L: 0, W: 0.6 },
-    { method: 'deflection', D: 1, L: 1, W: 0 }, { method: 'deflection', D: 1, L: 0, W: 0.42 },
-  ],
+  combinations: asceCombinations(['D', 'L', 'W']),
   deflectionLimit: 150,
 })
+
+export const SECTION_TYPES = ['C', 'Z', 'BOX']
+/** Only Z sections nest over a support, so the lapped scheme offers no other type. */
+export const sectionTypes = scheme => (scheme === 'CONTINUOUS_LAPPED' ? ['Z'] : SECTION_TYPES)
+/**
+ * Changes the scheme. Sections the new scheme does not offer are replaced: the edited one by the ready-made section
+ * nearest in depth, then thickness; a span's own one by the edited one. Returns true when something was replaced.
+ */
+export function setScheme(form, scheme, library = []) {
+  form.scheme = scheme
+  const offered = sectionTypes(scheme)
+  const refused = s => s && !offered.includes(s.type)
+  let replaced = false
+  if (refused(form.section)) {
+    const { depth, thickness } = form.section
+    const off = s => Math.abs(s.depth - depth) * 1000 + Math.abs(s.thickness - thickness)
+    const near = library.filter(r => r.builtIn && r.section.type === offered[0]).sort((a, b) => off(a.section) - off(b.section))[0]
+    form.section = near ? { ...near.section } : defaultSection(offered[0])
+    replaced = true
+  }
+  form.spanSections = form.spanSections.map(name => { if (!refused(library.find(r => r.name === name)?.section)) return name; replaced = true; return '' })
+  resizeSpans(form, form.spans.length)
+  return replaced
+}
 
 function pick({ Fy, Fu }) { return { Fy, Fu } }
 export const gradeValues = grade => pick(MATERIAL_PRESETS[grade])
@@ -107,7 +128,10 @@ export function formProblem(form, library = []) {
   const sections = spanSectionInputs(form, library)
   const missing = sections.findIndex(s => !s)
   if (missing >= 0) return { code: 'section', span: missing }
-  if (form.scheme === 'CONTINUOUS_LAPPED') { const i = sections.findIndex((s, k) => k && (s.type !== sections[k - 1].type || s.depth !== sections[k - 1].depth)); if (i > 0) return { code: 'lapSections', span: i } }
+  // Older projects and CFS files can hold other types.
+  const refused = sections.findIndex(s => !sectionTypes(form.scheme).includes(s.type))
+  if (refused >= 0) return { code: 'lapType', span: refused }
+  if (form.scheme === 'CONTINUOUS_LAPPED') { const i = sections.findIndex((s, k) => k && s.depth !== sections[k - 1].depth); if (i > 0) return { code: 'lapSections', span: i } }
   return null
 }
 function validLoad(l, total) {
@@ -221,8 +245,12 @@ export function applyArrangement(form, option, library) {
   if (option.laps.length) form.laps = option.laps.map(({ left, right }) => ({ left, right }))
 }
 
-/** Switches a load case on or off; switching off also clears its loads and factors. */
+/**
+ * Switches a load case on or off; switching off also clears its loads and factors. Combinations that nobody edited
+ * follow the cases; edited ones only gain a zero factor, which the page points out.
+ */
 export function toggleCase(form, id) {
+  const preset = isPreset(form)
   if (form.cases.includes(id)) {
     form.cases = form.cases.filter(k => k !== id)
     form.loadItems = form.loadItems.filter(l => l.case !== id)
@@ -231,6 +259,7 @@ export function toggleCase(form, id) {
     form.cases = CASES.filter(k => k === id || form.cases.includes(k))
     for (const c of form.combinations) c[id] = 0
   }
+  if (preset) form.combinations = asceCombinations(form.cases)
 }
 
 /** Keep spans and laps consistent when the scheme or span count changes. */

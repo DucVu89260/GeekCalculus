@@ -22,7 +22,12 @@ const DOME = {
 }
 export const domeCp = (point, rise, height) => linear(DOME[point].map(([k, curve]) => [k, linear(curve, rise)]), height)
 /** Cp at angle θ from the windward springline, 0 to 180°. */
-export const domeAt = (A, B, C, load, angle) => (load === 'A' ? linear([[0, A], [90, B], [180, C]], angle) : linear([[25, A], [90, B], [180, C]], angle))
+export const domeAt = (A, B, C, load, angle, along = t => t) => (load === 'A' ? linear([[0, A], [90, B], [180, C]], along(angle)) : linear([[along(25), A], [90, B], [180, C]], along(angle)))
+/** Position along the arc parallel to the wind, 0 at A, 90 at B and 180 at C, of the point seen at angle θ from the centre of the base. */
+export function domeArc(D, f) {
+  const a = D / 2; const R = (a * a + f * f) / (2 * f); const c = R - f; const half = Math.asin(Math.min(1, a / R))
+  return angle => { const t = angle * Math.PI / 180; const r = Math.sqrt((c * Math.sin(t)) ** 2 + a * a) - c * Math.sin(t); return 90 * (1 - Math.atan2(r * Math.cos(t), r * Math.sin(t) + c) / half) }
+}
 /** Resultants of qGCp over a spherical dome, per unit qG: up is lift, along is force with the wind. Midpoint rule on a polar grid. */
 export function domeForces(D, f, cp) {
   const a = D / 2; const R = (a * a + f * f) / (2 * f); const n = 120; let up = 0; let along = 0
@@ -37,7 +42,7 @@ export const dome = {
   title: ['Mái vòm tròn (dome)', 'Domed roofs'],
   scope: ['Mái chỏm cầu trên nền tròn, kín hoặc kín một phần, f/D từ 0,05 đến 0,5: MWFRS và áp lực cho tấm lợp.', 'Spherical domes on a circular base, enclosed or partially enclosed, f/D from 0.05 to 0.5: MWFRS and cladding pressures.'],
   basis: BASIS('Hình 27.4-2; C&C theo Hình 30.4-7', 'Fig. 27.4-2; C&C by Fig. 30.4-7'),
-  sections: [{ title: ['Hình dạng mái', 'Roof geometry'], fields: [num('D', 'Đường kính D (m)', 'Diameter D (m)', 30), zero('hD', 'Chiều cao chân vòm h_{D} (m)', 'Height to the springline h_{D} (m)', 6), num('f', 'Độ vồng f (m)', 'Rise f (m)', 7.5)] }, siteSection(), gustSection(), enclosureSection()],
+  sections: [{ title: ['Hình dạng mái', 'Roof geometry'], fields: [num('D', 'Đường kính D (m)', 'Diameter D (m)', 30), zero('hD', 'Chiều cao chân vòm h_{D} (m)', 'Height to the springline h_{D} (m)', 6), num('f', 'Độ vồng f (m)', 'Rise f (m)', 7.5), pick('interpolation', 'Nội suy C_{p} giữa A, B, C', 'Interpolation of C_{p} between A, B and C', 'angle', [['angle', 'Góc θ (hình vẽ 27.4-2)', 'Angle θ (as drawn in Fig. 27.4-2)'], ['arc', 'Chiều dài cung (thiên về an toàn, f/D ≥ 0,2)', 'Arc length (conservative, f/D ≥ 0.2)']])] }, siteSection(), gustSection(), enclosureSection()],
   run(ctx, i) {
     require(i.f / i.D >= 0.05, 'f/D < 0,05: dùng Hình 27.4-1 (module nhà mái bằng), theo chú thích 8.', 'f/D < 0.05: use Fig. 27.4-1 (flat roof module), note 8.'); require(i.f / i.D <= 0.5 + 1e-9, 'f/D > 0,5 nằm ngoài Hình 27.4-2.', 'f/D > 0.5 is outside Fig. 27.4-2.')
     ctx.block('Áp lực vận tốc tại đỉnh vòm', 'Velocity pressure at the top of the dome')
@@ -48,14 +53,21 @@ export const dome = {
     const [A, B, C] = ['A', 'B', 'C'].map(k => ctx.given(`C_{p,${k}}`, domeCp(k, rise, height), '', 'Fig. 27.4-2', ['nội suy theo f/D và h_{D}/D', 'interpolated in f/D and h_{D}/D']))
     ctx.block('Áp lực thiết kế MWFRS', 'Design pressures for the MWFRS')
     const angles = [0, 15, 25, 45, 60, 75, 90, 120, 150, 180]
+    const byArc = i.interpolation === 'arc'; const place = byArc ? domeArc(i.D, i.f) : t => t; const other = byArc ? t => t : domeArc(i.D, i.f); const lower = []; const higher = []
     for (const load of ['A', 'B']) {
-      ctx.table([`Trường hợp ${load}`, `Case ${load}`], ['θ (°)', 'C_{p}', 'qGC_{p} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']], angles.map(t => { const c = domeAt(A, B, C, load, t); const e = q * G * c; return [t, c, e, e - pi, e + pi] }), ['Hình 27.4-2, chú thích 1', 'Fig. 27.4-2, note 1'], { 0: 0, 1: 2 })
-      const { up, along } = domeForces(i.D, i.f, t => domeAt(A, B, C, load, t)); const plan = Math.PI * i.D ** 2 / 4
+      ctx.table([`Trường hợp ${load}`, `Case ${load}`], ['θ (°)', 'C_{p}', 'qGC_{p} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']], angles.map(t => { const c = domeAt(A, B, C, load, t, place); const e = q * G * c; return [t, c, e, e - pi, e + pi] }), ['Hình 27.4-2, chú thích 1', 'Fig. 27.4-2, note 1'], { 0: 0, 1: 2 })
+      const { up, along } = domeForces(i.D, i.f, t => domeAt(A, B, C, load, t, place)); const plan = Math.PI * i.D ** 2 / 4
       const U = ctx.calc([`Lực nâng, trường hợp ${load}`, `Uplift, case ${load}`], ['qG∫(−C_{p})dA + q_{i}GC_{pi}A', 'qG∫(−C_{p})dA + q_{i}GC_{pi}A'], '[q] · [G] · [s] + [p] · [A]', { q, G, s: up, p: pi, A: plan }, 'kN', 'Eq. 27.4-1')
       const H = ctx.calc([`Lực ngang, trường hợp ${load}`, `Horizontal force, case ${load}`], 'qG∫C_{p}n_{x}dA', '[q] · [G] · [s]', { q, G, s: along }, 'kN', 'Eq. 27.4-1')
+      const U2 = ctx.given(byArc ? [`Lực nâng, trường hợp ${load}, nếu nội suy theo góc θ`, `Uplift, case ${load}, if interpolated by angle θ`] : [`Lực nâng, trường hợp ${load}, nếu nội suy theo chiều dài cung`, `Uplift, case ${load}, if interpolated by arc length`], q * G * domeForces(i.D, i.f, t => domeAt(A, B, C, load, t, other)).up + pi * plan, 'kN', 'Fig. 27.4-2', ['để so sánh', 'for comparison'])
+      if (U < U2 * (1 - 1e-4)) lower.push(load); if (U > U2 * (1 + 1e-4)) higher.push(load)
       ctx.result([`Trường hợp ${load}: lực nâng`, `Case ${load}: uplift`], U, 'kN'); ctx.result([`Trường hợp ${load}: lực ngang mái`, `Case ${load}: horizontal force on the roof`], H, 'kN')
     }
-    ctx.text('θ đo từ chân vòm phía đón gió: 0° tại A, 90° tại đỉnh B, 180° tại C. C_{p} không đổi trên các cung vuông góc hướng gió. Các tích phân tính bằng số trên mặt chỏm cầu.', 'θ is measured from the windward springline: 0° at A, 90° at the top B, 180° at C. C_{p} is constant on arcs normal to the wind. The integrals are evaluated numerically over the sphere.')
+    ctx.text('θ đo tại tâm đáy vòm như hình vẽ 27.4-2: 0° tại A, 90° tại đỉnh B, 180° tại C. C_{p} không đổi trên các cung vuông góc hướng gió. Các tích phân tính bằng số trên mặt chỏm cầu.', 'θ is measured at the centre of the base, as drawn in Fig. 27.4-2: 0° at A, 90° at the top B, 180° at C. C_{p} is constant on arcs normal to the wind. The integrals are evaluated numerically over the sphere.')
+    if (!byArc) ctx.note('C_{p} nội suy tuyến tính theo góc θ.', 'C_{p} is interpolated linearly in the angle θ.')
+    else if (lower.length) ctx.note(`C_{p} nội suy tuyến tính theo chiều dài cung song song hướng gió (Hình 27.4-2, chú thích 1). CẢNH BÁO: với vòm này cách nội suy theo cung KHÔNG thiên về an toàn, lực nâng trường hợp ${lower.join(', ')} nhỏ hơn cách nội suy theo góc θ. Nên chọn nội suy theo góc.`, `C_{p} is interpolated linearly along the arc parallel to the wind (Fig. 27.4-2, note 1). WARNING: for this dome the arc length option is NOT conservative; the uplift of case ${lower.join(', ')} is lower than by the angle θ. Use the angle option.`)
+    else ctx.note('C_{p} nội suy tuyến tính theo chiều dài cung song song hướng gió, Hình 27.4-2, chú thích 1 (Thiên về an toàn). Lực nâng không nhỏ hơn cách nội suy theo góc θ.', 'C_{p} is interpolated linearly along the arc parallel to the wind, Fig. 27.4-2, note 1 (conservative). The uplift is not less than by the angle θ.')
+    if (!byArc && lower.length && !higher.length) ctx.note('Nội suy theo chiều dài cung cho lực nâng lớn hơn (thiên về an toàn); xem giá trị so sánh.', 'Interpolation by arc length gives a larger uplift (conservative); see the comparison value.')
     if (height <= 0.5 && rise >= 0.2) {
       ctx.block('Áp lực cho tấm lợp và kết cấu bao che (C&C)', 'Components and cladding')
       const qc = claddingPressure(ctx, i, top, q, 'top')

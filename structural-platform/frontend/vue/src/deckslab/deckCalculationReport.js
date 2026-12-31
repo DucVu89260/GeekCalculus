@@ -253,7 +253,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    blocks.push({type:'check',id:r.id,title:`${r.id}. ${completeCheckLabel(locale,r.id)}`,clause:r.clause,
     where:finite(r.ratio)?[locationText(r,locale),r.caseId].filter(x=>x&&x!=='—').join('; '):'',
     equations:checkEquations(r,input,locale),reason:r.reasonCode?completeReason(locale,r.reasonCode):'',status:r.status,statusText:status(r)})
-   if(r.id==='C5'||r.id==='C4'&&input.spansM.length===1&&!input.shoring){const d=(checks.construction.rows.find(x=>x.id==='C5'&&finite(x.ratio))??checks.construction.rows.find(x=>x.id==='C4'))?.data;if(d?.bearingFullMm)blocks.push({type:'svg',svg:bearingIllustrationSvg(d,locale)})}
+   if(r.id==='C5'||r.id==='C4'&&input.spansM.length===1&&!input.shoring){const d=checks.construction.data?.bearing;if(d)blocks.push({type:'svg',svg:bearingIllustrationSvg(d,locale)})}
   }
   sec(title,...blocks)
  }

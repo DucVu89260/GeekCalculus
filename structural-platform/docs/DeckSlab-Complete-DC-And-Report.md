@@ -26,10 +26,32 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 Every applicable check shows a D/C:
 
 - No embossment data and no K: S1 uses the smallest K that Eqs. A2-10 to A2-14 give for the deck with any permitted embossment, and asks for the data.
-- A code limit is not met (f'c, deck Fy, topping, tension control): the D/C is shown and the check is not OK, whatever the ratio.
-- Outside Appendix 2 (web angle, depth, embossment height or ps), or an over-reinforced section with a yielding deck: the D/C is for information and the check stays open.
+- The page starts with an assumed H50W1000 embossment (type 1, ph 1.5, le 35, S 35 mm, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 stays conditional until the supplier drawing is confirmed.
+- Topping below 50 mm (S9) or negative flexure that is not tension controlled (S3): NG, whatever the ratio.
+- Outside a formula limit: strength of materials, see below.
 - Support wider than the Table G5-5 limits: only N = min(210t, 3h) counts.
-- Not applicable: S2 with the K method; C2, C5, C7, S3, S8 on a simple span; C1 to C8 for a shored slab.
+- Not applicable: S2 with the K method; C2, C5, C7, S3, S8 on a simple span.
+
+## Shored construction
+
+`shoring.js` places one or two equally spaced shore lines in each span. The deck is then a continuous beam over supports S and shore lines T, all rigid, with up to 18 segments. C1 to C8 use these segments, the shore bearing width and the clear length between them. Above six segments the load patterns are all, none, alternate, and adjacent pairs with alternates beyond; tests compare them with every pattern for 7 to 9 spans.
+
+- Shore reactions (factored, and unfactored from slab weight) are tabulated for the design of the shores.
+- S10: shores removed at 75% of f'c, slab weight and wet-concrete live load on the permanent spans, largest of S1, S3 and S4.
+- S6: the slab weight joins the sustained load. For constant EI, releasing the shore reactions deflects the slab as the uniform slab weight does.
+- Shore settlement and shores that differ between spans are not modelled.
+
+## Outside the SDI and AISI formula limits
+
+`mechanicsStrength.js`. The status is `OK_CONDITIONAL` or `NG` by ratio, and the acceptance by the reviewer is listed as a condition.
+
+| Case | Strength |
+| --- | --- |
+| S1: f'c < 21, deck Fy < 230 MPa, topping < 50 mm, Appendix 2 geometry or embossment limits | Cracked section transformed to steel, linear stresses: φ = 0.85 at fyd (times K, at most the smallest Appendix 2 K), φ = 0.65 at 0.85 f'c. The interface shear stress is reported, and bond must be shown by test |
+| S1: over-reinforced and the deck yields | Equilibrium and strain compatibility |
+| S4: f'c or deck Fy below the SDI minimum | Same formula with the entered values |
+| C1 to C7: outside AISI Table B4.1-1 | Same plate-buckling and G5 equations with φ at most 0.80 (§A1.2(c)) |
+| C4, C5: outside Table G5-5 | Web strip of width N: eccentric compression yield or pin-ended buckling, φ 0.60 or 0.80. Conservative: no load spread |
 
 ## What the user still has to supply
 
@@ -48,15 +70,15 @@ Assumptions that belong on the drawings (specified f'c, deck fastening, embossme
 
 | Former confirmation | Rule now applied |
 | --- | --- |
-| AISI Table B4.1-1 | w/t ≤ 500, h/t < 200, R/t ≤ 10, Fy < 552 MPa from the inputs. Outside: C1 to C7 stop |
+| AISI Table B4.1-1 | w/t ≤ 500, h/t < 200, R/t ≤ 10, Fy < 552 MPa from the inputs. Outside: φ at most 0.80 |
 | Global and distortional buckling | Fn = Fy (F2.1). F4 does not apply because each flange has a web on both sides |
 | Interior support interaction (H3) | Eq. H3-1 is always checked. The exception for webs at most 254 mm apart is not used (project decision, 2026-12-31) |
 | Verified fastening | Fastened coefficients only at spacing ≤ 460 mm, otherwise unfastened |
 | K certificate | K from the embossment dimensions, Eqs. A2-1 to A2-14 and the minimum ps of Table A2-1 |
-| Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. If the deck bottom strain exceeds Fy/Es, strain compatibility gives a D/C for information |
+| Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. If the deck bottom strain exceeds Fy/Es, strain compatibility gives the strength |
 | Neutral axis below the topping | ycc limited to the concrete above the deck, Eq. A5-1 |
 | Top bar continuity and anchorage | Bars assumed continuous; ld and lap length calculated (ACI 318-19 §25.4.2.3, §25.5.2) |
-| f'c below 21 MPa, deck Fy below 230 MPa | Fails the SDI minimum |
+| f'c below 21 MPa, deck Fy below 230 MPa | Strength of materials, conditional on the reviewer |
 
 ## Concentrated construction load (C-POINT)
 

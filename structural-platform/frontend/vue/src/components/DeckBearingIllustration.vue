@@ -1,7 +1,7 @@
 <script setup>
 import {computed} from 'vue'
 import {bearingIllustrationSvg} from '../deckslab/bearingIllustration.js'
-/** Data of check C5 (or C4 for a single span). The drawing contains numbers and fixed text only. */
+/** `construction.data.bearing` of the complete checks, for the widest support. The drawing contains numbers and fixed text only. */
 const props=defineProps({data:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const vi=computed(()=>props.locale==='vi')
 const drawing=computed(()=>bearingIllustrationSvg(props.data,props.locale))

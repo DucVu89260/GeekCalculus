@@ -1,14 +1,14 @@
 /**
  * Drawing for thin deck on a wide support: the web crippling check counts only
  * the bearing length within N/t <= 210 and N/h <= 3 (AISI S100-16 Table G5-5).
- * `d` is the data of check C4 or C5. Lengths along the span are to scale.
+ * `d` is `construction.data.bearing`, the widest support. Lengths along the span are to scale.
  */
 const f=(x,d=0)=>Number(x).toFixed(d)
 export function bearingIllustrationSvg(d,locale='vi'){
  const L=(vi,en)=>locale==='vi'?vi:en
  const {tMm:t,webMm:h,bearingMm:used,bearingFullMm:full,radiusMm:R}=d
  const limited=used<full-1e-9,k=300/Math.max(full,3*h,150),cx=235,a=full*k/2,b=used*k/2,top=70,deck=54,y=top+deck
- const arrows=Array.from({length:7},(_,i)=>cx-b+2*b*i/6).map(x=>`<path d="M${f(x,1)} 158V${y+5}m-3 6l3-6l3 6" stroke="#b4232c" fill="none" stroke-width="1.6"/>`).join('')
+ const arrows=Array.from({length:7},(_,i)=>cx-b+2*b*i/6).map(x=>`<path d="M${f(x,1)} ${y-7}V${top+16}m-3 6l3-6l3 6" stroke="#b4232c" fill="none" stroke-width="1.6"/>`).join('')
  const dim=(x1,x2,yy,color)=>`<path d="M${f(x1,1)} ${yy}H${f(x2,1)}M${f(x1,1)} ${yy-5}v10M${f(x2,1)} ${yy-5}v10" stroke="${color}" fill="none"/>`
  const text=(x,yy,s,extra='')=>`<text x="${f(x,1)}" y="${yy}" font-size="12" ${extra}>${s}</text>`
  const mid='text-anchor="middle"'

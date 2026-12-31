@@ -169,7 +169,10 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
   rows[7]=finish({...rows[7]},{demand:w.mm,capacity:w.limit,span:w.span,
    data:{q,E,I,EI,clearMm:w.clearMm,entered:pos(form.deflectionInertiaMm4M)}})
  }else rows[7]=stop(rows[7],'REVIEW_REQUIRED','EWM_FAILED')
- return {rows,data:{limits,effective:eff,g2,supports,phiMp,phiMn,phiV,angle,webMm:web,tMm:t}}
+ // The widest support shows how much of its width the web crippling check counts.
+ const widest=supports.reduce((a,b)=>!a||b.bearingFullMm>a.bearingFullMm?b:a,null)
+ const bearing=widest&&{support:widest.support,bearingMm:widest.bearingMm,bearingFullMm:widest.bearingFullMm,tMm:t,webMm:web,radiusMm:radius}
+ return {rows,data:{limits,effective:eff,g2,bearing,supports,phiMp,phiMn,phiV,angle,webMm:web,tMm:t}}
 }
 
 export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,envelope,form:raw={},early=false}){

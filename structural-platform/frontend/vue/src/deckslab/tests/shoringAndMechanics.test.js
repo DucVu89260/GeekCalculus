@@ -95,7 +95,8 @@ test('the H50W1000 preset is a permitted embossment with the smallest type 1 K a
  assert.ok(s({}).conditions.includes('EMBOSSMENT_ASSUMED'));assert.ok(!s({embossmentAssumed:false}).conditions.includes('EMBOSSMENT_ASSUMED'))
 })
 test('wide-support drawing states the counted bearing length, also in the report',()=>{
- const input={...example({profile:{nominalThicknessMm:.75}}),supportWidthMm:400},c=deckCompleteChecks(input),d=byId(c,'C5').data
+ const input={...example({profile:{nominalThicknessMm:.75}}),supportWidthMm:400},c=deckCompleteChecks(input),d=c.construction.data.bearing
+ assert.equal(d.bearingFullMm,400);assert.ok(d.bearingMm<400)
  for(const locale of ['vi','en']){
   const svg=bearingIllustrationSvg(d,locale);assert.ok(svg.includes(`${d.bearingMm.toFixed(0)} mm`)&&svg.includes('400'));assert.doesNotMatch(svg,/NaN|undefined/)
   assert.ok(deckReportHtml(buildDeckReport(input,c,{locale}),x=>x).includes(svg))

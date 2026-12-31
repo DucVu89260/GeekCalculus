@@ -35,7 +35,7 @@ const form=reactive({
  kMethod:'embossment',...H50W1000_EMBOSSMENT,
 })
 function useEmbossmentPreset(){Object.assign(form,H50W1000_EMBOSSMENT)}
-const bearing=computed(()=>[rowOf('C5'),rowOf('C4')].find(d=>d?.bearingFullMm)??null)
+const bearing=computed(()=>props.calculation?.construction?.data?.bearing??null)
 const construction=computed(()=>props.stage==='construction')
 const steelFy=computed(()=>Number(props.profile.steelFyMPa))
 const topRebar=computed(()=>mainTopRebar({diameterMm:form.topBarDiameterMm,spacingMm:form.topBarSpacingMm,grade:form.rebarGrade}))

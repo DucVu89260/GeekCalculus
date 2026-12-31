@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as F from '../src/cfs/beam-form.js'
+import { asceCombinations, unusedLoads } from '../src/cfs/load-combinations.js'
+import { allSections } from '../src/cfs/standard-sections.js'
 
 test('the starting form is computed for all three schemes in LRFD and ASD', () => {
   for (const scheme of ['SIMPLE', 'CONTINUOUS', 'CONTINUOUS_LAPPED']) {
@@ -57,7 +59,7 @@ test('a library section per span reaches its member; missing or unlike lapped se
   assert.deepEqual(input.members.map(x => x.section.input.thickness), [3, 2, 3]); assert.ok(input.beam.selfWeight.area[0] > input.beam.selfWeight.area[1])
   assert.equal(F.formProblem(form, library), null); assert.equal(F.calculate(form, library).status, 'COMPUTED')
   assert.deepEqual(F.formProblem(form, []), { code: 'section', span: 0 })
-  form.spanSections = ['', 'C', '']; assert.deepEqual(F.formProblem(form, library), { code: 'lapSections', span: 1 })
+  form.spanSections = ['', 'C', '']; assert.deepEqual(F.formProblem(form, library), { code: 'lapType', span: 1 })
 })
 test('loads over part of the beam, linear, inclined and point loads reach both analyses in balance', () => {
   const form = F.defaultForm(); form.scheme = 'SIMPLE'; F.resizeSpans(form, 1); form.selfWeight = false
@@ -92,4 +94,42 @@ test('point loads carry their bearing length to web crippling, or enter through 
   const r = F.calculate(form); assert.ok(under(r).every(c => c.status === 'COMPUTED' && c.bearing.N === 50)); assert.ok(!F.uncheckedItems(r, form).includes('pointBearing'))
   load.bearing = null; const web = F.calculate(form); assert.ok(under(web).every(c => c.status === 'NOT_REQUIRED')); assert.ok(F.uncheckedItems(web, form).includes('pointBearing'))
   load.bearing = 0; assert.equal(F.formProblem(form).code, 'load')
+})
+
+test('the lapped scheme takes Z sections only', () => {
+  const rows = allSections([{ name: 'mine C', section: F.defaultSection('C') }, { name: 'mine Z', section: F.defaultSection('Z') }])
+  assert.deepEqual(F.sectionTypes('CONTINUOUS_LAPPED'), ['Z']); assert.deepEqual(F.sectionTypes('CONTINUOUS'), ['C', 'Z', 'BOX'])
+  const form = F.defaultForm(); F.setScheme(form, 'CONTINUOUS', rows)
+  form.section = { ...F.defaultSection('C'), depth: 250, thickness: 2.4 }; form.spanSections = ['mine C', 'mine Z', '']
+  assert.equal(F.formProblem(form, rows), null)
+  assert.equal(F.setScheme(form, 'CONTINUOUS_LAPPED', rows), true)
+  assert.equal(form.section.type, 'Z'); assert.equal(form.section.depth, 250); assert.deepEqual(form.spanSections, ['', 'mine Z', ''])
+  // Z sections stay as they are, also when the library is empty.
+  const z = F.defaultForm(); const before = structuredClone(z.section)
+  assert.equal(F.setScheme(z, 'CONTINUOUS_LAPPED'), false); assert.deepEqual(z.section, before)
+  // An older project keeps its C section and is asked to change it.
+  z.section = F.defaultSection('C'); assert.deepEqual(F.formProblem(z, rows), { code: 'lapType', span: 0 })
+  z.section = F.defaultSection('Z'); z.spanSections = ['', 'Z250', '']
+  assert.deepEqual(F.formProblem(z, [{ name: 'Z250', section: { ...F.defaultSection('Z'), depth: 250 } }]), { code: 'lapSections', span: 1 })
+})
+test('combinations follow ASCE 7-16 for the load cases in use', () => {
+  const rows = (cases, method) => asceCombinations(cases).filter(c => c.method === method).map(F.combinationName)
+  assert.deepEqual(rows(['D', 'L', 'W'], 'LRFD'), ['1.4D', '1.2D + 1.6L', '1.2D + 1L + 1W', '0.9D + 1W'])
+  assert.deepEqual(rows(['D', 'L', 'W'], 'ASD'), ['1D', '1D + 1L', '1D + 0.6W', '1D + 0.75L + 0.45W', '0.6D + 0.6W'])
+  assert.deepEqual(rows(['D', 'L', 'Lr', 'W'], 'LRFD'), ['1.4D', '1.2D + 1.6L + 0.5Lr', '1.2D + 1L + 1.6Lr', '1.2D + 1.6Lr + 0.5W', '1.2D + 1L + 0.5Lr + 1W', '0.9D + 1W'])
+  assert.deepEqual(rows(['D', 'L', 'S', 'E'], 'LRFD').slice(-4), ['1.2D + 1L + 0.2S + 1E', '0.9D + 1E', '1.2D + 1L + 0.2S − 1E', '0.9D − 1E'])
+  assert.deepEqual(rows(['D', 'L', 'S', 'E'], 'ASD').slice(-3), ['1D − 0.7E', '1D + 0.75L + 0.75S − 0.525E', '0.6D − 0.7E'])
+  assert.deepEqual(rows(['D'], 'LRFD'), ['1.4D']); assert.deepEqual(rows(['D'], 'deflection'), ['1D'])
+  // Every case in use reaches both methods, and every load case can be computed.
+  const all = asceCombinations(F.CASES)
+  for (const k of F.CASES) for (const g of ['LRFD', 'ASD']) assert.ok(all.some(c => c.method === g && c[k]), `${g} ${k}`)
+  const form = F.defaultForm(); for (const k of F.CASES) if (!form.cases.includes(k)) { F.toggleCase(form, k); form.loadItems.push(F.newLoad(k, 0.2)) }
+  assert.deepEqual(form.combinations, all); assert.deepEqual(unusedLoads(form), []); assert.equal(F.calculate(form).status, 'COMPUTED')
+})
+test('edited combinations are kept, and a load they never use is pointed out', () => {
+  const form = F.defaultForm(); form.combinations[1].L = 1.7
+  F.toggleCase(form, 'S'); form.loadItems.push(F.newLoad('S', 0.5))
+  assert.equal(form.combinations[1].L, 1.7); assert.ok(form.combinations.every(c => c.S === 0))
+  assert.deepEqual(unusedLoads(form), [{ case: 'S', methods: ['LRFD', 'ASD'] }])
+  form.combinations.push({ method: 'ASD', D: 1, L: 0, S: 1, W: 0 }); assert.deepEqual(unusedLoads(form), [{ case: 'S', methods: ['LRFD'] }])
 })

@@ -1,7 +1,7 @@
 <script setup>
 import ForceDiagram from './ForceDiagram.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, setBraceMode, spanBraces, uncheckedItems, uncheckedText, writeLibrary } from '../cfs/beam-form.js'
+import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, sectionTypes, setBraceMode, setScheme, spanBraces, uncheckedItems, uncheckedText, writeLibrary } from '../cfs/beam-form.js'
 import { reasonText } from '../cfs/reasons.js'
 import { allSections, ownSections, readAssumptions, writeAssumptions } from '../cfs/standard-sections.js'
 import CfsBeamImport from './CfsBeamImport.vue'
@@ -33,7 +33,13 @@ watch(form, () => { result.value = null }, { deep: true })
 watch(sections, () => { result.value = null })
 
 function changeGrade(grade) { form.material = { grade, ...gradeValues(grade), ductilityTests: false } }
-function changeScheme(scheme) { form.scheme = scheme; resizeSpans(form, form.spans.length) }
+const sectionReplaced = ref(false)
+function changeScheme(scheme) {
+  sectionReplaced.value = setScheme(form, scheme, sections.value)
+  if (wanted.value && !offered.value.some(r => r.name === wanted.value)) wanted.value = ''
+}
+/** Library sections that the chosen scheme can use. */
+const offered = computed(() => sections.value.filter(r => sectionTypes(form.scheme).includes(r.section.type)))
 function persist(rows, text) {
   try { writeLibrary(localStorage, props.user, rows); library.value = rows; message.value = text } catch { message.value = m('Trình duyệt không cho lưu dữ liệu.', 'The browser refused to store the data.') }
 }
@@ -47,7 +53,7 @@ async function runApplied() { await nextTick(); run(); goTo('cfs-results') }
 
 function applyImport(imported) {
   if (imported.library !== sections.value) persist(ownSections(imported.library), '')
-  if (imported.form) { Object.assign(form, imported.form); method.value = imported.method }
+  if (imported.form) { Object.assign(form, imported.form); sectionReplaced.value = false; method.value = imported.method }
 }
 
 const inputProblem = computed(() => {
@@ -57,7 +63,8 @@ const inputProblem = computed(() => {
   return {
     braces: m(`Nhịp ${n}: số điểm giằng phải từ 0 đến ${MAX_BRACES}, vị trí phải nằm trong nhịp (mm).`, `Span ${n}: use 0 to ${MAX_BRACES} brace points, with positions inside the span (mm).`),
     section: m(`Nhịp ${n}: tiết diện đã chọn không còn trong thư viện.`, `Span ${n}: the chosen section is no longer in the library.`),
-    lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng loại và cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same type and depth.`),
+    lapType: m(`Nhịp ${n}: sơ đồ có nối chồng chỉ dùng xà gồ Z; hãy chọn lại tiết diện.`, `Span ${n}: the lapped scheme uses Z sections only; choose another section.`),
+    lapSections: m(`Nhịp ${n - 1} và ${n}: hai tiết diện nối chồng phải cùng chiều cao.`, `Spans ${n - 1} and ${n}: lapped sections must have the same depth.`),
     load: m(`Load Pattern ${p.case}: có tải thiếu giá trị, hoặc vị trí không nằm trong dầm (0 ≤ từ < đến ≤ chiều dài dầm).`, `Load pattern ${p.case}: a load lacks a value or its position is outside the beam (0 ≤ from < to ≤ beam length).`),
     factor: m(`Tổ hợp dòng ${n}: có hệ số đang trống; nhập 0 nếu không dùng.`, `Combination ${n}: a factor is empty; enter 0 if it is not used.`),
   }[p.code]
@@ -67,8 +74,8 @@ function braceAllSpans() { form.braces = form.spans.map(() => ({ count: spanCoun
 const wanted = ref('')
 function assignSection(where) { form.spanSections = form.spans.map((_, i) => { const end = i === 0 || i === form.spans.length - 1; return where === 'ALL' || (where === 'ENDS') === end ? wanted.value : form.spanSections[i] }) }
 const sectionGroups = computed(() => [
-  [m('Thư viện của tôi', 'My library'), library.value],
-  ...['C', 'Z', 'BOX'].map(type => [type === 'BOX' ? m('Hộp', 'Box') : type, sections.value.filter(r => r.builtIn && r.section.type === type)]),
+  [m('Thư viện của tôi', 'My library'), offered.value.filter(r => !r.builtIn)],
+  ...sectionTypes(form.scheme).map(type => [type === 'BOX' ? m('Hộp', 'Box') : type, offered.value.filter(r => r.builtIn && r.section.type === type)]),
 ].filter(([, rows]) => rows.length))
 function lapAllSupports() { form.laps = form.laps.map(() => ({ ...form.laps[0] })) }
 const layout = computed(() => {
@@ -90,7 +97,7 @@ const outline = computed(() => [
   { id: 'cfs-project', number: '01', label: m('Dự án', 'Project'), children: [['cfs-saved', m('Lưu và mở dự án', 'Save and open')], ['cfs-import', m('Nhập tệp CFS', 'Import CFS files')]] },
   { id: 'cfs-section', number: '02', label: m('Tiết diện', 'Section'), children: [['cfs-library', m('Thư viện có sẵn', 'Ready-made library')], ['cfs-dimensions', m('Kích thước', 'Dimensions')]] },
   { id: 'cfs-material', number: '03', label: m('Vật liệu', 'Material') },
-  { id: 'cfs-scheme', number: '04', label: m('Sơ đồ tính', 'Beam scheme'), children: [['cfs-spans', m('Nhịp và tiết diện', 'Spans and sections')], ['cfs-braces', m('Điểm giằng ngoài mặt phẳng', 'Out-of-plane braces')], ...(form.scheme === 'CONTINUOUS_LAPPED' ? [['cfs-laps', m('Đoạn nối chồng', 'Laps')]] : []), ['cfs-supports', m('Giằng cánh và gối', 'Flange bracing, supports')]] },
+  { id: 'cfs-scheme', number: '04', label: m('Sơ đồ tính', 'Beam scheme'), children: [['cfs-spans', m('Nhịp và tiết diện', 'Spans and sections')], ...(form.scheme === 'CONTINUOUS_LAPPED' ? [['cfs-laps', m('Đoạn nối chồng', 'Laps')]] : []), ['cfs-braces', m('Điểm giằng ngoài mặt phẳng', 'Out-of-plane braces')], ['cfs-supports', m('Giằng cánh và gối', 'Flange bracing, supports')]] },
   { id: 'cfs-loads', number: '05', label: m('Tải trọng', 'Loads'), children: [['cfs-patterns', 'Load Pattern'], ['cfs-load-diagram', m('Sơ đồ tải trọng', 'Load diagram')], ['cfs-combinations', m('Tổ hợp', 'Combinations')]] },
   { id: 'cfs-optimise', number: '06', label: m('Tối ưu', 'Optimise') },
   { id: 'cfs-results', number: '07', label: m('Kết quả và thuyết minh', 'Results and report') },
@@ -186,6 +193,7 @@ const diagram = computed(() => {
 
     <section id="cfs-scheme" class="panel"><h3>04 · {{ m('Sơ đồ tính', 'Beam scheme') }}</h3>
       <div class="choices"><button v-for="[code, label] in schemes" :key="code" type="button" :class="{ active: form.scheme === code }" :aria-pressed="form.scheme === code" @click="changeScheme(code)">{{ label }}</button></div>
+      <p v-if="form.scheme === 'CONTINUOUS_LAPPED'" class="hint" role="status">{{ m('Sơ đồ có nối chồng chỉ dùng xà gồ Z.', 'The lapped scheme uses Z sections only.') }}<template v-if="sectionReplaced">{{ ' ' }}{{ m('Tiết diện C hoặc hộp đã được thay bằng Z ở mục 02; hãy kiểm tra lại.', 'C or box sections were replaced by the Z section of part 02; please check it.') }}</template></p>
       <div class="fields"><label v-if="form.scheme !== 'SIMPLE'">{{ m('Số nhịp', 'Number of spans') }}<input type="number" min="2" max="15" :value="form.spans.length" @change="resizeSpans(form, Number($event.target.value))"></label></div>
       <svg v-if="layout" class="layout" viewBox="0 0 1000 110" role="img" :aria-label="m('Sơ đồ dầm: gối, đoạn nối và điểm giằng', 'Beam layout: supports, laps and brace points')">
         <g v-for="(s, i) in layout.spans" :key="`p${i}`" class="pick" @click="focusField(`cfs-brace-${i}`)"><rect :x="s.x1" y="28" :width="s.x2 - s.x1" height="52" fill="transparent" /><path :d="`M${s.x1} 54H${s.x2}`" stroke="#355e86" stroke-width="7" /><text :x="(s.x1 + s.x2) / 2" y="20" text-anchor="middle">{{ i + 1 }}<title>{{ s.label }}</title></text></g>
@@ -198,9 +206,13 @@ const diagram = computed(() => {
       <div class="table-wrap"><table><thead><tr><th>{{ m('Nhịp', 'Span') }}</th><th>{{ m('Chiều dài (mm)', 'Length (mm)') }}</th><th>{{ m('Tiết diện', 'Section') }}</th></tr></thead>
         <tbody><tr v-for="(_, i) in form.spans" :key="i"><td>{{ i + 1 }}</td>
           <td><input v-model.number="form.spans[i]" type="number" min="1" step="any" :aria-label="`${m('Chiều dài nhịp', 'Length of span')} ${i + 1}`"></td>
-          <td><select v-model="form.spanSections[i]" :aria-label="`${m('Tiết diện nhịp', 'Section of span')} ${i + 1}`"><option value="">{{ m('Tiết diện đang chọn ở mục 02', 'As chosen in 02') }}</option><option v-if="form.spanSections[i] && !sections.some(r => r.name === form.spanSections[i])" :value="form.spanSections[i]">{{ form.spanSections[i] }} ({{ m('không còn', 'missing') }})</option><optgroup v-for="[label, rows] in sectionGroups" :key="label" :label="label"><option v-for="r in rows" :key="r.name" :value="r.name">{{ r.name }}</option></optgroup></select></td></tr></tbody></table></div>
+          <td><select v-model="form.spanSections[i]" :aria-label="`${m('Tiết diện nhịp', 'Section of span')} ${i + 1}`"><option value="">{{ m('Tiết diện đang chọn ở mục 02', 'As chosen in 02') }}</option><option v-if="form.spanSections[i] && !offered.some(r => r.name === form.spanSections[i])" :value="form.spanSections[i]">{{ form.spanSections[i] }} ({{ sections.some(r => r.name === form.spanSections[i]) ? m('không dùng cho nối chồng', 'not for laps') : m('không còn', 'missing') }})</option><optgroup v-for="[label, rows] in sectionGroups" :key="label" :label="label"><option v-for="r in rows" :key="r.name" :value="r.name">{{ r.name }}</option></optgroup></select></td></tr></tbody></table></div>
       <div v-if="form.spans.length > 1" class="line"><label>{{ m('Gán nhanh tiết diện', 'Assign a section') }}<select v-model="wanted"><option value="">{{ m('Tiết diện đang chọn ở mục 02', 'As chosen in 02') }}</option><optgroup v-for="[label, rows] in sectionGroups" :key="label" :label="label"><option v-for="r in rows" :key="r.name" :value="r.name">{{ r.name }}</option></optgroup></select></label>
         <button type="button" @click="assignSection('ALL')">{{ m('Mọi nhịp', 'Every span') }}</button><template v-if="form.spans.length > 2"><button type="button" @click="assignSection('ENDS')">{{ m('Nhịp biên', 'End spans') }}</button><button type="button" @click="assignSection('INNER')">{{ m('Nhịp giữa', 'Inner spans') }}</button></template></div>
+      <template v-if="form.scheme === 'CONTINUOUS_LAPPED'"><h4 id="cfs-laps">{{ m('Đoạn nối chồng', 'Laps') }}</h4>
+        <div class="table-wrap"><table><thead><tr><th>{{ m('Gối', 'Support') }}</th><th>{{ m('Nối trái (mm)', 'Lap left (mm)') }}</th><th>{{ m('Nối phải (mm)', 'Lap right (mm)') }}</th><th>{{ m('Tổng (mm)', 'Total (mm)') }}</th></tr></thead>
+          <tbody><tr v-for="(lap, i) in form.laps" :key="i"><td>{{ i + 2 }}</td><td><input :id="`cfs-lap-${i}`" v-model.number="lap.left" type="number" min="0" step="any" :aria-label="`${m('Nối trái gối', 'Lap left of support')} ${i + 2}`"></td><td><input v-model.number="lap.right" type="number" min="0" step="any" :aria-label="`${m('Nối phải gối', 'Lap right of support')} ${i + 2}`"></td><td>{{ f((Number(lap.left) || 0) + (Number(lap.right) || 0), 0) }}</td></tr></tbody></table></div>
+        <button v-if="form.laps.length > 1" type="button" @click="lapAllSupports">{{ m('Dùng giá trị dòng đầu cho mọi gối', 'Use the first row at every support') }}</button></template>
       <h4 id="cfs-braces">{{ m('Điểm giằng ngoài mặt phẳng', 'Out-of-plane brace points') }}</h4>
       <div class="choices"><button v-for="[id, label] in [['EVEN', m('Chia đều theo mỗi nhịp', 'Even in every span')], ['MANUAL', m('Nhập tay vị trí', 'Enter positions')]]" :key="id" type="button" :class="{ active: form.braceMode === id }" :aria-pressed="form.braceMode === id" @click="setBraceMode(form, id)">{{ label }}</button></div>
       <div class="table-wrap"><table><thead><tr><th>{{ m('Nhịp', 'Span') }}</th><th>{{ m('Số điểm giằng', 'Brace points') }}</th><th>{{ m('Cách gối trái của nhịp (mm)', 'From the left support of the span (mm)') }}</th></tr></thead>
@@ -209,10 +221,6 @@ const diagram = computed(() => {
           <td><input v-if="form.braceMode === 'MANUAL'" :id="`cfs-brace-${i}`" v-model="form.braces[i].positions" type="text" class="wide" :placeholder="m('không có điểm giằng', 'no brace points')" :aria-label="`${m('Vị trí giằng nhịp', 'Brace positions in span')} ${i + 1}`"><template v-else>{{ evenPositions(form.braces[i].count, form.spans[i]).map(v => f(v, 0)).join('; ') || '—' }}</template></td></tr></tbody></table></div>
       <div v-if="form.braceMode === 'EVEN'" class="line"><label class="short">{{ m('Số điểm giằng mỗi nhịp', 'Brace points in every span') }}<input v-model.number="spanCount" type="number" min="0" :max="MAX_BRACES" step="1"></label><button type="button" @click="braceAllSpans">{{ m('Áp dụng cho mọi nhịp', 'Apply to every span') }}</button></div>
       <p v-else class="hint">{{ m('Các vị trí cách nhau bằng dấu phẩy hoặc dấu cách.', 'Separate positions with commas or spaces.') }}</p>
-      <template v-if="form.scheme === 'CONTINUOUS_LAPPED'"><h4 id="cfs-laps">{{ m('Đoạn nối chồng', 'Laps') }}</h4>
-        <div class="table-wrap"><table><thead><tr><th>{{ m('Gối', 'Support') }}</th><th>{{ m('Nối trái (mm)', 'Lap left (mm)') }}</th><th>{{ m('Nối phải (mm)', 'Lap right (mm)') }}</th><th>{{ m('Tổng (mm)', 'Total (mm)') }}</th></tr></thead>
-          <tbody><tr v-for="(lap, i) in form.laps" :key="i"><td>{{ i + 2 }}</td><td><input :id="`cfs-lap-${i}`" v-model.number="lap.left" type="number" min="0" step="any" :aria-label="`${m('Nối trái gối', 'Lap left of support')} ${i + 2}`"></td><td><input v-model.number="lap.right" type="number" min="0" step="any" :aria-label="`${m('Nối phải gối', 'Lap right of support')} ${i + 2}`"></td><td>{{ f((Number(lap.left) || 0) + (Number(lap.right) || 0), 0) }}</td></tr></tbody></table></div>
-        <button v-if="form.laps.length > 1" type="button" @click="lapAllSupports">{{ m('Dùng giá trị dòng đầu cho mọi gối', 'Use the first row at every support') }}</button></template>
       <h4 id="cfs-supports">{{ m('Giằng cánh và gối', 'Flange bracing and supports') }}</h4>
       <div class="fields"><label v-for="[key, label] in [['topBrace', m('Giằng cánh trên', 'Top flange bracing')], ['bottomBrace', m('Giằng cánh dưới', 'Bottom flange bracing')]]" :key="key">{{ label }}<select v-model="form[key]"><option value="CONTINUOUS">{{ m('Liên tục (tôn)', 'Continuous (sheeting)') }}</option><option value="POINTS">{{ m('Tại các điểm giằng', 'At the brace points') }}</option><option value="SUPPORTS">{{ m('Chỉ tại gối', 'At supports only') }}</option></select></label>
         <label>{{ m('Liên kết tại gối', 'Support detail') }}<select v-model="form.support.webBolted"><option :value="false">{{ m('Cánh tựa lên gối', 'Flange bears on support') }}</option><option :value="true">{{ m('Bu lông bản bụng vào bản mã', 'Web bolted to a cleat') }}</option></select></label>

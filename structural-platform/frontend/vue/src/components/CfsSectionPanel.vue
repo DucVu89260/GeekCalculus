@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { buildSection, defaultSection, grossProperties, saveSection, suggestedName } from '../cfs/beam-form.js'
+import { buildSection, defaultSection, grossProperties, saveSection, sectionTypes, suggestedName } from '../cfs/beam-form.js'
 import { reasonText } from '../cfs/reasons.js'
 import { ownSections, validAssumptions } from '../cfs/standard-sections.js'
 
@@ -9,6 +9,7 @@ const emit = defineEmits(['store', 'assume', 'say'])
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
 const name = ref('')
 const own = computed(() => ownSections(props.sections))
+const types = computed(() => sectionTypes(props.form.scheme))
 const type = computed(() => props.form.section.type)
 
 const section = computed(() => buildSection({ ...props.form.section }))
@@ -57,7 +58,9 @@ function assume() {
 
 <template>
   <section id="cfs-section" class="panel"><h3>02 · {{ m('Tiết diện', 'Section') }}</h3>
-    <div class="choices"><button v-for="t in ['C', 'Z', 'BOX']" :key="t" type="button" :class="{ active: type === t }" :aria-pressed="type === t" @click="changeType(t)">{{ t === 'BOX' ? m('Hộp', 'Box') : t }}</button></div>
+    <div class="choices"><button v-for="t in types" :key="t" type="button" :class="{ active: type === t }" :aria-pressed="type === t" @click="changeType(t)">{{ t === 'BOX' ? m('Hộp', 'Box') : t }}</button></div>
+    <p v-if="!types.includes(type)" class="alert" role="alert">{{ m('Sơ đồ có nối chồng chỉ dùng xà gồ Z. Bấm Z để đổi tiết diện, hoặc đổi sơ đồ ở mục 04.', 'The lapped scheme uses Z sections only. Click Z to change the section, or change the scheme in part 04.') }}</p>
+    <p v-else-if="types.length === 1" class="hint">{{ m('Sơ đồ có nối chồng chỉ dùng xà gồ Z. Muốn dùng C hoặc hộp, đổi sơ đồ ở mục 04.', 'The lapped scheme uses Z sections only. For C or box, change the scheme in part 04.') }}</p>
     <h4 id="cfs-library">{{ m('Thư viện có sẵn', 'Ready-made library') }}</h4>
     <p class="group-label">{{ type === 'BOX' ? m('Rộng × cao (mm)', 'Width × depth (mm)') : type === 'Z' ? m('Cao × cánh trên × cánh dưới (mm)', 'Depth × top flange × bottom flange (mm)') : m('Cao × cánh (mm)', 'Depth × flange (mm)') }}</p>
     <div class="choices"><button v-for="id in families" :key="id" type="button" :class="{ active: family === id }" :aria-pressed="family === id" @click="chooseFamily(id)">{{ id }}</button></div>
@@ -84,7 +87,7 @@ function assume() {
     <h4>{{ m('Thư viện của tôi', 'My library') }}</h4>
     <div class="line"><label>{{ m('Tên tiết diện', 'Section name') }}<input v-model="name" type="text" :placeholder="suggestedName(form.section)" maxlength="60"></label><button type="button" @click="store">{{ m('Lưu vào thư viện', 'Save to library') }}</button></div>
     <p class="hint" role="status">{{ message || m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p>
-    <ul v-if="own.length" class="library"><li v-for="row in own" :key="row.name"><button type="button" @click="use(row)">{{ row.name }}</button><button type="button" class="remove" :aria-label="`${m('Xóa', 'Delete')} ${row.name}`" @click="remove(row)">×</button></li></ul>
+    <ul v-if="own.length" class="library"><li v-for="row in own" :key="row.name"><button type="button" :disabled="!types.includes(row.section.type)" @click="use(row)">{{ row.name }}</button><button type="button" class="remove" :aria-label="`${m('Xóa', 'Delete')} ${row.name}`" @click="remove(row)">×</button></li></ul>
   </section>
 </template>
 

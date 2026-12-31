@@ -11,6 +11,8 @@
  * Left out: Kwik Bolt TZ2 3/4 in at h_ef 121 (k_cr not confirmed) and HSA at h_ef 30 (redundant fixings only).
  * The pullout exponent 0.5 and reference strength 17.2 MPa of HSL-3 are the usual ones and were not read in ESR-1545.
  */
+/** The rows print k_c in inch-pound units as the reports do; the formulas are SI (N, mm, MPa), so the products carry the SI value (1/2.41). */
+const K_SI = { 17: 7.1, 21: 8.8, 24: 10, 27: 11.3 }
 const ESR4266 = 'ICC-ES ESR-4266'; const ESR1545 = 'ICC-ES ESR-1545'; const ETA = 'ETA-11/0374'
 
 // size, d, hef, hmin, cac, [c1, s1, c2, s2], Ase, fya, futa, Nsa, kuncr, kcr, Np,uncr, Np,cr (kN at 17.2 MPa, 0: does not govern), n_uncr, n_cr, Vsa
@@ -29,7 +31,7 @@ const KBTZ2 = [
   ['3/4"', 19.1, 95, 152, 254, [102, 146, 184, 95], 154.4, 584, 730, 112.7, 27, 21, 0, 0, 0.31, 0.42, 61.4],
 ].map(([size, d, hef, hmin, cac, pts, Ase, fy, fu, Nsa, kuncr, kc, Npun, Npcr, nun, ncr, Vsa]) => ({
   key: `KBTZ2-${size}-${hef}`, name: `Hilti KB-TZ2 ${size} · hef ${hef}`, source: ESR4266, aci: true, type: 'TORQUE', sleeve: false, ductile: true, category: '1',
-  d, hef, hmin, cac, pts, Ase, fy, fu, Nsa, kuncr, kc, Npun, Npcr, nun, ncr, fcp: 17.2, pmax: 0, Vsa, noPullout: true }))
+  d, hef, hmin, cac, pts, Ase, fy, fu, Nsa, kuncr: K_SI[kuncr], kc: K_SI[kc], Npun, Npcr, nun, ncr, fcp: 17.2, pmax: 0, Vsa, noPullout: true }))
 
 // size, sleeve diameter, hef, hmin, cac, [c1, s1, c2, s2], Ase, Nsa, kcr, Np,uncr, Np,cr, Vsa
 const HSL3 = [
@@ -41,7 +43,7 @@ const HSL3 = [
   ['M24', 32, 150, 300, 225, [150, 300, 210, 150], 353, 282.2, 24, 0, 0, 204.4],
 ].map(([size, d, hef, hmin, cac, pts, Ase, Nsa, kc, Npun, Npcr, Vsa]) => ({
   key: `HSL3-${size}`, name: `Hilti HSL-3 ${size} · hef ${hef}`, source: ESR1545, aci: true, type: 'TORQUE', sleeve: true, ductile: true, category: '1',
-  d, hef, hmin, cac, pts, Ase, fy: 640, fu: 800, Nsa, kuncr: 24, kc, Npun, Npcr, nun: 0.5, ncr: 0.5, fcp: 17.2, pmax: 0, Vsa, noPullout: true }))
+  d, hef, hmin, cac, pts, Ase, fy: 640, fu: 800, Nsa, kuncr: K_SI[24], kc: K_SI[kc], Npun, Npcr, nun: 0.5, ncr: 0.5, fcp: 17.2, pmax: 0, Vsa, noPullout: true }))
 
 // d, hef, hmin, smin, cmin, As, [fuk, fyk, NRk,s, VRk,s] of HSA, the same of HSA-R, NRk,p in uncracked C20/25, c_cr,sp, k8
 const HSA_ROWS = [

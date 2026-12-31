@@ -189,3 +189,28 @@ test('a cache kept by the caller does not return strengths of another material',
   const cache = {}; const run = (Fy, c) => checkBeam(setup('SIMPLE', [5000], { cache: c, material: S.designMaterial({ Fy, Fu: 420 }) })).ASD.governing.flexure.capacity;
   run(350, cache); near(run(235, cache), run(235, {}));
 });
+
+test('overhang: a free end doubles the unbraced length with Cb = 1, a brace at the end does not', () => {
+  const [L, a] = [6000, 1500];
+  const run = (positions, more = {}) => checkBeam(setup('SIMPLE', [L], { beam: { overhangLeft: a }, bracing: { top: { positions }, bottom: { positions }, Cb: 'AUTO' }, ...more }));
+  const at = (r, x, side) => r.ASD.checks.find((c) => c.check === 'flexure' && Math.abs(c.x - x) < 1e-6 && c.side === side);
+  const free = at(run([]), a, 'left');
+  near(free.demand, -w * a * a / 2); near(free.Lb, 2 * a); assert.equal(free.K, 2); near(free.Cb, 1);
+  near(free.nominal, S.flexuralStrength(make('Z'), material, { sign: 'negative', Lb: 2 * a, Cb: 1 }).Mn);
+  const braced = at(run([0]), a, 'left'); near(braced.Lb, a); assert.equal(braced.K, undefined); near(braced.Cb, 1);
+  // A brace inside: normal length next to the support, twice the rest next to the free end.
+  const inner = run([500]); near(at(inner, a, 'left').Lb, 1000); near(at(inner, 500, 'left').Lb, 1000); near(at(inner, 500, 'right').Lb, 1000);
+  // The span next to it is untouched, and the deflection limit of the overhang uses twice its length.
+  near(at(run([]), a, 'right').Lb, L);
+  const zone = run([]).deflection.checks.find((c) => c.zone === 'overhangLeft'); near(zone.capacity, 2 * a / 150);
+  // Bearing at the support is interior once the overhang is longer than 1.5h.
+  assert.equal(run([]).ASD.checks.find((c) => c.support === 0 && c.check === 'webCrippling').loadCase, 'IOF');
+  assert.equal(run([]).ASD.checks.find((c) => c.support === 1 && c.check === 'webCrippling').loadCase, 'EOF');
+});
+
+test('overhang, weak axis: lengths double at the free end', () => {
+  const r = checkBeam(setup('SIMPLE', [6000], { beam: { overhangRight: 1200 }, weakAxis: { loadCases: { D: { loads: [{ type: 'uniform', w: 0.2 }] } } } }));
+  assert.equal(r.status, 'COMPUTED', r.reason);
+  const y = r.ASD.checks.find((c) => c.check === 'flexureY' && c.x === 6000 && c.side === 'right');
+  near(y.demand, -0.2 * 1200 ** 2 / 2); near(y.optionsY.Lx, 2400); near(y.optionsY.Lt, 2400);
+});

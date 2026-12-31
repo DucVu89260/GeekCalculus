@@ -69,3 +69,8 @@ test('stopping at the first failure changes neither the verdict nor a passing re
   const heavy = { ...setup([9000, 9000], 6), members: family(200).sections[0] }; heavy.beam.laps = input.beam.laps;
   assert.equal(checkBeam({ ...heavy, stopAtFailure: {} }).ASD.verdict, 'FAIL');
 });
+
+test('overhangs count in the steel weight and in the search', () => {
+  // The member of a span reaches past its right support by the lap to the right of it.
+  assert.equal(arrangementWeight([6000, 5000], [{ left: 100, right: 200 }], [400, 500], 1, [900, 700]), 400 * (6000 + 900 + 200) + 500 * (5000 + 700 + 100));
+});

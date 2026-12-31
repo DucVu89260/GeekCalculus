@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { designAt, worstByCombination } from '../src/cfs/design-at.js'
 import * as F from '../src/cfs/beam-form.js'
 import { asceCombinations, isPreset, unusedLoads } from '../src/cfs/load-combinations.js'
 import { allSections } from '../src/cfs/standard-sections.js'
@@ -157,4 +158,46 @@ test('ASCE 7 editions differ in snow and in roof live load with earthquake only'
   assert.deepEqual(only, ['1D + 0.75L + 0.75Lr + 0.525E', '1D + 0.75L + 0.75Lr − 0.525E'])
   const form = F.defaultForm(); form.combinationCode = '7-22'; assert.ok(isPreset(form))
   F.toggleCase(form, 'S'); assert.deepEqual(form.combinations, asceCombinations(['D', 'L', 'S', 'W'], '7-22'))
+})
+test('product load takes the factor of dead load and is left out once where dead load resists uplift', () => {
+  const rows = method => asceCombinations(['D', 'L', 'P', 'W']).filter(c => c.method === method).map(F.combinationName)
+  assert.deepEqual(rows('LRFD'), ['1.4D + 1.4P', '1.2D + 1.6L + 1.2P', '1.2D + 1L + 1.2P + 1W', '0.9D + 0.9P + 1W', '0.9D + 1W'])
+  assert.deepEqual(rows('ASD'), ['1D + 1P', '1D + 1L + 1P', '1D + 1P + 0.6W', '1D + 0.75L + 1P + 0.45W', '0.6D + 0.6P + 0.6W', '0.6D + 0.6W'])
+  assert.deepEqual(rows('deflection'), ['1D + 1L + 1P', '1D + 1P + 0.42W'])
+  for (const e of ['7-10', '7-16', '7-22']) for (const c of asceCombinations(F.CASES, e)) assert.ok(c.P === c.D || (c.P === 0 && c.D < 1 && (c.W || c.E)), JSON.stringify(c))
+})
+const overhung = () => { const form = F.defaultForm(); form.overhangs = { left: { length: 1200, braces: '' }, right: { length: 900, braces: '900' } }; return form }
+test('overhangs: length, braces, loads and self weight reach the analysis in balance', () => {
+  const form = overhung(); assert.equal(F.formProblem(form), null)
+  form.loadItems.push(F.newLoad('L', 2, { type: 'POINT', x1: -1000 }), F.newLoad('L', 1, { x1: -500, x2: 500 }))
+  assert.deepEqual(F.beamRange(form), { start: -1200, end: 18900 })
+  assert.deepEqual(F.bracePositions(form), [3200, 5200, 9200, 11200, 15200, 17200, 20100])
+  assert.deepEqual(F.loadComponents(form, 'L', 'WEB'), { lines: [{ x1: 0, x2: 20100, w1: 0.6, w2: 0.6 }, { x1: 700, x2: 1700, w1: 1, w2: 1 }], points: [{ x: 200, P: 2, N: 50 }] })
+  const r = F.calculate(form); const c = r.analysis.ASD.combinations[1] // D + L
+  const area = F.grossProperties(F.buildSection(form.section)).A
+  const total = 0.9 * 20100 + 1000 + 2000 + area * F.UNIT_WEIGHT * (20100 + 4 * 600)
+  assert.ok(Math.abs(c.reactions.reduce((a, q) => a + q.R, 0) - total) < 1e-3 * total)
+  form.overhangs.left.length = null; assert.deepEqual(F.formProblem(form), { code: 'overhang', side: 'left' })
+  form.overhangs.left.length = 800; assert.equal(F.formProblem(form).code, 'load')
+  form.loadItems.splice(-2); form.overhangs.left.braces = '900'; assert.deepEqual(F.formProblem(form), { code: 'overhangBraces', side: 'left' })
+})
+test('an overhang lowers the span moment under full load', () => {
+  const peak = left => { const form = F.defaultForm(); F.setScheme(form, 'SIMPLE'); form.overhangs.left.length = left; return F.calculate(form).analysis.ASD.combinations[1].extrema.M.max.value }
+  assert.ok(peak(1500) < 0.9 * peak(0))
+})
+test('design at a chosen place repeats the checks of the calculation', () => {
+  const form = overhung(); const r = F.calculate(form)
+  for (const method of ['LRFD', 'ASD']) {
+    const worst = worstByCombination(r[method]); assert.equal(Math.max(...Object.values(worst).map(c => c.ratio)), r[method].maxRatio)
+    r.analysis[method].combinations.forEach(({ id }, index) => {
+      const c = worst[id]; const d = designAt({ form, method, index, x: c.x + 0.4 })
+      assert.equal(d.combination, id)
+      const same = d.checks.find(q => q.check === c.check); assert.ok(Math.abs(same.ratio - c.ratio) < 1e-3 * c.ratio, `${id} ${same.ratio} ${c.ratio}`)
+    })
+  }
+  const support = designAt({ form, method: 'ASD', index: 1, x: 7200.3 })
+  assert.equal(support.support, 1); assert.equal(support.forces.length, 2); assert.ok(support.checks.some(c => c.check === 'webCrippling'))
+  const between = designAt({ form, method: 'ASD', index: 1, x: 4321 })
+  assert.equal(between.x, 4321); assert.equal(between.support, null); assert.equal(between.forces.length, 1); assert.deepEqual(between.checks.map(c => c.check), ['flexure', 'shear', 'bendingShear'])
+  const tip = designAt({ form, method: 'ASD', index: 1, x: 0 }); assert.equal(tip.x, 0); assert.ok(Math.abs(tip.forces[0].M) < 1e-3)
 })

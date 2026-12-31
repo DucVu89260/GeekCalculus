@@ -10,6 +10,7 @@
  *   analysisMethod 'EWM' | 'DSM', zEquation   passed to flexuralStrength
  *   bracing     {top, bottom}: 'CONTINUOUS' | 'SUPPORTS' | spacing in mm measured from the left end of each span
  *               or {positions: [x, ...]} in mm from the left end of the beam; supports are always brace points.
+ *               The end of an overhang is free (K = 2 for the segment next to it) unless a position is given there.
  *               lapsBraced (default true, design guide practice; false keeps the full brace spacing at laps),
  *               inflectionPointAsBrace (default false; S100 is silent), Cb: number (default 1) or 'AUTO'
  *               (F2.1.1-2; sections with unequal flanges also stay below 1/CTF of F2.1.2-3),
@@ -253,12 +254,16 @@ function checkCombination(ctx) {
     const b = Math.min(...zeros.filter((z) => z >= x - TOL));
     return !geometry.supports.some((s) => s > a + TOL && s < b - TOL) && x >= geometry.supports[0] - TOL && x <= geometry.supports.at(-1) + TOL;
   };
+  const tipFree = (x1, x2, rule) => [[x1, 0, geometry.supports[0]], [x2, geometry.length, geometry.supports.at(-1)]]
+    .some(([x, end, last]) => Math.abs(x - end) <= TOL && Math.abs(last - end) > TOL && !rule?.positions?.some((p) => Math.abs(p - end) <= 1));
   const strengthFor = (member, x, side, sign) => {
     const lapped = segments.some((s) => s.members.length > 1 && x >= s.x1 - TOL && x <= s.x2 + TOL && !(side === 'left' && Math.abs(x - s.x1) <= TOL) && !(side === 'right' && Math.abs(x - s.x2) <= TOL));
     const rule = sign === 'positive' ? bracing.top : bracing.bottom;
     const [x1, x2] = unbracedSegment(points[sign], x, side);
-    const Lb = (lapped && lapsBraced) || rule === 'CONTINUOUS' ? 0 : x2 - x1;
-    // A free cantilever end is not a brace point for the general equation; Cb stays 1 there.
+    // An overhang end is free unless a brace is given there: the segment next to it counts double, K = 2.
+    const K = tipFree(x1, x2, rule) ? 2 : 1;
+    const Lb = (lapped && lapsBraced) || rule === 'CONTINUOUS' ? 0 : K * (x2 - x1);
+    // Cb stays 1 in an overhang, F2.1.1.
     const free = x1 < geometry.supports[0] - TOL || x2 > geometry.supports.at(-1) + TOL;
     const Cb = Lb === 0 || free ? 1 : bracing.Cb === 'AUTO' ? gradientFactor(c.stations, x1, x2, members[member].section) : bracing.Cb ?? 1;
     const options = { sign, Lb, Cb: Number(Cb.toFixed(6)), Lm: bracing.Lm, kPhi: bracing.kPhi };
@@ -271,7 +276,7 @@ function checkCombination(ctx) {
       return full.status === 'COMPUTED' ? { ...full, Mn: r.R * full.Mno, governing: 'uplift', clause: 'I6.2.1-1', R: r.R, Lb: null, Cb: null } : full;
     }
     const f = flexure(member, options);
-    return f.status === 'COMPUTED' ? { ...f, clause: f.states.find((s) => s.id === f.governing).clause, Lb, Cb: options.Cb } : f;
+    return f.status === 'COMPUTED' ? { ...f, clause: f.states.find((s) => s.id === f.governing).clause, Lb, Cb: options.Cb, ...(K > 1 && Lb > 0 && { K }) } : f;
   };
 
   // Station of the weak-axis run at the same place.
@@ -283,7 +288,7 @@ function checkCombination(ctx) {
   };
   const mainPoints = [0, geometry.length, ...geometry.supports];
   const twistPoints = ctx.weak ? [...mainPoints, ...lateralPoints(geometry, bracing)] : [];
-  const weakSpan = (x, side, points) => { const [a, b] = unbracedSegment(points, x, side); return b - a; };
+  const weakSpan = (x, side, points) => { const [a, b] = unbracedSegment(points, x, side); return (tipFree(a, b) ? 2 : 1) * (b - a); };
   const checkWeak = (at, m, f, sign) => {
     const w = weakAt(at.x)[at.side].members.find((q) => q.member === m.member);
     if (!w || Math.abs(weakAt(at.x).x - at.x) > 1e-3) return;
@@ -301,7 +306,7 @@ function checkCombination(ctx) {
     if (f.status !== 'COMPUTED') return;
     const Max = available(f.Mn, FACTORS.flexure, method);
     const b = biaxialBending({ Mx: m.M, My: w.M, Max, May });
-    out.push({ check: 'biaxial', ...at, status: 'COMPUTED', ratio: b.ratio, demand: { Mx: m.M, My: w.M }, capacity: { Mx: Max, My: May }, nominal: { Mx: f.Mn, My: y.Mn }, governing: { x: f.governing, y: y.governing }, Lb: f.Lb, Cb: f.Cb, optionsY, clause: b.clause });
+    out.push({ check: 'biaxial', ...at, status: 'COMPUTED', ratio: b.ratio, demand: { Mx: m.M, My: w.M }, capacity: { Mx: Max, My: May }, nominal: { Mx: f.Mn, My: y.Mn }, governing: { x: f.governing, y: y.governing }, Lb: f.Lb, Cb: f.Cb, ...(f.K && { K: f.K }), optionsY, clause: b.clause });
   };
 
   for (const s of c.stations) for (const side of ['left', 'right']) for (const m of s[side].members) {
@@ -311,7 +316,7 @@ function checkCombination(ctx) {
     if (f.status !== 'COMPUTED') out.push({ check: 'flexure', ...at, status: f.status, reason: f.reason });
     else {
       const Ma = available(f.Mn, FACTORS.flexure, method);
-      out.push({ check: 'flexure', ...at, status: 'COMPUTED', ratio: Math.abs(m.M) / Ma, demand: m.M, capacity: Ma, nominal: f.Mn, governing: f.governing, Lb: f.Lb, Cb: f.Cb, ...(f.R && { R: f.R }), clause: f.clause });
+      out.push({ check: 'flexure', ...at, status: 'COMPUTED', ratio: Math.abs(m.M) / Ma, demand: m.M, capacity: Ma, nominal: f.Mn, governing: f.governing, Lb: f.Lb, Cb: f.Cb, ...(f.K && { K: f.K }), ...(f.R && { R: f.R }), clause: f.clause });
     }
     if (ctx.weak) checkWeak(at, m, f, sign);
     const v = shear[m.member];
@@ -433,7 +438,8 @@ export function shearLagRatio(lengthOverWidth) {
 }
 
 /**
- * B4.3 for flanges near a concentrated force: the length is that between zero moments. Limiting the width of both flanges
+ * B4.3 for flanges near a concentrated force: the length is that between zero moments, and not more than twice an
+ * overhang. Limiting the width of both flanges
  * to a part r of the full width cannot lower the strength by more than about r, so it only matters where the flexure
  * ratio is above r. Those places are reported, not recomputed.
  */
@@ -443,12 +449,14 @@ function shearLag(c, flexure, forces, geometry, members) {
   zeros.slice(1).forEach((x2, i) => {
     const x1 = zeros[i];
     if (!forces.some((x) => x > x1 + 1 && x < x2 - 1)) return;
+    const [left, right] = [geometry.supports[0], geometry.length - geometry.supports.at(-1)];
+    const length = Math.min(x2 - x1, ...(x1 === 0 && left > 1 ? [2 * left] : []), ...(x2 === geometry.length && right > 1 ? [2 * right] : []));
     for (const q of flexure) {
       if (q.x < x1 - TOL || q.x > x2 + TOL) continue;
       const { type, width, thickness, flangeTop, flangeBottom } = members[q.member].section.input;
       const wf = type === 'BOX' ? (width - thickness) / 2 : Math.max(flangeTop, flangeBottom) - thickness;
-      const limit = shearLagRatio((x2 - x1) / wf);
-      if (q.ratio > limit && !(worst?.limit <= limit)) worst = { limit, x: q.x, member: q.member, length: x2 - x1, wf };
+      const limit = shearLagRatio(length / wf);
+      if (q.ratio > limit && !(worst?.limit <= limit)) worst = { limit, x: q.x, member: q.member, length, wf };
     }
   });
   return worst && [{ check: 'shearLag', combination: c.id, x: worst.x, member: worst.member, status: 'NOTE', limit: worst.limit, length: worst.length, wf: worst.wf, clause: 'B4.3', reason: 'Shear lag, B4.3: a flange is wide for the distance between zero moments and the flexure ratio is close to 1; the reduced flange width needs its own check.' }];

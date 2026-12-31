@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { reasonText } from '../cfs/reasons.js'
-import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText } from '../cfs/beam-form.js'
+import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText, overhangLengths } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, method: { type: String, required: true }, problem: { type: String, default: '' }, checkNames: { type: Object, required: true }, f: { type: Function, required: true } })
 const emit = defineEmits(['applied'])
@@ -54,7 +54,7 @@ const currentWeight = computed(() => {
     const name = props.form.spanSections[i]
     const s = buildSection({ ...(name ? props.sections.find(r => r.name === name)?.section : props.form.section) })
     if (s.status !== 'COMPUTED') return null
-    sum += grossProperties(s).A * 7.85e-6 * (Number(L) + (lapped.value ? (Number(props.form.laps[i - 1]?.left) || 0) + (Number(props.form.laps[i]?.right) || 0) : 0))
+    sum += grossProperties(s).A * 7.85e-6 * (Number(L) + (i === 0 ? overhangLengths(props.form).left : 0) + (i === props.form.spans.length - 1 ? overhangLengths(props.form).right : 0) + (lapped.value ? (Number(props.form.laps[i - 1]?.left) || 0) + (Number(props.form.laps[i]?.right) || 0) : 0))
   }
   return sum
 })

@@ -27,9 +27,9 @@ import { checkBeam } from './beam-check.mjs';
 const fail = (status, reason) => ({ status, reason });
 const valueOf = (v, ...args) => (typeof v === 'function' ? v(...args) : v);
 
-/** Steel weight, N, including the overlap: the member of a span runs past both of its supports by the lap there. */
-export function arrangementWeight(spans, laps, areas, unitWeight) {
-  return spans.reduce((sum, L, i) => sum + areas[i] * unitWeight * (L + (laps[i - 1]?.left ?? 0) + (laps[i]?.right ?? 0)), 0);
+/** Steel weight, N: the member of a span runs past both of its supports by the lap there, end members to the end of the overhang. */
+export function arrangementWeight(spans, laps, areas, unitWeight, [left, right] = [0, 0]) {
+  return spans.reduce((sum, L, i) => sum + areas[i] * unitWeight * (L + (i === 0 ? left : 0) + (i === spans.length - 1 ? right : 0) + (laps[i - 1]?.left ?? 0) + (laps[i]?.right ?? 0)), 0);
 }
 
 function outcome(result, method, spanCount) {
@@ -38,7 +38,7 @@ function outcome(result, method, spanCount) {
   if (strength.status !== 'COMPUTED') return { ok: false, blocked: strength.reason, failing: [] };
   if (result.deflection.status !== 'COMPUTED') return { ok: false, blocked: result.deflection.reason, failing: [] };
   const ok = strength.verdict === 'PASS' && result.deflection.verdict === 'PASS';
-  const spansOf = (c) => (c.check === 'deflection' ? [c.zone] : c.member !== undefined ? [c.member] : [c.support - 1, c.support]).filter((i) => i >= 0 && i < spanCount);
+  const spansOf = (c) => (c.check === 'deflection' ? [{ overhangLeft: 0, overhangRight: spanCount - 1 }[c.zone] ?? c.zone] : c.member !== undefined ? [c.member] : [c.support - 1, c.support]).filter((i) => i >= 0 && i < spanCount);
   const bad = [...strength.checks, ...result.deflection.checks].filter((c) => (c.status === 'COMPUTED' ? c.ratio > 1 : !['NOT_REQUIRED', 'NOTE'].includes(c.status)));
   // Spans that fail, the most overstressed first; checks without a ratio count as worst.
   const failing = [...new Set(bad.toSorted((a, b) => (b.ratio ?? Infinity) - (a.ratio ?? Infinity)).flatMap(spansOf))];
@@ -86,7 +86,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
       sets.forEach((spansOfSet, g) => spansOfSet.forEach((i) => { chosen[i] = family.sections[pick[g]]; }));
       const laps = lapped && fixedLaps ? fixedLaps.map(({ left, right }, i) => ({ support: i + 1, left, right })) : [];
       lapSets.forEach((supports, g) => supports.forEach((i) => { laps[i] = { support: i + 1, left: lap[g][0], right: lap[g][1] }; }));
-      return { chosen, laps, weight: arrangementWeight(spans, laps, chosen.map((c) => c.area), unitWeight) };
+      return { chosen, laps, weight: arrangementWeight(spans, laps, chosen.map((c) => c.area), unitWeight, [input.beam.overhangLeft ?? 0, input.beam.overhangRight ?? 0]) };
     };
     const known = new Map();
     let own = null;

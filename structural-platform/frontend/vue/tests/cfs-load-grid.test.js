@@ -1,10 +1,11 @@
+import { beamRange } from '../src/cfs/beam-form.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as F from '../src/cfs/beam-form.js'
 import { COLUMNS, actsTowards, blankLoad, cellValue, formAngle, gridAngle, plainLoad, readCells, setCell, writeRows } from '../src/cfs/load-grid.js'
 
 const form = () => ({ ...F.defaultForm(), spans: [6000, 6000, 6000], cases: ['D'], loadItems: [] })
-const shown = (l, f) => COLUMNS.map(c => cellValue(l, c, f.spans.reduce((a, b) => a + b, 0)))
+const shown = (l, f) => COLUMNS.map(c => cellValue(l, c, beamRange(f)))
 
 test('angles follow CFS: 0 right, 90 up, 180 left, 270 down', () => {
   assert.deepEqual([0, 90, 180, 270].map(gridAngle), [270, 0, 90, 180])
@@ -35,7 +36,7 @@ test('cells: the end value follows an even load, positions follow the beam, poin
   setCell(l, 'w2', 1, f); setCell(l, 'w1', 0, f); assert.deepEqual([l.type, l.w, l.w2], ['LINEAR', 0, 1])
   setCell(l, 'w1', 1, f); assert.equal(l.type, 'UNIFORM')
   setCell(l, 'x1', 1.2, f); setCell(l, 'x2', 5.85, f); assert.deepEqual([l.x1, l.x2], [1200, 5850])
-  setCell(l, 'x2', 18, f); assert.equal(l.x2, null); f.spans[2] = 7000; assert.equal(cellValue(l, 'x2', 19000), 19)
+  setCell(l, 'x2', 18, f); assert.equal(l.x2, null); f.spans[2] = 7000; assert.equal(cellValue(l, 'x2', beamRange(f)), 19)
   setCell(l, 'type', 'POINT', f); setCell(l, 'x2', 3, f); setCell(l, 'width', 60, f)
   assert.deepEqual(shown(l, f), ['POINT', 270, 1.2, null, 1, null, 'kN', 60])
   setCell(l, 'type', 'LINE', f); assert.deepEqual([l.type, l.x2, l.w], ['UNIFORM', null, 1])

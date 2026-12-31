@@ -12,23 +12,25 @@ export const EDITIONS = {
 export const DEFAULT_EDITION = '7-16'
 /**
  * Basic combinations of an edition for the load cases in use (LRFD, ASD) and service combinations for deflection. The
- * roof live load and snow alternate. Product load P is not in ASCE 7 and takes the factors of L. W and E are
+ * roof live load and snow alternate. Product load P is a collateral load and takes the factor of D; the combinations in
+ * which D counteracts W or E are listed again without P, because it may not be there. W and E are
  * strength-level; E acts either way, W with the sign entered. E is entered with its vertical part and redundancy factor.
  * The live load factor next to roof loads, W and E in LRFD stays 1.0; the permitted 0.5 is left to the user.
  */
 export function asceCombinations(cases, edition = DEFAULT_EDITION) {
   const { snow } = EDITIONS[edition]
   const has = k => cases.includes(k)
-  const live = ['L', 'P'].filter(has)
+  const live = ['L'].filter(has)
   const roof = ['Lr', 'S'].filter(has)
   const out = []
   const seen = new Set()
   const add = (method, factors) => {
-    const c = { method, ...Object.fromEntries(cases.map(k => [k, factors[k] ?? 0])) }
+    const c = { method, ...Object.fromEntries(cases.map(k => [k, factors[k] ?? (k === 'P' ? factors.D : 0)])) }
     const key = JSON.stringify(c)
     if (!seen.has(key)) { seen.add(key); out.push(c) }
   }
   const L = v => Object.fromEntries(live.map(k => [k, v]))
+  const addLight = (method, factors) => { add(method, factors); if (has('P')) add(method, { ...factors, P: 0 }) }
   /** Once per roof load, or once without any; v for Lr, s for S. */
   const eachRoof = (v, s, fn) => (roof.length ? roof.map(k => ({ [k]: k === 'S' ? Math.round(s * 1000) / 1000 : v })) : [{}]).forEach(fn)
   const wind = has('W')
@@ -37,8 +39,8 @@ export function asceCombinations(cases, edition = DEFAULT_EDITION) {
   add('LRFD', { D: 1.4 })
   if (live.length || roof.length) eachRoof(0.5, snow.companion, r => add('LRFD', { D: 1.2, ...L(1.6), ...r }))
   if (roof.length) eachRoof(1.6, snow.lead, r => { if (live.length || !wind) add('LRFD', { D: 1.2, ...r, ...L(1) }); if (wind) add('LRFD', { D: 1.2, ...r, W: 0.5 }) })
-  if (wind) { eachRoof(0.5, snow.companion, r => add('LRFD', { D: 1.2, W: 1, ...L(1), ...r })); add('LRFD', { D: 0.9, W: 1 }) }
-  for (const s of quake) { add('LRFD', { D: 1.2, E: s, ...L(1), S: snow.withE }); add('LRFD', { D: 0.9, E: s }) }
+  if (wind) { eachRoof(0.5, snow.companion, r => add('LRFD', { D: 1.2, W: 1, ...L(1), ...r })); addLight('LRFD', { D: 0.9, W: 1 }) }
+  for (const s of quake) { add('LRFD', { D: 1.2, E: s, ...L(1), S: snow.withE }); addLight('LRFD', { D: 0.9, E: s }) }
 
   add('ASD', { D: 1 })
   if (live.length) add('ASD', { D: 1, ...L(1) })
@@ -47,14 +49,14 @@ export function asceCombinations(cases, edition = DEFAULT_EDITION) {
   if (wind) {
     add('ASD', { D: 1, W: 0.6 })
     if (live.length || roof.length) eachRoof(0.75, 0.75 * snow.asd, r => add('ASD', { D: 1, ...L(0.75), W: 0.45, ...r }))
-    add('ASD', { D: 0.6, W: 0.6 })
+    addLight('ASD', { D: 0.6, W: 0.6 })
   }
   for (const s of quake) {
     add('ASD', { D: 1, E: 0.7 * s })
     if (live.length || has('S')) add('ASD', { D: 1, E: 0.525 * s, ...L(0.75), S: snow.asdWithE })
     // Only 7-10, 12.4.2.3, puts the roof live load in this set.
     if (edition === '7-10' && has('Lr')) add('ASD', { D: 1, E: 0.525 * s, ...L(0.75), Lr: 0.75 })
-    add('ASD', { D: 0.6, E: 0.7 * s })
+    addLight('ASD', { D: 0.6, E: 0.7 * s })
   }
 
   if (live.length) add('deflection', { D: 1, ...L(1) })

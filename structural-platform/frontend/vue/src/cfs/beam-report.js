@@ -8,7 +8,7 @@ import { EDITIONS, isPreset } from './load-combinations.js'
 import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
 import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/weak-axis.mjs'
-import { bracePositions, caseName, combinationName, extentOf, spanBraces, toCheckInput, uncheckedItems, uncheckedText } from './beam-form.js'
+import { beamRange, bracePositions, caseName, combinationName, extentOf, hasOverhang, overhangLengths, parsePositions, spanBraces, toCheckInput, uncheckedItems, uncheckedText, zoneName } from './beam-form.js'
 import { reasonText } from './reasons.js'
 import { diagramFigure, envelopePoints, loadFigure, loadRows, schemeFigure, sectionFigure, stationPoints } from './beam-figures.js'
 
@@ -25,6 +25,10 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const group = result[method]
   const geometry = result.analysis.geometry
   const sections = input.members.map(x => x.section)
+  // Places are given from support 1, negative in the left overhang.
+  const origin = geometry.supports[0]
+  const metres = x => n((x - origin) / 1000)
+  const zone = z => zoneName(z, locale === 'vi')
   const nameOf = i => form.spanSections[i] || m('Tiết diện nhập', 'Entered section')
   const text = value => ({ kind: 'text', value })
   const calc = (label, formula, value, clause = '', numbers = '') => ({
@@ -40,7 +44,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const cm3 = v => `${n(v / 1e3, 2)}·10³`
   const share = (demand, capacity, show, clause) => { const ratio = Math.abs(demand / capacity); return calc(m('Tỉ số', 'Ratio'), m('yêu cầu / khả năng', 'required / available'), verdict(ratio), clause, `${show(demand)} / ${show(capacity)}`) }
   const verdict = ratio => `${n(ratio, 3)} ${ratio <= 1 ? '≤ 1' : '> 1'} → ${ratio <= 1 ? m('đạt', 'OK') : m('không đạt', 'not OK')}`
-  const place = c => (c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${n(c.x / 1000)} m`)
+  const place = c => (c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${metres(c.x)} m`)
   const at = c => text(`${m('Tổ hợp', 'Combination')} ${c.combination}; ${place(c)}${c.member === undefined ? '' : `; ${m('thanh của nhịp', 'member of span')} ${c.member + 1}, ${nameOf(c.member)}`}.`)
   const blocks = []
   const labels = { flexure: m('Uốn', 'Flexure'), shear: m('Cắt', 'Shear'), bendingShear: m('Uốn và cắt', 'Bending and shear'), webCrippling: m('Bẹp bụng', 'Web crippling'), bendingCrippling: m('Uốn và bẹp bụng', 'Bending and web crippling'), flexureY: m('Uốn quanh trục y', 'Flexure about y'), shearY: m('Cắt theo phương cánh', 'Shear along the flanges'), bendingShearY: m('Uốn và cắt, trục y', 'Bending and shear, y axis'), biaxial: m('Uốn hai phương', 'Biaxial bending'), deflection: m('Độ võng', 'Deflection') }
@@ -76,6 +80,10 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     schemeFigure({ geometry, braces: anyPoints ? bracePositions(form) : [], names: form.spans.map((_, i) => nameOf(i)), n, title: m(`Sơ đồ tính, mm. Tam giác: gối${geometry.laps.length ? '; vàng: đoạn nối chồng (trái + phải)' : ''}${anyPoints ? '; xanh lá: điểm giằng ngoài mặt phẳng' : ''}`, `Beam scheme, mm. Triangles: supports${geometry.laps.length ? '; yellow: laps (left + right)' : ''}${anyPoints ? '; green: out-of-plane brace points' : ''}`) }),
     text({ SIMPLE: m('Dầm đơn giản.', 'Simple beam.'), CONTINUOUS: m('Dầm liên tục, không nối chồng.', 'Continuous beam without laps.'), CONTINUOUS_LAPPED: m('Dầm liên tục có nối chồng. Trong đoạn nối, độ cứng là tổng của hai thanh và nội lực chia theo mô men quán tính.', 'Continuous beam with laps. In a lap the stiffness is the sum of both members and the forces are shared by moment of inertia.') }[form.scheme]),
     table([m('Nhịp', 'Span'), m('Chiều dài (mm)', 'Length (mm)'), m('Tiết diện', 'Section'), m('Điểm giằng, cách gối trái (mm)', 'Brace points from the left support (mm)')], form.spans.map((L, i) => [String(i + 1), n(L, 0), nameOf(i), spanBraces(form.braces[i], L, form.braceMode).map(v => n(v, 0)).join('; ') || '—'])),
+    hasOverhang(form) && [
+      table([m('Đoạn công xôn', 'Overhang'), m('Chiều dài (mm)', 'Length (mm)'), m('Tiết diện', 'Section'), m('Điểm giằng, cách gối biên (mm)', 'Brace points from the end support (mm)')], [['left', 'overhangLeft', 0], ['right', 'overhangRight', sections.length - 1]].filter(([k]) => overhangLengths(form)[k] > 0).map(([k, id, i]) => [zone(id), n(overhangLengths(form)[k], 0), nameOf(i), parsePositions(form.overhangs[k].braces).map(v => n(v, 0)).join('; ') || '—'])),
+      text(m('Vị trí x tính từ gối 1, âm trên đoạn công xôn trái. Đầu công xôn không giằng: L_{b} lấy 2 lần chiều dài đoạn sát đầu tự do (K = 2) và C_{b} = 1 theo F2.1.1.', 'x is measured from support 1 and is negative in the left overhang. At an unbraced free end L_{b} is twice the length of the segment next to it (K = 2) and C_{b} = 1 by F2.1.1.')),
+    ],
     geometry.laps.length && table([m('Gối', 'Support'), m('Nối trái (mm)', 'Lap left (mm)'), m('Nối phải (mm)', 'Lap right (mm)')], geometry.laps.map(l => [String(l.support + 1), n(l.left, 0), n(l.right, 0)])),
     text(m(`Giằng cánh trên: ${braceText[form.topBrace]}. Giằng cánh dưới: ${braceText[form.bottomBrace]}.`, `Top flange bracing: ${braceText[form.topBrace]}. Bottom flange bracing: ${braceText[form.bottomBrace]}.`)
       + (form.scheme === 'CONTINUOUS_LAPPED' ? ` ${form.lapsBraced ? m('Đoạn nối được coi là đã giằng.', 'Laps are treated as braced.') : m('Đoạn nối không được coi là đã giằng.', 'Laps are not treated as braced.')}` : '')
@@ -85,7 +93,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const methods = [method, 'deflection']
   const own = input.members.map(x => grossProperties(x.section).A * 7.7e-5) // kN/m
   const ownText = form.selfWeight ? [...new Set(own.map(v => n(v, 3)))].join('; ') : ''
-  const extent = l => { if (l.type === 'POINT') return `x = ${n(l.x1, 0)}; ${l.bearing > 0 ? `N = ${n(l.bearing, 0)}` : m('truyền vào bụng', 'to the web')}`; const [a, b] = extentOf(l, geometry.length); return a === 0 && Math.abs(b - geometry.length) < 1 ? m('toàn dầm', 'full length') : `${n(a, 0)} – ${n(b, 0)}` }
+  const extent = l => { if (l.type === 'POINT') return `x = ${n(l.x1, 0)}; ${l.bearing > 0 ? `N = ${n(l.bearing, 0)}` : m('truyền vào bụng', 'to the web')}`; const [a, b] = extentOf(l, beamRange(form)); return Math.abs(a - beamRange(form).start) < 1 && Math.abs(b - beamRange(form).end) < 1 ? m('toàn dầm', 'full length') : `${n(a, 0)} – ${n(b, 0)}` }
   const directionName = a => ({ 0: m('theo bản bụng', 'along the web'), 90: m('ngang bản bụng', 'across the web') }[a] ?? `${n(gridAngle(a), 1)}°`)
   const sides = { WEB: '', ACROSS: `, ${m('ngang bản bụng', 'across the web')}` }
   const drawn = factors => ['WEB', 'ACROSS'].map(direction => ({ direction, ...loadRows({ form, factors, direction }) })).filter(r => r.parts.length || r.points.length)
@@ -93,7 +101,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   add(m('Tải trọng và tổ hợp', 'Loads and combinations'),
     text(m('Tải dương hướng xuống; tải ngang dương hướng sang phải tiết diện. Tải nghiêng được tách thành hai thành phần; góc 0° hướng sang phải, 90° hướng lên.', 'Positive loads act downwards; positive loads across the web act to the right of the section. Inclined loads are split into both components; 0° points right and 90° up.') + (form.selfWeight ? ` ${m(`D còn cộng trọng lượng bản thân ${ownText} kN/m${form.selfWeightAcross ? ', tác dụng ngang bản bụng' : ''} (không vẽ trên sơ đồ tải).`, `D also includes the self weight of ${ownText} kN/m${form.selfWeightAcross ? ', acting across the web' : ''} (not drawn in the load diagram).`)}` : '')),
     caseRows.length > 0 && loadFigure({ geometry, rows: caseRows, n, dimensions: true, braces: anyPoints ? bracePositions(form) : [], title: m('Sơ đồ tải trọng theo từng loại tải; tải phân bố kN/m, tải tập trung kN, chiều dài mm', 'Load diagram of each load case; line loads kN/m, point loads kN, lengths mm') }),
-    table([m('Loại tải', 'Load case'), m('Dạng', 'Type'), m('Hướng', 'Direction'), m('Giá trị', 'Value'), m('Phạm vi (mm)', 'Extent (mm)')], form.loadItems.map(plainLoad).map(l => [names[l.case], { UNIFORM: m('phân bố đều', 'uniform'), LINEAR: m('phân bố tuyến tính', 'linear'), POINT: m('tập trung', 'point') }[l.type], directionName(l.angle), l.type === 'POINT' ? `${n(l.w, 3)} kN` : l.type === 'LINEAR' ? `${n(l.w, 3)} → ${n(l.w2, 3)} kN/m` : `${n(l.w, 3)} kN/m`, extent(l)])),
+    table([m('Loại tải', 'Load case'), m('Dạng', 'Type'), m('Hướng', 'Direction'), m('Giá trị', 'Value'), m('Phạm vi, từ gối 1 (mm)', 'Extent, from support 1 (mm)')], form.loadItems.map(plainLoad).map(l => [names[l.case], { UNIFORM: m('phân bố đều', 'uniform'), LINEAR: m('phân bố tuyến tính', 'linear'), POINT: m('tập trung', 'point') }[l.type], directionName(l.angle), l.type === 'POINT' ? `${n(l.w, 3)} kN` : l.type === 'LINEAR' ? `${n(l.w, 3)} → ${n(l.w2, 3)} kN/m` : `${n(l.w, 3)} kN/m`, extent(l)])),
     text(isPreset(form)
       ? m(`Tổ hợp cơ bản theo ASCE ${form.combinationCode}, mục ${EDITIONS[form.combinationCode].clauses[method]}; W và E ở mức cường độ.`, `Basic combinations of ASCE ${form.combinationCode}, section ${EDITIONS[form.combinationCode].clauses[method]}; W and E are strength-level.`)
       : m('Tổ hợp do người dùng nhập.', 'Combinations entered by the user.')),
@@ -105,7 +113,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     text(m('Phân tích đàn hồi bậc nhất. Mô men dương gây nén thớ trên. Giá trị tại đoạn nối là tổng của hai thanh.', 'First-order elastic analysis. Positive moment compresses the top fibre. Values inside a lap are the total of both members.')),
     table([m('Tổ hợp', 'Combination'), 'M_{max} (kN·m)', 'M_{min} (kN·m)', '|V|_{max} (kN)', m('Phản lực lớn nhất / nhỏ nhất (kN)', 'Largest / smallest reaction (kN)')], result.analysis[method].combinations.map(c => {
       const R = c.reactions.map(r => r.R)
-      return [c.id, `${n(c.extrema.M.max.value / 1e6, 3)} (x = ${n(c.extrema.M.max.x / 1e3)} m)`, `${n(c.extrema.M.min.value / 1e6, 3)} (x = ${n(c.extrema.M.min.x / 1e3)} m)`, n(Math.max(Math.abs(c.extrema.V.max.value), Math.abs(c.extrema.V.min.value)) / 1e3, 3), `${n(Math.max(...R) / 1e3, 3)} / ${n(Math.min(...R) / 1e3, 3)}`]
+      return [c.id, `${n(c.extrema.M.max.value / 1e6, 3)} (x = ${metres(c.extrema.M.max.x)} m)`, `${n(c.extrema.M.min.value / 1e6, 3)} (x = ${metres(c.extrema.M.min.x)} m)`, n(Math.max(Math.abs(c.extrema.V.max.value), Math.abs(c.extrema.V.min.value)) / 1e3, 3), `${n(Math.max(...R) / 1e3, 3)} / ${n(Math.min(...R) / 1e3, 3)}`]
     })))
 
   const runs = result.analysis[method].combinations
@@ -140,7 +148,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       calc('M_{y}', 'S_{fy} F_{y}', kNm(G.My), 'F2.1-2', `${cm3(G.My / material.Fy)} × ${n(material.Fy, 0)}`)]
     if (G.Fcre === null) lines.push(calc('F_{n}', m('được giằng đủ, F_{n} = F_{y}', 'adequately braced, F_{n} = F_{y}'), MPa(G.Fn), G.clause))
     else {
-      lines.push(calc('L_{b}; C_{b}', '', `${n(G.Lb, 0)} mm; ${n(G.Cb, 3)}`, form.cbAuto ? 'F2.1.1-2' : 'C_{b} = 1, F2.1.1'))
+      lines.push(calc('L_{b}; C_{b}', '', `${c.K ? `${c.K} × ${n(G.Lb / c.K, 0)} = ` : ''}${n(G.Lb, 0)} mm; ${n(G.Cb, 3)}`, form.cbAuto ? 'F2.1.1-2' : 'C_{b} = 1, F2.1.1'))
       if (G.terms) lines.push(
         calc('P_{e}', 'π^{2} E (I_{x} I_{y} − I_{xy}^{2}) / (I_{x} L_{b}^{2})', kN(G.terms.Pe)), calc('T', 'G J + π^{2} E C_{w} / L_{b}^{2}', `${n(G.terms.T / 1e6, 2)} N·m²`), calc('β', m('số hạng tiết diện không đối xứng', 'monosymmetry term'), `${n(G.terms.beta, 2)} mm`),
         calc('M_{cr}', c.demand >= 0 ? 'P_{e}/2 [−β + √(β^{2} + 4T/P_{e})]' : 'P_{e}/2 [β + √(β^{2} + 4T/P_{e})]', kNm(G.terms.Mcr), m('phân tích đàn hồi', 'elastic analysis')), calc('F_{cre}', 'C_{b} M_{cr} / S_{f}', MPa(G.Fcre), G.clause, `${n(G.Cb, 3)} × ${kNm(G.terms.Mcr)} / ${cm3(G.Sf)}`))
@@ -250,12 +258,12 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       calc(m('Tỉ số', 'Ratio'), 'M_{x}/M_{ax} + M_{y}/M_{ay}', verdict(c.ratio), 'H1.2-1', `${n(Math.abs(c.demand.Mx) / Max, 3)} + ${n(Math.abs(c.demand.My) / May, 3)}`))
   }
   const d = result.deflection.worst
-  if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${m('nhịp', 'span')} ${d.zone + 1}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', m('lớn nhất trong nhịp, từ phân tích với I trên', 'largest in the span, from the analysis with I above'), `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''))
+  if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${zone(d.zone)}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[{ overhangLeft: 0, overhangRight: sections.length - 1 }[d.zone] ?? d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', m('lớn nhất trong đoạn này, từ phân tích với I trên', 'largest in this part of the beam, from the analysis with I above'), `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `${typeof d.zone === 'number' ? '' : '2'}L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''))
 
   const open = [...group.notComputed, ...(result.deflection.notComputed ?? [])]
   const verdicts = [group.verdict, result.deflection.verdict]
   const overall = verdicts.includes('FAIL') ? 'FAIL' : verdicts.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
-  add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? `${m('nhịp', 'span')} ${c.zone + 1}` : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
+  add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? zone(c.zone) : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
     text({ PASS: m('Kết luận: đạt mọi kiểm tra nêu trên.', 'Conclusion: every check above is satisfied.'), FAIL: m('Kết luận: không đạt.', 'Conclusion: not satisfied.'), INCOMPLETE: m('Kết luận: chưa đủ kiểm tra nên chưa thể kết luận đạt.', 'Conclusion: some checks are missing, so the beam cannot be reported as satisfactory.') }[overall]),
     text(m('Chưa kiểm tra trong thuyết minh này:', 'Not checked in this report:')), uncheckedItems(result, form).map(id => text(`– ${uncheckedText(id, locale === 'vi')}`)),
     open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${reasonText(c.reason, locale === 'vi')}`)),

@@ -48,7 +48,7 @@ const viFields={
  steelFyMPa:'Fy — Giới hạn chảy thép (MPa)',steelPoissonRatio:'ν — Hệ số Poisson',
  insideRadiusMm:'R — Bán kính uốn trong (mm)',fastenerSpacingMm:'Bước liên kết (mm)',
  shearStudDiameterMm:'Đường kính đinh (mm)',shearStudHeightMm:'Chiều cao đinh (mm)',
- shearStudSpacingMm:'Bước đinh (mm)'
+ shearStudSpacingMm:'Bước đinh dọc dầm (mm)',shearStudsPerRib:'Số đinh trong một sóng'
 }
 const inputLabel=(key,label)=>props.locale==='vi'?(viFields[key]||label):label
 const steelDetails=[
@@ -61,6 +61,7 @@ const studDetails=[
  ['shearStudDiameterMm','Shear stud diameter (mm)'],
  ['shearStudHeightMm','Shear stud height (mm)'],
  ['shearStudSpacingMm','Shear stud spacing (mm)'],
+ ['shearStudsPerRib','Studs per rib'],
 ]
 const selectedStudMaterial=computed(()=>studFromMaterialCode(props.profile.shearStudMaterialCode))
 const geo=computed(()=>{try{return {data:deckProfileGeometry(props.profile),error:null}}catch(e){return {data:null,error:e.message}}})
@@ -138,7 +139,7 @@ function set(key,value,type){
       <p class="profile-subnote">{{L('Tham khảo','Reference')}} Fy = {{selectedStudMaterial?.fyMPa??'—'}} MPa, Fu = {{selectedStudMaterial?.fuMPa??'—'}} MPa.
         <strong v-if="selectedStudMaterial?.application==='BOLT_STYLE_ONLY'"><template v-if="vi">Cấp bu lông ISO không phải đinh hàn có mũ theo AWS. Không dùng cường độ bu lông để thiết kế liên kết liên hợp.</template><template v-else>ISO bolt property classes are NOT AWS qualified headed shear studs. Do not use bolt-grade strength for composite connector design.</template></strong>
         <span v-else><template v-if="vi">Kiểm tra chứng chỉ vật liệu AWS Type B và quy trình hàn đinh.</template><template v-else>Verify AWS Type B material certificate and stud-weld qualification.</template></span>
-        <template v-if="vi">Đinh không tự động được cộng vào sức kháng hoặc tĩnh tải của sàn.</template><template v-else>Stud geometry/material do not automatically add resistance or dead load to the DeckSlab.</template></p>
+        <template v-if="vi">Đinh được tính ở S11 (uốn dương có đinh) và S12 (cấu tạo), không cộng vào S1 và tĩnh tải. Để trống bước đinh nếu không dùng.</template><template v-else>Studs are used in S11 (positive flexure with studs) and S12 (detailing), not in S1 or the dead load. Leave the spacing blank if there are none.</template></p>
     </div>
   </section>
  <div class="profile-grid">

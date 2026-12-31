@@ -27,6 +27,8 @@ import {DECK_PHI,SDI_FC_MIN_MPA,SDI_FY_MIN_MPA,sdiStrengthFc,sdiDeckDesignFy,sdi
 import {defaultDesignFactors} from './designStageActions.js'
 import {designDeckComboEnvelope} from './namedLoadCombos.js'
 import {SHORE_REMOVAL_STRENGTH_RATIO} from './shoring.js'
+import {sdiStudDiameter,studDetailing,studLayout,studMomentStrength} from './shearStud.js'
+import {studFromMaterialCode} from './serviceMaterialPresets.js'
 import {solveDeckBeam} from './beamAnalysis.js'
 import {RATIONAL_PHI,elasticCompositeMoment,interfaceShearStress,webStripStrength} from './mechanicsStrength.js'
 import {constructionDefaultLoads} from './stageLoadCases.js'
@@ -181,7 +183,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  const fc=form.fcMPa,Fy=Number(profile?.steelFyMPa),tested=form.compositeMethod==='testedShearBond'
  const rows=[
   row(S,'S1','M_PLUS','kN·m/m',tested?'ANSI/SDI C-2017 App. 3, Eqs. A3-5a, A3-6a; §2.1.C.2':'ANSI/SDI C-2017 App. 2, Eqs. A2-8 to A2-16, A3-6a; §2.1.C.2'),
-  row(S,'S2','BOND','kN/m','ANSI/SDI C-2017 App. 3, Eq. A3-1a'),
+  row(S,'S2','BOND','kN/m',tested?'ANSI/SDI C-2017 App. 3, Eq. A3-1a':'ANSI/SDI C-2017 App. 2, Eq. A2-10; App. 3, Eqs. A3-1a, A3-2'),
   row(S,'S3','M_MINUS','kN·m/m','ANSI/SDI C-2017 §2.4.B.12; ACI 318-19 §22.2, §21.2.2, §7.3.3.1, §25.4.2'),
   row(S,'S4','SHEAR','kN/m','ANSI/SDI C-2017 §2.4.B.9, Eqs. 2.4.7b, 2.4.8b'),
   row(S,'S5','LIVE_DEFLECTION','mm','ANSI/SDI C-2017 §2.4.B.7.a, App. 5; ACI 318-19 Table 24.2.2'),
@@ -189,6 +191,8 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   row(S,'S7','TEMP_STEEL','mm²/m','ANSI/SDI C-2017 §2.4.B.15.a.1'),
   row(S,'S8','TOP_STEEL','—','ACI 318-19 §7.6.1.1, §7.7.2.3'),
   row(S,'S9','DETAIL','mm','ANSI/SDI C-2017 §2.4.B.6.a; ACI 318-19 Table 20.5.1.3.1'),
+  row(S,'S11','STUD_MOMENT','kN·m/m','ANSI/SDI C-2017 App. 4, Eqs. A4-4 to A4-12a'),
+  row(S,'S12','STUD_DETAIL','—','ANSI/SDI C-2017 §A4.1, §A4.3; AISC 360 §I3.2c, §I8'),
  ]
  if(!geometry||envelope?.status!=='ENVELOPE_ANALYSIS')return {rows:rows.map(r=>stop(r,'INPUT_REQUIRED','NO_ANALYSIS')),data:null}
  if(!pos(fc))return {rows:rows.map(r=>stop(r,'INPUT_REQUIRED','FC')),data:null}
@@ -225,7 +229,17 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   else if(over?.status==='DECK_YIELDS')rows[0]=outside(rows[0],'OVER_REINFORCED_YIELDS','MECHANICS_S1')
  }
  // S2
- if(!tested)rows[1]=stop(rows[1],'NOT_APPLICABLE','BOND_BY_K')
+ // With K the bond is part of Appendix 2. Its shear bond strength is written as the Vt that a uniformly
+ // loaded slab reaches at K My (Eq. A3-2: V = 4M/L), and compared with the Appendix 3 factor 0.75.
+ if(!tested){
+  const s=rows[0].data,Mbond=s?.mech?s.mech.K*s.mech.steelKnM:pos(K)?K*steel.MyKnMPerM:null,L=spansM[(g.Mmax?.span??1)-1]
+  if(!pos(Mbond)||!pos(L))rows[1]=stop(rows[1],'INPUT_REQUIRED','K')
+  else{
+   rows[1]=finish({...rows[1],basis:['BOND_FROM_K'],conditions:rows[0].conditions.filter(c=>c!=='MECHANICS_S1')},
+    {demand:4*rows[0].demand/L,capacity:.75*4*Mbond/L,...at(g.Mmax),data:{fromK:true,Mu:rows[0].demand,Mbond,K:s?.mech?.K??K,L,Vt:4*Mbond/L,phi:.75}})
+   if(limit)rows[1]=outside(rows[1],limit,'BOND_STRESS')
+  }
+ }
  else if(!pos(form.testedVtKnPerM))rows[1]=stop(rows[1],'INPUT_REQUIRED','VT')
  else rows[1]=finish({...rows[1],conditions:need([form.testedQualified&&text(form.testSource),'TEST_REPORT'],
    [form.testedGeometryMatch,'PROFILE_MATCH'],[form.testedMaterialMatch,'TEST_MATERIAL'],[form.testedSpanMatch,'TEST_SPAN'],[form.testedAnchorageMatch,'TEST_ANCHORAGE'])},
@@ -304,6 +318,26 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  rows[8]=!interior?finish(rows[8],{demand:50,capacity:H-h,data:{topping:H-h,cover:null}})
   :!finite(cover)?stop(rows[8],'INPUT_REQUIRED','COVER')
   :finish(rows[8],top>=cover?{demand:50,capacity:H-h,data:{topping:H-h,cover:form.topCoverMm}}:{demand:20,capacity:form.topCoverMm,data:{topping:H-h,cover:form.topCoverMm}})
+ // S11, S12: headed studs on the supporting beams. S1 never counts them.
+ const layout=studLayout(profile),material=studFromMaterialCode(profile.shearStudMaterialCode||'AWS_TYPE_B')
+ if(!layout)for(const i of [9,10])rows[i]=stop(rows[i],'NOT_APPLICABLE','NO_STUDS')
+ else{
+  const Mno=rows[0].data?.mech?mech.K*mech.steelKnM:pos(K)?K*steel.MyKnMPerM:null,overReinforced=classification.classification==='OVER_REINFORCED'
+  const m=studMomentStrength({geometry,profile,layout,fcMPa:sdiStrengthFc(fc),EcMPa:mech?.Ec??steel.Ec,FyMPa:FyDesign,FuMPa:material?.fuMPa,MnoKnM:Mno})
+  if(!m)rows[9]=stop(rows[9],'INPUT_REQUIRED','K')
+  else{
+   // Over-reinforced: concrete governs and studs add nothing beyond full bond (Eq. A4-12a).
+   const full=!overReinforced?null:mech?Math.min(mech.phiS*mech.steelKnM,mech.phiC*mech.concreteKnM)
+    :sdiOverReinforcedMoment(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation,K:1,MyKnMPerM:steel.MyKnMPerM,allowOutsideLimits:true}).availableKnMPerM
+   rows[9]=finish({...rows[9],basis:[...fcBasis,'STUD_LAYOUT'],conditions:[...rows[0].conditions.filter(c=>c!=='MECHANICS_S1'&&c!=='BOND_STRESS'),
+     ...need([material.application==='HEADED_STUD_REFERENCE','STUD_MATERIAL'],[sdiStudDiameter(layout.d),'STUD_DIAMETER'])]},
+    {demand:rows[0].demand,capacity:full??.85*m.MnKnM,...at(g.Mmax),data:{...m,layout,material,full,phi:.85,Fy:FyDesign,fc:sdiStrengthFc(fc),Ec:mech?.Ec??steel.Ec}})
+   const concreteLimit=!sdiConcrete?'FC_BELOW_SDI':!sdiSteel?'FY_BELOW_SDI':H-h<50?'TOPPING':null
+   if(concreteLimit)rows[9]=outside(rows[9],concreteLimit,'MECHANICS_S11')
+  }
+  const items=studDetailing(profile,layout),w=items.reduce((a,b)=>b.ratio>a.ratio?b:a)
+  rows[10]=finish({...rows[10],basis:['STUD_LAYOUT']},{demand:w.ratio,capacity:1,data:{layout,items,governs:w.id}})
+ }
  return {rows,data:{classification,negatives,stiffness,designation,g2}}
 }
 
@@ -325,7 +359,7 @@ export function shoreRemovalCheck({profile,geometry,spansM,dead,loads,factors,fo
 export function deckCompleteChecks(input){
  const construction=constructionChecks({...input,envelope:input.envelopes?.construction,form:input.forms?.construction??{}})
  const service=serviceChecks({...input,shored:Boolean(input.shoring),loads:input.loads.service,envelope:input.envelopes?.service,form:input.forms?.service??{}})
- if(input.shoring)service.rows.push(shoreRemovalCheck({...input,factors:input.factors??defaultDesignFactors,form:input.forms?.service}))
+ if(input.shoring)service.rows.splice(9,0,shoreRemovalCheck({...input,factors:input.factors??defaultDesignFactors,form:input.forms?.service}))
  if(input.profile.libraryId)for(const list of [construction.rows,service.rows])list[0]={...list[0],basis:[...list[0].basis,'PROFILE_DRAWING']}
  const rows=[...construction.rows,...service.rows]
  const governing=list=>list.filter(r=>finite(r.ratio)).reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null)

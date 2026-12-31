@@ -88,7 +88,7 @@ test('overload is NG and lowered load factors are flagged',()=>{
 })
 test('OK is reached once the K source and the steel elongation are supplied',()=>{
  const service={K:.8,qualifiedK:true,qualifiedProfile:true,positiveSource:'Test report',deckElongation:'atLeast10'}
- const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],service}))
+ const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],profile:{shearStudMaterialCode:'AWS_TYPE_B'},service}))
  assert.deepEqual(r.rows.filter(x=>!['OK','NOT_APPLICABLE'].includes(x.status)).map(x=>[x.id,x.status,x.ratio]),[])
  assert.equal(r.overall.status,'OK')
 })

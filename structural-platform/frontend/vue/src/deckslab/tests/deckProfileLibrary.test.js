@@ -75,7 +75,7 @@ test('embossment preset meets the minimum of Table A2-1 for 50 and 75 mm decks',
 test('every library profile gives a D/C for each applicable check and a clean report',()=>{
  for(const {id,shape} of DECK_PROFILE_LIBRARY)for(const nominalThicknessMm of [.75,.95,1.2])for(const shores of [0,1]){
   const input=example({spansM:[2.25,2.25,2.25],shores,profile:{...at(id),nominalThicknessMm},service:{kMethod:'embossment',...embossmentPreset(shape.deckDepthMm)}}),r=deckCompleteChecks(input)
-  for(const x of r.rows)assert.ok(x.status==='NOT_APPLICABLE'?x.id==='S2':x.ratio>0,`${id} ${nominalThicknessMm} ${x.id} ${x.status}`)
+  for(const x of r.rows)assert.ok(x.ratio>0,`${id} ${nominalThicknessMm} ${x.id} ${x.status}`)
   assert.ok(r.overall.basis.includes('PROFILE_DRAWING'))
   for(const locale of ['vi','en'])assert.doesNotMatch(deckReportHtml(buildDeckReport(input,r,{locale}),x=>x),/NaN|undefined|Infinity/)
  }

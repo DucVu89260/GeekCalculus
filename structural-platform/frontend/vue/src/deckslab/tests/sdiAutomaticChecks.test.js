@@ -33,7 +33,7 @@ test('embossments outside Appendix 2 give no K',()=>{
  assert.notEqual(r.status,'OK');assert.equal(r.reasonCode,'EMBOSSMENT_HEIGHT');assert.ok(r.ratio>0)
 })
 test('K from embossment dimensions needs no manufacturer certificate',()=>{
- const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],service:{...type1,deckElongation:'atLeast10'}})),s=byId(r,'S1')
+ const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],profile:{shearStudMaterialCode:'AWS_TYPE_B'},service:{...type1,deckElongation:'atLeast10'}})),s=byId(r,'S1')
  assert.equal(s.status,'OK');assert.equal(r.overall.status,'OK');assert.ok(s.basis.includes('EMBOSSMENT_DRAWING'))
  near(s.capacity,.85*1.4/1.55*s.data.MyKnMPerM)
 })

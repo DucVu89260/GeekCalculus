@@ -4,6 +4,10 @@
 
 New page `Sap2000DesignView.vue` with its logic in `frontend/vue/src/sap/`: `roles` (prefixes, axis direction), `joints` (what meets each end), `design` (positions, lengths, governing case), `fit` (which connection calculator suits an end, form filling, sizing), `workspace` (state, working file). The connector gained the read-only route `/frames` (`inventory.py`, build `2026.12.31-v2-design-workspace.1`), so users must install the new kit. Rules: member checks use AISC 360-10 whatever the ASCE edition of the combinations; envelopes are refused; tapered members are always `REVIEW`; K = 1, Cb = 1; an unsuitable connection is never stored. Checks: `npm test`, typecheck, `engineering` pytest, and `tests/sap2000-design-smoke.cjs` with `engineering/tests/sap_portal_server.py` (port 8010) and `VITE_DEMO_MODE=true npx vite`. Rebuild the fixture with `engineering/tests/sap_portal_export.py`. Next: a run on Windows against real SAP2000 models.
 
+## Deck Slab longitudinal bond and shear studs, 2026-12-31
+
+Branch `claude/project-thread-vnlzt8`. S2 now has a D/C with the K method; S11 and S12 add headed studs per SDI C-2017 Appendix 4 (`shearStud.js`). Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: composite beam design (AISC 360 Chapter I) if requested.
+
 ## Deck Slab profile library, 2026-12-31
 
 Branch `claude/project-thread-vnlzt8`. Five Vietnamese deck profiles selectable in 01 (`deckProfileLibrary.js`), longitudinal flange stiffeners in geometry, effective width (`aisiIntermediateStiffener.js`), drawing and report. The page now starts with H50W1000 of Trường Lộc; `deckProfileDefaults` stays the plain trapezoid used by older tests. Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: real roll-formed dimensions, base thickness and embossments from the suppliers.

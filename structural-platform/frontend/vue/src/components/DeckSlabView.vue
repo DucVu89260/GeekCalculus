@@ -33,7 +33,7 @@ async function navigate(section){
  await nextTick()
  document.getElementById(section.id)?.scrollIntoView({behavior:'smooth',block:'start'})
 }
-const profile = ref(applyDeckProfile(deckProfileDefaults,'TL_H50W1000'))
+const profile = ref(applyDeckProfile({...deckProfileDefaults,shearStudMaterialCode:'AWS_TYPE_B',shearStudsPerRib:1},'TL_H50W1000'))
 const geometry = computed(() => {
   try { return deckProfileGeometry(profile.value) }
   catch { return null }

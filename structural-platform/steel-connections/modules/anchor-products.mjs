@@ -5,7 +5,8 @@
  * Sources (read as published text, not checked against a printed copy):
  *  - Hilti Kwik Bolt TZ2, carbon steel: ICC-ES ESR-4266 (reissued 12/2025), Tables 3, 4 and 6. ACI 355.2 data.
  *  - Hilti HSL-3, carbon steel: ICC-ES ESR-1545 (reissued 03/2026), Tables 2 and 3, case A. ACI 355.2 data.
- *  - Hilti HSA and HSA-R: ETA-11/0374 (27/10/2023) and the Hilti data sheet 11/2023. These are EN 1992-4
+ *  - Hilti HSA and HSA-R: ETA-11/0374 of 23/05/2022, Tables B6, C1 and C2, compared value by value on the pages of
+ *    the document; A_s, f_uk and f_yk from the Hilti data sheet 11/2023. These are EN 1992-4
  *    characteristic values for uncracked concrete only; no ACI 355.2 report was found for this anchor.
  * Left out: Kwik Bolt TZ2 3/4 in at h_ef 121 (k_cr not confirmed) and HSA at h_ef 30 (redundant fixings only).
  * The pullout exponent 0.5 and reference strength 17.2 MPa of HSL-3 are the usual ones and were not read in ESR-1545.
@@ -42,18 +43,18 @@ const HSL3 = [
   key: `HSL3-${size}`, name: `Hilti HSL-3 ${size} · hef ${hef}`, source: ESR1545, aci: true, type: 'TORQUE', sleeve: true, ductile: true, category: '1',
   d, hef, hmin, cac, pts, Ase, fy: 640, fu: 800, Nsa, kuncr: 24, kc, Npun, Npcr, nun: 0.5, ncr: 0.5, fcp: 17.2, pmax: 0, Vsa, noPullout: true }))
 
-// d, hef, hmin, smin, cmin, As, [fuk, fyk, NRk,s, VRk,s] of HSA, the same of HSA-R, NRk,p in uncracked C20/25, c_cr,sp
+// d, hef, hmin, smin, cmin, As, [fuk, fyk, NRk,s, VRk,s] of HSA, the same of HSA-R, NRk,p in uncracked C20/25, c_cr,sp, k8
 const HSA_ROWS = [
-  [6, 40, 100, 35, 35, 20.1, [650, 520, 9, 6.5], [650, 520, 12.2, 7.2], 7.5, 60], [6, 60, 120, 35, 35, 20.1, [650, 520, 9, 6.5], [650, 520, 12.2, 7.2], 9, 65],
-  [8, 40, 100, 35, 35, 36.6, [580, 464, 16.5, 10.6], [560, 448, 18.3, 12.3], 12.4, 90], [8, 70, 120, 35, 35, 36.6, [580, 464, 16.5, 10.6], [560, 448, 18.3, 12.3], 16, 100],
-  [10, 40, 100, 50, 50, 58, [650, 520, 28, 18.9], [650, 520, 35.6, 22.6], 12.4, 95], [10, 50, 120, 50, 40, 58, [650, 520, 28, 18.9], [650, 520, 35.6, 22.6], 17.4, 105], [10, 80, 160, 50, 40, 58, [650, 520, 28, 18.9], [650, 520, 35.6, 22.6], 25, 145],
-  [12, 50, 100, 70, 70, 84.3, [700, 560, 41.4, 29.5], [580, 464, 44.6, 29.3], 17.4, 100], [12, 65, 140, 70, 65, 84.3, [700, 560, 41.4, 29.5], [580, 464, 44.6, 29.3], 25.8, 125], [12, 100, 180, 70, 55, 84.3, [700, 560, 41.4, 29.5], [580, 464, 44.6, 29.3], 35, 155],
-  [16, 65, 140, 90, 80, 157, [650, 520, 82.6, 51], [600, 480, 90.5, 56.5], 25.8, 115], [16, 80, 160, 90, 75, 157, [650, 520, 82.6, 51], [600, 480, 90.5, 56.5], 35.2, 140], [16, 120, 180, 90, 70, 157, [650, 520, 82.6, 51], [600, 480, 90.5, 56.5], 50, 190],
-  [20, 75, 160, 195, 130, 245, [700, 560, 124, 85.8], [625, 500, 97.6, 91.9], 32, 130], [20, 100, 220, 175, 120, 245, [700, 560, 124, 85.8], [625, 500, 97.6, 91.9], 49.2, 185], [20, 115, 220, 175, 120, 245, [700, 560, 124, 85.8], [625, 500, 97.6, 91.9], 60.7, 200],
+  [6, 40, 100, 35, 35, 20.1, [650, 520, 9, 6.5], [650, 520, 12.2, 7.2], 7.5, 60, 1], [6, 60, 120, 35, 35, 20.1, [650, 520, 9, 6.5], [650, 520, 12.2, 7.2], 9, 65, 2],
+  [8, 40, 100, 35, 35, 36.6, [580, 464, 16.5, 10.6], [560, 448, 18.3, 12.3], 12.4, 90, 1.5], [8, 70, 120, 35, 35, 36.6, [580, 464, 16.5, 10.6], [560, 448, 18.3, 12.3], 16, 100, 2],
+  [10, 40, 100, 50, 50, 58, [650, 520, 28, 18.9], [650, 520, 35.6, 22.6], 12.4, 95, 2.4], [10, 50, 120, 50, 40, 58, [650, 520, 28, 18.9], [650, 520, 35.6, 22.6], 17.4, 105, 2.4], [10, 80, 160, 50, 40, 58, [650, 520, 28, 18.9], [650, 520, 35.6, 22.6], 25, 145, 2.4],
+  [12, 50, 100, 70, 70, 84.3, [700, 560, 41.4, 29.5], [580, 464, 44.6, 29.3], 17.4, 100, 2], [12, 65, 140, 70, 65, 84.3, [700, 560, 41.4, 29.5], [580, 464, 44.6, 29.3], 25.8, 125, 2], [12, 100, 180, 70, 55, 84.3, [700, 560, 41.4, 29.5], [580, 464, 44.6, 29.3], 35, 155, 2],
+  [16, 65, 140, 90, 80, 157, [650, 520, 82.6, 51], [600, 480, 90.5, 56.5], 25.8, 115, 2.9], [16, 80, 160, 90, 75, 157, [650, 520, 82.6, 51], [600, 480, 90.5, 56.5], 35.2, 140, 2.9], [16, 120, 180, 90, 70, 157, [650, 520, 82.6, 51], [600, 480, 90.5, 56.5], 50, 190, 2.9],
+  [20, 75, 160, 195, 130, 245, [700, 560, 124, 85.8], [625, 500, 97.6, 91.9], 32, 130, 2], [20, 100, 220, 175, 120, 245, [700, 560, 124, 85.8], [625, 500, 97.6, 91.9], 49.2, 185, 3.5], [20, 115, 220, 175, 120, 245, [700, 560, 124, 85.8], [625, 500, 97.6, 91.9], 60.7, 200, 3.5],
 ]
-const hsa = (label, code, pickSteel) => HSA_ROWS.map(([d, hef, hmin, smin, cmin, Ase, carbon, stainless, Npun, cac]) => { const [fu, fy, Nsa, Vsa] = pickSteel(carbon, stainless); return {
+const hsa = (label, code, pickSteel) => HSA_ROWS.map(([d, hef, hmin, smin, cmin, Ase, carbon, stainless, Npun, cac, k8]) => { const [fu, fy, Nsa, Vsa] = pickSteel(carbon, stainless); return {
   key: `${code}-M${d}-${hef}`, name: `${label} M${d} · hef ${hef}`, source: ETA, aci: false, uncrackedOnly: true, type: 'TORQUE', sleeve: false, ductile: false, category: '1',
-  d, hef, hmin, cac, pts: [cmin, smin, cmin, smin], Ase, fy, fu, Nsa, kuncr: 0, kc: 7, Npun, Npcr: 0, nun: 0.5, ncr: 0.5, fcp: 20, pmax: 1.55, Vsa, noPullout: false, fcRange: [20, 50] } })
+  d, hef, hmin, cac, pts: [cmin, smin, cmin, smin], Ase, fy, fu, Nsa, kuncr: 0, kc: 7, Npun, Npcr: 0, nun: 0.5, ncr: 0.5, fcp: 20, pmax: 1.55, Vsa, noPullout: false, fcRange: [20, 50], k8 } })
 
 export const ANCHOR_PRODUCTS = [...HSL3, ...hsa('Hilti HSA', 'HSA', a => a), ...hsa('Hilti HSA-R', 'HSAR', (a, b) => b), ...KBTZ2]
 export const productOf = key => ANCHOR_PRODUCTS.find(p => p.key === key) ?? null

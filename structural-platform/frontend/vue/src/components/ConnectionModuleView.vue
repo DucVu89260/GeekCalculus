@@ -11,10 +11,14 @@ import { draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
+import { CONNECTION_TYPES } from '../connections/catalog.js'
+import { saveMenu } from '../connections/menu-state.js'
 
 /** One page for every calculator of steel-connections/modules: inputs, results and report follow the calculator's description. */
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true }, connection: { type: String, required: true } })
 const calculator = CALCULATORS[props.connection]
+// Going back, by the link or the browser, returns to the connection list and this connection's group.
+saveMenu({ tab: 'connection', group: CONNECTION_TYPES.find(c => c.id === calculator.id)?.group })
 const vi = computed(() => props.locale === 'vi')
 const m = (a, b) => (vi.value ? a : b)
 const say = value => pick(value, vi.value)
@@ -87,7 +91,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">{{ index(i) }}</span><RichText :value="label" /></button></nav>
       <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
-      <a :href="moduleHref('steel')">← {{ m('Thiết kế thép', 'Steel design') }}</a>
+      <a :href="moduleHref('steel')">← {{ m('Danh sách liên kết', 'Connection list') }}</a>
     </aside>
 
     <div class="content">

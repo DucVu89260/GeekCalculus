@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Deck Slab profile library, 2026-12-31
+
+Branch `claude/project-thread-vnlzt8`. Five Vietnamese deck profiles selectable in 01 (`deckProfileLibrary.js`), longitudinal flange stiffeners in geometry, effective width (`aisiIntermediateStiffener.js`), drawing and report. The page now starts with H50W1000 of Trường Lộc; `deckProfileDefaults` stays the plain trapezoid used by older tests. Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: real roll-formed dimensions, base thickness and embossments from the suppliers.
+
 ## Deck Slab shoring and mechanics strengths, 2026-12-31
 
 Branch `claude/project-thread-vnlzt8`. New: shored construction (`shoring.js`, check S10, shore reactions), strength of materials outside SDI/AISI formula limits (`mechanicsStrength.js`), an assumed H50W1000 embossment preset, and the bearing drawing (`bearingIllustration.js`). `sdiLowStrengthTrial.js` is replaced and deleted. Rules and assumptions: `structural-platform/docs/DeckSlab-Complete-DC-And-Report.md`. Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: real embossment dimensions from the supplier; reviewer acceptance of the strengths outside the code limits.

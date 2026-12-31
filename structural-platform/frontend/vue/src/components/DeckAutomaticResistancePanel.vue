@@ -7,7 +7,7 @@ import DeckBearingIllustration from './DeckBearingIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {SERVICE_DEFAULTS} from '../deckslab/deckCompleteChecks.js'
 import {completeCheckLabel,completeStatusLabel,completeReason} from '../deckslab/deckReportText.js'
-import {sdiEmbossmentFactor,H50W1000_EMBOSSMENT} from '../deckslab/sdiEmbossmentFactor.js'
+import {sdiEmbossmentFactor,embossmentPreset} from '../deckslab/sdiEmbossmentFactor.js'
 import {deckText} from '../deckslab/deckI18n.js'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
 import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,concreteFromTcvn,mainTopRebar} from '../deckslab/serviceMaterialPresets.js'
@@ -32,9 +32,11 @@ const form=reactive({
  verifiedEIknM2:null,flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
  ...SERVICE_DEFAULTS,deflectionInertiaMm4M:null,
  // SDI C-2017 Appendix 2 calculates K from the embossment dimensions.
- kMethod:'embossment',...H50W1000_EMBOSSMENT,
+ kMethod:'embossment',...embossmentPreset(Number(props.profile?.deckDepthMm)||50),
 })
-function useEmbossmentPreset(){Object.assign(form,H50W1000_EMBOSSMENT)}
+function useEmbossmentPreset(){Object.assign(form,embossmentPreset(Number(props.profile.deckDepthMm)))}
+// Another deck means other embossments: an earlier confirmation no longer applies.
+watch(()=>[props.profile?.libraryId,props.profile?.deckDepthMm],useEmbossmentPreset)
 const bearing=computed(()=>props.calculation?.construction?.data?.bearing??null)
 const construction=computed(()=>props.stage==='construction')
 const steelFy=computed(()=>Number(props.profile.steelFyMPa))
@@ -211,8 +213,8 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
         <label v-for="x in embossmentFields" :key="x.key">{{x.label}}<DeckDecimalInput :model-value="form[x.key]" :field-label="x.label" :min="1e-9" @update:model-value="form[x.key]=$event" /></label>
         <label class="check"><input type="checkbox" :checked="!form.embossmentAssumed" @change="form.embossmentAssumed=!$event.target.checked"/> {{L('Đã đối chiếu gân dập với bản vẽ nhà cung cấp','Embossments checked against the supplier drawing')}}</label>
         <div class="wide preset-note">
-          <button type="button" @click="useEmbossmentPreset">{{L('Dùng giá trị nhập sẵn H50W1000','Use the H50W1000 preset')}}</button>
-          <small>{{L('Nhà cung cấp H50W1000 công bố bước sóng 333 mm, cao 50 mm, gân dập rời trên bụng, nhưng không công bố kích thước gân. Giá trị nhập sẵn (loại 1, ph = 1.5, le = 35, S = 35 mm) là giả thiết vừa đủ Bảng A2-1 và cho K nhỏ nhất của loại 1. Nếu gân thật thưa hoặc ngắn hơn (le < S), S1 chuyển sang tính theo sức bền vật liệu.','H50W1000 suppliers publish the 333 mm pitch, 50 mm depth and separate web embossments, but no embossment dimensions. The preset (type 1, ph = 1.5, le = 35, S = 35 mm) is an assumption that just meets Table A2-1 and gives the smallest type 1 K. If the real embossments are shorter or wider apart (le < S), S1 switches to strength of materials.')}}</small>
+          <button type="button" @click="useEmbossmentPreset">{{L('Dùng giá trị nhập sẵn','Use the preset')}}</button>
+          <small>{{L('Nhà cung cấp Việt Nam công bố tiết diện tôn và cho thấy gân dập rời trên bụng, nhưng không công bố kích thước gân. Giá trị nhập sẵn là giả thiết vừa đủ Bảng A2-1 theo chiều cao sóng: loại 1, ph = 1.5, S = 35 mm, le = 35 mm (tôn cao 50) hoặc 52.5 mm (tôn cao 75). Nếu gân thật ngắn hoặc thưa hơn, S1 chuyển sang tính theo sức bền vật liệu.','Vietnamese suppliers publish the deck profile and show separate web embossments, but no embossment dimensions. The preset is an assumption that just meets Table A2-1 for the deck depth: type 1, ph = 1.5, S = 35 mm, le = 35 mm (50 mm deck) or 52.5 mm (75 mm deck). If the real embossments are shorter or wider apart, S1 switches to strength of materials.')}}</small>
         </div>
         <div class="resistance-readout"><small>K</small><strong>{{fmt(rowOf('S1')?.mech?.K??rowOf('S1')?.K)}}</strong>
           <span v-if="embossment?.status==='COMPUTED'">ps = {{fmt(embossment.ps)}} ≥ {{fmt(embossment.psMin)}} · K1 = {{fmt(embossment.K1)}} · Dw = {{fmt(embossment.Dw)}} mm</span>

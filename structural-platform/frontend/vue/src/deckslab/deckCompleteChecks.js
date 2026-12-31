@@ -78,8 +78,8 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  const all=(status,code)=>({rows:rows.map(r=>stop(r,status,code)),data:null})
  if(!geometry||envelope?.status!=='ENVELOPE_ANALYSIS')return all('INPUT_REQUIRED','NO_ANALYSIS')
  const g=envelope.governing,Fy=Number(profile.steelFyMPa),E=Number(profile.steelModulusMpa),nu=Number(profile.steelPoissonRatio)
- const web=geometry.segments[1].length,t=geometry.designThicknessMm,pitch=Number(profile.pitchMm)
- const angle=Math.atan2(Number(profile.deckDepthMm),geometry.webOffsetMm)*180/Math.PI
+ const web=geometry.webLengthMm,t=geometry.designThicknessMm,pitch=Number(profile.pitchMm)
+ const angle=geometry.webAngleDeg
  const limits=aisiDeckLimits(profile,geometry)
  // Outside Table B4.1-1: plate-buckling analysis with the phi of AISI §A1.2(c).
  const rational=phi=>limits.b4Ok?phi:Math.min(phi,RATIONAL_PHI)
@@ -253,7 +253,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
     data:{...w.details,designation,fyBar:form.rebarFyMPa,fc,development}})
  }
  // S4: phi Vn = phi_v Vc + phi_s VD <= phi_v 0.332 sqrt(f'c) Ac; the limit has no lambda.
- const web=geometry.segments[1].length,angle=Math.atan2(h,geometry.webOffsetMm)*180/Math.PI
+ const web=geometry.webLengthMm,angle=geometry.webAngleDeg
  const g2=aisiG2UnstiffenedWebShear({webFlatMm:web,tMm:geometry.designThicknessMm,FyMPa:FyDesign,EMPa:Number(profile.steelModulusMpa),
   nu:Number(profile.steelPoissonRatio),pitchMm:pitch,webAngleDeg:angle,aisib4Verified:true})
  if(!pos(g2.nominalKnPerM))rows[3]=stop(rows[3],'REVIEW_REQUIRED','SHEAR_INPUT')
@@ -326,6 +326,7 @@ export function deckCompleteChecks(input){
  const construction=constructionChecks({...input,envelope:input.envelopes?.construction,form:input.forms?.construction??{}})
  const service=serviceChecks({...input,shored:Boolean(input.shoring),loads:input.loads.service,envelope:input.envelopes?.service,form:input.forms?.service??{}})
  if(input.shoring)service.rows.push(shoreRemovalCheck({...input,factors:input.factors??defaultDesignFactors,form:input.forms?.service}))
+ if(input.profile.libraryId)for(const list of [construction.rows,service.rows])list[0]={...list[0],basis:[...list[0].basis,'PROFILE_DRAWING']}
  const rows=[...construction.rows,...service.rows]
  const governing=list=>list.filter(r=>finite(r.ratio)).reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null)
  const summary=list=>{

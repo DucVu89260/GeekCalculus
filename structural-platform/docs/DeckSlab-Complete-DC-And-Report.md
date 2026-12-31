@@ -26,11 +26,19 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 Every applicable check shows a D/C:
 
 - No embossment data and no K: S1 uses the smallest K that Eqs. A2-10 to A2-14 give for the deck with any permitted embossment, and asks for the data.
-- The page starts with an assumed H50W1000 embossment (type 1, ph 1.5, le 35, S 35 mm, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 stays conditional until the supplier drawing is confirmed.
+- The page starts with an assumed embossment (type 1, ph 1.5, S 35, le 35 mm for 50 mm decks and 52.5 mm for 75 mm decks, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 stays conditional until the supplier drawing is confirmed.
 - Topping below 50 mm (S9) or negative flexure that is not tension controlled (S3): NG, whatever the ratio.
 - Outside a formula limit: strength of materials, see below.
 - Support wider than the Table G5-5 limits: only N = min(210t, 3h) counts.
 - Not applicable: S2 with the K method; C2, C5, C7, S3, S8 on a simple span.
+
+## Deck profile library
+
+`deckProfileLibrary.js`: H50W1000, H50W930, H75W900 (Trường Lộc), H75W870 (Gia Bảo) from the DXF models supplied by the project owner, and H50W1000 (Prosco) without stiffeners. Selecting a profile changes the shape only; thickness, material and slab depth stay. The DXF files are calculation models with assumed dimensions (listed per profile), so C1 and S1 carry the design basis "check against the roll-formed sheet".
+
+- The mid-line runs from t/2 to depth − t/2. Gross area, centroid and inertia agree with the DXF values within 1% (sharp corners instead of 2 mm radii).
+- Pitch per metre is the cover width divided by the ribs. The side-lap valley has its own width and no stiffener; the second sheet layer at the lap is not counted.
+- Compression flange with a longitudinal stiffener at mid-width: AISI Appendix 1 §1.4.1.1, be placed at the centroid of the stiffened flange. Flat widths are taken between theoretical corners.
 
 ## Shored construction
 

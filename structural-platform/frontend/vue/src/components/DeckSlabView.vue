@@ -3,6 +3,7 @@ import { computed, ref, nextTick, provide, watch } from 'vue'
 import DeckProfilePanel from './DeckProfilePanel.vue'
 import DeckSlabStageSetup from './DeckSlabStageSetup.vue'
 import { deckProfileDefaults, deckProfileGeometry } from '../deckslab/deckProfileGeometry.js'
+import { applyDeckProfile } from '../deckslab/deckProfileLibrary.js'
 import { DECK_LRFD_NOTE } from '../deckslab/lrfdResistanceFactors.js'
 import { DECK_LRFD_NOTE_VI } from '../deckslab/deckReportText.js'
 import {deckText} from '../deckslab/deckI18n.js'
@@ -32,7 +33,7 @@ async function navigate(section){
  await nextTick()
  document.getElementById(section.id)?.scrollIntoView({behavior:'smooth',block:'start'})
 }
-const profile = ref({ ...deckProfileDefaults })
+const profile = ref(applyDeckProfile(deckProfileDefaults,'TL_H50W1000'))
 const geometry = computed(() => {
   try { return deckProfileGeometry(profile.value) }
   catch { return null }
@@ -76,7 +77,7 @@ const dead = computed(() => {
     </div>
   </header>
   <div class="lrfd-method-note" role="note"><strong><template v-if="vi">Phương pháp tính · LRFD (hệ số tải trọng và hệ số sức kháng)</template><template v-else>Design Method · LRFD (Load and Resistance Factor Design)</template></strong><p>{{ vi ? DECK_LRFD_NOTE_VI : DECK_LRFD_NOTE }}</p><small><template v-if="vi">Độ bền: tổ hợp có hệ số và hệ số φ theo từng trạng thái giới hạn. Biến dạng: tải tiêu chuẩn. Không dùng ASD.</template><template v-else>Strength: factored load combinations + limit-state-specific φ resistance factors. Serviceability: characteristic/unfactored loads. ASD not implemented in DeckSlab.</template></small></div>
-  <p class="note"><template v-if="vi">Mặc định H50W1000: 3 sóng trên 1000 mm, cao 50 mm. Bề rộng cánh cần đối chiếu bản vẽ nhà sản xuất. Mục 05 là nội lực, mục 06 là số liệu và sức kháng, mục 07 là D/C và thuyết minh tính toán.</template><template v-else>H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</template></p>
+  <p class="note"><template v-if="vi">Chọn loại tôn ở mục 01. Kích thước cần đối chiếu tấm tôn thực tế của nhà cung cấp. Mục 05 là nội lực, mục 06 là số liệu và sức kháng, mục 07 là D/C và thuyết minh tính toán.</template><template v-else>H50W1000 preliminary default: 3 flutes across 1 000 mm and 50 mm depth. Flat widths must be verified against manufacturer CAD. Sections 05 and 06 provide LRFD action envelopes and stage-specific strength/serviceability calculations. Profile qualification and outstanding limit states must be verified for final D/C.</template></p>
   <div id="deckslab-geometry" class="deck-target">
     <DeckProfilePanel :profile="profile" :locale="activeLocale" @update:profile="profile=$event" />
   </div>

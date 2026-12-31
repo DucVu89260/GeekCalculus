@@ -1,6 +1,6 @@
 /**
  * Design-oriented geometric properties of a steel floor-deck pitch.
- * Thin-wall midline model: sharp corners, no embossments or edge laps.
+ * Thin-wall midline model: sharp corners, longitudinal stiffeners, no embossments.
  * These are GROSS properties only; they are not AISI S100 effective strengths.
  */
 export function extendedDeckProperties(geometry, profile) {
@@ -57,9 +57,9 @@ export function extendedDeckProperties(geometry, profile) {
   plasticModulus*=factor
   const mean=0.5*(Ixx+Iyy)
   const rad=Math.hypot(0.5*(Ixx-Iyy),Ixy)
-  const webSegments=segments.filter(s=>Math.abs(s.dy)>1e-9)
+  const webSegments=segments.filter(s=>s.kind==='web')
   const webLengthMm=webSegments.reduce((sum,s)=>sum+s.length,0)
-  const J=segments.reduce((sum,s)=>sum+s.length*Math.pow(t,3)/3,0)*factor
+  const J=segments.reduce((sum,s)=>sum+s.area*t*t/3,0)*factor
   return {
     pitchLocal:{IyyMm4M:Iyy,IxyMm4M:Ixy,
       I1Mm4M:mean+rad,I2Mm4M:mean-rad,
@@ -72,7 +72,7 @@ export function extendedDeckProperties(geometry, profile) {
       elasticSectionBottomMm3M:geometry.gross.sectionModulusBottomMm3M,
       torsionJThinwallMm4M:J,
       webDevelopedLengthMmPerPitch:webLengthMm,
-      webProjectedDepthMm:h,
+      webProjectedDepthMm:geometry.webTopMm-geometry.webBottomMm,
       webFlatSlendernessApprox:webSegments.length?webLengthMm/webSegments.length/t:null,
       grossTensileStrainAtYield:null,
     },

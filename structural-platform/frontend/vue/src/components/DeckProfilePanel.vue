@@ -6,6 +6,7 @@ import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
 import {deckDesignSectionInventory} from '../deckslab/deckDesignSectionInventory.js'
+import {DECK_PROFILE_LIBRARY,deckLibraryProfile,applyDeckProfile,isLibraryShape} from '../deckslab/deckProfileLibrary.js'
 import {STUD_MATERIAL_OPTIONS,studFromMaterialCode} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({profile:{type:Object,required:true},locale:{type:String,default:'vi'}})
 const emit=defineEmits(['update:profile'])
@@ -21,7 +22,22 @@ const fields=[
  ['steelDensityKgM3','Steel density (kg/m³)'],['concreteUnitWeightKnM3','Concrete unit weight (kN/m³)'],
  ['meshMiscPercent','Mesh and accessories (% of dead load)'],['steelModulusMpa','E steel (MPa)'],
 ]
+const stiffenerFields=[
+ ['topStiffenerWidthMm','Crest stiffener: opening (mm)'],['topStiffenerFaceMm','Crest stiffener: face (mm)'],['topStiffenerDepthMm','Crest stiffener: height (mm)'],
+ ['bottomStiffenerWidthMm','Valley stiffener: opening (mm)'],['bottomStiffenerFaceMm','Valley stiffener: face (mm)'],['bottomStiffenerDepthMm','Valley stiffener: height (mm)'],
+ ['ribsPerSheet','Ribs per sheet'],['lapFlatMm','Valley width at the side lap (mm)'],
+]
+const ASSUMED={
+ PITCH:['bước sóng','rib pitch'],FLATS:['bề rộng cánh trên và dưới','crest and valley widths'],WEB:['hình chiếu ngang của bụng','horizontal web projection'],
+ LAP:['đáy tại mí nối','side-lap valley'],STIFFENER:['kích thước gân dọc','stiffener dimensions'],RADIUS:['bán kính uốn 2 mm','2 mm bend radius'],
+}
+const library=computed(()=>deckLibraryProfile(props.profile.libraryId))
+const libraryShape=computed(()=>isLibraryShape(props.profile))
+const assumedText=computed(()=>library.value?.assumed.map(k=>ASSUMED[k][vi.value?0:1]).join(', ')??'')
 const viFields={
+ topStiffenerWidthMm:'Gân cánh trên: miệng (mm)',topStiffenerFaceMm:'Gân cánh trên: mặt (mm)',topStiffenerDepthMm:'Gân cánh trên: cao (mm)',
+ bottomStiffenerWidthMm:'Gân cánh dưới: miệng (mm)',bottomStiffenerFaceMm:'Gân cánh dưới: mặt (mm)',bottomStiffenerDepthMm:'Gân cánh dưới: cao (mm)',
+ ribsPerSheet:'Số sóng của một tấm',lapFlatMm:'Bề rộng đáy tại mí nối (mm)',
  name:'Tên loại tôn',pitchMm:'sr — Bước sóng (mm)',
  topFlatMm:'wt — Bề rộng cánh trên (mm)',bottomFlatMm:'wb — Bề rộng cánh dưới (mm)',
  deckDepthMm:'hr — Chiều cao sóng (mm)',nominalThicknessMm:'tn — Chiều dày tôn danh nghĩa (mm)',
@@ -77,6 +93,18 @@ function set(key,value,type){
 <template>
 <section class="profile-shell" :aria-label="L('Hình học tôn','Deck profile geometry')">
  <div class="profile-title"><h3>01 · {{t('geometry')}}</h3><small><template v-if="vi">THAM SỐ · HIỂN THỊ 3 BƯỚC SÓNG</template><template v-else>PARAMETRIC · 1 PITCH × 3 VIEW</template></small></div>
+ <div class="profile-library">
+  <label><span>{{L('Loại tôn','Deck profile')}}</span>
+   <select :value="profile.libraryId??''" @change="emit('update:profile',applyDeckProfile(profile,$event.target.value))">
+    <option v-for="p in DECK_PROFILE_LIBRARY" :key="p.id" :value="p.id">{{p.shape.name}} · {{p.supplier}}</option>
+    <option value="">{{L('Tự nhập kích thước','Custom dimensions')}}</option>
+   </select>
+  </label>
+  <p v-if="library"><strong v-if="!libraryShape">{{L('Đã chỉnh sửa so với thư viện.','Edited, no longer the library shape.')}}</strong>
+   {{L('Khổ hữu dụng','Cover width')}} {{library.coverageMm}} mm. {{L('Kích thước giả định, cần đối chiếu tấm tôn thực tế:','Assumed dimensions, to check against the real sheet:')}} {{assumedText}}.
+   <a :href="library.source" target="_blank" rel="noopener noreferrer">{{L('Trang của nhà cung cấp','Supplier page')}}</a>.
+   {{L('Đổi loại tôn không đổi chiều dày, vật liệu và chiều dày sàn.','Changing the profile keeps the thickness, material and slab depth.')}}</p>
+ </div>
  <section class="profile-detail-sections">
     <div class="profile-subgroup">
       <h4>{{L('Tôn deck','Steel Deck')}} · {{locale==='vi'?'Vật liệu, bán kính uốn và liên kết':'Material, Bends & Support Fastening'}}</h4>
@@ -121,6 +149,9 @@ function set(key,value,type){
     <DeckDecimalInput v-else :model-value="profile[key]" :field-label="inputLabel(key,label)"
       :required="true" :min="key==='coatingDeductionMm'||key==='meshMiscPercent'?0:0.000000001"
       @update:model-value="set(key,$event,'raw-number')" /></label>
+   <label v-for="[key,label] in stiffenerFields" :key="key"><span>{{inputLabel(key,label)}}</span>
+    <DeckDecimalInput :model-value="profile[key]??null" :field-label="inputLabel(key,label)" :min="0"
+      :placeholder="L('Không có','None')" @update:model-value="set(key,$event,'raw-number')" /></label>
   </div>
   <div class="profile-preview">
    <p class="preview-caption">{{profile.name||'DECK'}} · {{L('Mặt cắt ngang ba bước sóng','Transverse section across three pitches')}}</p>
@@ -135,10 +166,10 @@ function set(key,value,type){
     <line x1="670" :y1="sketch.yp(profile.slabTotalDepthMm)" x2="670" y2="205" stroke="#385b78"/>
     <text x="663" y="110" font-size="12" fill="#385b78" text-anchor="end">h={{fmt(Number(profile.slabTotalDepthMm))}}</text>
     <text x="44" y="22" font-size="12" fill="#486d89"><template v-if="vi">BÊ TÔNG</template><template v-else>CONCRETE</template></text>
-    <text x="44" y="195" font-size="12" fill="#1d5d83"><template v-if="vi">TÔN DECK ·</template><template v-else>STEEL DECK ·</template> t={{fmt(designThickness,3)}}</text>
+    <text x="660" y="224" font-size="12" fill="#1d5d83" text-anchor="end"><template v-if="vi">TÔN DECK ·</template><template v-else>STEEL DECK ·</template> t={{fmt(designThickness,3)}}</text>
    </svg>
    <p v-else class="invalid" role="alert">{{deckMessage(locale,geo.error)}}</p>
-   <p class="profile-note"><template v-if="vi">Đường tim hình thang lý tưởng, không kể góc uốn, gân dập và mép chồng. Bề rộng cánh trên và dưới cần đo từ bản vẽ nhà sản xuất.</template><template v-else>Idealized trapezoidal centerline; corner radii, embossments and lap seams excluded. H50W1000 pitch and 50 mm depth are nominal; top/bottom flats are provisional and must be measured from CAD.</template></p>
+   <p class="profile-note"><template v-if="vi">Đường trung bình với góc nhọn, có gân dọc, không kể bán kính uốn và gân dập. Bề rộng cánh dưới là trung bình trên một tấm. Đáy tại mí nối không có gân.</template><template v-else>Mid-line with sharp corners and longitudinal stiffeners, without bend radii and embossments. The bottom flat is the average over one sheet. The side-lap valley has no stiffener.</template></p>
    <div class="design-thickness"><strong><template v-if="vi">Chiều dày tôn thiết kế:</template><template v-else>Design base steel thickness:</template> {{fmt(designThickness,3)}} mm</strong><span><template v-if="vi">t = chiều dày danh nghĩa − lớp phủ =</template><template v-else>t = nominal coated thickness − coating deduction =</template> {{fmt(Number(profile.nominalThicknessMm))}} − {{fmt(Number(profile.coatingDeductionMm))}} mm</span></div>
    <p class="warning"><template v-if="vi">Kiểm tra chiều dày lớp phủ và chiều dày thép nền theo tài liệu nhà sản xuất.</template><template v-else>Design base thickness = nominal coated thickness − total coating deduction. Verify coating thickness and measured steel base thickness against the actual manufacturer specification before final structural design.</template></p>
    <div v-if="geo.data" class="properties">
@@ -191,6 +222,10 @@ function set(key,value,type){
     </section>
 </template>
 <style scoped>
+.profile-library{display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);gap:16px;align-items:end;margin-bottom:16px;padding:14px;border:1px solid #bacad9;border-radius:9px;background:#f0f6fa;color:#111}
+.profile-library label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}.profile-library select{min-height:44px;padding:8px 10px;border:1px solid #afc5d5;border-radius:6px;background:#fff;color:#111;font-size:16px}
+.profile-library p{margin:0;font-size:13px;line-height:1.6}
+@media(max-width:700px){.profile-library{grid-template-columns:1fr}}
 .profile-shell{padding:18px;border:1px solid #bacad9;border-radius:11px;background:#fff}
 .profile-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}.profile-title h3{margin:0;color:#203b58;font-size:18px}.profile-title small{color:#7791a8;font-size:10px}
 .profile-grid{display:grid;grid-template-columns:minmax(230px,37%) minmax(0,1fr);gap:16px}

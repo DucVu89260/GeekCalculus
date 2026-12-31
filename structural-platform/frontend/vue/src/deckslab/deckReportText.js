@@ -47,7 +47,7 @@ const REASONS={
  COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
 }
 const CONDITIONS={
- EMBOSSMENT_ASSUMED:['Đối chiếu gân dập với bản vẽ tôn của nhà cung cấp. Giá trị nhập sẵn cho H50W1000 là giả thiết ở mức tối thiểu của Bảng A2-1, vì nhà cung cấp không công bố kích thước gân.','Check the embossments against the supplier deck drawing. The H50W1000 preset is an assumption at the Table A2-1 minimum, because suppliers do not publish embossment dimensions.'],
+ EMBOSSMENT_ASSUMED:['Đối chiếu gân dập với bản vẽ tôn của nhà cung cấp. Giá trị nhập sẵn là giả thiết ở mức tối thiểu của Bảng A2-1, vì nhà cung cấp không công bố kích thước gân.','Check the embossments against the supplier deck drawing. The preset is an assumption at the Table A2-1 minimum, because suppliers do not publish embossment dimensions.'],
  MECHANICS_S1:['Đơn vị thẩm tra chấp thuận sức kháng uốn dương S1 tính theo sức bền vật liệu, do thông số nằm ngoài giới hạn công thức của SDI C-2017.','The reviewer accepts the positive flexural strength S1 from strength of materials, because the data is outside the SDI C-2017 formula limits.'],
  MECHANICS_S4:["Đơn vị thẩm tra chấp thuận vật liệu dưới mức tối thiểu của SDI C-2017 (f'c 21 MPa, Fy 230 MPa) trong kiểm tra cắt S4.","The reviewer accepts materials below the SDI C-2017 minimum (f'c 21 MPa, Fy 230 MPa) in the shear check S4."],
  BOND_STRESS:['Chứng minh liên kết giữa tôn và bê tông chịu được ứng suất trượt τ ghi ở mục S1 bằng thí nghiệm hoặc hồ sơ nhà cung cấp. Tính theo sức bền vật liệu coi hai lớp không trượt.','Show by test or supplier documents that the deck-to-concrete bond carries the shear stress τ given in check S1. The strength-of-materials calculation assumes no slip.'],
@@ -66,6 +66,7 @@ const CONDITIONS={
 }
 /** Assumptions of the calculation that the drawings must state. */
 const BASIS={
+ PROFILE_DRAWING:['Kích thước cánh, bụng, gân dọc và chiều dày thép nền đúng tấm tôn cán thực tế của nhà cung cấp. Bản vẽ trong thư viện là mô hình tính, có kích thước giả định.','Flat widths, webs, longitudinal stiffeners and base thickness agree with the roll-formed sheet of the supplier. The library drawing is a calculation model with assumed dimensions.'],
  SHORE_DESIGN:['Hàng chống và nền đỡ là gối cứng, đặt đúng vị trí và bề rộng đã nhập, thiết kế riêng cho phản lực Ru trong bảng hàng chống.','Shore lines and their footing act as rigid supports at the entered position and width, and are designed separately for the reactions Ru of the shore table.'],
  SHORE_REMOVAL:["Chỉ tháo cột chống khi bê tông đạt ít nhất 75% f'c (SDI C-2017 §3.1.A). Khi đó chỉ có trọng lượng sàn và hoạt tải thi công như lúc đổ bê tông.","Shores are removed only when the concrete reaches at least 75% of f'c (SDI C-2017 §3.1.A). At that time only the slab weight and the wet-concrete live load act."],
  FASTENED:['Ép bụng tính theo trường hợp tôn có liên kết vào gối, bước liên kết ≤ 460 mm (AISI Bảng G5-5).','Web crippling uses the fastened case, with support fasteners at ≤ 460 mm (AISI Table G5-5).'],

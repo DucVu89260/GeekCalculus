@@ -3,7 +3,7 @@
  * buildDeckReport() -> locale-specific blocks; deckReportHtml() -> standalone
  * HTML page. Every number is read from deckCompleteChecks(), not recomputed.
  */
-import {aisiEffectiveWidth} from './aisiDeckEffectiveWidth.js'
+import {deckLibraryProfile,isLibraryShape} from './deckProfileLibrary.js'
 import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
@@ -34,10 +34,16 @@ export function checkEquations(r,input,locale){
   const sgn=r.id==='C1'?'+':'-'
   if(d.entered)add(`\\phi_b M_n^{${sgn}}=${f(r.capacity)}\\ \\text{kN·m/m}`,L('Sức kháng do kỹ sư nhập.','Strength entered by the engineer.'))
   else{
-   const s=d.section,t=input.geometry.designThicknessMm,w=r.id==='C1'?p.topFlatMm:p.bottomFlatMm
-   const e=aisiEffectiveWidth({widthMm:w,tMm:t,fMPa:d.Fy,EMPa:p.steelModulusMpa,nu:p.steelPoissonRatio,k:4})
-   add(`F_{cr}=k\\frac{\\pi^2E}{12(1-\\mu^2)}\\left(\\frac{t}{w}\\right)^2=4\\cdot\\frac{\\pi^2\\cdot${f(p.steelModulusMpa,0)}}{12(1-${p.steelPoissonRatio}^2)}\\left(\\frac{${f(t)}}{${f(w,1)}}\\right)^2=${f(e.FcrMPa,1)}\\ \\text{MPa}`,L('Cánh chịu nén, k = 4','Compression flange, k = 4'))
-   add(`\\lambda=\\sqrt{\\frac{F_y}{F_{cr}}}=${f(e.lambda,3)};\\quad \\rho=${e.lambda<=.673?'1':`\\frac{1-0.22/\\lambda}{\\lambda}=${f(e.rho,3)}`};\\quad b_e=\\rho w=${f(e.effectiveWidthMm,1)}\\ \\text{mm}`)
+   const s=d.section,t=input.geometry.designThicknessMm
+   for(const e of s.flanges){
+    const w=e.widthMm,where=e.lap?L('Đáy tại mí nối tấm, không có gân. ','Valley at the side lap, no stiffener. '):''
+    if(e.stiffened){
+     add(`A_s=${f(e.AsMm2,1)}\\ \\text{mm}^2;\\quad I_{sp}=${f(e.IspMm4,0)}\\ \\text{mm}^4;\\quad\\gamma=\\frac{10.92I_{sp}}{b_ot^3}=${f(e.gamma,1)};\\quad\\delta=\\frac{A_s}{b_ot}=${f(e.delta,3)};\\quad\\beta=(1+2\\gamma)^{1/4}=${f(e.beta,3)}`,L(`Cánh nén có một gân dọc giữa cánh (AISI Phụ lục 1, §1.4.1.1): bo = ${f(e.bo,1)} mm, bp = ${f(e.bp,1)} mm.`,`Compression flange with one longitudinal stiffener at mid-width (AISI Appendix 1, §1.4.1.1): bo = ${f(e.bo,1)} mm, bp = ${f(e.bp,1)} mm.`))
+     add(`k_{loc}=4\\left(\\frac{b_o}{b_p}\\right)^2=${f(e.kloc,1)};\\quad k_d=\\frac{(1+\\beta^2)^2+2\\gamma}{\\beta^2(1+2\\delta)}=${f(e.kd,1)};\\quad R=${f(e.R)};\\quad k=\\min(Rk_d,\\ k_{loc})=${f(e.k,1)}`,e.mode==='LOCAL'?L('Mất ổn định cục bộ giữa gân và bụng khống chế.','Local buckling between stiffener and web governs.'):L('Mất ổn định của cả cánh cùng với gân khống chế.','Buckling of the whole flange with the stiffener governs.'))
+    }
+    add(`F_{cr}=k\\frac{\\pi^2E}{12(1-\\mu^2)}\\left(\\frac{t}{w}\\right)^2=${f(e.k,e.stiffened?1:0)}\\cdot\\frac{\\pi^2\\cdot${f(p.steelModulusMpa,0)}}{12(1-${p.steelPoissonRatio}^2)}\\left(\\frac{${f(t)}}{${f(w,1)}}\\right)^2=${f(e.FcrMPa,1)}\\ \\text{MPa}`,where+(e.stiffened?'':L('Cánh chịu nén, k = 4','Compression flange, k = 4')))
+    add(`\\lambda=\\sqrt{\\frac{F_y}{F_{cr}}}=${f(e.lambda,3)};\\quad \\rho=${e.lambda<=.673?'1':`\\frac{1-0.22/\\lambda}{\\lambda}=${f(e.rho,3)}`};\\quad b_e=${e.stiffened?'\\rho A_g/t':'\\rho w'}=${f(e.effectiveWidthMm,1)}\\ \\text{mm}`,e.stiffened?L('be tính cả gân, đặt tại trọng tâm của cánh có gân.','be includes the stiffener and acts at the centroid of the stiffened flange.'):'')
+   }
    add(`I_e=${big(s.inertiaMm4M)}\\ \\text{mm}^4/\\text{m};\\quad S_e=${big(s.effectiveSectionModulusMm3M)}\\ \\text{mm}^3/\\text{m}`,L('Lặp trục trung hòa, có xét phần bụng nén theo §1.1.2.','Neutral axis iterated, web compression per §1.1.2.'))
    const m=d.limits
    add(`\\frac wt=${f(m.wt,1)}\\le500;\\quad\\frac ht=${f(m.ht,1)}<200${m.hasRadius?`;\\quad\\frac Rt=${f(m.rt,1)}\\le10`:''};\\quad F_y=${f(m.Fy,0)}<552\\ \\text{MPa}`,m.b4Ok?L('Trong giới hạn Bảng B4.1-1.','Within the limits of Table B4.1-1.'):L('Có giá trị ngoài giới hạn Bảng B4.1-1, dùng φ = 0.80 (§A1.2(c)).','At least one value is outside Table B4.1-1, so φ = 0.80 is used (§A1.2(c)).'))
@@ -168,11 +174,9 @@ export function checkEquations(r,input,locale){
  if(r.id==='S9')add(`h_c=${f(d.topping,0)}\\ \\text{mm}\\ (\\ge50)${finite(d.cover)?`;\\quad c=${f(d.cover,0)}\\ \\text{mm}\\ (\\ge20)`:''};\\quad D/C=${f(r.ratio,3)}`)
  return eq
 }
-function sectionSvg(p,locale){
+function sectionSvg(p,g,locale){
  const W=700,H=210,k=Math.min(620/(3*p.pitchMm),130/p.slabTotalDepthMm),x0=(W-3*p.pitchMm*k)/2,y0=165
- const X=x=>(x0+x*k).toFixed(1),Y=y=>(y0-y*k).toFixed(1),off=(p.pitchMm-p.topFlatMm-p.bottomFlatMm)/2,pts=[]
- for(let i=0;i<3;i++){const s=i*p.pitchMm
-  pts.push([s,p.deckDepthMm],[s+p.topFlatMm/2,p.deckDepthMm],[s+p.topFlatMm/2+off,0],[s+p.topFlatMm/2+off+p.bottomFlatMm,0],[s+p.pitchMm-p.topFlatMm/2,p.deckDepthMm],[s+p.pitchMm,p.deckDepthMm])}
+ const X=x=>(x0+x*k).toFixed(1),Y=y=>(y0-y*k).toFixed(1),pts=[0,1,2].flatMap(i=>g.points.map(([x,y])=>[x+i*p.pitchMm,y]))
  const line=pts.map(([x,y],i)=>(i?'L':'M')+X(x)+' '+Y(y)).join(' ')
  const label=locale==='vi'?'Mặt cắt ngang, đơn vị mm':'Cross-section, mm'
  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><path d="${line} L${X(3*p.pitchMm)} ${Y(p.slabTotalDepthMm)} L${X(0)} ${Y(p.slabTotalDepthMm)} Z" fill="#e3e6e9"/><path d="${line}" fill="none" stroke="#17466b" stroke-width="2.5"/>`+
@@ -200,10 +204,13 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   para(L('Phạm vi: tôn làm cốp pha khi đổ bê tông, sau đó sàn liên hợp khi sử dụng (uốn, cắt, độ võng, cốt thép tối thiểu). Chưa kiểm tra:','Scope: deck as formwork during concrete placement, then the composite slab in service (flexure, shear, deflection, minimum reinforcement). Not checked:')),
   list(checks.exclusions.map(c=>completeExclusion(locale,c))))
  const s={...SERVICE_DEFAULTS,...input.forms.service}
- sec(L('Số liệu đầu vào','Input data'),{type:'svg',svg:sectionSvg(p,locale)},
+ sec(L('Số liệu đầu vào','Input data'),{type:'svg',svg:sectionSvg(p,g,locale)},
   table([L('Thông số','Parameter'),L('Giá trị','Value'),L('Đơn vị','Unit')],[
    [L('Loại tôn','Deck profile'),p.name||'—',''],[L('Bước sóng s','Rib pitch s'),f(p.pitchMm,1),'mm'],
+   ...(p.libraryId?[[L('Nguồn hình học','Shape source'),(isLibraryShape(p)?L('Mô hình DXF theo','DXF model after'):L('Đã chỉnh sửa từ mô hình','Edited from the model of'))+' '+deckLibraryProfile(p.libraryId).supplier,'']]:[]),
    [L('Cánh trên / cánh dưới','Top / bottom flat'),`${f(p.topFlatMm,1)} / ${f(p.bottomFlatMm,1)}`,'mm'],
+   ...(g.flanges.bottom[1]?[[L('Đáy trong tấm / đáy tại mí nối','Valley inside the sheet / at the side lap'),`${f(g.flanges.bottom[0].widthMm,1)} / ${f(g.flanges.bottom[1].widthMm,1)}`,'mm']]:[]),
+   ...[['top',L('Gân dọc cánh trên (miệng / mặt / cao)','Crest stiffener (opening / face / height)')],['bottom',L('Gân dọc cánh dưới (miệng / mặt / cao)','Valley stiffener (opening / face / height)')]].flatMap(([k,label])=>{const q=g.flanges[k][0].stiffener;return q?[[label,`${f(q.widthMm,1)} / ${f(q.faceMm,1)} / ${f(q.depthMm,1)}`,'mm']]:[]}),
    [L('Chiều cao sóng / chiều dày sàn','Deck depth / slab depth'),`${f(p.deckDepthMm,0)} / ${f(p.slabTotalDepthMm,0)}`,'mm'],
    [L('Chiều dày tôn thiết kế t','Design thickness t'),f(g.designThicknessMm,3),'mm'],[L('Giới hạn chảy của tôn Fy','Deck yield strength Fy'),f(p.steelFyMPa,0),'MPa'],
    [L('Mô đun đàn hồi thép','Steel modulus'),f(p.steelModulusMpa,0),'MPa'],[L('Diện tích tôn As','Deck area As'),f(g.gross.areaMm2M,0),'mm²/m'],

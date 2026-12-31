@@ -35,6 +35,9 @@ const VI={
  'Concentrated/line load solver not implemented.':'Chưa tính tải tập trung hoặc tải đường.',
  'Missing qualified nominal G5 support capacity/phi at support ':'Thiếu sức kháng ép bụng G5 tại gối ',
  'Nominal thickness must exceed nonnegative coating deduction.':'Chiều dày danh nghĩa phải lớn hơn chiều dày lớp phủ trừ đi.',
+ 'Check the longitudinal stiffener: face ≤ opening < flat width, height < half the deck depth.':'Kiểm tra gân dọc: mặt gân ≤ miệng gân < bề rộng cánh, chiều cao gân < nửa chiều cao sóng.',
+ 'Check the side-lap valley width and the number of ribs per sheet.':'Kiểm tra bề rộng đáy tại mí nối và số sóng của một tấm.',
+ 'With one longitudinal stiffener: k is the smaller of R·kd and kloc, and be counts the stiffener area.':'Cánh có một gân dọc: k là giá trị nhỏ hơn giữa R·kd và kloc, be tính cả diện tích gân.',
  'Invalid deck geometry: check pitch, flat widths, depth and thickness.':'Hình học tôn không hợp lệ: kiểm tra bước sóng, bề rộng cánh, chiều cao và chiều dày.',
  'Rib slope projection must exceed sheet thickness.':'Hình chiếu ngang của bụng nghiêng phải lớn hơn chiều dày tôn.',
  // Named load cases

@@ -61,7 +61,7 @@ test('ALL general profile geometry/material numeric fields use multi-digit text 
  'coatingDeductionMm','slabTotalDepthMm','steelDensityKgM3','concreteUnitWeightKnM3',
  'meshMiscPercent','steelModulusMpa']
  for(const key of keys)assert.ok(parent.includes("['"+key+"'"),key)
- assert.equal((parent.match(/<DeckDecimalInput /g)||[]).length,3)
+ assert.equal((parent.match(/<DeckDecimalInput /g)||[]).length,4)
 })
 
 test('staged typing cannot set an intermediate invalid slab depth or recalculate the geometry on input',()=>{

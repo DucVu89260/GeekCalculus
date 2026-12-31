@@ -75,3 +75,14 @@ Fastest mile: t = 3600/V with V in mph. When it is the target, V is solved itera
 - 7-05 importance factor, non-hurricane: 0.87 / 1.00 / 1.15 / 1.15.
 - Checks: 7-10 table values at 8 heights; 7-22 table values at 8 heights as reproduced by ICC; hand values at 10 m for each edition; equality with the Chapter 27 kernel.
 - The 7-05, 7-16 and 7-22 originals were not read. These editions carry `EDITION_SECONDARY_SOURCE`.
+
+## Optional QCVN 02:2022 step of the wind calculators
+
+`wind/vietnam-basis.mjs`, component `WindVietnamBasis.vue`: fills V and the exposure on every wind page. Off by default.
+
+- W0 and V3s,50 come from `qcvn02-2022-locations.json`. V3s,20 = sqrt(k W0 / 0.0613), TCVN 2737:2023, 10.2.3.
+- V(T) = V3s,20 R(T) / R(20), or sqrt(k) V3s,50 R(T) / R(50), with R from ASCE 7-10 Eq. C26.5-2, or V3s,20 times an entered factor (default 1.385). For 125 daN/m2 and 700 years: 62.84, 63.20 and 62.54 m/s.
+- T by edition: 7-10 300/700/1700/1700 years; 7-16 and 7-22 300/700/1700/3000, secondary sources. The ratio of C26.5-2 is applied to all three; it was read in 7-10 only.
+- Terrain A, B, C of TCVN 2737:2023 Table 8 has the same alpha, zg and zmin as Exposure D, C, B of ASCE 7-10 Table 26.9-1.
+- Service life factors k (0.61 to 1) were supplied by the user; the original table was not read. A note appears when k is below 1.
+- Checks: `frontend/vue/tests/wind-report.test.js`, hand values.

@@ -65,8 +65,8 @@ export function checkEquations(r,input,locale){
  if(r.id==='C6')add(`\\sqrt{\\left(\\frac{M_u}{\\phi_bM_n}\\right)^2+\\left(\\frac{V_u}{\\phi_vV_n}\\right)^2}=\\sqrt{\\left(\\frac{${f(d.M)}}{${f(d.Ma)}}\\right)^2+\\left(\\frac{${f(d.V)}}{${f(d.Va)}}\\right)^2}=${f(r.ratio,3)}\\ ${r.ratio>1?'>':'\\le'}\\ 1`,L('M và V lấy cùng tiết diện, cùng tổ hợp.','M and V from the same section and combination.'))
  if(r.id==='C7'){
   add(`\\frac{P_u}{\\phi_wP_n}=\\frac{${f(d.PuPerWebKn,3)}}{${f(d.phiW)}\\cdot${f(d.Pn,3)}}=${f(d.individualP,3)};\\quad\\frac{M_u}{\\phi_bM_{n\\ell o}}=\\frac{${f(d.MuPerWebKnM,3)}}{${f(d.phiB)}\\cdot${f(d.Mnlo,3)}}=${f(d.individualM,3)}`,L('Giá trị cho một bụng tôn','Values for one web'))
-  if(d.exemptFromH3)add(`D/C=\\max(${f(d.individualP,3)},${f(d.individualM,3)})=${f(r.ratio,3)}`,L(`Gối giữa: cánh nén nối hai bụng kề nhau, khoảng cách bụng lớn nhất ${f(d.webSpacingMm,0)} mm ≤ 254 mm nên không cần pt. H3-1 (AISI H3).`,`Interior support: the compression flange connects adjacent webs and the widest web spacing is ${f(d.webSpacingMm,0)} mm ≤ 254 mm, so Eq. H3-1 is not required (AISI H3).`))
-  else add(`\\frac{0.91\\,P_u/P_n+M_u/M_{n\\ell o}}{1.33\\,\\phi}=\\frac{0.91\\cdot${f(d.PuPerWebKn/d.Pn,3)}+${f(d.MuPerWebKnM/d.Mnlo,3)}}{1.33\\cdot0.90}=${f(d.interaction,3)};\\quad D/C=${f(r.ratio,3)}`)
+  add(`\\frac{0.91\\,P_u/P_n+M_u/M_{n\\ell o}}{1.33\\,\\phi}=\\frac{0.91\\cdot${f(d.PuPerWebKn/d.Pn,3)}+${f(d.MuPerWebKnM/d.Mnlo,3)}}{1.33\\cdot0.90}=${f(d.interaction,3)}`,L('Pt. H3-1','Eq. H3-1'))
+  add(`D/C=\\max(${f(d.individualP,3)},${f(d.individualM,3)},${f(d.interaction,3)})=${f(r.ratio,3)}`)
  }
  if(r.id==='C8'){
   add(`EI=${f(d.E,0)}\\cdot${big(d.I)}\\cdot10^{-9}=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`,d.entered?L('I do kỹ sư nhập.','I entered by the engineer.'):L('I là giá trị nhỏ hơn của I_e⁺ và I_e⁻.','I is the smaller of I_e⁺ and I_e⁻.'))

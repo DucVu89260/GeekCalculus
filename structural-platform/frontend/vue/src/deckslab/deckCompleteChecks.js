@@ -110,16 +110,17 @@ export function constructionChecks({profile,geometry,spansM,supportWidthMm,shore
  }else rows[5]=stop(rows[5],'REVIEW_REQUIRED','COMPONENT_STRENGTH')
 
  const MnloKnM=calculated?Fy*eff.negative.effectiveSectionModulusMm3M/1e6:null
+ // Project decision: Eq. H3-1 is always checked. The exception for webs at most
+ // 254 mm apart at interior supports is not used.
  const h3=supports.length&&spansM.length>1?aisiMomentWebCripplingInteraction({envelope,nominalLocalMomentKnMPerM:MnloKnM,
   webResistanceBySupport:supports.map(s=>({PnPerWebN:s.result.PnPerWebN,phi:s.result.coefficientSet?.phi})),
-  websPerM:2000/pitch,independentUnreinforcedWebsVerified:true,
-  interiorCompressionFlangeBraced:true,adjacentWebSpacingMm:limits.webSpacingMm}):null
+  websPerM:2000/pitch,independentUnreinforcedWebsVerified:true}):null
  if(spansM.length===1)rows[6]=stop(rows[6],'NOT_APPLICABLE','SIMPLE_SPAN')
  else if(h3?.status==='SCREENING_ONLY'){
   const w=h3.governing
   rows[6]=finish({...rows[6],basis:connection},
    {demand:w.ratio,capacity:1,support:w.support,comboId:w.comboId,caseId:w.caseId,
-    data:{...w,webSpacingMm:limits.webSpacingMm,Pn:supports[w.support-1].result.PnPerWebN/1000,phiW:supports[w.support-1].result.coefficientSet.phi,
+    data:{...w,Pn:supports[w.support-1].result.PnPerWebN/1000,phiW:supports[w.support-1].result.coefficientSet.phi,
      Mnlo:MnloKnM/(2000/pitch),phiB:DECK_PHI.aisiNonBoxFlexure}})
  }else rows[6]=stop(rows[6],'REVIEW_REQUIRED','COMPONENT_STRENGTH')
 

@@ -53,11 +53,12 @@ test('cracked neutral axis stops at the concrete above the deck, Eq. A5-1',()=>{
  near(r.crackedInertiaTransformedToSteel,1000*50**3/(3*n)+6000*40**2+1e6)
  assert.equal(crackedSteelTransformedSlabSection({...input,steelAreaPerWidth:1000}).limitedToTopping,false)
 })
-test('interior supports use the H3 exception for closely spaced webs, others do not',()=>{
- const c=byId(deckCompleteChecks(example()),'C7')
- assert.equal(c.data.exemptFromH3,true);near(c.data.webSpacingMm,1000/3-135);near(c.ratio,Math.max(c.data.individualP,c.data.individualM))
- const wide=byId(deckCompleteChecks(example({profile:{pitchMm:460,topFlatMm:195,bottomFlatMm:195}})),'C7')
- assert.equal(wide.data.exemptFromH3,false);near(wide.ratio,Math.max(wide.data.individualP,wide.data.individualM,wide.data.interaction))
+test('C7 always checks Eq. H3-1 at interior supports, also for webs closer than 254 mm',()=>{
+ for(const profile of [{},{pitchMm:460,topFlatMm:195,bottomFlatMm:195}]){
+  const {data:d,ratio}=byId(deckCompleteChecks(example({profile})),'C7')
+  assert.equal(d.exemptFromH3,false);near(d.interaction,(.91*d.PuPerWebKn/d.Pn+d.MuPerWebKnM/d.Mnlo)/(1.33*.9))
+  near(ratio,Math.max(d.individualP,d.individualM,d.interaction))
+ }
 })
 test('fasteners at more than 460 mm fall back to the unfastened coefficients',()=>{
  const run=p=>byId(deckCompleteChecks(example({profile:p})),'C4').data.fastened

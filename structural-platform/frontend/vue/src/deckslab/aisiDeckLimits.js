@@ -5,15 +5,11 @@
  *   laterally, so Fn = Fy and Mne = My.
  * - F4: covers compression flanges with edge stiffeners. Every flange of the
  *   modelled deck is connected to a web on both sides, so F4 does not apply.
- * - H3 exception: interior supports of decks whose adjacent webs, not more
- *   than 254 mm apart, have their compression edges connected by a flange.
  */
 export function aisiDeckLimits(profile,geometry){
- const t=geometry.designThicknessMm,R=Number(profile.insideRadiusMm),p=Number(profile.pitchMm)
+ const t=geometry.designThicknessMm,R=Number(profile.insideRadiusMm)
  const top=Number(profile.topFlatMm),bottom=Number(profile.bottomFlatMm)
  const wt=Math.max(top,bottom)/t,ht=geometry.segments[1].length/t,rt=R/t,Fy=Number(profile.steelFyMPa)
- // The widest distance between adjacent webs, measured over the open side of the rib.
- const webSpacingMm=p-Math.min(top,bottom)
- return {wt,ht,rt,Fy,webSpacingMm,hasRadius:Number.isFinite(R)&&profile.insideRadiusMm!==null,
-  b4Ok:wt<=500&&ht<200&&!(rt>10)&&Fy<552,h3Exempt:webSpacingMm<=254}
+ return {wt,ht,rt,Fy,hasRadius:Number.isFinite(R)&&profile.insideRadiusMm!==null,
+  b4Ok:wt<=500&&ht<200&&!(rt>10)&&Fy<552}
 }

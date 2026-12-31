@@ -82,7 +82,6 @@ const details=computed(()=>{
    ['φMn+ · φMn− (kN·m/m)',`${fmt(d.phiMp)} · ${fmt(d.phiMn)}`,'AISI F2.1, F3.1'],
    [L('Độ mảnh khi cắt λv','Shear slenderness λv'),fmt(d.g2?.lambdaV),'AISI G2.1'],
    ['φVn (kN/m)',fmt(d.phiV),'AISI G2.1'],
-   [L('Khoảng cách bụng lớn nhất (mm)','Widest web spacing (mm)'),`${fmt(d.limits?.webSpacingMm)} · ${d.limits?.h3Exempt?L('gối giữa không cần pt. H3-1','Eq. H3-1 not required at interior supports'):L('phải kiểm tra pt. H3-1','Eq. H3-1 required')}`,'AISI H3'],
   ].map(([label,value,clause])=>({label,value,clause}))
  }
  const m=rowOf('S1'),n=rowOf('S3'),s=rowOf('S4'),k=rowOf('S5')

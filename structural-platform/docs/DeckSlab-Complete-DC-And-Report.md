@@ -42,7 +42,7 @@ Assumptions that belong on the drawings (specified f'c, deck fastening, embossme
 | --- | --- |
 | AISI Table B4.1-1 | w/t ≤ 500, h/t < 200, R/t ≤ 10, Fy < 552 MPa from the inputs. Outside: C1 to C7 stop |
 | Global and distortional buckling | Fn = Fy (F2.1). F4 does not apply because each flange has a web on both sides |
-| Interior support interaction (H3) | Eq. H3-1 is waived when the webs are at most 254 mm apart, otherwise it is checked |
+| Interior support interaction (H3) | Eq. H3-1 is always checked. The exception for webs at most 254 mm apart is not used (project decision, 2026-12-31) |
 | Verified fastening | Fastened coefficients only at spacing ≤ 460 mm, otherwise unfastened |
 | K certificate | K from the embossment dimensions, Eqs. A2-1 to A2-14 and the minimum ps of Table A2-1 |
 | Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. Stops if the deck bottom strain exceeds Fy/Es |
@@ -89,7 +89,6 @@ The hand calculations are in `sdiC2017Clauses.test.js` and `sdiAutomaticChecks.t
 - SDI C-2017 refers to AISI S100-16 and ACI 318-14. This module uses S100-16 with supplement S3-22 for AISI G2 (lower web shear strength) and ACI 318-19, as chosen for the project.
 - Service stiffness is the average of cracked and uncracked inertia. The long-term factor defaults to 2.0.
 - A section that is not tension-controlled fails S3.
-- H3: the exception for closely spaced webs is read as applying to interior supports of this deck. It lowers C7 compared with Eq. H3-1.
 - F2.1 is applied without a lateral-torsional check because the deck bends about the axis parallel to its flanges.
 - The SI constants of the development length equation (2.1, 1.7, 1.4, 1.1) follow ACI 318M-19 and were not checked against a copy of that edition.
 

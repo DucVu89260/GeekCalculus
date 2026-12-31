@@ -21,7 +21,7 @@ test('all dictionary entries exist in both languages',()=>{
  }
 })
 test('every code emitted by the checks has wording',()=>{
- const cases=[full(),example(),example({shored:true}),example({spansM:[2]}),example({service:{K:.8,fcMPa:18}}),example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}}),
+ const cases=[full(),example(),example({shores:1}),example({shores:2,spansM:[3]}),example({profile:{steelFyMPa:560}}),example({profile:{insideRadiusMm:25}}),example({spansM:[2]}),example({service:{K:.8,fcMPa:18}}),example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}}),
   example({profile:{deckFastenedToSupport:true}}),example({service:{compositeMethod:'testedShearBond',testedVtKnPerM:80}}),example({mell:60,service:{K:.8}})]
  for(const input of cases){
   const r=deckCompleteChecks(input),T=REPORT_TEXT_TABLES

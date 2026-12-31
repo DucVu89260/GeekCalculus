@@ -11,6 +11,7 @@ import DeckFinalDesignSummary from './DeckFinalDesignSummary.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {deckCompleteChecks} from '../deckslab/deckCompleteChecks.js'
 import {envelopeDeckStage} from '../deckslab/loadPatternEnvelope.js'
+import {shoringModel,SHORING_DEFAULTS,SHORE_COUNTS} from '../deckslab/shoring.js'
 import {namedDeckLoadCases,designDeckComboEnvelope} from '../deckslab/namedLoadCombos.js'
 const props = defineProps({
   locale: { type: String, default: 'vi' },
@@ -45,6 +46,8 @@ const count = ref(6)
 const spans = reactive([2.25, 2.25, 2.25, 2.25, 2.25, 2.25])
 const supportWidth = ref(150)
 const constructionShored = ref(false)
+const shoreCount = ref(SHORING_DEFAULTS.count)
+const shoreWidth = ref(SHORING_DEFAULTS.shoreWidthMm)
 const stages = reactive({
   construction: {...constructionDefaultLoads},
   service: {...serviceDefaultLoads,col:0.5,mell:18},
@@ -106,7 +109,7 @@ const labels = {
 const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
 const reasonOf=r=>r.reason?deckMessage(props.locale,r.reason):deckStatus(props.locale,r.status)
-const loadedSpans=c=>c.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||L('không nhịp nào','none')
+const loadedSpans=c=>c.activeSpans.map((on,i)=>on?'L'+(c.activeSpans.length===shoring.value?.spanNames.length?shoring.value.spanNames[i]:i+1):null).filter(Boolean).join(', ')||L('không nhịp nào','none')
 const t = key => labels[props.locale]?.[key] || labels.en[key] || key
 // Each phase has its own data schema; no duplicated service loads in construction.
 // Construction point load is active (C-POINT). Service point and line fields stay hidden.
@@ -185,6 +188,14 @@ const xPositions = computed(() => {
 })
 const pointBetween = i => (xPositions.value[i] + xPositions.value[i+1]) / 2
 const dTotal = computed(() => Number(props.dead.steel || 0) + Number(props.dead.concrete || 0) + Number(props.dead.reinforcement || 0))
+// Shored construction: the deck spans between permanent supports and shore lines.
+const shoring=computed(()=>{
+  if(!constructionShored.value||!validSpans.value)return null
+  try{return shoringModel({spansM:visibleSpans.value,count:shoreCount.value,shoreWidthMm:Number(shoreWidth.value),supportWidthMm:Number(supportWidth.value)})}catch{return null}
+})
+const shoreMarks=computed(()=>shoring.value?.supports.filter(s=>s.shore).map(s=>({name:s.name,x:32+s.xM/spanTotal.value*636}))??[])
+const stageNames=stageKey=>stageKey==='construction'&&shoring.value?{spanNames:shoring.value.spanNames,supportNames:shoring.value.supportNames}:{}
+const spanName=(stageKey,n)=>stageNames(stageKey).spanNames?.[n-1]??n
 function setSpan(index, raw) { spans[index] = raw === '' ? NaN : Number(raw) }
 function setLoad(stageKey, key, raw) { stages[stageKey][key] = raw === '' ? 0 : Number(raw) }
 const visibleFields = key => fieldGroups[key].filter(row => row.key !== 'line' && !(key === 'service' && row.key === 'point'))
@@ -202,18 +213,18 @@ const analysisFor = stageKey => {
   if (!analysisEnabled.value) return {status:'NOT_ENABLED'}
   if (!props.validDead || !validSpans.value || !loadsValid.value)
     return {status:'INVALID_INPUT',reason:'Check deck geometry, spans and load inputs.'}
-  if (stageKey==='construction' && constructionShored.value)
-    return {status:'NOT_APPLICABLE',reason:'Shored construction load path and support model not yet implemented.'}
+  if (stageKey==='construction' && constructionShored.value && !shoring.value)
+    return {status:'INVALID_INPUT',reason:'Check the shore count and the shore bearing width.'}
   try {
     const characteristic=assembleStageUniformLoad(stageKey,analysisCases[stageKey],props.dead,stages[stageKey])
     if(characteristic.status!=='SUPPORTED')return characteristic
     const design=calculateFactoredStageLoad(stageKey,analysisCases[stageKey],
       props.dead,stages[stageKey],designFactors[stageKey])
     if(design.status!=='SUPPORTED')return design
-    const spansM=visibleSpans.value
+    const spansM=stageKey==='construction'&&shoring.value?shoring.value.segmentsM:visibleSpans.value
     const nominal=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>characteristic.uniformLoadKnM2)})
     const factored=solveDeckBeam({spansM,loadsKnM:spansM.map(()=>design.designKnM2)})
-    const envelope=designDeckComboEnvelope({spansM,stage:stageKey,dead:props.dead,loads:stages[stageKey],factors:designFactors[stageKey]})
+    const envelope=designDeckComboEnvelope({spansM,stage:stageKey,dead:props.dead,loads:stages[stageKey],factors:designFactors[stageKey],...stageNames(stageKey)})
     if(envelope.status!=='ENVELOPE_ANALYSIS')return envelope
     const namedCases=namedDeckLoadCases(stageKey,props.dead,stages[stageKey],spansM)
     const namedCase=namedCases.find(c=>c.name===selectedNamedCase[stageKey])||namedCases[0]
@@ -233,9 +244,9 @@ const stageResults=computed(()=>({
   construction:analysisFor('construction'),
   service:analysisFor('service'),
 }))
-const fExt=(item)=>item? f(item.value)+' · L'+item.span+' @ X='+f(item.globalXM)+' m · '+comboName(item)+' / '+(deckMessage(props.locale,item.patternName)||'—'):'—'
+const fExt=(item,stageKey)=>item? f(item.value)+' · L'+spanName(stageKey,item.span)+' @ X='+f(item.globalXM)+' m · '+comboName(item)+' / '+(deckMessage(props.locale,item.patternName)||'—'):'—'
 const calculationInput=computed(()=>({
-  profile:props.profile,geometry:props.geometry,spansM:[...visibleSpans.value],supportWidthMm:Number(supportWidth.value),shored:constructionShored.value,
+  profile:props.profile,geometry:props.geometry,spansM:[...visibleSpans.value],supportWidthMm:Number(supportWidth.value),shoring:shoring.value,
   dead:props.dead,loads:{construction:{...stages.construction},service:{...stages.service}},factors:designFactors,
   envelopes:{construction:stageResults.value.construction.envelope,service:stageResults.value.service.envelope},
   forms:{construction:resistanceReports.construction?.form,service:resistanceReports.service?.form},
@@ -248,6 +259,7 @@ async function copyInput() {
     spansM: visibleSpans.value,
     supportWidthMm: supportWidth.value,
     shoredDuringConstruction: constructionShored.value,
+    shoring: shoring.value ? {linesPerSpan:shoreCount.value,shoreWidthMm:shoreWidth.value,segmentsM:shoring.value.segmentsM} : null,
     deadAutoKnM2: props.validDead ? { ...props.dead, total: dTotal.value } : null,
     loads: JSON.parse(JSON.stringify(stages)),
     solverMode: 'solver',
@@ -283,6 +295,12 @@ async function copyInput() {
         </label>
         <label>{{ t('width') }} <input v-model.number="supportWidth" type="number" min="0" step="1" /></label>
         <label class="shores"><input v-model="constructionShored" type="checkbox" /> {{ t('shores') }}</label>
+        <template v-if="constructionShored">
+          <label>{{L('Số hàng chống mỗi nhịp','Shore lines per span')}}
+            <select v-model.number="shoreCount"><option v-for="n in SHORE_COUNTS" :key="n" :value="n">{{n}}</option></select>
+          </label>
+          <label>{{L('Bề rộng đầu chống (mm)','Shore bearing width (mm)')}} <input v-model.number="shoreWidth" type="number" min="1" step="1" /></label>
+        </template>
         <label v-for="n in count" :key="n">L{{ n }} (m)
           <input :value="spans[n-1]" type="number" min="0.01" step="any" @input="setSpan(n-1,$event.target.value)" />
         </label>
@@ -295,12 +313,17 @@ async function copyInput() {
             <line :x1="x-13" y1="86" :x2="x+13" y2="86" stroke="#637f98" stroke-width="2"/>
             <text :x="x" y="109" font-size="11" fill="#53728a" text-anchor="middle">S{{i+1}}</text>
           </template>
+          <template v-for="s in shoreMarks" :key="s.name">
+            <path :d="`M${s.x} 62V92M${s.x-9} 62H${s.x+9}M${s.x-9} 92H${s.x+9}`" stroke="#b36b27" stroke-width="2.5" fill="none"/>
+            <text :x="s.x" y="109" font-size="10" fill="#8b5318" text-anchor="middle">{{s.name}}</text>
+          </template>
           <text v-for="(L,i) in visibleSpans" :key="'span-'+i" :x="pointBetween(i)" y="38" fill="#21435f" font-size="13" text-anchor="middle">L{{i+1}} = {{L}} m</text>
           <text x="350" y="132" font-size="12" text-anchor="middle" fill="#697f95">ΣL = {{spanTotal.toFixed(3)}} m</text>
         </svg>
         <p v-else role="alert" class="danger">{{t('invalid')}}</p>
       </div>
       <p class="notice">{{t('noSolver')}}</p>
+      <p v-if="shoring" class="notice">{{L('Có hàng chống: tôn được tính như dầm liên tục trên gối S và hàng chống T (gối cứng, chia đều nhịp). Hàng chống giữ đến khi bê tông đạt 75% f\'c. Khi tháo chống, trọng lượng sàn truyền sang sàn liên hợp và được kiểm tra ở S6 và S10.','Shored: the deck is a continuous beam over supports S and shore lines T (rigid, equal segments). Shores stay until the concrete reaches 75% of f\'c. On removal the slab weight passes to the composite slab, checked in S6 and S10.')}}</p>
     </section>
     <section id="deckslab-loads" class="stage-panel">
       <div class="header-line"><h3>{{t('loadTitle')}}</h3><span class="muted">kN/m² · kN · kN/m</span></div>
@@ -409,7 +432,7 @@ async function copyInput() {
             </select>
           </label>
           <p class="pattern-meta">{{deckMessage(locale,stageResults[diagramPreviewStage].namedCase.description)}} · q = {{f(stageResults[diagramPreviewStage].namedCase.qKnM2)}} kN/m² <template v-if="vi">(không hệ số, mọi nhịp)</template><template v-else>(unfactored, all spans)</template></p>
-          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].namedCase.solution" :locale="locale" />
+          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].namedCase.solution" :locale="locale" v-bind="stageNames(diagramPreviewStage)" />
           <h5 class="diagram-subheading"><template v-if="vi">B · Biểu đồ bao tổ hợp LRFD</template><template v-else>B · Factored LRFD Combination Envelope</template></h5>
           <p class="pattern-meta"><template v-if="vi">Thi công: bê tông ướt, tôn trần và tải tập trung P. Sử dụng: 1.4D và 1.2D + 1.6L. Chưa tính tải tập trung khi sử dụng.</template><template v-else>Construction: wet concrete, bare deck and concentrated load P. Service: 1.4D and 1.2D + 1.6L. Service concentrated loads and other combinations are not calculated.</template></p>
           <div class="table-scroll"><table class="combo-summary"><thead><tr><template v-if="vi"><th>Tổ hợp</th></template><template v-else><th>Combination</th></template><th><template v-if="vi">q trên nhịp (kN/m²)</template><template v-else>Full-span q (kN/m²)</template></th><template v-if="vi"><th>Số cách đặt tải</th></template><template v-else><th>Patterns</th></template></tr></thead>
@@ -422,7 +445,7 @@ async function copyInput() {
             <thead><tr><template v-if="vi"><th>Nội lực</th><th>Giá trị</th><th>Nhịp / X</th><th>Tổ hợp khống chế</th><th>Nhịp có hoạt tải</th></template><template v-else><th>Action</th><th>Extreme</th><th>Span / X</th><th>Governing combination</th><th>Loaded spans</th></template></tr></thead>
             <tbody><tr v-for="item in [{id:'Mmax',unit:'kN·m/m'},{id:'Mmin',unit:'kN·m/m'},{id:'Vmax',unit:'kN/m'},{id:'Vmin',unit:'kN/m'}]" :key="item.id">
               <td>{{item.id}}</td><td>{{f(stageResults[diagramPreviewStage].envelope.governing[item.id].value)}} {{item.unit}}</td>
-              <td>L{{stageResults[diagramPreviewStage].envelope.governing[item.id].span}} / {{f(stageResults[diagramPreviewStage].envelope.governing[item.id].globalXM)}} m</td>
+              <td>L{{spanName(diagramPreviewStage,stageResults[diagramPreviewStage].envelope.governing[item.id].span)}} / {{f(stageResults[diagramPreviewStage].envelope.governing[item.id].globalXM)}} m</td>
               <td>{{comboName(stageResults[diagramPreviewStage].envelope.governing[item.id])}}</td>
               <td>{{deckMessage(locale,stageResults[diagramPreviewStage].envelope.governing[item.id].patternName)}}</td>
             </tr></tbody></table></div>
@@ -434,7 +457,7 @@ async function copyInput() {
               </option>
             </select>
           </label>
-          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].selectedPattern.solution" :locale="locale" />
+          <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].selectedPattern.solution" :locale="locale" v-bind="stageNames(diagramPreviewStage)" />
         </template>
         <div v-else class="pattern-error" role="status">
           <template v-if="vi">Chưa có biểu đồ:</template><template v-else>Diagram unavailable:</template> {{reasonOf(stageResults[diagramPreviewStage])}}.
@@ -478,11 +501,11 @@ async function copyInput() {
             </p>
             <div class="pattern-loads">
               <span v-for="(q,i) in stageResults[key].selectedPattern.loadsKnM" :key="i">
-                L{{i+1}} · q = {{f(q)}} kN/m
+                L{{spanName(key,i+1)}} · q = {{f(q)}} kN/m
               </span>
-              <span v-if="stageResults[key].selectedPattern.pointLoad">P = {{f(stageResults[key].selectedPattern.pointLoad.PKn)}} kN · L{{stageResults[key].selectedPattern.pointLoad.span}} · x = {{f(stageResults[key].selectedPattern.pointLoad.aM)}} m</span>
+              <span v-if="stageResults[key].selectedPattern.pointLoad">P = {{f(stageResults[key].selectedPattern.pointLoad.PKn)}} kN · L{{spanName(key,stageResults[key].selectedPattern.pointLoad.span)}} · x = {{f(stageResults[key].selectedPattern.pointLoad.aM)}} m</span>
             </div>
-            <DeckBeamDiagrams :analysis="stageResults[key].selectedPattern.solution" :locale="locale"/>
+            <DeckBeamDiagrams :analysis="stageResults[key].selectedPattern.solution" :locale="locale" v-bind="stageNames(key)" />
             <details class="all-patterns">
               <summary><template v-if="vi">Xem các cách đặt tải (với P chỉ liệt kê vị trí khống chế)</template><template v-else>View calculated patterns (for P, governing positions only)</template> ({{stageResults[key].envelope.listedCases.length}})</summary>
               <div class="table-scroll">
@@ -492,7 +515,7 @@ async function copyInput() {
                     <tr v-for="c in stageResults[key].envelope.listedCases" :key="c.caseId">
                       <td><button class="pattern-row-button" type="button" @click="selectedPatternId[key]=c.caseId">#{{c.caseId}}</button></td>
                       <td>{{loadedSpans(c)}}</td>
-                      <td>{{c.loadsKnM.map(q=>f(q)).join(' / ')}}<template v-if="c.pointLoad"> + P = {{f(c.pointLoad.PKn)}} kN @ {{c.pointLoad.fraction.toFixed(2)}}·L{{c.pointLoad.span}}</template></td>
+                      <td>{{c.loadsKnM.map(q=>f(q)).join(' / ')}}<template v-if="c.pointLoad"> + P = {{f(c.pointLoad.PKn)}} kN @ {{c.pointLoad.fraction.toFixed(2)}}·L{{spanName(key,c.pointLoad.span)}}</template></td>
                       <td>{{f(c.extrema.Mmax.value)}}</td><td>{{f(c.extrema.Mmin.value)}}</td><td>{{f(c.extrema.Vabs.value)}}</td>
                     </tr>
                   </tbody>
@@ -530,15 +553,15 @@ async function copyInput() {
               <div><small>V min (kN/m)</small><strong>{{f(stageResults[key].extrema.Vmin.value)}}</strong></div>
             </div>
             <div class="extrema-detail">
-              <span>Mmax: {{fExt(stageResults[key].extrema.Mmax)}}</span>
-              <span>Mmin: {{fExt(stageResults[key].extrema.Mmin)}}</span>
-              <span>Vmax: {{fExt(stageResults[key].extrema.Vmax)}}</span>
-              <span>Vmin: {{fExt(stageResults[key].extrema.Vmin)}}</span>
-              <span>|V|max: {{fExt(stageResults[key].extrema.Vabs)}}</span>
+              <span>Mmax: {{fExt(stageResults[key].extrema.Mmax,key)}}</span>
+              <span>Mmin: {{fExt(stageResults[key].extrema.Mmin,key)}}</span>
+              <span>Vmax: {{fExt(stageResults[key].extrema.Vmax,key)}}</span>
+              <span>Vmin: {{fExt(stageResults[key].extrema.Vmin,key)}}</span>
+              <span>|V|max: {{fExt(stageResults[key].extrema.Vabs,key)}}</span>
             </div>
             <div class="table-scroll"><table><thead><tr><template v-if="vi"><th>Nhịp</th><th>Bao M+ (kN·m/m)</th><th>Bao M− (kN·m/m)</th><th>Bao V+ (kN/m)</th><th>Bao V− (kN/m)</th><th>|V|max (kN/m)</th></template><template v-else><th>Span</th><th>M+ envelope (kN·m/m)</th><th>M− envelope (kN·m/m)</th><th>V+ envelope (kN/m)</th><th>V− envelope (kN/m)</th><th>|V|max (kN/m)</th></template></tr></thead>
               <tbody><tr v-for="r in stageResults[key].envelope.perSpan" :key="r.span">
-                <td>{{r.span}}</td><td>{{f(r.Mmax.value)}}</td><td>{{f(r.Mmin.value)}}</td>
+                <td>{{spanName(key,r.span)}}</td><td>{{f(r.Mmax.value)}}</td><td>{{f(r.Mmin.value)}}</td>
                 <td>{{f(r.Vmax.value)}}</td><td>{{f(r.Vmin.value)}}</td><td>{{f(r.Vabs.value)}}</td>
               </tr></tbody></table></div>
             <div class="critical-selection">
@@ -550,7 +573,7 @@ async function copyInput() {
               <span>{{L('Tổ hợp','Combination')}} {{stageResults[key].criticalPattern.caseId}} · {{L('Nhịp có hoạt tải','Loaded spans')}}: {{loadedSpans(stageResults[key].criticalPattern)}}</span>
             </div>
             <details class="all-patterns"><summary><template v-if="vi">Xem biểu đồ M/V của trường hợp khống chế</template><template v-else>View governing critical-case M/V diagram</template></summary>
-              <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale"/>
+              <DeckBeamDiagrams :analysis="stageResults[key].criticalPattern.solution" :locale="locale" v-bind="stageNames(key)" />
             </details>
             <details class="nominal-details"><summary><template v-if="vi">M / V tiêu chuẩn (không hệ số) để so sánh</template><template v-else>Nominal (unfactored) M / V — comparison</template></summary>
               <div class="nominal-summary">
@@ -558,7 +581,7 @@ async function copyInput() {
                 <span>M<sub>min</sub> = {{f(stageResults[key].characteristic.extrema.Mmin.value)}} kN·m/m</span>
                 <span>|V|<sub>max</sub> = {{f(stageResults[key].characteristic.extrema.Vabs.value)}} kN/m</span>
               </div>
-              <DeckBeamDiagrams :analysis="stageResults[key].characteristic" :locale="locale" />
+              <DeckBeamDiagrams :analysis="stageResults[key].characteristic" :locale="locale" v-bind="stageNames(key)" />
             </details>
             <p class="notice"><template v-if="vi">Cân bằng khi chất tải mọi nhịp:</template><template v-else>All-loaded case equilibrium:</template> ΣR = {{f(stageResults[key].equilibrium.reactionKn)}} kN · ΣqL = {{f(stageResults[key].equilibrium.appliedKn)}} kN <template v-if="vi">· sai số =</template><template v-else>· residual =</template> {{f(stageResults[key].equilibrium.residualKn)}} kN</p>
           </template>

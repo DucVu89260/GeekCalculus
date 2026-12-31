@@ -43,7 +43,7 @@ export function aisiConstructionInteraction({envelope,momentPlusAvailable,moment
 export function aisiMomentWebCripplingInteraction({
  envelope,webResistanceBySupport,nominalLocalMomentKnMPerM,
  websPerM,independentUnreinforcedWebsVerified=false,
- interiorCompressionFlangeBraced=false,adjacentWebSpacingMm
+ interiorCompressionFlangeBraced=false,adjacentWebSpacingMm,phiB=DECK_PHI.aisiNonBoxFlexure
 }={}){
  if(envelope?.status!=='ENVELOPE_ANALYSIS'||envelope.stage!=='construction')
   return {status:'NOT_AVAILABLE'};
@@ -65,8 +65,8 @@ export function aisiMomentWebCripplingInteraction({
    const Mu=Math.abs(Mglobal)/websPerM;
    const Pn=web.PnPerWebN/1000;
    const Mnlo=nominalLocalMomentKnMPerM/websPerM;
-   const individualP=Pu/(web.phi*Pn),individualM=Mu/(DECK_PHI.aisiNonBoxFlexure*Mnlo);
-   const interaction=(.91*Pu/Pn+Mu/Mnlo)/(1.33*DECK_PHI.aisiNonBoxFlexure);
+   const individualP=Pu/(web.phi*Pn),individualM=Mu/(phiB*Mnlo);
+   const interaction=(.91*Pu/Pn+Mu/Mnlo)/(1.33*phiB);
    const ratio=interior&&exemptInterior?Math.max(individualP,individualM):
      Math.max(individualP,individualM,interaction);
    if(!worst||ratio>worst.ratio)worst={support:i+1,caseId:c.caseId,

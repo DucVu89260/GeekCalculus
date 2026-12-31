@@ -1,6 +1,6 @@
 <script setup>
 import {computed} from 'vue'
-const props=defineProps({spans:{type:Array,default:()=>[]},locale:{type:String,default:'en'}})
+const props=defineProps({spans:{type:Array,default:()=>[]},supportNames:{type:Array,default:null},locale:{type:String,default:'en'}})
 const lengths=computed(()=>props.spans.map(s=>Number(s.L)||0))
 const sum=computed(()=>lengths.value.reduce((a,b)=>a+b,0)||1)
 const width=computed(()=>Math.max(900,180+props.spans.length*240))
@@ -12,7 +12,7 @@ const supportXs=computed(()=>{
  return a
 })
 const segments=computed(()=>lengths.value.map((L,i)=>({
- n:i+1,x1:supportXs.value[i],x2:supportXs.value[i+1],
+ n:props.spans[i].name??i+1,x1:supportXs.value[i],x2:supportXs.value[i+1],
  midpoint:(supportXs.value[i]+supportXs.value[i+1])/2,L
 })))
 </script>
@@ -26,7 +26,7 @@ const segments=computed(()=>lengths.value.map((L,i)=>({
     <path :d="`M ${x} 61 L ${x-13} 81 L ${x+13} 81 Z`"
       fill="#d7e6f0" stroke="#416986" stroke-width="1.6"/>
     <line :x1="x-18" y1="84" :x2="x+18" y2="84" stroke="#416986" stroke-width="2"/>
-    <text :x="x" y="106" text-anchor="middle" font-size="14" font-weight="700" fill="#315571">S{{i+1}}</text>
+    <text :x="x" y="106" text-anchor="middle" font-size="14" font-weight="700" fill="#315571">{{supportNames?.[i]??'S'+(i+1)}}</text>
    </g>
    <g v-for="s in segments" :key="s.n">
     <text :x="s.midpoint" y="23" text-anchor="middle" font-size="16" fill="#254b68" font-weight="600">

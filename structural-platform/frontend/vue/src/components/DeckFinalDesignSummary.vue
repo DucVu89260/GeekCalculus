@@ -57,6 +57,14 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
         <td>{{completeStatusLabel(locale,r.status)}}<small v-if="r.reasonCode" class="clause">{{completeReason(locale,r.reasonCode)}}</small></td>
       </tr></tbody></table></div>
     </section>
+    <section v-if="calculation.construction.data?.shores">
+      <h4>{{L('Phản lực lên hàng chống tạm','Temporary shore line reactions')}}</h4>
+      <div class="summary-scroll"><table class="summary-table"><thead><tr>
+        <th>{{L('Hàng chống','Shore line')}}</th><th>X (m)</th><th>{{L('Ru tính toán (kN/m)','Factored Ru (kN/m)')}}</th><th>{{L('Do trọng lượng sàn, không hệ số (kN/m)','From slab weight, unfactored (kN/m)')}}</th><th>{{t('combo')}}</th>
+      </tr></thead><tbody><tr v-for="s in calculation.construction.data.shores" :key="s.name">
+        <td>{{s.name}}</td><td>{{fmt(s.xM)}}</td><td>{{fmt(s.RuKn)}}</td><td>{{fmt(s.slabKn)}}</td><td>{{s.caseId}}</td>
+      </tr></tbody></table></div>
+    </section>
     <details v-if="calculation.overall.conditions.length" class="input-readiness" open>
       <summary>{{L('Hồ sơ cần bổ sung','Documents needed')}} ({{calculation.overall.conditions.length}})</summary>
       <ul><li v-for="c in calculation.overall.conditions" :key="c">{{completeCondition(locale,c)}}</li></ul>
@@ -77,11 +85,11 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
       <span><template v-if="vi">Trái / Giữa / Phải · 1–6 nhịp · LRFD</template><template v-else>Left / Mid / Right · 1–6 spans · LRFD</template></span>
     </div>
     <p>{{L('Sức kháng lấy từ mục 07.1 và 07.2. Dấu — nghĩa là chưa có sức kháng.','Strengths are those of Sections 07.1 and 07.2. A dash means no strength is available.')}}</p>
-    <DeckPositionBeamStrip v-if="map.spans.length" :spans="map.spans" :locale="locale"/>
+    <DeckPositionBeamStrip v-if="map.spans.length" :spans="map.spans" :support-names="map.supportNames" :locale="locale"/>
     <div v-if="map.spans.length" class="position-scroll">
       <table class="position-table">
         <thead>
-          <tr><th rowspan="2">{{t('check')}}</th><th v-for="span in map.spans" :key="span.span" colspan="3">L{{span.span}} = {{fmt(span.L)}} m</th></tr>
+          <tr><th rowspan="2">{{t('check')}}</th><th v-for="span in map.spans" :key="span.span" colspan="3">L{{span.name}} = {{fmt(span.L)}} m</th></tr>
           <tr><template v-for="span in map.spans" :key="span.span">
             <th>{{L('Trái','Left')}}</th><th>{{L('Giữa','Mid')}}</th><th>{{L('Phải','Right')}}</th>
           </template></tr>
@@ -92,7 +100,7 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
             <template v-for="span in map.spans" :key="span.span">
               <td v-for="cell in group(span,kind)" :key="cell.at" :class="['position-value',color(cell.ratio)]">
                 <span class="ratio">{{dcLabel(cell.ratio)}}</span>
-                <span class="location">L{{span.span}} {{cell.at==='LEFT'?L('trái','left'):cell.at==='MID'?L('giữa','mid'):L('phải','right')}}</span>
+                <span class="location">L{{span.name}} {{cell.at==='LEFT'?L('trái','left'):cell.at==='MID'?L('giữa','mid'):L('phải','right')}}</span>
                 <span class="cell-tooltip" tabindex="0" :aria-label="L('Chi tiết ','Details ')+cell.location">
                   <span>{{t('demand')}}: {{fmt(cell.demand)}} {{kind==='shear'?'kN/m':'kN·m/m'}}</span>
                   <span>{{t('resistance')}}: {{fmt(cell.resistance)}}</span>

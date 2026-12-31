@@ -7,7 +7,7 @@ const props=defineProps({
   traces:{type:Array,required:true}, supports:{type:Array,required:true},
   length:{type:Number,required:true}, locale:{type:String,required:true},
   loads:{type:Array,default:()=>[]}, laps:{type:Array,default:()=>[]},
-  strip:Boolean, lookup:{type:Function,default:null}
+  strip:Boolean, lookup:{type:Function,default:null}, supportNames:{type:Array,default:null}
 })
 const uid=useId(),canvas=ref(null),width=ref(800),station=ref(null),extremes=ref(true)
 const vi=computed(()=>props.locale==='vi')
@@ -17,7 +17,7 @@ const signed=n=>(n>=.0005?'+':'')+fmt(n)
 const color=n=>n<0?'#bd4824':'#076f9d'
 const pad=34
 const X=x=>pad+x/props.length*(width.value-2*pad)
-const supportName=i=>i<26?String.fromCharCode(65+i):'S'+(i+1)
+const supportName=i=>props.supportNames?.[i]??(i<26?String.fromCharCode(65+i):'S'+(i+1))
 const close=(a,b)=>Math.abs(a-b)<1e-9
 let observer
 onMounted(()=>{

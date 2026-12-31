@@ -10,6 +10,15 @@
  */
 const IN=25.4,pos=x=>typeof x==='number'&&Number.isFinite(x)&&x>0
 export const EMBOSSMENT_HEIGHT_MM=Object.freeze({min:.89,max:2.67})
+/**
+ * Preset for H50W1000. Vietnamese suppliers publish the profile (pitch 333 mm,
+ * depth 50 mm, separate inclined embossments on the webs) but no embossment
+ * dimensions. These are assumed values: type 1 at the Table A2-1 minimum for a
+ * 50 mm deck, with a height at which K1 is at its 1.55 cap (smallest K of type 1). They stay
+ * marked as assumed until the engineer confirms the supplier drawing.
+ */
+export const H50W1000_EMBOSSMENT=Object.freeze({embossmentType:1,embossmentHeightMm:1.5,embossmentL1Mm:35,embossmentL2Mm:20,
+ embossmentS1Mm:35,embossmentS2Mm:40,embossmentAssumed:true})
 /** Table A2-1 at nominal deck depths of 1.5, 2 and 3 in. */
 const MIN_PS={1:[5.5,12,18],2:[5.5,8.5,8.5],3:[5.5,10,12]}
 /** Depths between two table lines take the deeper line; 1 mm covers metric nominal depths. */

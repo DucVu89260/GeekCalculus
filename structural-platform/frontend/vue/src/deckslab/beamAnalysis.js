@@ -7,10 +7,12 @@ import {spanSegments,segmentMoment,segmentZeroShear,spanMoment,spanShear} from '
  * Positive M = sagging, positive reactions = upward.
  * All results are elastic demand only, not SDI capacity/design compliance.
  */
+/** Six permanent spans, each divided by up to two shore lines. */
+export const MAX_BEAM_SPANS=18
 function checkLengths(lengths, loads) {
-  if (!Array.isArray(lengths) || lengths.length < 1 || lengths.length > 6 ||
+  if (!Array.isArray(lengths) || lengths.length < 1 || lengths.length > MAX_BEAM_SPANS ||
     !lengths.every(L=>Number.isFinite(L) && L>0))
-    throw Error('Expected 1–6 positive span lengths (m).')
+    throw Error('Expected 1–18 positive span lengths (m).')
   if (!Array.isArray(loads) || loads.length !== lengths.length ||
     !loads.every(w=>Number.isFinite(w) && w>=0))
     throw Error('Expected one nonnegative uniform load for each span (kN/m).')

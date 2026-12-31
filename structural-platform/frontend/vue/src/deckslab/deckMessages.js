@@ -31,7 +31,7 @@ export function deckStatus(locale,code){
 }
 const VI={
  'Check deck geometry, spans and load inputs.':'Kiểm tra hình học tôn, nhịp và tải trọng.',
- 'Shored construction load path and support model not yet implemented.':'Chưa có mô hình chống tạm khi thi công.',
+ 'Check the shore count and the shore bearing width.':'Kiểm tra số hàng chống và bề rộng đầu chống.',
  'Concentrated/line load solver not implemented.':'Chưa tính tải tập trung hoặc tải đường.',
  'Missing qualified nominal G5 support capacity/phi at support ':'Thiếu sức kháng ép bụng G5 tại gối ',
  'Nominal thickness must exceed nonnegative coating deduction.':'Chiều dày danh nghĩa phải lớn hơn chiều dày lớp phủ trừ đi.',
@@ -106,9 +106,9 @@ export function deckMessage(locale,message){
  if(VI[s])return VI[s]
  const missing=/^(Missing qualified nominal G5 support capacity\/phi at support )(\d+)$/.exec(s)
  if(missing)return VI[missing[1]]+missing[2]
- const placed=/^(.*); P at ([\d.]+)L of span (\d+)$/.exec(s)
+ const placed=/^(.*); P at ([\d.]+)L of span ([\d.]+)$/.exec(s)
  if(placed)return `${deckMessage(locale,placed[1])}; P tại ${placed[2]}L của nhịp ${placed[3]}`
- if(/^Span \d+( \+ Span \d+)*$/.test(s))return s.replace(/Span /g,'Nhịp ')
+ if(/^Span [\d.]+( \+ Span [\d.]+)*$/.test(s))return s.replace(/Span /g,'Nhịp ')
  if(s.startsWith('Outside AISI S100-16 Table G5-5'))return 'Ngoài phạm vi Bảng G5-5: h/t ≤ 200, N/t ≤ 210, N/h ≤ 3, 45° đến 90°, N ≥ 19 mm và giới hạn R/t.'
  if(s.startsWith('Flexural preliminary capacity ONLY'))return 'Chỉ là sức kháng uốn. Thép tối thiểu, neo và cắt được kiểm tra riêng.'
  return s.replace('(+ project extras)','(+ tải dự án)')

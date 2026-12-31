@@ -1,4 +1,4 @@
-import { solveDeckBeam } from './beamAnalysis.js'
+import { solveDeckBeam, MAX_BEAM_SPANS } from './beamAnalysis.js'
 import { beamForceExtrema } from './beamForceExtrema.js'
 import { spanSegments, segmentMoment, segmentShear, segmentZeroShear } from './beamSpanSegments.js'
 
@@ -6,7 +6,19 @@ import { spanSegments, segmentMoment, segmentShear, segmentZeroShear } from './b
 export const POINT_POSITIONS=Array.from({length:21},(_,j)=>j/20)
 
 /**
- * Exhaustive ON/OFF span patterning on 1..6 spans for one defined variable-load
+ * ON/OFF masks of the variable load. Up to six spans every combination is used.
+ * Longer beams (shored deck) use the patterns that give the elastic extremes:
+ * alternate spans for span moments, two adjacent spans plus alternate spans
+ * beyond them for each support moment, shear and reaction, all spans and none.
+ */
+export function patternMasks(n){
+  if(n<=6)return Array.from({length:1<<n},(_,i)=>i)
+  const mask=on=>Array.from({length:n},(_,i)=>on(i)?1<<i:0).reduce((a,b)=>a|b,0)
+  const near=j=>mask(i=>i<=j?(j-i)%2===0:(i-j-1)%2===0)
+  return [...new Set([0,mask(()=>true),mask(i=>i%2===0),mask(i=>i%2===1),...Array.from({length:n-1},(_,j)=>near(j))])].sort((a,b)=>a-b)
+}
+/**
+ * ON/OFF span patterning (see patternMasks) for one defined variable-load
  * family. Independent uniform loads per active span. All other permanent load
  * components are present on every span. When the design case carries a point
  * load, one load is moved along all spans and combined with every pattern.
@@ -15,9 +27,9 @@ export const POINT_POSITIONS=Array.from({length:21},(_,j)=>j/20)
  * complete code combination envelope.
  */
 export function envelopeDeckStage({spansM,stage,selected,design}){
-  if(!Array.isArray(spansM)||spansM.length<1||spansM.length>6 ||
+  if(!Array.isArray(spansM)||spansM.length<1||spansM.length>MAX_BEAM_SPANS ||
      spansM.some(x=>!Number.isFinite(x)||x<=0))
-    throw Error('Provide between one and six positive spans.')
+    throw Error('Provide between one and eighteen positive spans.')
   if(design?.status!=='SUPPORTED'||!Array.isArray(design.parts))
     throw Error('A supported factored stage case is required.')
   const variableKeys=stage==='service'&&selected==='serviceTotal'?['MELL']
@@ -31,7 +43,7 @@ export function envelopeDeckStage({spansM,stage,selected,design}){
   const variable=design.parts.filter(p=>variableKeys.includes(p.key))
     .reduce((a,p)=>a+p.designKnM2,0)
   const n=spansM.length
-  const totalMasks=(variable>0?1<<n:1)
+  const masks=variable>0?patternMasks(n):[0]
   const placements=design.pointLoad?.designKn>0
     ?spansM.flatMap((L,i)=>POINT_POSITIONS.map(fraction=>({span:i+1,PKn:design.pointLoad.designKn,aM:L*fraction,fraction})))
     :[null]
@@ -45,7 +57,7 @@ export function envelopeDeckStage({spansM,stage,selected,design}){
       return candidate
     return best
   }
-  for(let mask=0;mask<totalMasks;mask++){
+  for(const mask of masks){
     const activeSpans=Array.from({length:n},(_,i)=>Boolean(mask&(1<<i)))
     const loadsKnM=activeSpans.map(on=>constant+(on?variable:0))
    for(const pointLoad of placements){
@@ -95,11 +107,11 @@ export function envelopeDeckStage({spansM,stage,selected,design}){
   }
   return {status:'ENVELOPE_ANALYSIS',stage,selected,spansM:[...spansM],
     permanentKnM:constant,patternVariableKnM:variable,
-    patternCount:totalMasks,variableKeys,caseCount:cases.length,cases,governing,perSpan,
+    patternCount:masks.length,variableKeys,caseCount:cases.length,cases,governing,perSpan,
     warnings:[
       'Span ON/OFF envelope of one variable-load family only; all spans use constant EI.',
       'Construction wet-concrete patterns are not a verified sequential pouring chronology or SDI loading diagram.',
-      'No service concentrated loads, shoring, support width, complete ASCE 7 combination set, or SDI capacity are included.',
+      'No service concentrated loads, shore flexibility, support width, complete ASCE 7 combination set, or SDI capacity are included.',
     ]}
 }
 // Span states of all cases as flat numbers, one array per span. Diagrams read thousands of cases per station.

@@ -3,7 +3,7 @@ import {computed} from 'vue'
 import ForceDiagram from './ForceDiagram.vue'
 import {sampleBeamDiagrams,sectionAtGlobalX} from '../deckslab/beamDiagramMath.js'
 import {spanSegments,segmentZeroShear,segmentMoment} from '../deckslab/beamSpanSegments.js'
-const props=defineProps({analysis:{type:Object,required:true},locale:{type:String,default:'vi'}})
+const props=defineProps({analysis:{type:Object,required:true},locale:{type:String,default:'vi'},spanNames:{type:Array,default:null},supportNames:{type:Array,default:null}})
 const diagram=computed(()=>{
   const {spans,totalLengthM}=sampleBeamDiagrams(props.analysis,72)
   const supports=[0],loads=[],points=[]
@@ -25,7 +25,7 @@ function lookup(x){
   const matches=diagram.value.traces[0].filter(p=>Math.abs(p.x-x)<1e-10)
   const sides=matches.filter((p,i)=>!i||Math.abs(p.V-matches[i-1].V)>1e-9)
   if(sides.length>1)return sides.map((p,i)=>({...p,name:i===0?(vi.value?'Trái':'Left'):i===sides.length-1?(vi.value?'Phải':'Right'):(vi.value?'Trung gian':'Intermediate')}))
-  return [{M:a.MKnM,V:a.VKn,name:'L'+a.spanNumber+' · x = '+a.localXM.toFixed(3)+' m'}]
+  return [{M:a.MKnM,V:a.VKn,name:'L'+(props.spanNames?.[a.spanNumber-1]??a.spanNumber)+' · x = '+a.localXM.toFixed(3)+' m'}]
 }
 const vi=computed(()=>props.locale==='vi')
 </script>
@@ -35,7 +35,7 @@ const vi=computed(()=>props.locale==='vi')
       <h4>{{vi?'Biểu đồ nội lực M – V':'Moment & shear diagrams'}}</h4>
       <small>{{vi?'Dải 1 m · M dương vẽ xuống':'1 m strip · Positive M downward'}}</small>
     </div>
-    <ForceDiagram v-bind="diagram" strip :locale="locale" :lookup="lookup" />
+    <ForceDiagram v-bind="diagram" :support-names="supportNames" strip :locale="locale" :lookup="lookup" />
   </section>
 </template>
 <style scoped>

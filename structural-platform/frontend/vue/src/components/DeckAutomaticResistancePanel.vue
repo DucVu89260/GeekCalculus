@@ -3,13 +3,13 @@ import {computed,reactive,watch} from 'vue'
 import {DECK_PHI,sdiDeckDesignFy} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckRebarIllustration from './DeckRebarIllustration.vue'
+import DeckBearingIllustration from './DeckBearingIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {SERVICE_DEFAULTS} from '../deckslab/deckCompleteChecks.js'
 import {completeCheckLabel,completeStatusLabel,completeReason} from '../deckslab/deckReportText.js'
-import {sdiEmbossmentFactor} from '../deckslab/sdiEmbossmentFactor.js'
+import {sdiEmbossmentFactor,H50W1000_EMBOSSMENT} from '../deckslab/sdiEmbossmentFactor.js'
 import {deckText} from '../deckslab/deckI18n.js'
 import DeckQualifiedKReferenceTable from './DeckQualifiedKReferenceTable.vue'
-import {trialPositiveFlexure} from '../deckslab/sdiLowStrengthTrial.js'
 import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,concreteFromTcvn,mainTopRebar} from '../deckslab/serviceMaterialPresets.js'
 const props=defineProps({
  stage:{type:String,required:true},geometry:{type:Object,default:null},
@@ -32,8 +32,10 @@ const form=reactive({
  verifiedEIknM2:null,flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
  ...SERVICE_DEFAULTS,deflectionInertiaMm4M:null,
  // SDI C-2017 Appendix 2 calculates K from the embossment dimensions.
- kMethod:'embossment',
+ kMethod:'embossment',...H50W1000_EMBOSSMENT,
 })
+function useEmbossmentPreset(){Object.assign(form,H50W1000_EMBOSSMENT)}
+const bearing=computed(()=>[rowOf('C5'),rowOf('C4')].find(d=>d?.bearingFullMm)??null)
 const construction=computed(()=>props.stage==='construction')
 const steelFy=computed(()=>Number(props.profile.steelFyMPa))
 const topRebar=computed(()=>mainTopRebar({diameterMm:form.topBarDiameterMm,spacingMm:form.topBarSpacingMm,grade:form.rebarGrade}))
@@ -49,13 +51,6 @@ const embossmentFields=computed(()=>{
    :[f('embossmentL1Mm','Tổng chiều dài gân đứng trong S1 (mm)','Total vertical embossment length within S1 (mm)'),f('embossmentS1Mm','Bước lặp gân đứng S1 (mm)','Vertical repeat S1 (mm)'),
     f('embossmentL2Mm','Tổng chiều dài gân ngang trong S2 (mm)','Total horizontal embossment length within S2 (mm)'),f('embossmentS2Mm','Bước lặp gân ngang S2 (mm)','Horizontal repeat S2 (mm)')])]
 })
-// Low-strength concrete only: a numerical trial outside SDI C-2017, not used in Section 07.
-const positiveTrial=computed(()=>construction.value||!(form.fcMPa<21)?null:trialPositiveFlexure({
- geometry:props.geometry,profile:props.profile,fcMPa:form.fcMPa,FyMPa:steelFy.value,elongation:form.deckElongation,
- K:rowOf('S1')?.K??null,
- demandKnMPerM:props.envelope?.governing?.Mmax?.value,confirmedConcrete:form.confirmedCylinderFcMPa!==null,
- qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,sourceReference:form.positiveSource
-}))
 function useKReference(row){
  // A published K belongs to that manufacturer's profile, so the user must
  // still confirm that the project deck is the same one.
@@ -177,6 +172,7 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
         </div>
       </details>
     </div>
+    <DeckBearingIllustration v-if="bearing" :data="bearing" :locale="locale" />
   </template>
   <template v-else>
     <h5>{{L('06.2.1 · Uốn dương liên hợp — SDI C-2017','06.2.1 · Composite Positive Flexure — SDI C-2017')}}</h5>
@@ -213,7 +209,12 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
           <small>{{L('Lấy từ bản vẽ tôn của nhà sản xuất. Chiều dài gân đo ở nửa chiều cao ph.','From the manufacturer deck drawing. Lengths are measured at half of ph.')}}</small>
         </label>
         <label v-for="x in embossmentFields" :key="x.key">{{x.label}}<DeckDecimalInput :model-value="form[x.key]" :field-label="x.label" :min="1e-9" @update:model-value="form[x.key]=$event" /></label>
-        <div class="resistance-readout"><small>K</small><strong>{{fmt(rowOf('S1')?.K)}}</strong>
+        <label class="check"><input type="checkbox" :checked="!form.embossmentAssumed" @change="form.embossmentAssumed=!$event.target.checked"/> {{L('Đã đối chiếu gân dập với bản vẽ nhà cung cấp','Embossments checked against the supplier drawing')}}</label>
+        <div class="wide preset-note">
+          <button type="button" @click="useEmbossmentPreset">{{L('Dùng giá trị nhập sẵn H50W1000','Use the H50W1000 preset')}}</button>
+          <small>{{L('Nhà cung cấp H50W1000 công bố bước sóng 333 mm, cao 50 mm, gân dập rời trên bụng, nhưng không công bố kích thước gân. Giá trị nhập sẵn (loại 1, ph = 1.5, le = 35, S = 35 mm) là giả thiết vừa đủ Bảng A2-1 và cho K nhỏ nhất của loại 1. Nếu gân thật thưa hoặc ngắn hơn (le < S), S1 chuyển sang tính theo sức bền vật liệu.','H50W1000 suppliers publish the 333 mm pitch, 50 mm depth and separate web embossments, but no embossment dimensions. The preset (type 1, ph = 1.5, le = 35, S = 35 mm) is an assumption that just meets Table A2-1 and gives the smallest type 1 K. If the real embossments are shorter or wider apart (le < S), S1 switches to strength of materials.')}}</small>
+        </div>
+        <div class="resistance-readout"><small>K</small><strong>{{fmt(rowOf('S1')?.mech?.K??rowOf('S1')?.K)}}</strong>
           <span v-if="embossment?.status==='COMPUTED'">ps = {{fmt(embossment.ps)}} ≥ {{fmt(embossment.psMin)}} · K1 = {{fmt(embossment.K1)}} · Dw = {{fmt(embossment.Dw)}} mm</span>
           <span v-else-if="rowOf('S1')?.minimumK">{{L('K nhỏ nhất theo Phụ lục 2 cho tôn này. Nhập gân dập để có K chính xác.','Smallest Appendix 2 K for this deck. Enter the embossments for the exact K.')}}</span>
           <span v-else-if="embossment">{{completeReason(locale,embossment.reasonCode)}}</span>
@@ -239,15 +240,6 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
       <label class="check"><input type="checkbox" v-model="form.testedSpanMatch"/> {{L('Nhịp cắt và cách đặt tải trùng thí nghiệm','Shear span and loading match the test')}}</label>
       <label class="check"><input type="checkbox" v-model="form.testedAnchorageMatch"/> {{L('Neo đầu tôn trùng thí nghiệm','End anchorage matches the test')}}</label>
     </div>
-    <section v-if="positiveTrial" class="low-strength-trial">
-      <h5>{{L('06.2.1T · Tính thử uốn dương (B20, B22.5)','06.2.1T · Positive Flexure Trial (B20, B22.5)')}}</h5>
-      <p class="intro">{{deckMessage(locale,positiveTrial.reason)}} {{L('Giá trị này không đưa vào mục 07.','This value is not used in Section 07.')}}</p>
-      <table><tbody>
-        <tr><td>f'<sub>c</sub> (MPa) · K</td><td>{{fmt(positiveTrial.fcMPa)}} · {{fmt(positiveTrial.K)}}</td></tr>
-        <tr><td>M<sub>u,+</sub> · φK M<sub>y</sub> (kN·m/m)</td><td>{{fmt(positiveTrial.demandKnMPerM)}} · {{fmt(positiveTrial.trialPhiMnKnMPerM)}}</td></tr>
-        <tr><td><strong>{{L('D/C tính thử, ngoài tiêu chuẩn','Trial D/C — NON-CODE PREVIEW')}}</strong></td><td><strong>{{fmt(positiveTrial.trialRatio)}}</strong></td></tr>
-      </tbody></table>
-    </section>
     <h5>{{L('06.2.2 · Cốt thép phân bố và lực cắt','06.2.2 · Distribution Steel and Shear')}}</h5>
     <div class="inputs">
       <label>{{L('Đường kính thép phân bố D (mm)','Distribution bar diameter D (mm)')}}<DeckDecimalInput :model-value="form.tempBarDiameterMm" :field-label="L('Đường kính thép phân bố D (mm)','Distribution bar diameter D (mm)')" :min="1e-9" :required="true" @update:model-value="form.tempBarDiameterMm=$event" /></label>
@@ -288,6 +280,7 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
 .auto-strength td,.auto-strength th{padding:10px 8px;border-bottom:1px solid #dae5ed;text-align:right}
 .auto-strength td:first-child,.auto-strength th:first-child{text-align:left}
 .result-scroll{overflow-x:auto}.auto-strength .check-results td:last-child,.auto-strength .check-results th:last-child{text-align:left}.check-results td small{display:block;font-size:11px;line-height:1.5;color:#5c7285}
+.preset-note{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.preset-note button{padding:7px 12px;border:1px solid #b5cedf;border-radius:7px;background:#f0f5f9;color:#224461;cursor:pointer}.preset-note small{font-size:12px;line-height:1.6;color:#5c7285}
 .caution{font-size:12px;color:#875f27;line-height:1.6;margin:10px 0}
 .profile-source{grid-column:1/-1;font-size:13px;line-height:1.65;padding:12px;background:#eaf3fa;color:#315b7c;border-radius:7px}
 .resistance-readout{display:flex;flex-direction:column;gap:5px;border:1px solid #dae7f0;background:#eef5fa;border-radius:7px;padding:11px;min-width:0}
@@ -318,8 +311,4 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
 @media(max-width:540px){.service-material-fields .inputs{grid-template-columns:1fr}}
 .k-guidance{border:1px solid #cfdee9;background:#f0f6fa;border-radius:8px;padding:12px 14px;color:#213e53;font-size:13px;line-height:1.65}
 .k-guidance p{margin:7px 0}
-.low-strength-trial{border:1px solid #deca95;background:#fffbf1;border-radius:9px;padding:14px;margin:20px 0;color:#1f3040}
-.low-strength-trial h5{color:#57401f}
-.low-strength-trial table{width:100%}
-.low-strength-trial .caution{font-weight:600;color:#875715}
 </style>

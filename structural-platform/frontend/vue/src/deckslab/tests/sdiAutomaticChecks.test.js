@@ -66,9 +66,10 @@ test('fasteners at more than 460 mm fall back to the unfastened coefficients',()
  assert.equal(run({deckFastenedToSupport:true,fastenerSpacingMm:500}),false)
  assert.equal(run({deckFastenedToSupport:false,fastenerSpacingMm:300}),false)
 })
-test('AISI Table B4.1-1 limits stop the deck checks',()=>{
- const r=deckCompleteChecks(example({profile:{steelFyMPa:560}}))
- assert.ok(r.construction.rows.every(x=>x.reasonCode==='B4_LIMITS'))
+test('outside AISI Table B4.1-1 the deck strengths use phi 0.80 of §A1.2(c)',()=>{
+ const r=deckCompleteChecks(example({profile:{steelFyMPa:560}})),c=byId(r,'C1')
+ for(const id of ['C1','C2','C3','C4','C5','C6','C7']){const x=byId(r,id);assert.ok(x.ratio>0&&x.reasonCode==='B4_LIMITS'&&x.conditions.includes('RATIONAL_DECK'),id)}
+ near(c.capacity,.8*560*c.data.section.effectiveSectionModulusMm3M/1e6);assert.equal(byId(r,'C3').data.phi,.8);assert.equal(byId(r,'C5').data.coefficientSet.phi,.8)
 })
 test('an entered deck strength asks for its source',()=>{
  const r=deckCompleteChecks(example({construction:{flexureAvailablePositive:9}}))
@@ -114,7 +115,7 @@ test('partly yielded over-reinforced section balances forces and stays below the
  assert.ok(o.concreteKnMPerM>0&&o.concreteKnMPerM<24*.85*1000*o.cMm*(101-g.gross.centroidYmm-.85*o.cMm/2)/1e6)
 })
 test('every applicable check has a D/C over a wide input range, also outside code limits',()=>{
- const profiles=[{},{nominalThicknessMm:.75},{topFlatMm:180,bottomFlatMm:60},{deckDepthMm:75,slabTotalDepthMm:150},{slabTotalDepthMm:95},{nominalThicknessMm:3.04,slabTotalDepthMm:101},{steelFyMPa:220}]
+ const profiles=[{},{nominalThicknessMm:.75},{topFlatMm:180,bottomFlatMm:60},{deckDepthMm:75,slabTotalDepthMm:150},{slabTotalDepthMm:95},{nominalThicknessMm:3.04,slabTotalDepthMm:101},{steelFyMPa:220},{steelFyMPa:560},{insideRadiusMm:25},{topFlatMm:110,bottomFlatMm:110,insideRadiusMm:2},{slabTotalDepthMm:85}]
  const services=[{},type1,{...type1,embossmentHeightMm:5},{fcMPa:16},{topBarDiameterMm:16,topBarSpacingMm:75}]
  for(const spans of [1,2,4])for(const profile of profiles)for(const service of services){
   const r=deckCompleteChecks(example({spansM:Array(spans).fill(2.25),profile,service:{kMethod:'embossment',...service}}))

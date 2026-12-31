@@ -25,14 +25,14 @@ const diagram=computed(()=>{
   return {supports,length:supports.at(-1),traces:[max,min]}
 })
 const pattern=entry=>entry
- ?`${entry.comboId||L('Trường hợp','Case')} · ${entry.activeSpans.map((on,i)=>on?'L'+(i+1):null).filter(Boolean).join(', ')||L('không','none')}`
+ ?`${entry.comboId||L('Trường hợp','Case')} · ${entry.activeSpans.map((on,i)=>on?'L'+(props.envelope.spanNames?.[i]??i+1):null).filter(Boolean).join(', ')||L('không','none')}`
  :'—'
 
 function lookup(x){
   const atSupport=diagram.value.supports.slice(1,-1).includes(x)
   return (atSupport?['left','right']:['left']).flatMap(side=>{
     const row=inspectEnvelopeAtX(props.envelope,x,side)
-    const label=atSupport?(side==='left'?L('Trái','Left'):L('Phải','Right'))+' · ':'L'+row.span+' · '
+    const label=atSupport?(side==='left'?L('Trái','Left'):L('Phải','Right'))+' · ':'L'+(props.envelope.spanNames?.[row.span-1]??row.span)+' · '
     return ['max','min'].map(key=>{
       const moment=row['M'+key],shear=row['V'+key]
       return {name:label+key,M:moment.M,V:shear.V,mp:pattern(moment),vp:pattern(shear)}
@@ -43,7 +43,7 @@ function lookup(x){
 <template>
   <section class="envelope-plot">
         <div class="envelope-heading"><h4><template v-if="vi">Biểu đồ bao tổ hợp LRFD · M / V</template><template v-else>LRFD combination envelope · M / V</template></h4><small>{{envelope.caseCount}} <template v-if="vi">trường hợp tổ hợp và cách đặt tải</template><template v-else>factored combination-pattern variants · exact section lookup</template></small></div>
-    <ForceDiagram v-bind="diagram" strip :locale="locale" :lookup="lookup">
+    <ForceDiagram v-bind="diagram" :support-names="envelope.supportNames" strip :locale="locale" :lookup="lookup">
       <template #default="{values}">
         <div class="governing">
           <div v-for="v in values" :key="v.name"><b>{{v.name}}</b> · M: {{v.mp}} · V: {{v.vp}}</div>

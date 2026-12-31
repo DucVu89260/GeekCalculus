@@ -5,16 +5,19 @@ import {designDeckComboEnvelope} from '../namedLoadCombos.js'
 import {defaultDesignFactors} from '../designStageActions.js'
 import {constructionDefaultLoads,serviceDefaultLoads} from '../stageLoadCases.js'
 import {deckCompleteChecks} from '../deckCompleteChecks.js'
+import {shoringModel} from '../shoring.js'
 import {compositeSlabStiffness,uniformDeflections,patternedDeflections} from '../deckServiceStiffness.js'
 
 const near=(a,b,rel=1e-6)=>assert.ok(Math.abs(a-b)<=rel*Math.max(1,Math.abs(b)),`${a} != ${b}`)
 const serviceForm={fcMPa:24,compositeMethod:'prequalified',K:null,topBarDiameterMm:10,topBarSpacingMm:200,rebarFyMPa:400,topCoverMm:25}
-export function example({spansM=[2.25,2.25,2.25],profile:p={},service={},construction={},mell=3,shored=false,factors=defaultDesignFactors}={}){
+export function example({spansM=[2.25,2.25,2.25],profile:p={},service={},construction={},mell=3,shores=0,factors=defaultDesignFactors}={}){
  const profile={...deckProfileDefaults,...p},geometry=deckProfileGeometry(profile)
  const dead={steel:geometry.steel.weightKnM2,concrete:geometry.concrete.wetWeightKnM2,reinforcement:.06}
  const loads={construction:{...constructionDefaultLoads},service:{...serviceDefaultLoads,mell}}
- const envelopes=Object.fromEntries(['construction','service'].map(stage=>[stage,designDeckComboEnvelope({stage,dead,loads:loads[stage],spansM,factors:factors[stage]})]))
- return {profile,geometry,spansM,supportWidthMm:150,shored,dead,loads,factors,envelopes,forms:{construction,service:{...serviceForm,...service}}}
+ const shoring=shores?shoringModel({spansM,count:shores,supportWidthMm:150}):null
+ const envelopes=Object.fromEntries(['construction','service'].map(stage=>[stage,designDeckComboEnvelope({stage,dead,loads:loads[stage],factors:factors[stage],
+  ...(stage==='construction'&&shoring?{spansM:shoring.segmentsM,spanNames:shoring.spanNames,supportNames:shoring.supportNames}:{spansM})})]))
+ return {profile,geometry,spansM,supportWidthMm:150,shoring,dead,loads,factors,envelopes,forms:{construction,service:{...serviceForm,...service}}}
 }
 const byId=(r,id)=>r.rows.find(x=>x.id===id)
 
@@ -37,8 +40,8 @@ test('without K the smallest Appendix 2 K gives a D/C and the missing data is re
  const r=deckCompleteChecks(example()),s1=byId(r,'S1')
  assert.equal(s1.status,'OK_CONDITIONAL');assert.ok(s1.conditions.includes('K_MINIMUM'))
  near(s1.capacity,.85*s1.data.K*s1.data.MyKnMPerM);assert.ok(s1.data.K<=1.4/1.55)
- // Entering a K outside Appendix 2 is still refused.
- assert.equal(byId(deckCompleteChecks(example({service:{K:1.2}})),'S1').reasonCode,'K')
+ // An entered K above 1 is not used either.
+ assert.equal(byId(deckCompleteChecks(example({service:{K:1.2}})),'S1').capacity,s1.capacity)
 })
 test('every in-scope check gets a ratio once K is entered; open confirmations stay visible',()=>{
  const r=deckCompleteChecks(example({service:{K:.8}}))
@@ -72,10 +75,9 @@ test('total deflection adds creep on sustained load only',()=>{
 })
 test('blocked branches stay blocked',()=>{
  const low=byId(deckCompleteChecks(example({service:{K:.8,fcMPa:18}})),'S1')
- assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'NG');assert.ok(low.ratio>0)
+ assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'OK_CONDITIONAL');assert.ok(low.conditions.includes('MECHANICS_S1'));assert.ok(low.ratio>0)
  const heavy=byId(deckCompleteChecks(example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}})),'S3')
  assert.equal(heavy.status,'NG');assert.ok(heavy.ratio>0);assert.ok(heavy.data.phi<.9);assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
- assert.ok(deckCompleteChecks(example({shored:true})).construction.rows.every(x=>x.status==='NOT_APPLICABLE'))
  assert.equal(byId(deckCompleteChecks(example({service:{compositeMethod:'testedShearBond'}})),'S2').reasonCode,'VT')
 })
 test('overload is NG and lowered load factors are flagged',()=>{

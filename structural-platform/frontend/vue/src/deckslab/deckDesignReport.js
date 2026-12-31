@@ -26,7 +26,7 @@ export function deckPositionDcMap(envelope,capacity={}){
  if(envelope?.status!=='ENVELOPE_ANALYSIS')return {status:'NOT_AVAILABLE',spans:[],reason:'No envelope'};
  const points=envelope.spansM.map((L,i)=>{
   const sample=[{key:'LEFT',x:0},{key:'MID',x:L/2},{key:'RIGHT',x:L}];
-  return {span:i+1,L,points:sample.map(({key,x})=>{
+  return {span:i+1,name:envelope.spanNames?.[i]??String(i+1),L,points:sample.map(({key,x})=>{
     const records=envelope.cases.map(c=>{
      const s=c.solution.spans[i],m=spanMoment(s,x);
      // Under a point load the larger shear of the two sides counts.
@@ -51,6 +51,6 @@ export function deckPositionDcMap(envelope,capacity={}){
      shear:toCell('SHEAR',capacity.phiV)};
    })};
  });
- return {status:'CALCULATED',spans:points,
+ return {status:'CALCULATED',spans:points,supportNames:envelope.supportNames??null,
   caution:'Values are at the left end, midspan and right end of each span. The governing value within a span is in the D/C tables above.'};
 }

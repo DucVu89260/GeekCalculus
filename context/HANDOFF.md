@@ -32,6 +32,10 @@ A calculator is one object: title, scope, sections of fields, loads, `run(ctx, i
 
 Branch claude/project-thread-88rmad. New hi-aisc-report.mjs (pure builder), hi-aisc-report-view.mjs (A4 pages, VI/EN toggle, print), hi-report-tex.mjs, hi-report-reasons.mjs and a bundled STIX math font. Formula and substituted values come from one template; tests evaluate every printed substitution against its result. hi-report.mjs now serves only the legacy 360-05 report. No resistance rules changed. Mirrors rebuilt with scripts/build-sap2000-web.cjs. Checks: from frontend/vue, node --test tests/geometry/hi-*.test.js; tests/hi-report-smoke.cjs in Chromium. Already failing on main: tests/hi-bilingual-smoke.cjs (legacy percentage wait) and tests/sap2000-component-picker.test.cjs. Next check Pages after release.
 
+## CFS beam design, envelope of internal forces
+
+User request: show the internal force envelope. The combination list on the results page starts with the envelope (`chosen === -1`): Max and Min of M and V over all combinations of the method (`envelopeTraces`, both sides of a jump kept). The most critical mark and the right click work there too: `designAt` with `index: -1` returns the worst of each check over all combinations and the extremes of M and V with their combinations. The report's envelope section now also has shear. `npm test` 1022 pass.
+
 ## CFS beam design, overhangs, collateral load and design at a point
 User request: product load P counts as collateral, so it takes the factor of D; overhangs as geometry only; the most critical location; design results by right click on the force diagram.
 - `load-combinations.js`: P follows D. Where 0.9D or 0.6D resists W or E, a second row without P is added, because a collateral load may be absent. CFS 11 gives P the factors of L; this differs on purpose.

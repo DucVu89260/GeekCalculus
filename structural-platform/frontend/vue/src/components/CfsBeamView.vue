@@ -2,6 +2,7 @@
 import ForceDiagram from './ForceDiagram.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, sectionTypes, setBraceMode, setScheme, spanBraces, overhangLengths, uncheckedItems, uncheckedText, writeLibrary, zoneName } from '../cfs/beam-form.js'
+import { envelopeTraces } from '../cfs/beam-figures.js'
 import { designAt, worstByCombination } from '../cfs/design-at.js'
 import { reasonText } from '../cfs/reasons.js'
 import { allSections, ownSections, readAssumptions, writeAssumptions } from '../cfs/standard-sections.js'
@@ -154,10 +155,27 @@ const origin = computed(() => result.value?.analysis?.geometry.supports[0] ?? 0)
 const place = c => c.check === 'deflection' ? zoneName(c.zone, props.locale === 'vi') : c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${f((c.x - origin.value) / 1000)} m`
 
 const runs = computed(() => result.value?.status === 'COMPUTED' && result.value.analysis[method.value].status === 'COMPUTED' ? result.value.analysis[method.value].combinations : [])
+/** `chosen` is a combination, or this value for the envelope of all of them. */
+const ENVELOPE = -1
+/** Envelope values at x for the read-out; at a jump both sides count. */
+function envelopeAt(traces, x) {
+  const value = (points, key, pick) => {
+    const near = points.filter(p => Math.abs(p.x - x) < 1e-9)
+    if (near.length) return pick(...near.map(p => p[key]))
+    const i = points.findIndex(p => p.x > x)
+    if (i < 1) return points.at(i ? -1 : 0)[key]
+    const [a, b] = [points[i - 1], points[i]]
+    return a[key] + (b[key] - a[key]) * (x - a.x) / (b.x - a.x)
+  }
+  return traces.map((points, i) => ({ name: i ? 'Min' : 'Max', M: value(points, 'M', i ? Math.min : Math.max), V: value(points, 'V', i ? Math.min : Math.max) }))
+}
 const diagram = computed(() => {
+  if (chosen.value === ENVELOPE && runs.value.length) {
+    const traces = envelopeTraces(runs.value).map(points => points.map(p => ({ x: p.x / 1000, M: p.M / 1e6, V: p.V / 1000 })))
+    return { ...frame.value, traces, lookup: x => envelopeAt(traces, x) }
+  }
   const c = runs.value[chosen.value]
   if (!c) return null
-  const { length, supports, laps } = result.value.analysis.geometry
   const points = []
   for (const { x, left, right } of c.stations) {
     const point = side => ({ x: x / 1000, M: side.M / 1e6, V: side.V / 1000 })
@@ -165,8 +183,13 @@ const diagram = computed(() => {
     if (left.M !== right.M || left.V !== right.V) points.push(point(right))
   }
   if (!points.length) return null
+  return { ...frame.value, traces: [points] }
+})
+/** What every diagram shares. */
+const frame = computed(() => {
+  const { length, supports, laps } = result.value.analysis.geometry
   return {
-    length: length / 1000, origin: supports[0] / 1000, supportNames: supports.map((_, i) => String(i + 1)), supports: supports.map(x => x / 1000), traces: [points],
+    length: length / 1000, origin: supports[0] / 1000, supportNames: supports.map((_, i) => String(i + 1)), supports: supports.map(x => x / 1000),
     laps: laps.map(l => [(supports[l.support] - l.left) / 1000, (supports[l.support] + l.right) / 1000]),
   }
 })
@@ -174,7 +197,7 @@ const diagram = computed(() => {
 // ---- most critical places and the design at a chosen one ----
 const worst = computed(() => worstByCombination(group.value))
 const critical = computed(() => {
-  const c = worst.value[runs.value[chosen.value]?.id]
+  const c = chosen.value === ENVELOPE ? group.value?.worst : worst.value[runs.value[chosen.value]?.id]
   return c && { ...c, metres: c.x / 1000 }
 })
 const mostCritical = computed(() => rows.value.reduce((a, c) => (!a || c.ratio > a.ratio ? c : a), null))
@@ -282,20 +305,21 @@ const detail = c => [states.value[c.governing], c.member !== undefined && form.s
         <p v-if="mostCritical" class="critical"><strong>{{ m('Vị trí nguy hiểm nhất', 'Most critical location') }}: {{ place(mostCritical) }}</strong> · {{ checkNames[mostCritical.check] }} · {{ mostCritical.combination }} · {{ m('tỉ số', 'ratio') }} <strong>{{ f(mostCritical.ratio, 3) }}</strong></p>
         <div v-if="rows.length" class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Vị trí', 'Location') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th>{{ m('Điều khoản', 'Clause') }}</th></tr></thead>
           <tbody><tr v-for="c in rows" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="states[c.governing]">{{ states[c.governing] }}</small></td><td>{{ place(c) }}</td><td>{{ c.combination }}</td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td><td>{{ c.check === 'deflection' ? m('theo dự án', 'project limit') : m(c.clause.replace('Table', 'Bảng'), c.clause) }}</td></tr></tbody></table></div>
-        <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}{{ worst[c.id] ? ` · ${m('tỉ số', 'ratio')} ${f(worst[c.id].ratio, 3)}` : '' }}</option></select></label>
-          <p v-if="critical" class="line here"><span>{{ m('Nguy hiểm nhất của tổ hợp này', 'Most critical in this combination') }}: <strong>{{ place(critical) }}</strong>, {{ checkNames[critical.check] }}, {{ m('tỉ số', 'ratio') }} <strong>{{ f(critical.ratio, 3) }}</strong></span> <button type="button" @click="inspect(critical.metres)">{{ m('Xem design tại đây', 'Show the design here') }}</button></p>
+        <template v-if="diagram"><label class="run">{{ m('Biểu đồ nội lực của tổ hợp', 'Diagrams for combination') }}<select v-model.number="chosen"><option :value="ENVELOPE">{{ m('Envelope: bao của mọi tổ hợp', 'Envelope of all combinations') }}</option><option v-for="(c, i) in runs" :key="c.id" :value="i">{{ c.id }}{{ worst[c.id] ? ` · ${m('tỉ số', 'ratio')} ${f(worst[c.id].ratio, 3)}` : '' }}</option></select></label>
+          <p v-if="critical" class="line here"><span>{{ chosen === ENVELOPE ? m('Nguy hiểm nhất của mọi tổ hợp', 'Most critical of all combinations') : m('Nguy hiểm nhất của tổ hợp này', 'Most critical in this combination') }}: <strong>{{ place(critical) }}</strong>, <template v-if="chosen === ENVELOPE">{{ critical.combination }}, </template>{{ checkNames[critical.check] }}, {{ m('tỉ số', 'ratio') }} <strong>{{ f(critical.ratio, 3) }}</strong></span> <button type="button" @click="inspect(critical.metres)">{{ m('Xem design tại đây', 'Show the design here') }}</button></p>
           <p class="hint">{{ m('Click chuột phải trên biểu đồ (hoặc nhấn giữ, hoặc Enter) để xem kết quả design tại vị trí đó.', 'Right-click the diagram (or press and hold, or Enter) for the design results at that place.') }}</p>
           <div class="chart"><ForceDiagram v-bind="diagram" :locale="locale" inspect :critical="critical && { x: critical.metres, label: `${m('Nguy hiểm nhất', 'Most critical')} ${f(critical.ratio, 3)}` }" :pinned="picked ? picked.x / 1000 : null" @inspect="inspect" />
             <div v-if="picked" ref="panel" class="picked" :class="{ right: toTheRight }" role="dialog" :aria-label="m('Kết quả design tại vị trí đã chọn', 'Design results at the chosen place')" @keydown.esc="picked = null">
               <header><strong>{{ picked.support === null ? '' : `${m('Gối', 'Support')} ${picked.support + 1}, ` }}x = {{ f((picked.x - origin) / 1000, 3) }} m</strong><button type="button" class="remove" :aria-label="m('Đóng', 'Close')" @click="picked = null">×</button></header>
-              <p>{{ method }} {{ picked.combination }}</p>
-              <p v-for="(q, i) in picked.forces" :key="i">{{ picked.forces.length > 1 ? (q.side === 'left' ? m('Bên trái: ', 'Left: ') : m('Bên phải: ', 'Right: ')) : '' }}M = {{ f(q.M / 1e6, 3) }} kN·m; V = {{ f(q.V / 1e3, 3) }} kN</p>
+              <p>{{ method }} {{ picked.combination ?? m('Envelope: kiểm tra bất lợi nhất trong mọi tổ hợp', 'Envelope: worst of all combinations for each check') }}</p>
+              <p v-for="[key, unit, scale] in picked.envelope ? [['M', 'kN·m', 1e6], ['V', 'kN', 1e3]] : []" :key="key"><span v-for="k in ['max', 'min']" :key="k" class="extreme">{{ key }} {{ k }} = {{ f(picked.envelope[key][k].value / scale, 3) }} {{ unit }} <small>({{ picked.envelope[key][k].combination }})</small></span></p>
+              <p v-for="(q, i) in picked.envelope ? [] : picked.forces" :key="i">{{ picked.forces.length > 1 ? (q.side === 'left' ? m('Bên trái: ', 'Left: ') : m('Bên phải: ', 'Right: ')) : '' }}M = {{ f(q.M / 1e6, 3) }} kN·m; V = {{ f(q.V / 1e3, 3) }} kN</p>
               <p v-if="picked.lapped" class="hint">{{ m('Trong đoạn nối, từng thanh được kiểm tra với phần nội lực của nó.', 'In a lap each member is checked with its share of the forces.') }}</p>
               <table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th></tr></thead>
-                <tbody><tr v-for="c in picked.checks" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small>{{ detail(c) }}</small></td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td></tr></tbody></table>
+                <tbody><tr v-for="c in picked.checks" :key="c.check" :class="{ over: c.ratio > 1 }"><td>{{ checkNames[c.check] }}<small v-if="picked.envelope">{{ c.combination }}</small><small>{{ detail(c) }}</small></td><td>{{ amount(c.check, c.demand) }}</td><td>{{ amount(c.check, c.capacity) }}</td><td><strong>{{ f(c.ratio, 3) }}</strong></td></tr></tbody></table>
               <p v-for="c in picked.notComputed" :key="c.reason" class="alert">{{ checkNames[c.check] }}: {{ reasonText(c.reason, locale === 'vi') }}</p>
             </div></div>
-          <small>{{ m('M dương vẽ xuống. Nội suy tuyến tính giữa các điểm tính của tổ hợp đã chọn.', 'Positive M plots downward. Values between analysis stations are linearly interpolated for the selected combination.') }}</small></template>
+          <small>{{ m('M dương vẽ xuống. Nội suy tuyến tính giữa các điểm tính.', 'Positive M plots downward. Values between analysis stations are linearly interpolated.') }}</small></template>
         <ul v-if="group?.notes?.length" class="hint"><li v-for="n in group.notes" :key="n">{{ reasonText(n, locale === 'vi') }}</li></ul>
       </template>
       <p v-else class="hint">{{ m('Bấm Tính toán để xem kết quả. Sửa số liệu sẽ xóa kết quả cũ.', 'Press Calculate to see results. Editing an input clears the previous results.') }}</p>
@@ -315,7 +339,7 @@ const detail = c => [states.value[c.governing], c.member !== undefined && form.s
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .verdict{display:inline-block;margin:16px 0 4px;padding:7px 14px;border-radius:7px;font-weight:700}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.incomplete{background:#f6ead0;color:#6b4b07}
 .unchecked{margin:12px 0;padding:10px 14px;border-left:3px solid #b0673a;font-size:15px;line-height:1.6}.unchecked ul{margin:4px 0 0;padding-left:20px}
-.run{max-width:460px;margin-top:14px}.here{align-items:center;font-size:15px}.critical{margin:12px 0;padding:10px 14px;border-left:3px solid #b3261e;background:var(--workspace-bg);font-size:15px;line-height:1.6}
+.run{max-width:460px;margin-top:14px}.extreme{display:block}.here{align-items:center;font-size:15px}.critical{margin:12px 0;padding:10px 14px;border-left:3px solid #b3261e;background:var(--workspace-bg);font-size:15px;line-height:1.6}
 .chart{position:relative}.picked{position:absolute;z-index:2;top:48px;left:12px;width:min(560px,calc(50% + 20px));max-height:calc(100% - 60px);overflow:auto;padding:12px 14px;border:1px solid #14816f;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgb(35 57 93 / 22%);font-size:14px}.picked.right{left:auto;right:12px}.picked header{display:flex;justify-content:space-between;align-items:center;font-size:16px}.picked p{margin:4px 0}.picked table{width:100%;min-width:0;margin-top:8px}.picked :is(td,th){padding:5px 6px;font-size:14px}
 @media(max-width:900px){.picked{position:static;width:auto;max-height:none;margin-top:10px}}
 @media(max-width:1030px){.cfs-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline .leaf{display:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.outline nav{grid-template-columns:minmax(0,1fr)}}

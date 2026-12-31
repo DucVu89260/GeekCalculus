@@ -25,6 +25,8 @@ Chapter 31 (wind tunnel) is a test procedure and has no calculator.
 ## Verification
 
 - `wind-reference.py` is a second program written from the standard. It shares no code with the modules. Directional gable forces and uplift, envelope forces, cladding, signs, chimney, tower, rooftop unit, free roof and hill Kzt agree to about 1e-6; the dome uplift integral to 1e-3 and Gf to 2e-3.
+- The published pages were read back in a browser (19 calculators, 44 inputs, about 1300 values) against a third program. It found one error, now corrected: the base moment of gable end walls took the load above the eave at mid height of each strip, not at its centroid (0.5 to 1.6 % high).
+- Dome: θ is taken at the centre of the base, as drawn in Fig. 27.4-2. Interpolating by arc length instead (note 1, Case A) raises the uplift of the default dome by 7 % and of a larger one by 3 %.
 - Commentary Table C26.9-2: Gf 1.061 against the printed 1.062.
 - Printed tables reproduced from the formulas: 27.3-1; 27.6-2; 27.6-1 (within 3.5 % for a 24 m wide building with 1.5 % damping); 28.6-1; 30.5-1 for every zone and area; 30.7-2 at 10 ft².
 - A published worked example of another vendor (enclosed gable building, Chapters 27 and 30): main frame within 0.5 %, windward roof 2 %, cladding 1.2 % (their coefficients are read from charts).

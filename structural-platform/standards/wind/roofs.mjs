@@ -55,7 +55,7 @@ export const dome = {
       const H = ctx.calc([`Lực ngang, trường hợp ${load}`, `Horizontal force, case ${load}`], 'qG∫C_{p}n_{x}dA', '[q] · [G] · [s]', { q, G, s: along }, 'kN', 'Eq. 27.4-1')
       ctx.result([`Trường hợp ${load}: lực nâng`, `Case ${load}: uplift`], U, 'kN'); ctx.result([`Trường hợp ${load}: lực ngang mái`, `Case ${load}: horizontal force on the roof`], H, 'kN')
     }
-    ctx.text('θ đo từ chân vòm phía đón gió: 0° tại A, 90° tại đỉnh B, 180° tại C. C_{p} không đổi trên các cung vuông góc hướng gió. Các tích phân tính bằng số trên mặt chỏm cầu.', 'θ is measured from the windward springline: 0° at A, 90° at the top B, 180° at C. C_{p} is constant on arcs normal to the wind. The integrals are evaluated numerically over the sphere.')
+    ctx.text('θ đo tại tâm đáy vòm như hình vẽ 27.4-2: 0° tại A, 90° tại đỉnh B, 180° tại C; C_{p} nội suy tuyến tính theo θ. C_{p} không đổi trên các cung vuông góc hướng gió. Các tích phân tính bằng số trên mặt chỏm cầu.', 'θ is measured at the centre of the base, as drawn in Fig. 27.4-2: 0° at A, 90° at the top B, 180° at C, and C_{p} is linear in θ. C_{p} is constant on arcs normal to the wind. The integrals are evaluated numerically over the sphere.')
     if (height <= 0.5 && rise >= 0.2) {
       ctx.block('Áp lực cho tấm lợp và kết cấu bao che (C&C)', 'Components and cladding')
       const qc = claddingPressure(ctx, i, top, q, 'top')

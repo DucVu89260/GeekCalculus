@@ -136,13 +136,14 @@ function weldGroup(i, vi) {
 }
 
 // ---- anchors in concrete ----
-function anchors(i, vi, hooked) {
+function anchors(i, vi, hooked, wedge = false) {
   const s = scene(); const { rod, conc } = i; const nx = Number(i.nx); const ny = Number(i.ny); const hx = (nx - 1) * i.sx / 2; const hy = (ny - 1) * i.sy / 2
   const depth = Math.min(conc.h, Math.max(rod.hef + 120, 300)); const X = [-hx - i.cx2, hx + i.cx1]; const Y = [-hy - i.cy2, hy + i.cy1]; const up = conc.grout + 2.2 * rod.d
   for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) {
     const x = -hx + a * i.sx; const y = -hy + c * i.sy; const z = -Math.min(rod.hef, depth - 20)
     s.line([x, y, z], [x, y, up], { color: BOLT, w: 3 })
     if (hooked) s.line([x, y, z], [x - rod.eh, y, z], { color: BOLT, w: 3 })
+    else if (wedge) prism(s, 'z', hexagon(x, y, 1.5 * rod.d), z, z + 1.6 * rod.d, BOLT) // expansion sleeve at the end of the anchor
     else if (rod.plate > 0) s.box(x - rod.plate / 2, y - rod.plate / 2, z - 0.5 * rod.d, rod.plate, rod.plate, 0.5 * rod.d, BOLT)
     else prism(s, 'z', hexagon(x, y, 1.6 * rod.d), z - 0.8 * rod.d, z, BOLT)
     prism(s, 'z', hexagon(x, y, 1.6 * rod.d), conc.grout, conc.grout + 0.9 * rod.d, BOLT)
@@ -155,7 +156,7 @@ function anchors(i, vi, hooked) {
   s.dim([hx, Y[0], 0], [X[1], Y[0], 0], [0, -140, 0], `c_{x1} = ${mm(i.cx1)}`)
   if (ny > 1) s.dim([X[1], -hy, 0], [X[1], -hy + i.sy, 0], [60, 0, 0], `s_{y} = ${mm(i.sy)}`)
   s.dim([X[1], Y[0], -Math.min(rod.hef, depth - 20)], [X[1], Y[0], 0], [50, -50, 0], `h_{ef} = ${mm(rod.hef)}`)
-  s.legend.push(`${nx * ny} ${vi ? 'neo' : 'anchors'} M${rod.d}${hooked ? `, e_{h} = ${mm(rod.eh)}` : rod.plate > 0 ? `, ${vi ? 'bản neo' : 'anchor plate'} ${mm(rod.plate)}` : ''}`, `${vi ? 'Mép' : 'Edges'}: c_{x2} = ${mm(i.cx2)}, c_{y1} = ${mm(i.cy1)}, c_{y2} = ${mm(i.cy2)}`, `${vi ? 'Bê tông dày' : 'Concrete depth'} h_{a} = ${mm(conc.h)}${depth < conc.h ? (vi ? ' (hình cắt bớt)' : ' (cut in the figure)') : ''}`, loadNote(vi, 'V'))
+  s.legend.push(`${nx * ny} ${vi ? 'neo' : 'anchors'} ${wedge ? `d_{a} = ${mm(rod.d)}` : `M${rod.d}`}${hooked ? `, e_{h} = ${mm(rod.eh)}` : wedge ? (vi ? ', nở cơ học' : ', expansion') : rod.plate > 0 ? `, ${vi ? 'bản neo' : 'anchor plate'} ${mm(rod.plate)}` : ''}`, `${vi ? 'Mép' : 'Edges'}: c_{x2} = ${mm(i.cx2)}, c_{y1} = ${mm(i.cy1)}, c_{y2} = ${mm(i.cy2)}`, `${vi ? 'Bê tông dày' : 'Concrete depth'} h_{a} = ${mm(conc.h)}${depth < conc.h ? (vi ? ' (hình cắt bớt)' : ' (cut in the figure)') : ''}`, loadNote(vi, 'V'))
   return one(s, vi, { az: -55, el: 22 })
 }
 
@@ -329,7 +330,7 @@ function cleat(i, vi) {
 export const MORE = {
   double_angle_shear: (i, vi) => angles(i, vi, true), single_angle_shear: (i, vi) => angles(i, vi, false), unstiffened_seat: unstiffenedSeat, direct_welded_moment: directWelded,
   bolted_beam_splice: (i, vi) => splice(i, vi, true, false), bolted_column_splice: (i, vi) => splice(i, vi, true, true), welded_beam_splice: (i, vi) => splice(i, vi, false, false), welded_column_splice: (i, vi) => splice(i, vi, false, true),
-  bolt_group: boltGroup, weld_group: weldGroup, headed_anchor: (i, vi) => anchors(i, vi, false), hooked_anchor: (i, vi) => anchors(i, vi, true),
+  bolt_group: boltGroup, weld_group: weldGroup, headed_anchor: (i, vi) => anchors(i, vi, false), hooked_anchor: (i, vi) => anchors(i, vi, true), expansion_anchor: (i, vi) => anchors({ ...i, conc: { ...i.conc, grout: 0 } }, vi, false, true),
   hss_t_y: (i, vi) => hssBranches(i, vi, false), hss_x: (i, vi) => hssBranches(i, vi, true), hss_k_n: hssK, hss_longitudinal_plate: (i, vi) => hssPlate(i, vi, true), hss_transverse_plate: (i, vi) => hssPlate(i, vi, false),
   brace_gusset: (i, vi) => gusset(i, vi, false), hss_slotted_gusset: (i, vi) => gusset(i, vi, true), clevis_pin: clevis,
   rbs: (i, vi) => seismic(i, vi, true), wuf_w: (i, vi) => seismic(i, vi, false), support_bracket: bracket, hanger_connection: hanger, purlin_girt_cleat: cleat,

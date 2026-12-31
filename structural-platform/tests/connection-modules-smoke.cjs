@@ -38,6 +38,18 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       await page.locator('#cm-results .alert').waitFor()
       assert.equal(await page.locator('.outline .primary').isDisabled(), true)
       await input.fill(old)
+      if (entry.id === 'expansion_anchor') {
+        // A product from the library and a TCVN concrete class fill the fields they govern; the fields stay editable.
+        const field = key => page.locator(`[data-field="${key}"]`)
+        await field('rod.product').selectOption('HSA-M16-80'); assert.equal(await field('rod.hef').inputValue(), '80'); assert.equal(await field('rod.Nsa').inputValue(), '82.6')
+        await page.locator('#cm-results').getByText(/chỉ được đánh giá cho bê tông không nứt/).first().waitFor()
+        await field('conc.class').selectOption('B30'); assert.equal(await field('conc.fc').inputValue(), '24')
+        await field('conc.cracked').uncheck(); assert.equal(await field('rod.Npun').inputValue(), '35.2')
+        await page.locator('#cm-results').getByText(/quy đổi gần đúng từ cấp B30/).first().waitFor()
+        if (out) await page.screenshot({ path: path.join(out, 'expansion_anchor-hsa-b30.png'), fullPage: true })
+        await field('conc.cracked').check(); await field('conc.class').selectOption(''); await field('conc.fc').fill('25'); await field('rod.product').selectOption('HSL3-M16'); assert.equal(await field('rod.hef').inputValue(), '100')
+        assert.equal(await verdict.innerText(), 'Đạt', 'expansion anchor back to its defaults')
+      }
       assert.equal(await verdict.innerText(), 'Đạt', entry.id)
       await page.locator('#cm-results .results button').first().click()
       assert.ok(await page.locator('.steps .step').count() > 0)

@@ -24,6 +24,12 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       await page.locator(`[data-group="${entry.group}"]`).click()
       await page.locator(`button[data-connection="${entry.id}"]`).click()
       await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+      if (entry === entries[0]) {
+        // Back, by the browser or by the link on the page, returns to the connection list and this group, not to Component.
+        const onList = async how => { await page.getByRole('tab', { name: /Connection/ }).waitFor(); assert.equal(await page.getByRole('tab', { name: /Connection/ }).getAttribute('aria-selected'), 'true', `${how}: Connection tab`); assert.equal(await page.locator(`button[data-connection="${entry.id}"]`).isVisible(), true, `${how}: connection group`) }
+        await page.goBack(); await onList('browser back'); await page.goForward(); await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+        await page.getByRole('link', { name: /Danh sách liên kết/ }).click(); await onList('page link'); await page.locator(`button[data-connection="${entry.id}"]`).click(); await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+      }
       const verdict = page.locator('#cm-results .verdict')
       assert.equal(await verdict.innerText(), 'Đạt', entry.id)
       const input = page.locator('.panel .fields input[type=number]').first()

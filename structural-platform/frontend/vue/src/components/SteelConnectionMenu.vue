@@ -1,5 +1,6 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { readMenu, saveMenu } from '../connections/menu-state.js'
 import ConnectionThumbnail from './ConnectionThumbnail.vue'
 import { moduleHref } from '../modules.js'
 import { CONNECTION_FAMILIES, CONNECTION_GROUPS, CONNECTION_TYPES } from '../connections/catalog.js'
@@ -25,7 +26,8 @@ const words = {
 const t = key => words[props.locale]?.[key] ?? words.en[key]
 // Connection types with a calculation page.
 const pages = Object.fromEntries(CONNECTION_TYPES.filter(c => c.status === 'calculation_available').map(c => [c.id, c.id === 'extended_end_plate' ? 'steel/end-plate' : `steel/connection/${c.id.replaceAll('_', '-')}`]))
-const activeGroupId = ref(CONNECTION_GROUPS[0]?.id ?? '')
+const activeGroupId = ref(CONNECTION_GROUPS.some(g => g.id === readMenu().group) ? readMenu().group : CONNECTION_GROUPS[0]?.id ?? '')
+watch(activeGroupId, group => saveMenu({ group }))
 const search = ref('')
 const selectedByGroup = reactive(Object.fromEntries(CONNECTION_GROUPS.map(group => [
   group.id,

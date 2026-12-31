@@ -27,7 +27,8 @@ const show = computed(() => formats(props.locale))
 const figure = computed(() => { try { return done.value ? figureOf(calculator, form, result.value, props.locale) : null } catch { return null } })
 // The 3D model keeps the last valid input while a field is being edited; its view is shared with the report.
 const models = shallowRef(null); const view = reactive({}); const figureMode = ref('2d')
-watch([result, () => props.locale], () => { if (done.value) try { models.value = modelsOf(calculator, form, props.locale) } catch { models.value = null } }, { immediate: true })
+let lastValid = null // copy of the last valid input, so a change of language redraws the model even while a field is empty
+watch([result, () => props.locale], () => { if (done.value) lastValid = JSON.parse(JSON.stringify(form)); if (lastValid) try { models.value = modelsOf(calculator, lastValid, props.locale) } catch { models.value = null } }, { immediate: true })
 const groups = computed(() => (done.value ? groupsOf(result.value).map(id => ({ id, checks: result.value.checks.filter(k => k.group === id) })) : []))
 const badDetail = computed(() => (done.value ? result.value.detail.filter(d => d.status === 'FAIL') : []))
 const missing = key => !done.value && result.value.missing.includes(key)

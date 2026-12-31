@@ -7,13 +7,13 @@ import { DEFAULT_EDITION, asceCombinations, isPreset } from './load-combinations
 import { familyName } from './standard-sections.js'
 
 export const UNIT_WEIGHT = 7.7e-5 // N/mm3, 7850 kg/m3
-/** Load cases: dead, live, product, roof live, snow, wind, earthquake. */
+/** Load cases: dead, live, product (collateral), roof live, snow, wind, earthquake. */
 export const CASES = ['D', 'L', 'P', 'Lr', 'S', 'W', 'E']
-export const caseName = (id, vi) => ({ D: vi ? 'Tĩnh tải D' : 'Dead load D', L: vi ? 'Hoạt tải L' : 'Live load L', P: vi ? 'Tải thiết bị, hàng hóa P' : 'Product load P', Lr: vi ? 'Hoạt tải mái Lr' : 'Roof live load Lr', S: vi ? 'Tuyết S' : 'Snow S', W: vi ? 'Gió W' : 'Wind W', E: vi ? 'Động đất E' : 'Earthquake E' })[id]
+export const caseName = (id, vi) => ({ D: vi ? 'Tĩnh tải D' : 'Dead load D', L: vi ? 'Hoạt tải L' : 'Live load L', P: vi ? 'Tải hàng hóa, treo P' : 'Product (collateral) load P', Lr: vi ? 'Hoạt tải mái Lr' : 'Roof live load Lr', S: vi ? 'Tuyết S' : 'Snow S', W: vi ? 'Gió W' : 'Wind W', E: vi ? 'Động đất E' : 'Earthquake E' })[id]
 export const LOAD_TYPES = ['UNIFORM', 'LINEAR', 'POINT']
 /**
- * One load of a case. UNIFORM w and LINEAR w to w2 in kN/m between x1 and x2 mm from the left end of the beam, where null
- * is the end of the beam; POINT w in kN at x1, bearing on the flange over `bearing` mm (null: connected to the web). angle in degrees from the downward direction of the web: 0 acts down along
+ * One load of a case. UNIFORM w and LINEAR w to w2 in kN/m between x1 and x2 mm from the first support, negative in
+ * the left overhang, where null is the end of the beam; POINT w in kN at x1, bearing on the flange over `bearing` mm (null: connected to the web). angle in degrees from the downward direction of the web: 0 acts down along
  * the web, 90 across it to the right in the section sketch, anything else is split into both.
  */
 export const newLoad = (id, w, more = {}) => ({ case: id, type: 'UNIFORM', angle: 0, w, w2: w, x1: null, x2: null, bearing: 50, ...more })
@@ -27,6 +27,8 @@ export const defaultForm = () => ({
   material: { grade: 'G350', ...pick(MATERIAL_PRESETS.G350), ductilityTests: false },
   scheme: 'CONTINUOUS_LAPPED',
   spans: [6000, 6000, 6000],
+  // Parts of the beam past the end supports in mm; brace points are read in mm from the support, up to the free end.
+  overhangs: { left: { length: 0, braces: '' }, right: { length: 0, braces: '' } },
   laps: [{ left: 600, right: 600 }, { left: 600, right: 600 }],
   // Library section name per span; '' is the section being edited.
   spanSections: ['', '', ''],
@@ -91,14 +93,14 @@ export function resolveMaterial({ Fy, Fu, ductilityTests }) {
 
 /** What a "pass" does not cover, shown with the result and in the report: ids for the page and report texts. */
 const flagged = (result, check) => ['LRFD', 'ASD'].some(g => result?.[g]?.checks?.some(c => c.check === check))
-export const uncheckedItems = (result, form) => [...(flagged(result, 'lapLength') ? ['shortLap'] : []), 'torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), ...(form?.loadItems.some(l => l.type === 'POINT' && blank(l.bearing)) ? ['pointBearing'] : []), ...(flagged(result, 'shearLag') ? ['shearLag'] : []), ...(form?.spans.length > 1 && form.cases.some(k => ['L', 'P', 'Lr', 'S'].includes(k)) ? ['partialLoading'] : []), 'connections']
+export const uncheckedItems = (result, form) => [...(flagged(result, 'lapLength') ? ['shortLap'] : []), 'torsion', ...(result?.weakAnalysis ? ['lateralDeflection'] : []), ...(form?.loadItems.some(l => l.type === 'POINT' && blank(l.bearing)) ? ['pointBearing'] : []), ...(flagged(result, 'shearLag') ? ['shearLag'] : []), ...(form && (form.spans.length > 1 || hasOverhang(form)) && form.cases.some(k => ['L', 'Lr', 'S'].includes(k)) ? ['partialLoading'] : []), 'connections']
 export const uncheckedText = (id, vi) => ({
   torsion: vi ? 'Xoắn do tải không đi qua tâm cắt.' : 'Torsion from loads away from the shear centre.',
   lateralDeflection: vi ? 'Độ võng theo phương ngang bản bụng.' : 'Deflection across the web.',
   pointBearing: vi ? 'Liên kết của tải tập trung truyền vào bản bụng.' : 'Connections of concentrated loads that enter through the web.',
   shortLap: vi ? 'Đoạn nối ngắn hơn 1,5 lần chiều cao tiết diện về mỗi phía gối: kết quả vẫn giả thiết dầm liên tục hoàn toàn, liên kết đoạn nối phải được chứng minh riêng.' : 'Laps shorter than 1.5 times the section depth each side of the support: the result still assumes full continuity, which the lap connection must be shown to provide.',
   shearLag: vi ? 'Cánh rộng trên đoạn ngắn (B4.3): có vị trí mà tỉ số uốn vượt hệ số giảm bề rộng, cần kiểm tra riêng.' : 'Wide flange over a short length (B4.3): at some place the flexure ratio is above the width reduction factor, which needs its own check.',
-  partialLoading: vi ? 'Hoạt tải đặt cách nhịp, trừ khi đã nhập thành tải theo đoạn.' : 'Live load on some spans only, unless entered as loads over part of the beam.',
+  partialLoading: vi ? 'Hoạt tải chỉ đặt trên một số nhịp hoặc đoạn công xôn, trừ khi đã nhập thành tải theo đoạn.' : 'Live load on some spans or overhangs only, unless entered as loads over part of the beam.',
   connections: vi ? 'Lực dọc, lỗ khoét, bu lông đoạn nối, liên kết tại gối và hệ giằng.' : 'Axial force, holes, lap bolts, support connections and the bracing itself.',
 })[id]
 export const MAX_BRACES = 12
@@ -113,18 +115,34 @@ export function setBraceMode(form, mode) {
   form.braceMode = mode
 }
 /** Brace points of the whole beam in mm from its left end. */
-export const bracePositions = form => { let x = 0; return form.spans.flatMap((span, i) => { const at = spanBraces(form.braces[i], span, form.braceMode).map(v => x + v); x += Number(span); return at }) }
+export const bracePositions = form => {
+  const { left } = overhangLengths(form)
+  let x = left
+  const spans = form.spans.flatMap((span, i) => { const at = spanBraces(form.braces[i], span, form.braceMode).map(v => x + v); x += Number(span); return at })
+  return [...(left ? parsePositions(form.overhangs.left.braces).map(v => left - v).reverse() : []), ...spans, ...(overhangLengths(form).right ? parsePositions(form.overhangs.right.braces).map(v => x + v) : [])]
+}
+/** Overhang lengths in mm; an empty field counts as none here and is refused by formProblem. */
+export const overhangLengths = form => ({ left: Number(form.overhangs.left.length) || 0, right: Number(form.overhangs.right.length) || 0 })
+export const hasOverhang = form => { const { left, right } = overhangLengths(form); return left > 0 || right > 0 }
+/** Ends of the beam in mm from the first support. */
+export const beamRange = form => { const { left, right } = overhangLengths(form); return { start: 0 - left, end: form.spans.reduce((a, b) => a + (Number(b) || 0), 0) + right } }
+/** Name of a deflection zone: a span or an overhang. */
+export const zoneName = (zone, vi) => ({ overhangLeft: vi ? 'công xôn trái' : 'left overhang', overhangRight: vi ? 'công xôn phải' : 'right overhang' })[zone] ?? `${vi ? 'nhịp' : 'span'} ${zone + 1}`
 /** First input problem that the core cannot describe in the user's terms: {code, span or row}, or null. */
 export function formProblem(form, library = []) {
   // An emptied field is not a zero load: it would drop the load without a trace.
-  const total = form.spans.reduce((a, b) => a + Number(b), 0)
-  const bad = form.loadItems.findIndex(l => !validLoad(l, total) || !form.cases.includes(l.case))
+  const side = ['left', 'right'].find(k => !(Number.isFinite(form.overhangs[k].length) && form.overhangs[k].length >= 0))
+  if (side) return { code: 'overhang', side }
+  const range = beamRange(form)
+  const bad = form.loadItems.findIndex(l => !validLoad(l, range) || !form.cases.includes(l.case))
   if (bad >= 0) return { code: 'load', row: bad, case: form.loadItems[bad].case }
   const factors = form.combinations.findIndex(c => form.cases.some(k => !Number.isFinite(c[k])))
   if (factors >= 0) return { code: 'factor', row: factors }
   if ([form.topBrace, form.bottomBrace].includes('POINTS')) {
     const bad = form.spans.findIndex((span, i) => { const n = form.braces[i].count; const own = parsePositions(form.braces[i].positions); return form.braceMode === 'MANUAL' ? own.length > MAX_BRACES || !own.every(v => v > 0 && v < span) : !(Number.isInteger(n) && n >= 0 && n <= MAX_BRACES) })
     if (bad >= 0) return { code: 'braces', span: bad }
+    const over = ['left', 'right'].find(k => { const { length, braces } = form.overhangs[k]; const own = parsePositions(braces); return length > 0 && (own.length > MAX_BRACES || !own.every(v => v > 0 && v <= length)) })
+    if (over) return { code: 'overhangBraces', side: over }
   }
   const sections = spanSectionInputs(form, library)
   const missing = sections.findIndex(s => !s)
@@ -135,31 +153,32 @@ export function formProblem(form, library = []) {
   if (form.scheme === 'CONTINUOUS_LAPPED') { const i = sections.findIndex((s, k) => k && s.depth !== sections[k - 1].depth); if (i > 0) return { code: 'lapSections', span: i } }
   return null
 }
-function validLoad(l, total) {
-  const inside = x => x >= 0 && x <= total + 1e-6
+function validLoad(l, range) {
+  const inside = x => x >= range.start - 1e-6 && x <= range.end + 1e-6
   if (!LOAD_TYPES.includes(l.type) || !Number.isFinite(l.w) || !Number.isFinite(l.angle)) return false
   if (l.type === 'POINT') return Number.isFinite(l.x1) && inside(l.x1) && (blank(l.bearing) || l.bearing > 0)
   if (l.type === 'LINEAR' && !Number.isFinite(l.w2)) return false
-  const [x1, x2] = extentOf(l, total)
+  const [x1, x2] = extentOf(l, range)
   return Number.isFinite(x1) && Number.isFinite(x2) && inside(x1) && inside(x2) && x2 > x1
 }
 const blank = x => x === null || x === undefined || x === ''
-export const extentOf = (l, total) => [blank(l.x1) ? 0 : l.x1, blank(l.x2) ? total : l.x2]
+export const extentOf = (l, range) => [blank(l.x1) ? range.start : l.x1, blank(l.x2) ? range.end : l.x2]
 /**
  * Loads of a case in one direction: 'WEB' (positive down) or 'ACROSS' (positive to the right), as
- * {lines: [{x1, x2, w1, w2}] in kN/m, points: [{x, P, N}] in kN and mm}. Inclined loads give their component.
+ * {lines: [{x1, x2, w1, w2}] in kN/m, points: [{x, P, N}] in kN and mm}, with positions from the left end of the beam. Inclined loads give their component.
  */
 export function loadComponents(form, id, direction) {
-  const total = form.spans.reduce((a, b) => a + Number(b), 0)
+  const range = beamRange(form)
+  const from = x => x - range.start
   const out = { lines: [], points: [] }
   for (const l of form.loadItems) {
-    if (l.case !== id || !validLoad(l, total)) continue
+    if (l.case !== id || !validLoad(l, range)) continue
     const turn = l.angle * Math.PI / 180
     const part = direction === 'WEB' ? Math.cos(turn) : Math.sin(turn)
     if (Math.abs(part) < 1e-9) continue
     const value = v => (Math.abs(part - 1) < 1e-12 ? v : v * part)
-    if (l.type === 'POINT') { if (l.w) out.points.push({ x: l.x1, P: value(l.w), N: blank(l.bearing) ? null : l.bearing }); continue }
-    const [x1, x2] = extentOf(l, total)
+    if (l.type === 'POINT') { if (l.w) out.points.push({ x: from(l.x1), P: value(l.w), N: blank(l.bearing) ? null : l.bearing }); continue }
+    const [x1, x2] = extentOf(l, range).map(from)
     const w2 = l.type === 'LINEAR' ? l.w2 : l.w
     if (l.w || w2) out.lines.push({ x1, x2, w1: value(l.w), w2: value(w2) })
   }
@@ -180,6 +199,8 @@ export function toCheckInput(form, library = []) {
     beam: {
       scheme: form.scheme,
       spans: form.spans.map(Number),
+      overhangLeft: overhangLengths(form).left,
+      overhangRight: overhangLengths(form).right,
       ...(lapped && { laps: form.laps.map((l, i) => ({ support: i + 1, left: l.left, right: l.right })) }),
       ...(form.selfWeight && area && { selfWeight: { area, unitWeight: UNIT_WEIGHT } }),
       loadCases: Object.fromEntries(form.cases.map(k => [k, { selfWeight: k === 'D' && form.selfWeight && !form.selfWeightAcross, loads: coreLoads(form, k, 'WEB') }])),

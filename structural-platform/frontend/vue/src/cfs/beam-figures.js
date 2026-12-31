@@ -2,7 +2,7 @@
  * Drawings of the calculation report as plain data: {kind: 'figure', title, width, height, shapes}, where a shape is
  * [tag, attributes, text]. The page renders them as SVG elements, so nothing here builds HTML.
  */
-import { loadComponents } from './beam-form.js'
+import { loadComponents, overhangLengths } from './beam-form.js'
 
 const WIDTH = 760
 const LEFT = 34
@@ -21,6 +21,9 @@ const label = (x, y, text, { size = 11, fill = INK, anchor = 'middle', weight } 
 const support = (x, y) => ['path', { d: `M${px(x)} ${y}l-6 11h12z`, fill: INK }]
 const beamLine = (x1, x2, y) => line(x1, y, x2, y, BLUE, 3)
 const figure = (title, height, shapes) => ({ kind: 'figure', title, width: WIDTH, height, shapes: shapes.filter(Boolean) })
+
+/** Overhangs as [start, end], for their dimensions. */
+const overhangsOf = ({ supports, length }) => [[0, supports[0]], [supports.at(-1), length]].filter(([a, b]) => b - a > 1)
 
 /** Beam with supports, laps, brace points and dimensions. */
 export function schemeFigure({ geometry, braces, title, names, n }) {
@@ -41,6 +44,7 @@ export function schemeFigure({ geometry, braces, title, names, n }) {
     const middle = x(supports[i] + L / 2)
     shapes.push(label(middle, dimension - 5, n(L, 0), { size: small, fill: MUTED }), names[i] && label(middle, 20 + (names.length > 3 && i % 2 ? 13 : 0), names[i], { size: small }))
   })
+  overhangsOf(geometry).forEach(([a, b]) => shapes.push(label(x((a + b) / 2), dimension - 5, n(b - a, 0), { size: small, fill: MUTED }), ...[a, b].map(v => line(x(v), dimension - 5, x(v), dimension + 5, MUTED, 0.8))))
   return figure(title, dimension + 12, shapes)
 }
 
@@ -98,6 +102,7 @@ export function loadFigure({ geometry, rows, title, n, braces = [], dimensions =
     supports.forEach((s, i) => shapes.push(line(x(s), base + 5, x(s), base + 15, MUTED, 0.8), label(x(s), base + 28, i + 1, { weight: 700 })))
     shapes.push(line(x(0), base + 10, x(length), base + 10, MUTED, 0.8))
     spans.forEach((L, i) => shapes.push(label(x(supports[i] + L / 2), base + 6, n(L, 0), { size: spans.length > 9 ? 9 : 10, fill: MUTED })))
+    overhangsOf(geometry).forEach(([a, b]) => shapes.push(label(x((a + b) / 2), base + 6, n(b - a, 0), { size: 10, fill: MUTED }), ...[a, b].map(v => line(x(v), base + 5, x(v), base + 15, MUTED, 0.8))))
   }
   return figure(title, base + (dimensions ? 34 : 6), shapes)
 }
@@ -190,9 +195,10 @@ export function sectionFigure({ items, title, n }) {
 export function formGeometry(form) {
   const spans = form.spans.map(Number)
   if (!spans.every(L => L > 0)) return null
-  const supports = spans.reduce((list, L) => [...list, list.at(-1) + L], [0])
+  const { left, right } = overhangLengths(form)
+  const supports = spans.reduce((list, L) => [...list, list.at(-1) + L], [left])
   const laps = form.scheme === 'CONTINUOUS_LAPPED' ? form.laps.map((l, i) => ({ support: i + 1, left: Number(l.left) || 0, right: Number(l.right) || 0 })) : []
-  return { spans, supports, laps, length: supports.at(-1) }
+  return { spans, supports, laps, length: supports.at(-1) + right }
 }
 
 /**
@@ -208,8 +214,9 @@ export function loadRows({ form, factors, name, direction, own = null }) {
     lines.push(...c.lines.map(l => ({ ...l, w1: l.w1 * factor, w2: l.w2 * factor })))
     points.push(...c.points.map(p => ({ x: p.x, P: p.P * factor })))
     if (own && id === 'D' && form.selfWeight && (form.selfWeightAcross ? 'ACROSS' : 'WEB') === direction) {
+      const { left, right } = overhangLengths(form)
       let x = 0
-      form.spans.forEach((L, i) => { lines.push({ x1: x, x2: x + L, w1: own[i] * factor, w2: own[i] * factor }); x += L })
+      form.spans.map((L, i) => Number(L) + (i === 0 ? left : 0) + (i === form.spans.length - 1 ? right : 0)).forEach((L, i) => { lines.push({ x1: x, x2: x + L, w1: own[i] * factor, w2: own[i] * factor }); x += L })
     }
   }
   const joined = [...new Set(points.map(p => p.x))].map(x => ({ x, P: points.filter(p => p.x === x).reduce((a, p) => a + p.P, 0) })).filter(p => Math.abs(p.P) > 1e-9)

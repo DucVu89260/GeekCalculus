@@ -7,8 +7,11 @@ const props=defineProps({
   traces:{type:Array,required:true}, supports:{type:Array,required:true},
   length:{type:Number,required:true}, locale:{type:String,required:true},
   loads:{type:Array,default:()=>[]}, laps:{type:Array,default:()=>[]},
-  strip:Boolean, lookup:{type:Function,default:null}, supportNames:{type:Array,default:null}
+  strip:Boolean, lookup:{type:Function,default:null}, supportNames:{type:Array,default:null},
+  // Shown positions are x − origin. critical: {x, label} marks one place. inspect: right click or Enter emits the position.
+  origin:{type:Number,default:0}, critical:{type:Object,default:null}, pinned:{type:Number,default:null}, inspect:Boolean
 })
+const emit=defineEmits(['inspect'])
 const uid=useId(),canvas=ref(null),width=ref(800),station=ref(null),extremes=ref(true)
 const vi=computed(()=>props.locale==='vi')
 const L=(a,b)=>vi.value?a:b
@@ -62,7 +65,12 @@ function move(e){
   const nearest=stops.value.reduce((a,b)=>Math.abs(X(a)-px)<Math.abs(X(b)-px)?a:b)
   station.value=Math.abs(X(nearest)-px)<6?nearest:Math.max(0,Math.min(props.length,(px-pad)*props.length/(width.value-2*pad)))
 }
+function ask(e){
+  if(!props.inspect)return
+  e.preventDefault();move(e);emit('inspect',station.value)
+}
 function keyboard(e){
+  if(props.inspect&&e.key==='Enter'&&station.value!==null){e.preventDefault();emit('inspect',station.value);return}
   const x=station.value??0
   const next={Home:0,End:props.length,ArrowLeft:x-props.length/200,ArrowRight:x+props.length/200,
     PageUp:stops.value.filter(a=>a<x).at(-1)??0,PageDown:stops.value.find(a=>a>x)??props.length}
@@ -102,7 +110,7 @@ const visibleTicks=computed(()=>{
     </div>
     <svg ref="canvas" :viewBox="'0 0 '+width+' 495'" role="img" tabindex="0"
       :aria-label="L('Biểu đồ M và V. Phím Page Up và Page Down chuyển gối hoặc điểm tải','Moment and shear. Page Up and Page Down move between supports or load stations')"
-      @pointermove="move" @pointerdown="move" @keydown="keyboard">
+      @pointermove="move" @pointerdown="move" @contextmenu="ask" @keydown="keyboard">
       <defs>
         <linearGradient v-for="a in axes" :id="uid+a.key" :key="a.key" gradientUnits="userSpaceOnUse"
           x1="0" x2="0" :y1="a.base-1" :y2="a.base+1">
@@ -137,8 +145,13 @@ const visibleTicks=computed(()=>{
           <text :x="p.tx" :y="p.ty" text-anchor="middle" class="peak">{{signed(p.v)}}</text>
         </g>
       </g>
-      <text v-for="s in visibleTicks" :key="'x'+s" :x="X(s)" y="464" text-anchor="middle">{{fmt(s)}}</text>
+      <text v-for="s in visibleTicks" :key="'x'+s" :x="X(s)" y="464" text-anchor="middle">{{fmt(s-origin)}}</text>
       <text :x="width/2" y="488" text-anchor="middle">x (m)</text>
+      <g v-if="critical">
+        <path :d="'M'+X(critical.x)+' 68V446'" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="7 4"/>
+        <text :x="X(critical.x)+(X(critical.x)>width/2?-6:6)" y="64" :text-anchor="X(critical.x)>width/2?'end':'start'" class="critical">{{critical.label}}</text>
+      </g>
+      <path v-if="pinned!==null" :d="'M'+X(pinned)+' 30V446'" stroke="#14816f" stroke-width="1.8"/>
       <g v-if="station!==null">
         <path :d="'M'+X(station)+' 30V446'" stroke="#203858" stroke-width="1.4" stroke-dasharray="5 4"/>
         <g v-for="(p,i) in active" :key="i">
@@ -148,7 +161,7 @@ const visibleTicks=computed(()=>{
     </svg>
     <div class="values" aria-live="polite">
       <template v-if="station!==null">
-        <b>{{supportIndex>=0?L('Gối ','Support ')+supportName(supportIndex)+' · ':''}}X = {{fmt(station)}} m</b>
+        <b>{{supportIndex>=0?L('Gối ','Support ')+supportName(supportIndex)+' · ':''}}X = {{fmt(station-origin)}} m</b>
         <span v-for="(p,i) in active" :key="i">
           <b>{{p.name || (active.length>1?(i?L('Phải','Right'):L('Trái','Left')):'')}}</b>
           M {{signed(p.M)}} {{axes[0].unit}} · V {{signed(p.V)}} {{axes[1].unit}}
@@ -169,7 +182,7 @@ const visibleTicks=computed(()=>{
 .pos{color:#076f9d}.neg{color:#bd4824}
 svg{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
 text{fill:#294762;font-size:13px;paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round}
-.peak{font-weight:600}
+.peak{font-weight:600}.critical{font-weight:700;fill:#b3261e}
 .values{background:#eef5fa;border-radius:8px;overflow-wrap:anywhere}
 .force-plot input.station{width:100%;height:20px;padding:0;margin:8px 0 0;accent-color:#076f9d;cursor:pointer}
 @media print{.station,.plot-tools label{display:none}.force-plot{break-inside:avoid}}

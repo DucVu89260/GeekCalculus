@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { CASES, caseName, toggleCase } from '../cfs/beam-form.js'
-import { COLUMNS, actsTowards, beamLength, blankLoad, cellOpen, cellValue, readCells, setCell, writeRows } from '../cfs/load-grid.js'
+import { CASES, beamRange, caseName, toggleCase } from '../cfs/beam-form.js'
+import { COLUMNS, actsTowards, blankLoad, cellOpen, cellValue, readCells, setCell, writeRows } from '../cfs/load-grid.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
@@ -11,14 +11,14 @@ const loadsOf = id => props.form.loadItems.filter(l => l.case === id)
 const used = computed(() => props.form.cases.includes(active.value))
 /** The loads of the chosen pattern and one empty row, where typing adds a load. */
 const rows = computed(() => [...loadsOf(active.value), null])
-const length = computed(() => beamLength(props.form))
+const range = computed(() => beamRange(props.form))
 const message = ref('')
 const table = ref(null)
 const heads = computed(() => ({ type: m('Dạng tải', 'Type'), angle: m('Góc (°)', 'Angle (deg)'), x1: m('Từ (m)', 'Location start (m)'), x2: m('Đến (m)', 'Location end (m)'), w1: m('Giá trị đầu', 'Magnitude start'), w2: m('Giá trị cuối', 'Magnitude end'), units: m('Đơn vị', 'Units'), width: m('Bề rộng (mm)', 'Width (mm)') }))
 const towards = load => ({ DOWN: ['↓', m('xuống', 'down')], UP: ['↑', m('lên', 'up')], RIGHT: ['→', m('sang phải', 'right')], LEFT: ['←', m('sang trái', 'left')], INCLINED: ['∠', m('nghiêng', 'inclined')], BOTH: ['⇅', m('đổi chiều', 'changes sign')] }[load && actsTowards(load)] ?? ['', ''])
 const name = (column, i) => `${active.value} ${i + 1}, ${heads.value[column]}`
-const shown = (load, column) => (load ? cellValue(load, column, length.value) : null) ?? ''
-const missing = (load, column) => load && ['angle', 'w1', 'w2'].includes(column) && cellOpen(load, column) && cellValue(load, column, length.value) === null
+const shown = (load, column) => (load ? cellValue(load, column, range.value) : null) ?? ''
+const missing = (load, column) => load && ['angle', 'w1', 'w2'].includes(column) && cellOpen(load, column) && cellValue(load, column, range.value) === null
 
 function choose(id) { active.value = id; message.value = '' }
 function use(id) { if (!props.form.cases.includes(id)) toggleCase(props.form, id) }

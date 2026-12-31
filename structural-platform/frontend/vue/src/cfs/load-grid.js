@@ -1,8 +1,8 @@
 /**
- * The load table of the CFS beam page: one row per load, positions in m and angles as CFS users know them, 0 to the
+ * The load table of the CFS beam page: one row per load, positions in m from the first support and angles as CFS users know them, 0 to the
  * right, 90 up, 180 to the left, 270 down. The form keeps mm and degrees from the downward direction of the web.
  */
-import { newLoad } from './beam-form.js'
+import { beamRange, newLoad } from './beam-form.js'
 
 export const COLUMNS = ['type', 'angle', 'x1', 'x2', 'w1', 'w2', 'units', 'width']
 const turn = a => ((a % 360) + 360) % 360
@@ -11,16 +11,15 @@ const blank = v => v === null || v === undefined || v === '' || Number.isNaN(v)
 export const gridAngle = angle => (blank(angle) ? null : tidy(turn(angle - 90)))
 export const formAngle = angle => (blank(angle) ? null : tidy(turn(angle + 90)))
 const metres = mm => (blank(mm) ? null : tidy(mm / 1000))
-export const beamLength = form => form.spans.reduce((a, b) => a + (Number(b) || 0), 0)
 
-/** What a cell shows; null is an empty cell. */
-export function cellValue(load, column, length) {
+/** What a cell shows; null is an empty cell. range: beamRange of the form. */
+export function cellValue(load, column, range) {
   const point = load.type === 'POINT'
   switch (column) {
     case 'type': return point ? 'POINT' : 'LINE'
     case 'angle': return gridAngle(load.angle)
-    case 'x1': return blank(load.x1) ? (point ? null : 0) : metres(load.x1)
-    case 'x2': return point ? null : metres(blank(load.x2) ? length : load.x2)
+    case 'x1': return blank(load.x1) ? (point ? null : metres(range.start)) : metres(load.x1)
+    case 'x2': return point ? null : metres(blank(load.x2) ? range.end : load.x2)
     case 'w1': return blank(load.w) ? null : load.w
     case 'w2': return point ? null : load.type === 'LINEAR' ? (blank(load.w2) ? null : load.w2) : blank(load.w) ? null : load.w
     case 'units': return point ? 'kN' : 'kN/m'
@@ -33,15 +32,15 @@ export const cellOpen = (load, column) => (column === 'width' ? load?.type === '
 
 /** Writes one cell. An emptied position, or one at the end of the beam, follows the beam when the spans change. */
 export function setCell(load, column, value, form) {
-  const length = beamLength(form)
+  const { start, end } = beamRange(form)
   const point = load.type === 'POINT'
   const at = blank(value) ? null : tidy(value * 1000)
   if (!cellOpen(load, column)) return
   if (column === 'type') {
     if (value === 'POINT') { load.type = 'POINT'; if (blank(load.x1)) load.x1 = Number(form.spans[0]) / 2; load.x2 = null; load.w2 = load.w } else if (point) load.type = 'UNIFORM'
   } else if (column === 'angle') load.angle = formAngle(value)
-  else if (column === 'x1') load.x1 = !point && at === 0 ? null : at
-  else if (column === 'x2') load.x2 = at !== null && Math.abs(at - length) < 0.5 ? null : at
+  else if (column === 'x1') load.x1 = !point && at !== null && Math.abs(at - start) < 0.5 ? null : at
+  else if (column === 'x2') load.x2 = at !== null && Math.abs(at - end) < 0.5 ? null : at
   else if (column === 'width') load.bearing = blank(value) ? null : value
   else {
     const v = blank(value) ? null : value

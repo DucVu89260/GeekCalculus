@@ -51,6 +51,7 @@ export function openProject(raw, library) {
   form.scheme = oneOf(f.scheme, ['SIMPLE', 'CONTINUOUS', 'CONTINUOUS_LAPPED'], form.scheme)
   resizeSpans(form, f.spans.length)
   form.spans = form.spans.map((_, i) => number(f.spans[i], null))
+  for (const k of ['left', 'right']) form.overhangs[k] = { length: f.overhangs?.[k] ? number(f.overhangs[k].length, null) : 0, braces: String(f.overhangs?.[k]?.braces ?? '').slice(0, 500) }
   form.laps = form.laps.map((_, i) => ({ left: number(f.laps?.[i]?.left, 0), right: number(f.laps?.[i]?.right, 0) }))
   form.braces = form.spans.map((_, i) => ({ count: number(f.braces?.[i]?.count, 0), positions: String(f.braces?.[i]?.positions ?? '').slice(0, 500) }))
   const spaced = oneOf(f.braceMode, ['EVEN', 'MANUAL'], form.braces.some(b => b.positions.trim()) ? 'MANUAL' : 'EVEN')

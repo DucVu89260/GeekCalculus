@@ -21,7 +21,7 @@ watch(() => options.type, () => { options.families = [] })
 function stop() { worker?.terminate(); worker = null; running.value = false }
 onBeforeUnmount(stop)
 /** A result belongs to the loads it was found for. Choosing an option changes only sections and laps, so it stays. */
-const basis = computed(() => { const { section, spanSections, laps, ...rest } = props.form; return JSON.stringify([rest, props.method, options]) })
+const basis = computed(() => { const { section, spanSections, laps, ...rest } = props.form; return JSON.stringify([rest, props.method, options, options.keepLaps ? laps : null]) })
 watch([basis, () => props.sections], () => { stop(); result.value = null; progress.value = null })
 
 function start() {
@@ -64,14 +64,15 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
 
 <template>
   <section id="cfs-optimise" class="panel"><h3>06 · {{ m('Tối ưu tiết diện và nối chồng', 'Optimise sections and laps') }}</h3>
-    <p class="hint">{{ m(`Tìm phương án nhẹ nhất với tải trọng, tổ hợp ${method}, giằng và giới hạn võng đang nhập. Mỗi phương án đưa ra đều đạt mọi kiểm tra ở mục 07.`, `Finds the lightest arrangement for the entered loads, ${method} combinations, bracing and deflection limit. Every arrangement offered passes all checks of part 07.`) }}</p>
+    <p class="hint">{{ m(`Tiêu chí: khối lượng thép nhỏ nhất, kể cả phần nối chồng, với tải trọng, tổ hợp ${method}, giằng và giới hạn võng đang nhập. Mỗi phương án đưa ra đều đạt mọi kiểm tra ở mục 07.`, `Criterion: least steel mass, laps included, for the entered loads, ${method} combinations, bracing and deflection limit. Every arrangement offered passes all checks of part 07.`) }}</p>
     <div class="fields options">
       <label>{{ m('Loại tiết diện', 'Section type') }}<select v-model="options.type"><option v-for="t in types" :key="t" :value="t">{{ t === 'BOX' ? m('Hộp', 'Box') : t }}</option></select></label>
       <label v-if="form.spans.length > 1">{{ m('Tiết diện các nhịp', 'Sections of the spans') }}<select v-model="options.grouping"><option value="ENDS">{{ m('Nhịp biên và nhịp giữa', 'End spans and inner spans') }}</option><option value="EACH">{{ m('Mỗi nhịp một tiết diện (lâu hơn)', 'One per span (slower)') }}</option><option value="ALL">{{ m('Cả dầm một tiết diện', 'One for the whole beam') }}</option></select></label>
-      <template v-if="lapped"><label>{{ m('Nối mỗi bên tối thiểu (mm)', 'Smallest lap each side (mm)') }}<input v-model.number="options.minLap" type="number" min="0" step="50" :placeholder="m('1,5 × chiều cao', '1.5 × depth')"></label>
+      <label v-if="lapped">{{ m('Đoạn nối chồng', 'Laps') }}<select v-model="options.keepLaps"><option :value="false">{{ m('Tự tìm chiều dài', 'Find the lengths') }}</option><option :value="true">{{ m('Giữ giá trị ở mục 04', 'Keep the values of part 04') }}</option></select></label>
+      <template v-if="lapped && !options.keepLaps"><label>{{ m('Nối mỗi bên tối thiểu (mm)', 'Smallest lap each side (mm)') }}<input v-model.number="options.minLap" type="number" min="0" step="50" :placeholder="m('1,5 × chiều cao', '1.5 × depth')"></label>
         <label>{{ m('Nối mỗi bên tối đa (% nhịp)', 'Largest lap each side (% of span)') }}<input v-model.number="options.maxLapPercent" type="number" min="1" max="30" step="any"></label></template>
     </div>
-    <label v-if="lapped" class="check"><input v-model="options.sameSides" type="checkbox">{{ m('Đoạn nối trái và phải của mỗi gối bằng nhau', 'Equal laps left and right of each support') }}</label>
+    <label v-if="lapped && !options.keepLaps" class="check"><input v-model="options.sameSides" type="checkbox">{{ m('Đoạn nối trái và phải của mỗi gối bằng nhau', 'Equal laps left and right of each support') }}</label>
     <details><summary>{{ options.families.length ? m(`Chỉ tìm trong ${options.families.length} loại đã chọn`, `Searching ${options.families.length} chosen shapes only`) : m(`Tìm trong cả ${families.length} loại của thư viện; bấm để giới hạn`, `Searching all ${families.length} library shapes; click to restrict`) }}</summary>
       <div class="choices shapes"><button v-for="s in families" :key="s.id" type="button" :class="{ active: options.families.includes(s.id) }" :aria-pressed="options.families.includes(s.id)" @click="toggleFamily(s.id)">{{ s.id }}</button></div></details>
     <p v-if="problem" class="alert" role="alert">{{ problem }}</p>
@@ -83,6 +84,7 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
         <div class="table-wrap"><table><thead><tr><th>{{ m('Tiết diện theo nhịp', 'Sections by span') }}</th><th v-if="lapped">{{ m('Nối mỗi bên (mm)', 'Lap each side (mm)') }}</th><th>{{ m('Khối lượng (kg)', 'Mass (kg)') }}</th><th>{{ m('Tỉ số lớn nhất', 'Largest ratio') }}</th><th></th></tr></thead><tbody>
           <tr v-for="(o, i) in result.options" :key="o.family" :class="{ best: i === 0 }"><td><div v-for="g in sectionsOf(o)" :key="g.value">{{ m('Nhịp', 'Span') }} {{ g.at }}: <strong>{{ g.value }}</strong></div></td>
             <td v-if="lapped"><div v-for="g in lapsOf(o)" :key="g.value">{{ m('Gối', 'Support') }} {{ g.at }}: {{ g.value }}</div></td><td>{{ f(mass(o), 1) }}</td><td>{{ f(o.maxRatio, 3) }}<small>{{ checkNames[o.governing.check] }}</small></td><td><button type="button" :class="{ primary: i === 0 }" @click="use(o)">{{ m('Dùng', 'Use') }}</button></td></tr></tbody></table></div>
+        <p v-if="lapped" class="hint">{{ m('Bấm Dùng để đưa tiết diện và đoạn nối vào mục 04. Sau đó có thể sửa tay đoạn nối ở mục 04 rồi bấm Tính toán, hoặc chọn “Giữ giá trị ở mục 04” ở trên để tìm lại tiết diện nhẹ nhất với đoạn nối đã sửa.', 'Use puts the sections and laps into part 04. You can then edit the laps there and calculate again, or choose “Keep the values of part 04” above to find the lightest sections for the edited laps.') }}</p>
         <p class="hint"><template v-if="currentWeight">{{ m('Phương án đang nhập nặng', 'The entered arrangement weighs') }} {{ f(currentWeight, 1) }} kg. </template>{{ result.stopped ? m('Đã dừng sớm nên có thể còn phương án nhẹ hơn.', 'Stopped early, so a lighter arrangement may exist.') : m('Đây là phương án nhẹ nhất tìm được bằng cách giảm dần chiều dày và đoạn nối (bước 50 mm); không phải chứng minh là tối ưu tuyệt đối. Loại nặng hơn hẳn được bỏ qua sớm.', 'These are the lightest arrangements found by reducing thickness and laps step by step (50 mm steps); this is not a proof of the absolute optimum. Clearly heavier shapes are dropped early.') }}</p>
         <div class="unchecked"><strong>{{ m('Phương án chưa xét:', 'Not considered:') }}</strong><ul><li v-for="id in uncheckedItems(form.selfWeightAcross || form.loadItems.some(l => l.angle % 180) ? { weakAnalysis: true } : null, form)" :key="id">{{ uncheckedText(id, locale === 'vi') }}</li></ul></div>
       </template>

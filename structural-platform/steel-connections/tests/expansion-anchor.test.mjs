@@ -123,8 +123,9 @@ test('product library: fills the form, installation limits and pullout normalisa
   // ETA product near an edge: splitting on the area set by c_cr,sp = 100. A = 135 · 200, N⁰ = min(16 kN; cone), ψ_s = 0.7 + 0.3 · 35/100.
   const m8 = { 'rod.product': 'HSA-M8-70', ...productValues('HSA-M8-70') }; const edge = solve({ nx: 1, ny: 1, cx1: 35, cx2: 400, cy1: 400, cy2: 400, 'conc.cracked': false, 'conc.fc': 20, 'conc.h': 120 }, { N: 2, V: 1 }, 'LRFD', m8)
   near(edge.at('splitting').capacity, 0.65 * 16000 * 135 * 200 / 40000 * 0.805, 'ETA splitting'); assert.ok(edge.at('splitting').capacity < edge.at('breakout').capacity)
-  // Its pryout uses k_cp = 1 although h_ef ≥ 65, and concrete below C20/25 is outside the ETA.
-  near(edge.at('pryout').capacity / 0.7, edge.at('breakout').capacity / 0.65, 'k_cp = 1'); assert.equal(edge.rule('fcRange').status, 'PASS')
+  // Pryout takes the lower of k_8 of the ETA and k_cp of ACI: 2 for M8 at h_ef 70, and 1 for M8 at h_ef 40 (k_8 = 1.5, h_ef < 65). Concrete below C20/25 is outside the ETA.
+  near(edge.at('pryout').capacity / 0.7, 2 * edge.at('breakout').capacity / 0.65, 'k_cp = 2'); const m840 = { 'rod.product': 'HSA-M8-40', ...productValues('HSA-M8-40') }; const shallow = solve({ nx: 1, ny: 1, ...wide, 'conc.cracked': false }, { N: 2, V: 1 }, 'LRFD', m840); near(shallow.at('pryout').capacity / 0.7, shallow.at('breakout').capacity / 0.65, 'k_cp = 1')
+  assert.deepEqual(ANCHOR_PRODUCTS.filter(p => p.key.startsWith('HSA-')).map(p => p.k8), [1, 2, 1.5, 2, 2.4, 2.4, 2.4, 2, 2, 2, 2.9, 2.9, 2.9, 2, 3.5, 3.5]); assert.equal(edge.rule('fcRange').status, 'PASS')
   assert.equal(solve({ ...wide, 'conc.cracked': false, 'conc.fc': 18 }, { N: 5, V: 1 }, 'LRFD', hsa).rule('fcRange').status, 'FAIL')
   // Switching to manual input keeps the filled cap on the pullout rise.
   near(solve({ ...wide, 'rod.product': '', 'conc.cracked': false, 'conc.fc': 55 }, { N: 20, V: 10 }, 'LRFD', hsa).at('pullout').capacity, 0.65 * 35200 * 1.55, 'cap kept')

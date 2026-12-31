@@ -25,6 +25,8 @@ const q200 = (hft, exposure, floor30) => velocityQuiet({ V: 200 * 0.44704, expos
 test('independent reference program: directional and envelope procedures', () => {
   let r = run('directional-building'); const g = reference.gable
   near(value(r, 'Wind normal to the ridge: F'), g.F); near(value(r, 'Wind normal to the ridge: uplift'), g.uplift); near(value(r, 'Wind parallel to the ridge: F'), g.along, 1e-5)
+  // Moments integrated over the gable height by a separate program: the load above the eave acts at the centroid of the triangle.
+  near(value(r, 'Wind parallel to the ridge: M'), 1303.7449, 2e-4); near(value(run('directional-building', { D: 24, W: 36, he: 12, theta: 30, V: 54.5, exposure: 'B', enclosure: 'partial' }), 'Wind parallel to the ridge: M'), 3541.1959, 2e-4)
   r = run('low-rise-envelope'); const e = reference.envelope
   near(value(r, 'Normal to the ridge: horizontal force F'), e.normal); near(value(r, 'Parallel to the ridge: horizontal force F'), e.parallel); near(value(r, 'Largest pressure, zone 1E'), e.maxPressure); near(value(r, 'Largest suction, zone 2E'), e.maxSuction)
 })

@@ -57,7 +57,7 @@ function strips(wall, B, zs) {
   for (let k = 1; k < cuts.length; k += 1) {
     for (const [a, b, width] of [[cuts[k - 1], Math.min(cuts[k], wall.H), () => B], [Math.max(cuts[k - 1], wall.H), Math.min(cuts[k], wall.H + wall.gable), z => B * (1 - (z - wall.H) / wall.gable)]]) {
       if (b - a < 1e-9) continue
-      const mid = (a + b) / 2; out.push({ top: cuts[k], area: width(mid) * (b - a), z: mid })
+      const wa = width(a); const wb = width(b); out.push({ top: cuts[k], area: (wa + wb) / 2 * (b - a), z: a + (b - a) * (wa + 2 * wb) / (3 * (wa + wb)) })
     }
   }
   return out

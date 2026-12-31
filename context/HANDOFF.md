@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Deck Slab longitudinal bond and shear studs, 2026-12-31
+
+Branch `claude/project-thread-vnlzt8`. S2 now has a D/C with the K method; S11 and S12 add headed studs per SDI C-2017 Appendix 4 (`shearStud.js`). Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: composite beam design (AISC 360 Chapter I) if requested.
+
 ## Deck Slab profile library, 2026-12-31
 
 Branch `claude/project-thread-vnlzt8`. Five Vietnamese deck profiles selectable in 01 (`deckProfileLibrary.js`), longitudinal flange stiffeners in geometry, effective width (`aisiIntermediateStiffener.js`), drawing and report. The page now starts with H50W1000 of Trường Lộc; `deckProfileDefaults` stays the plain trapezoid used by older tests. Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: real roll-formed dimensions, base thickness and embossments from the suppliers.

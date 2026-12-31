@@ -40,6 +40,13 @@ Every applicable check shows a D/C:
 - Pitch per metre is the cover width divided by the ribs. The side-lap valley has its own width and no stiffener; the second sheet layer at the lap is not counted.
 - Compression flange with a longitudinal stiffener at mid-width: AISI Appendix 1 §1.4.1.1, be placed at the centroid of the stiffened flange. Flat widths are taken between theoretical corners.
 
+## Longitudinal bond and shear studs
+
+- S2 with the K method: the bond strength is written as the Vt a uniformly loaded slab reaches at K·My (V = 4M/L, Eq. A3-2) and compared with φv = 0.75. It follows from K and is not independent test evidence. A tested Vt (Appendix 3) replaces it.
+- S11 (`shearStud.js`): positive flexure with headed studs, SDI C-2017 Appendix 4 (Qn, FT, Nsu, interpolation between Mno and Mnu). Qn is also limited by Asa·Fu. S1 never counts the studs, and the overall result still needs S1.
+- S12: stud detailing (SDI §A4.1, §A4.3; AISC 360 §I3.2c, §I8). Studs sit in valleys, so the entered spacing is rounded up to a multiple of the rib pitch.
+- Not covered: composite beam design (stud count for the beam, AISC 360 Chapter I).
+
 ## Shored construction
 
 `shoring.js` places one or two equally spaced shore lines in each span. The deck is then a continuous beam over supports S and shore lines T, all rigid, with up to 18 segments. C1 to C8 use these segments, the shore bearing width and the clear length between them. Above six segments the load patterns are all, none, alternate, and adjacent pairs with alternates beyond; tests compare them with every pattern for 7 to 9 spans.

@@ -5,12 +5,13 @@ const CHECKS={
  C3:['Lực cắt bụng tôn','Deck web shear'],C4:['Ép bụng tại gối biên','Web crippling, end support'],
  C5:['Ép bụng tại gối giữa','Web crippling, interior support'],C6:['Tương tác uốn và cắt','Bending and shear interaction'],
  C7:['Tương tác uốn và ép bụng','Bending and web crippling interaction'],C8:['Độ võng khi đổ bê tông','Deflection under wet concrete'],
- S1:['Uốn dương tiết diện liên hợp','Composite positive flexure'],S2:['Liên kết trượt dọc (thí nghiệm)','Tested longitudinal shear bond'],
+ S1:['Uốn dương tiết diện liên hợp','Composite positive flexure'],S2:['Liên kết trượt dọc giữa tôn và bê tông','Longitudinal shear bond'],
  S3:['Uốn âm tại gối giữa','Negative flexure at interior supports'],S4:['Cắt một phương của sàn','Slab one-way shear'],
  S5:['Độ võng do hoạt tải','Live-load deflection'],S6:['Độ võng tổng có xét dài hạn','Total deflection including creep'],
  S7:['Cốt thép co ngót và nhiệt độ','Shrinkage and temperature steel'],S8:['Cốt thép lớp trên: tối thiểu và bước thép','Top steel: minimum area and spacing'],
  S9:['Chiều dày bê tông trên sóng và lớp bảo vệ','Concrete topping and cover'],
  S10:['Sàn liên hợp khi tháo cột chống','Composite slab when the shores are removed'],
+ S11:['Uốn dương có kể đinh chống cắt','Positive flexure with shear studs'],S12:['Cấu tạo đinh chống cắt','Shear stud detailing'],
 }
 const STATUS={
  OK:['Đạt','OK'],OK_CONDITIONAL:['Đạt, còn chờ hồ sơ','OK, documents pending'],NG:['Không đạt','Not OK'],
@@ -37,7 +38,7 @@ const REASONS={
  EMBOSSMENT_FACTOR:['Hệ số gân dập ps nhỏ hơn mức tối thiểu của Bảng A2-1. Sức kháng tính theo sức bền vật liệu.','The embossment factor ps is below the Table A2-1 minimum. The strength follows from strength of materials.'],
  STIFFNESS_INPUT:['Không tính được độ cứng tiết diện liên hợp. Kiểm tra hình học sàn và vật liệu.','The composite stiffness could not be calculated. Check the slab geometry and materials.'],
  K:['Nhập kích thước gân dập để tính K theo Phụ lục 2, hoặc nhập K của nhà sản xuất.','Enter the embossment dimensions to calculate K per Appendix 2, or enter the manufacturer K.'],
- BOND_BY_K:['Đang dùng phương pháp Phụ lục 2 (hệ số K), không cộng thêm kiểm tra Phụ lục 3.','The Appendix 2 (K factor) method is used, so Appendix 3 is not checked.'],
+ NO_STUDS:['Chưa nhập đinh chống cắt ở mục 01.','No shear studs entered in Section 01.'],
  VT:['Nhập Vt từ báo cáo thí nghiệm.','Enter Vt from the test report.'],
  TOP_BAR:['Nhập đường kính và bước thép lớp trên.','Enter the top bar diameter and spacing.'],
  NOT_TENSION_CONTROLLED:['Tiết diện không khống chế kéo (εt < εy + 0.003), vi phạm ACI 318-19 §7.3.3.1. Giảm thép hoặc tăng chiều dày sàn.','The section is not tension-controlled (εt < εy + 0.003), contrary to ACI 318-19 §7.3.3.1. Reduce the steel or thicken the slab.'],
@@ -47,6 +48,9 @@ const REASONS={
  COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
 }
 const CONDITIONS={
+ STUD_MATERIAL:['Dùng đinh hàn có mũ theo AWS D1.1 Type B. Cấp đang chọn là cấp bu lông.','Use AWS D1.1 Type B headed studs. The selected grade is a bolt grade.'],
+ STUD_DIAMETER:['Dùng đinh đường kính 19 hoặc 22 mm. Phụ lục 4 của SDI C-2017 chỉ áp dụng cho hai cỡ này.','Use 19 or 22 mm studs. SDI C-2017 Appendix 4 covers these two sizes only.'],
+ MECHANICS_S11:['Đơn vị thẩm tra chấp thuận sức kháng uốn có đinh S11, do vật liệu hoặc chiều dày bê tông nằm ngoài giới hạn của SDI C-2017.','The reviewer accepts the S11 strength with studs, because the materials or the concrete thickness are outside the SDI C-2017 limits.'],
  EMBOSSMENT_ASSUMED:['Đối chiếu gân dập với bản vẽ tôn của nhà cung cấp. Giá trị nhập sẵn là giả thiết ở mức tối thiểu của Bảng A2-1, vì nhà cung cấp không công bố kích thước gân.','Check the embossments against the supplier deck drawing. The preset is an assumption at the Table A2-1 minimum, because suppliers do not publish embossment dimensions.'],
  MECHANICS_S1:['Đơn vị thẩm tra chấp thuận sức kháng uốn dương S1 tính theo sức bền vật liệu, do thông số nằm ngoài giới hạn công thức của SDI C-2017.','The reviewer accepts the positive flexural strength S1 from strength of materials, because the data is outside the SDI C-2017 formula limits.'],
  MECHANICS_S4:["Đơn vị thẩm tra chấp thuận vật liệu dưới mức tối thiểu của SDI C-2017 (f'c 21 MPa, Fy 230 MPa) trong kiểm tra cắt S4.","The reviewer accepts materials below the SDI C-2017 minimum (f'c 21 MPa, Fy 230 MPa) in the shear check S4."],
@@ -66,6 +70,8 @@ const CONDITIONS={
 }
 /** Assumptions of the calculation that the drawings must state. */
 const BASIS={
+ BOND_FROM_K:['S2 suy từ hệ số K của Phụ lục 2 SDI C-2017, không phải từ thí nghiệm. Khi có Vt thí nghiệm, chọn phương pháp Phụ lục 3.','S2 is derived from the K factor of SDI C-2017 Appendix 2, not from a test. With a tested Vt, select the Appendix 3 method.'],
+ STUD_LAYOUT:['Đinh hàn trong đáy sóng, trên mọi dầm đỡ, đúng bước và số lượng đã nhập. Tại mí nối đầu tôn, mỗi bên có đủ số đinh này (SDI C-2017 §A4.3). Đường kính đinh ≤ 2.5 lần chiều dày cánh dầm (AISC 360 §I8.1).','Studs are welded in the valleys on every supporting beam at the entered spacing and number. At butted deck ends each side has this full number (SDI C-2017 §A4.3). Stud diameter ≤ 2.5 times the beam flange thickness (AISC 360 §I8.1).'],
  PROFILE_DRAWING:['Kích thước cánh, bụng, gân dọc và chiều dày thép nền đúng tấm tôn cán thực tế của nhà cung cấp. Bản vẽ trong thư viện là mô hình tính, có kích thước giả định.','Flat widths, webs, longitudinal stiffeners and base thickness agree with the roll-formed sheet of the supplier. The library drawing is a calculation model with assumed dimensions.'],
  SHORE_DESIGN:['Hàng chống và nền đỡ là gối cứng, đặt đúng vị trí và bề rộng đã nhập, thiết kế riêng cho phản lực Ru trong bảng hàng chống.','Shore lines and their footing act as rigid supports at the entered position and width, and are designed separately for the reactions Ru of the shore table.'],
  SHORE_REMOVAL:["Chỉ tháo cột chống khi bê tông đạt ít nhất 75% f'c (SDI C-2017 §3.1.A). Khi đó chỉ có trọng lượng sàn và hoạt tải thi công như lúc đổ bê tông.","Shores are removed only when the concrete reaches at least 75% of f'c (SDI C-2017 §3.1.A). At that time only the slab weight and the wet-concrete live load act."],

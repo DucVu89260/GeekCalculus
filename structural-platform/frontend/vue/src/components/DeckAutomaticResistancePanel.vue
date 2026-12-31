@@ -81,7 +81,7 @@ const details=computed(()=>{
    ['φVn (kN/m)',fmt(d.phiV),'AISI G2.1'],
   ].map(([label,value,clause])=>({label,value,clause}))
  }
- const m=rowOf('S1'),n=rowOf('S3'),s=rowOf('S4'),k=rowOf('S5')
+ const m=rowOf('S1'),n=rowOf('S3'),s=rowOf('S4'),k=rowOf('S5'),q=rowOf('S11')
  return [
   [L('Phân loại tiết diện','Section classification'),deckStatus(props.locale,d.classification?.classification),'SDI App. 2, A2-5, A2-6'],
   ['K',m?.tested?'—':fmt(m?.K),'SDI A2-10'],
@@ -89,6 +89,7 @@ const details=computed(()=>{
   [L('Chiều dài neo ld / nối chồng thép lớp trên (mm)','Top bar development ld / lap length (mm)'),`${fmt(n?.development?.ldMm)} / ${fmt(n?.development?.lapMm)}`,'ACI §25.4.2.3, §25.5.2'],
   [L('Diện tích chịu cắt Ac (mm²/m)','Shear area Ac (mm²/m)'),fmt(s?.Ac),'SDI Fig. 2-1'],
   [L('Độ cứng EI (kN·m²/m)','Stiffness EI (kN·m²/m)'),fmt(k?.EI),'SDI A5-5'],
+  ...(q?[[L('Qn một đinh (kN) · số đinh Ns / Nsu (1/m)','Qn per stud (kN) · studs Ns / Nsu (1/m)'),`${fmt(q.QnKn)} · ${fmt(q.Ns)} / ${fmt(q.Nsu)}`,'SDI A4-6, A4-8']]:[]),
  ].map(([label,value,clause])=>({label,value,clause}))
 })
 watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report-update',props.stage,value),{immediate:true,deep:true})

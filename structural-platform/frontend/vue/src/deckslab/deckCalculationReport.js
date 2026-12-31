@@ -129,7 +129,33 @@ export function checkEquations(r,input,locale){
    dc('M_u','\\phi_sM_n')
   }
  }
- if(r.id==='S2'){add(`\\phi_vV_t=0.75\\cdot${f(d.Vt)}=${f(r.capacity)}\\ \\text{kN/m}`);dc('V_u','\\phi_vV_t')}
+ if(r.id==='S2'){
+  if(d.fromK){
+   add(`V_{u,b}=\\frac{4M_u}{L}=\\frac{4\\cdot${f(d.Mu)}}{${f(d.L)}}=${f(r.demand)}\\ \\text{kN/m}`,L('Lực cắt tương ứng với mô men dương, dầm chịu tải đều (pt. A3-2).','Shear that corresponds to the positive moment under uniform load (Eq. A3-2).'))
+   add(`V_t=\\frac{4KM_y}{L}=\\frac{4\\cdot${f(d.Mbond)}}{${f(d.L)}}=${f(d.Vt)}\\ \\text{kN/m}`,L(`Suy từ K = ${f(d.K,3)} ở mục S1, không phải Vt thí nghiệm.`,`Derived from K = ${f(d.K,3)} in S1, not a tested Vt.`))
+  }
+  add(`\\phi_vV_t=0.75\\cdot${f(d.Vt)}=${f(r.capacity)}\\ \\text{kN/m}`);dc(d.fromK?'V_{u,b}':'V_u','\\phi_vV_t')
+ }
+ if(r.id==='S11'){
+  const y=d.layout
+  add(`Q_n=0.5A_{sa}\\sqrt{f'_cE_c}=0.5\\cdot${f(d.Asa,0)}\\sqrt{${f(d.fc,1)}\\cdot${f(d.Ec,0)}}\\cdot10^{-3}=${f(d.QconcreteKn,1)}\\ \\text{kN}\\ \\le A_{sa}F_u=${f(d.QsteelKn,1)}\\Rightarrow Q_n=${f(d.QnKn,1)}\\ \\text{kN}`,L(`Đinh D${f(y.d,0)}, pt. A4-8. Giới hạn Asa·Fu được thêm để an toàn.`,`Stud D${f(y.d,0)}, Eq. A4-8. The limit Asa·Fu is added for safety.`))
+  add(`N_s=\\frac{1000\\cdot${f(y.perRib,0)}}{${f(y.ribs,0)}\\cdot${f(y.pitch,1)}}=${f(d.Ns)}\\ \\text{/m}`,L(`Bước nhập ${f(y.entered,0)} mm, làm tròn lên bội số bước sóng: ${f(y.spacingMm,0)} mm.`,`Entered spacing ${f(y.entered,0)} mm, rounded up to a multiple of the rib pitch: ${f(y.spacingMm,0)} mm.`))
+  if(finite(d.full))add(`\\phi M_n=${f(d.full)}\\ \\text{kN·m/m}`,L('Tiết diện nhiều thép: bê tông khống chế, đinh không làm tăng thêm (pt. A4-12a).','Over-reinforced: concrete governs and studs add no strength (Eq. A4-12a).'))
+  else{
+   add(`F_T=f_{yd}\\left(A_s-\\frac{A_{webs}}2-A_{bf}\\right)=${f(d.Fy,1)}\\left(${f(d.As,0)}-\\frac{${f(d.Awebs,0)}}2-${f(d.Abf,0)}\\right)\\cdot10^{-3}=${f(d.FTkN,1)}\\ \\text{kN/m};\\quad N_{su}=\\frac{F_T}{Q_n}=${f(d.Nsu)}\\ \\text{/m}`,L('Pt. A4-6, A4-7.','Eqs. A4-6, A4-7.'))
+   add(`a=\\frac{A_sf_{yd}}{0.85f'_cb}=${f(d.aMm,1)}\\ \\text{mm};\\quad M_{nu}=A_sf_{yd}\\left(d-\\tfrac a2\\right)=${f(d.MnuKnM)}\\ \\text{kN·m/m}`,L(`Pt. A4-4, A4-5, d = ${f(d.dMm,1)} mm.`,`Eqs. A4-4, A4-5, d = ${f(d.dMm,1)} mm.`))
+   add(d.share>=1?`N_s\\ge N_{su}\\Rightarrow M_n=M_{nu}=${f(d.MnKnM)}\\ \\text{kN·m/m}`:`M_n=M_{no}+(M_{nu}-M_{no})\\frac{N_s}{N_{su}}=${f(d.MnoKnM)}+(${f(d.MnuKnM)}-${f(d.MnoKnM)})\\cdot${f(d.share,3)}=${f(d.MnKnM)}\\ \\text{kN·m/m}`,d.share>=1?L('Pt. A4-9.','Eq. A4-9.'):L('Pt. A4-10, Mno là mô men không kể đinh ở mục S1.','Eq. A4-10, Mno is the moment without studs from S1.'))
+   add(`\\phi_sM_n=0.85\\cdot${f(d.MnKnM)}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+  }
+  dc('M_u','\\phi M_n')
+ }
+ if(r.id==='S12'){
+  const label={PROJECTION:L('Đinh nhô trên đỉnh sóng ≥ 38 mm: chiều cao đinh','Stud ≥ 38 mm above the deck crest: stud height'),COVER:L('Bê tông trên mũ đinh ≥ 13 mm','Concrete above the stud head ≥ 13 mm'),
+   SLENDER:L('Chiều cao đinh ≥ 4d','Stud height ≥ 4d'),RIB:L('Bề rộng trung bình của sóng ≥ 50 mm','Average rib width ≥ 50 mm'),
+   MIN_SPACING:L('Bước đinh ≥ 4d','Stud spacing ≥ 4d'),MAX_SPACING:L('Bước đinh ≤ 914 mm (SDI §A4.3)','Stud spacing ≤ 914 mm (SDI §A4.3)')}
+  for(const x of d.items)add(`\\frac{${f(x.required,0)}}{${f(x.provided,0)}}=${f(x.ratio,3)}`,label[x.id])
+  add(`D/C=${f(r.ratio,3)}`)
+ }
  if(r.id==='S3'){
   add(`A_s=${f(d.AsMm2M,0)}\\ \\text{mm}^2/\\text{m};\\quad d=${f(d.dMm,1)}\\ \\text{mm};\\quad A_sf_y=0.85f'_c\\int_0^a b(y)\\,dy\\Rightarrow a=${f(d.aMm)}\\ \\text{mm}`,L(`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) là bề rộng bê tông trong sóng.`,`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) is the concrete width in the ribs.`))
   add(`c=\\frac{a}{\\beta_1}=${f(d.cMm)}\\ \\text{mm};\\quad\\varepsilon_t=0.003\\frac{d-c}{c}=${f(d.epsilonT,5)}\\ ${d.epsilonT<d.epsY+.003?'<':'\\ge'}\\ \\varepsilon_y+0.003=${f(d.epsY+.003,5)}`)
@@ -219,6 +245,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [L('Thép lớp trên','Top bars'),`D${s.topBarDiameterMm}a${s.topBarSpacingMm}, fy ${f(s.rebarFyMPa,0)} MPa`,''],
    [L('Thép phân bố','Distribution bars'),`D${s.tempBarDiameterMm}a${s.tempBarSpacingMm}`,''],[L('Lớp bảo vệ trên','Top cover'),f(s.topCoverMm,0),'mm'],
    s.compositeMethod==='testedShearBond'?[L('Vt thí nghiệm / nguồn','Tested Vt / source'),`${f(s.testedVtKnPerM)} kN/m / ${s.testSource||'—'}`,'']:s.kMethod==='embossment'?[L('Gân dập','Embossment'),L(`Loại ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`,`Type ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`),'mm']:[L('Hệ số K / nguồn','K factor / source'),`${f(s.K,3)} / ${s.positiveSource||'—'}`,''],
+   ...(p.shearStudDiameterMm&&p.shearStudHeightMm&&p.shearStudSpacingMm?[[L('Đinh chống cắt','Shear studs'),L(`D${f(p.shearStudDiameterMm,0)} cao ${f(p.shearStudHeightMm,0)}, bước ${f(p.shearStudSpacingMm,0)}, ${p.shearStudsPerRib??1} đinh mỗi sóng`,`D${f(p.shearStudDiameterMm,0)} height ${f(p.shearStudHeightMm,0)}, spacing ${f(p.shearStudSpacingMm,0)}, ${p.shearStudsPerRib??1} per rib`),'mm']]:[]),
    [L('Các nhịp','Spans'),input.spansM.map(x=>f(x)).join(' / '),'m'],[L('Bề rộng gối','Support width'),f(input.supportWidthMm,0),'mm'],
    [L('Chống tạm khi thi công','Temporary shoring'),input.shoring?L(`${input.shoring.count} hàng mỗi nhịp, đầu chống rộng ${f(input.shoring.shoreWidthMm,0)} mm`,`${input.shoring.count} line(s) per span, bearing width ${f(input.shoring.shoreWidthMm,0)} mm`):L('Không','No'),''],
   ],false))

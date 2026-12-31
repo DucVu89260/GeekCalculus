@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import CfsFigure from './CfsFigure.vue'
 import { CASES, UNIT_WEIGHT, bracePositions, buildSection, caseName, combinationName, grossProperties, hasLoadAcross, newLoad, toggleCase } from '../cfs/beam-form.js'
-import { asceCombinations, isPreset, unusedLoads } from '../cfs/load-combinations.js'
+import { EDITIONS, asceCombinations, isPreset, unusedLoads } from '../cfs/load-combinations.js'
 import { PURLIN_LIMITS, limitName, sourceName } from '../cfs/deflection-limits.js'
 import { formGeometry, loadFigure, loadRows } from '../cfs/beam-figures.js'
 
@@ -30,9 +30,15 @@ function add(id, type) {
   if (!props.form.cases.includes(id)) toggleCase(props.form, id)
   props.form.loadItems.push(newLoad(id, type === 'POINT' ? 1 : 0.5, { type, ...(type === 'POINT' && { x1: Number(props.form.spans[0]) / 2 }) }))
 }
-function rebuild() {
-  if (preset.value || window.confirm(m('Thay toàn bộ tổ hợp hiện có bằng tổ hợp ASCE 7-16?', 'Replace all current combinations with those of ASCE 7-16?'))) props.form.combinations = asceCombinations(props.form.cases)
+/** Builds the combinations of an edition; edited ones are replaced only after a question. */
+function generate(code) {
+  if (!preset.value && !window.confirm(m(`Thay toàn bộ tổ hợp hiện có bằng tổ hợp ASCE ${code}?`, `Replace all current combinations with those of ASCE ${code}?`))) return false
+  props.form.combinationCode = code
+  props.form.combinations = asceCombinations(props.form.cases, code)
+  return true
 }
+/** The list keeps its value when the user declines. */
+function chooseEdition(event) { if (!generate(event.target.value)) event.target.value = props.form.combinationCode }
 function changeType(load, type) { load.type = type; if (type === 'POINT' && load.x1 === null) load.x1 = Number(props.form.spans[0]) / 2; if (type === 'LINEAR' && !Number.isFinite(load.w2)) load.w2 = load.w }
 function duplicate(row) { props.form.loadItems.splice(row.index + 1, 0, { ...row.load }) }
 function changeDirection(load, value) { load.angle = value === 'OTHER' ? 30 : Number(value) }
@@ -97,12 +103,15 @@ const figure = computed(() => {
     <CfsFigure v-if="figure" :figure="figure" />
 
     <h4 id="cfs-combinations">{{ m('Tổ hợp tải trọng', 'Load combinations') }}</h4>
+    <div class="line"><label class="short">{{ m('Tiêu chuẩn tổ hợp', 'Combination standard') }}<select :value="form.combinationCode" @change="chooseEdition"><option v-for="(_, code) in EDITIONS" :key="code" :value="code">ASCE {{ code }}</option></select></label>
+      <button type="button" :disabled="preset" @click="generate(form.combinationCode)">{{ m('Tạo lại tổ hợp', 'Generate again') }}</button></div>
+    <p class="hint">{{ preset ? m(`Đang dùng tổ hợp cơ bản ASCE ${form.combinationCode}: LRFD mục ${EDITIONS[form.combinationCode].clauses.LRFD}; ASD mục ${EDITIONS[form.combinationCode].clauses.ASD}. Tự cập nhật khi thêm Load Pattern.`, `Using the basic combinations of ASCE ${form.combinationCode}: LRFD section ${EDITIONS[form.combinationCode].clauses.LRFD}; ASD section ${EDITIONS[form.combinationCode].clauses.ASD}. They follow the load patterns.`) : m('Tổ hợp đã được sửa hoặc nhập từ tệp, nên không tự cập nhật.', 'The combinations were edited or imported, so they are not updated automatically.') }}</p>
+    <p v-if="form.cases.includes('S') && form.combinationCode === '7-22'" class="hint">{{ m('ASCE 7-22: tuyết S phải là giá trị mức cường độ của 7-22, không dùng giá trị tuyết của 7-10 hoặc 7-16.', 'ASCE 7-22: S must be the strength-level snow load of 7-22, not a value from 7-10 or 7-16.') }}</p>
     <p v-for="u in unused" :key="u.case" class="alert" role="alert">{{ m(`${title(u.case)} đã nhập nhưng hệ số bằng 0 trong mọi tổ hợp ${u.methods.join(', ')}, nên chưa được tính.`, `${title(u.case)} is entered but has a zero factor in every ${u.methods.join(', ')} combination, so it is not used.`) }}</p>
     <div class="table-wrap"><table><thead><tr><th>{{ m('Nhóm', 'Group') }}</th><th v-for="k in form.cases" :key="k">{{ k }}</th><th></th></tr></thead><tbody><tr v-for="(c, i) in form.combinations" :key="i">
       <td><select v-model="c.method" :aria-label="m('Nhóm tổ hợp', 'Combination group')"><option>LRFD</option><option>ASD</option><option value="deflection">{{ m('Độ võng', 'Deflection') }}</option></select></td><td v-for="k in form.cases" :key="k"><input v-model.number="c[k]" type="number" step="any" :aria-label="`${combinationName(c)}, ${k}`"></td><td><button type="button" class="remove" :aria-label="m('Xóa tổ hợp', 'Delete combination')" @click="form.combinations.splice(i, 1)">×</button></td></tr></tbody></table></div>
     <button type="button" @click="form.combinations.push({ method: 'LRFD', ...Object.fromEntries(form.cases.map(k => [k, k === 'D' ? 1 : 0])) })">{{ m('Thêm tổ hợp', 'Add combination') }}</button>
-    <button type="button" class="rebuild" :disabled="preset" @click="rebuild">{{ m('Lập lại tổ hợp ASCE 7-16', 'Rebuild ASCE 7-16 combinations') }}</button>
-    <p class="hint">{{ m('Tổ hợp có sẵn theo ASCE 7-16 mục 2.3 và 2.4, tự cập nhật khi thêm Load Pattern cho tới khi bạn sửa. W và E ở mức cường độ; E xét cả hai chiều, W theo dấu đã nhập. P không có trong ASCE 7, lấy hệ số như L. Hãy kiểm tra theo tiêu chuẩn tải trọng của dự án.', 'The preset combinations follow ASCE 7-16 sections 2.3 and 2.4 and are updated with the load patterns until you edit them. W and E are strength-level; E acts either way, W with the sign entered. P is not in ASCE 7 and takes the factors of L. Check them against the project loading code.') }}</p>
+    <p class="hint">{{ m('W và E ở mức cường độ; E xét cả hai chiều và phải gồm sẵn phần đứng 0,2·SDS·D cùng hệ số ρ nếu có; W theo dấu đã nhập. P không có trong ASCE 7, lấy hệ số như L. Hệ số L đi cùng gió, động đất hoặc tải mái là 1,0; sửa thành 0,5 nếu tiêu chuẩn cho phép.', 'W and E are strength-level; E acts either way and must already include the vertical part 0.2·SDS·D and the factor ρ where they apply; W keeps the sign entered. P is not in ASCE 7 and takes the factors of L. The factor of L next to wind, earthquake or roof loads is 1.0; change it to 0.5 where the standard permits.') }}</p>
     <div class="fields"><label>{{ m('Giới hạn võng L /', 'Deflection limit L /') }}<input v-model.number="form.deflectionLimit" type="number" min="1" step="any"></label></div>
     <details><summary>{{ m('Giới hạn võng thường dùng cho xà gồ mái', 'Usual deflection limits of roof purlins') }}</summary>
       <div class="table-wrap"><table class="limits"><thead><tr><th>{{ m('Mái', 'Roof') }}</th><th>{{ m('Riêng L, Lr, S hoặc W', 'L, Lr, S or W alone') }}</th><th>{{ m('Có kể tĩnh tải D', 'With dead load D') }}</th><th>{{ m('Nguồn', 'Source') }}</th></tr></thead><tbody>
@@ -120,6 +129,6 @@ const figure = computed(() => {
 .loads td input{min-width:84px}.loads .case input,.loads .own input{min-width:0}.case label{display:flex;min-width:190px;align-items:center;gap:9px;font-size:15px}.case.off label{color:var(--muted-ink);font-weight:400}.case input{width:auto;min-width:0;flex:none}.add{display:flex;flex-wrap:wrap;gap:6px}.add button{padding:5px 10px;font-size:14px}
 .diagram{align-items:center}.diagram>select{width:auto;min-width:210px;flex:none}.diagram>select.active{border-color:#23395d;box-shadow:inset 0 0 0 1px #23395d;font-weight:700}
 .limits button{padding:5px 12px}details{margin-top:10px}summary{cursor:pointer;font-size:15px}
-.own .check{margin:3px 0}.own input{width:auto;min-width:0}.rebuild{margin-left:8px}
+.own .check{margin:3px 0}.own input{width:auto;min-width:0}
 td select{min-width:172px}.direction{display:flex;gap:6px}.direction input{width:76px}.row-tools{white-space:nowrap}.row-tools button{margin-left:4px;padding:8px 11px}
 </style>

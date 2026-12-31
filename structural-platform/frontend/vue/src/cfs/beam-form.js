@@ -3,7 +3,7 @@ import { buildSection, grossProperties } from '../../../../cold-formed/geometry.
 import { MATERIAL_PRESETS, designMaterial } from '../../../../cold-formed/strength.mjs'
 import { checkBeam } from '../../../../cold-formed/beam-check.mjs'
 import { searchBeam } from '../../../../cold-formed/optimise.mjs'
-import { asceCombinations, isPreset } from './load-combinations.js'
+import { DEFAULT_EDITION, asceCombinations, isPreset } from './load-combinations.js'
 import { familyName } from './standard-sections.js'
 
 export const UNIT_WEIGHT = 7.7e-5 // N/mm3, 7850 kg/m3
@@ -50,6 +50,7 @@ export const defaultForm = () => ({
   // What holds the beam sideways when some load acts across the web.
   weakSupports: 'BRACES',
   // Starting set only; the project's loading code decides. W is strength-level wind.
+  combinationCode: DEFAULT_EDITION,
   combinations: asceCombinations(['D', 'L', 'W']),
   deflectionLimit: 150,
 })
@@ -260,7 +261,7 @@ export function toggleCase(form, id) {
     form.cases = CASES.filter(k => k === id || form.cases.includes(k))
     for (const c of form.combinations) c[id] = 0
   }
-  if (preset) form.combinations = asceCombinations(form.cases)
+  if (preset) form.combinations = asceCombinations(form.cases, form.combinationCode)
 }
 
 /** Keep spans and laps consistent when the scheme or span count changes. */

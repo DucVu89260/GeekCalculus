@@ -14,11 +14,11 @@ const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const review=(reason,extra={})=>({status:'REVIEW_REQUIRED',reason,...extra});
 /** A2-5/6 and A3-3/4 distinguish under- vs over-reinforced composite deck. */
-export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation}={}){
+export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation,allowOutsideLimits=false}={}){
  const As=geometry?.gross?.areaMm2M,d=Number(profile?.slabTotalDepthMm)-geometry?.gross?.centroidYmm,
   h=Number(profile?.slabTotalDepthMm),dd=Number(profile?.deckDepthMm),
   Es=Number(profile?.steelModulusMpa??203000);
- if(![As,d,h,dd,fcMPa,FyMPa,Es].every(positive)||h-dd<50)
+ if(![As,d,h,dd,fcMPa,FyMPa,Es].every(positive)||(h-dd<50&&!allowOutsideLimits))
   return review('Require verified steel/concrete geometry and ≥50 mm concrete topping above flute crest.');
  const FyDesign=sdiDeckDesignFy(FyMPa,elongation);
  const b=1000,fcDesign=sdiStrengthFc(fcMPa),bet=sdiBeta1(fcDesign);
@@ -34,15 +34,27 @@ export function classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,e
  * phi_c f'c b beta1 c (d - beta1 c/2) <= phi_s K My. The equation holds only while
  * no part of the deck yields, so the bottom fibre strain is checked as well.
  */
-export function sdiOverReinforcedMoment(geometry,profile,{fcMPa,FyMPa,elongation,K=1,MyKnMPerM}={}){
- const c0=classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation});
+export function sdiOverReinforcedMoment(geometry,profile,{fcMPa,FyMPa,elongation,K=1,MyKnMPerM,allowOutsideLimits=false}={}){
+ const c0=classifyCompositePositiveSection(geometry,profile,{fcMPa,FyMPa,elongation,allowOutsideLimits});
  if(c0.status!=='CALCULATED'||!positive(MyKnMPerM)||!positive(K))return review('Section data required.');
  const Es=Number(profile.steelModulusMpa??203000),d=c0.dMm,fc=c0.fcDesignMPa,b1=c0.beta1,ecu=.003,b=1000;
  const rho=geometry.gross.areaMm2M/(b*d),m=Es*ecu/(fc*b1),h=Number(profile.slabTotalDepthMm);
  const c=d*(Math.sqrt(rho*m+(rho*m/2)**2)-rho*m/2),bottomStrain=ecu*(h-c)/c;
  const yieldStrain=sdiDeckDesignFy(FyMPa,elongation)/Es,phiC=.65,phiS=.85;
  const concreteKnMPerM=fc*b*b1*c*(d-b1*c/2)/1e6,limitKnMPerM=phiS*K*MyKnMPerM;
- return {status:bottomStrain<=yieldStrain?'CALCULATED':'DECK_YIELDS',rho,m,cMm:c,bottomStrain,yieldStrain,phiC,phiS,
+ // Deck partly yielded: same stress block and strains, steel stress capped at the design yield stress.
+ // As in Eq. A3-6a the steel force acts at the deck centroid; its own bending is left out, which is on the safe side.
+ const fyd=yieldStrain*Es,per=1000/Number(profile.pitchMm),yielded=bottomStrain>yieldStrain;
+ const steel=x=>{let T=0;
+  for(const s of geometry.segments)for(let i=0;i<60;i++){
+   const y=s.y1+(s.y2-s.y1)*(i+.5)/60,z=h-y,F=s.area*per/60*Math.max(-fyd,Math.min(fyd,Es*ecu*(z-x)/x));T+=F;
+  }return T};
+ let lo=1,hi=h;if(yielded)for(let i=0;i<60;i++){const x=(lo+hi)/2;fc*b*b1*x<steel(x)?lo=x:hi=x}
+ const cy=yielded?(lo+hi)/2:null;
+ const yieldedKnMPerM=yielded?fc*b*b1*cy*(d-b1*cy/2)/1e6:null;
+ if(yielded)return {status:'DECK_YIELDS',rho,m,cMm:c,bottomStrain,yieldStrain,phiC,phiS,concreteKnMPerM:yieldedKnMPerM,cYieldedMm:cy,
+  limitKnMPerM,availableKnMPerM:Math.min(phiC*yieldedKnMPerM,limitKnMPerM)};
+ return {status:'CALCULATED',rho,m,cMm:c,bottomStrain,yieldStrain,phiC,phiS,
   concreteKnMPerM,limitKnMPerM,availableKnMPerM:Math.min(phiC*concreteKnMPerM,limitKnMPerM)};
 }
 /** Appendix 2 §A2.1.2: web 55° to 90° from horizontal, deck depth up to 3 in. */

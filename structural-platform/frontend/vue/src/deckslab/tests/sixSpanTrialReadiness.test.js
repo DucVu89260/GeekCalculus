@@ -47,9 +47,9 @@ test('Top steel D10A200 and qualified K gating are respected',()=>{
  assert.match(s,/topBarDiameterMm:10,topBarSpacingMm:200/)
  assert.match(s,/kMethod:'embossment'/)
 })
-test('without embossment data only the composite flexure waits for input; every other check has a D/C',()=>{
+test('without embossment data every check has a D/C and only documents are pending',()=>{
  const r=deckCompleteChecks(example({spansM:Array(6).fill(2.25),mell:18,service:{kMethod:'embossment'}}))
  const open=r.rows.filter(x=>!Number.isFinite(x.ratio)&&x.status!=='NOT_APPLICABLE')
- assert.deepEqual(open.map(x=>[x.id,x.status,x.reasonCode]),[['S1','INPUT_REQUIRED','EMBOSSMENT_INPUT']])
+ assert.deepEqual(open.map(x=>[x.id,x.status,x.reasonCode]),[])
  assert.ok(r.rows.every(x=>x.status!=='REVIEW_REQUIRED'))
 })

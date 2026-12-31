@@ -33,10 +33,12 @@ test('deflections: simple span 5wL^4/384EI and unloaded-neighbour pattern govern
  near(patternedDeflections([3],4,500)[0],uniformDeflections([3],4,500)[0])
  assert.ok(patternedDeflections([3,3],4,500)[0]>uniformDeflections([3,3],4,500)[0])
 })
-test('without K the composite moment is INPUT_REQUIRED and the design is incomplete',()=>{
+test('without K the smallest Appendix 2 K gives a D/C and the missing data is requested',()=>{
  const r=deckCompleteChecks(example()),s1=byId(r,'S1')
- assert.equal(s1.status,'INPUT_REQUIRED');assert.equal(s1.reasonCode,'K');assert.equal(s1.ratio,null);assert.ok(s1.demand>0);assert.equal(s1.data.K,null)
- assert.equal(r.service.summary.status,'INCOMPLETE')
+ assert.equal(s1.status,'OK_CONDITIONAL');assert.ok(s1.conditions.includes('K_MINIMUM'))
+ near(s1.capacity,.85*s1.data.K*s1.data.MyKnMPerM);assert.ok(s1.data.K<=1.4/1.55)
+ // Entering a K outside Appendix 2 is still refused.
+ assert.equal(byId(deckCompleteChecks(example({service:{K:1.2}})),'S1').reasonCode,'K')
 })
 test('every in-scope check gets a ratio once K is entered; open confirmations stay visible',()=>{
  const r=deckCompleteChecks(example({service:{K:.8}}))
@@ -70,9 +72,9 @@ test('total deflection adds creep on sustained load only',()=>{
 })
 test('blocked branches stay blocked',()=>{
  const low=byId(deckCompleteChecks(example({service:{K:.8,fcMPa:18}})),'S1')
- assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'NG')
+ assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'NG');assert.ok(low.ratio>0)
  const heavy=byId(deckCompleteChecks(example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}})),'S3')
- assert.equal(heavy.status,'NG');assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
+ assert.equal(heavy.status,'NG');assert.ok(heavy.ratio>0);assert.ok(heavy.data.phi<.9);assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
  assert.ok(deckCompleteChecks(example({shored:true})).construction.rows.every(x=>x.status==='NOT_APPLICABLE'))
  assert.equal(byId(deckCompleteChecks(example({service:{compositeMethod:'testedShearBond'}})),'S2').reasonCode,'VT')
 })

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {deckCompleteChecks} from '../deckCompleteChecks.js'
 import {buildDeckReport,deckReportHtml} from '../deckCalculationReport.js'
-import {sdiEmbossmentFactor,minimumEmbossmentFactor} from '../sdiEmbossmentFactor.js'
+import {sdiEmbossmentFactor,minimumEmbossmentFactor,minimumEmbossmentK} from '../sdiEmbossmentFactor.js'
 import {sdiOverReinforcedMoment} from '../compositeServiceDesign.js'
 import {crackedSteelTransformedSlabSection} from '../crackedCompositeSection.js'
 import {topBarDevelopment} from '../aciDevelopment.js'
@@ -30,7 +30,7 @@ test('embossments outside Appendix 2 give no K',()=>{
  assert.equal(factor({...type1,embossmentS1Mm:null}).reasonCode,'EMBOSSMENT_INPUT')
  assert.deepEqual([38,51,60,75,76.2,90].map(d=>minimumEmbossmentFactor(1,d)),[5.5,12,18,18,18,null])
  const r=byId(deckCompleteChecks(example({service:{...type1,embossmentHeightMm:.8}})),'S1')
- assert.equal(r.status,'INPUT_REQUIRED');assert.equal(r.ratio,null)
+ assert.notEqual(r.status,'OK');assert.equal(r.reasonCode,'EMBOSSMENT_HEIGHT');assert.ok(r.ratio>0)
 })
 test('K from embossment dimensions needs no manufacturer certificate',()=>{
  const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],service:{...type1,deckElongation:'atLeast10'}})),s=byId(r,'S1')
@@ -42,7 +42,7 @@ test('over-reinforced flexure follows equilibrium and strain compatibility',()=>
  const g=deckProfileGeometry(profile),o=sdiOverReinforcedMoment(g,profile,{fcMPa:21,FyMPa:345,elongation:'atLeast10',K:1,MyKnMPerM:1e3})
  const d=90-g.gross.centroidYmm,As=g.gross.areaMm2M
  let lo=1,hi=d;for(let i=0;i<80;i++){const c=(lo+hi)/2;21*.85*1000*c>As*203000*.003*(d-c)/c?hi=c:lo=c}
- near(o.cMm,lo,1e-9);near(o.concreteKnMPerM,21*.85*1000*lo*(d-.85*lo/2)/1e6,1e-9)
+ near(o.cMm,lo,1e-9);const cUsed=o.cYieldedMm??lo;assert.ok(cUsed<=lo);near(o.concreteKnMPerM,21*.85*1000*cUsed*(d-.85*cUsed/2)/1e6,1e-9)
  near(o.bottomStrain,.003*(90-lo)/lo,1e-9);assert.equal(o.status,o.bottomStrain<=345/203000?'CALCULATED':'DECK_YIELDS')
  near(sdiOverReinforcedMoment(g,profile,{fcMPa:21,FyMPa:345,elongation:'atLeast10',K:.5,MyKnMPerM:10}).availableKnMPerM,4.25)
 })
@@ -86,5 +86,38 @@ test('the report prints K, the design basis and the lap length in one language',
   const out=deckReportHtml(buildDeckReport(input,c,{locale}),x=>x)
   assert.match(out,/K_3/);assert.match(out,/ell_\{st\}/);assert.doesNotMatch(out,/undefined|NaN/)
   assert.match(out,locale==='vi'?/Giả thiết tính toán phải ghi trên bản vẽ/:/Design basis to be stated on the drawings/)
+ }
+})
+test('no permitted embossment gives a K below the minimum K',()=>{
+ for(const t of [.75,1.11,1.5]){
+  const p={...deckProfileDefaults,nominalThicknessMm:t},g=deckProfileGeometry(p),low=minimumEmbossmentK(p,g).K;let least=1
+  for(const type of [1,2,3])for(const ph of [.89,1.2,1.8,2.67])for(const a of [20,35,50])for(const b of [20,40]){
+   const r=sdiEmbossmentFactor(p,g,{embossmentType:type,embossmentHeightMm:ph,embossmentL1Mm:a,embossmentL2Mm:b,embossmentS1Mm:50,embossmentS2Mm:50})
+   if(r.status==='COMPUTED'){assert.ok(r.K>=low-1e-12,`${type} ${ph}`);least=Math.min(least,r.K)}
+  }
+  near(least,low,1e-9)
+ }
+})
+test('bearing longer than the Table G5-5 limits counts only up to the limit',()=>{
+ const input={...example({profile:{nominalThicknessMm:.75}}),supportWidthMm:400},d=byId(deckCompleteChecks(input),'C4').data
+ near(d.bearingMm,Math.min(210*d.tMm,3*d.webMm));assert.equal(d.bearingFullMm,400)
+})
+test('partly yielded over-reinforced section balances forces and stays below the elastic result',()=>{
+ const p={...deckProfileDefaults,nominalThicknessMm:3.04,slabTotalDepthMm:101},g=deckProfileGeometry(p)
+ const o=sdiOverReinforcedMoment(g,p,{fcMPa:24,FyMPa:350,elongation:'atLeast10',K:1,MyKnMPerM:1e3})
+ assert.equal(o.status,'DECK_YIELDS');assert.ok(o.cYieldedMm<o.cMm)
+ const C=24*1000*.85*o.cYieldedMm;assert.ok(C<345*g.gross.areaMm2M)
+ // Closed form: top flat elastic, bottom flat at 345 MPa, web elastic to its yield level and constant below it.
+ const c=o.cYieldedMm,k=203000*.003/c,t=g.designThicknessMm,flat=135*t*3,web=2*Math.hypot(50,(1000/3-270)/2)*t*3
+ const zy=c+345/k,part=(zy-51)/50,T=flat*k*(51-c)+flat*345+web*(part*(k*(51-c)+345)/2+(1-part)*345)
+ near(C,T,1e-3)
+ assert.ok(o.concreteKnMPerM>0&&o.concreteKnMPerM<24*.85*1000*o.cMm*(101-g.gross.centroidYmm-.85*o.cMm/2)/1e6)
+})
+test('every applicable check has a D/C over a wide input range, also outside code limits',()=>{
+ const profiles=[{},{nominalThicknessMm:.75},{topFlatMm:180,bottomFlatMm:60},{deckDepthMm:75,slabTotalDepthMm:150},{slabTotalDepthMm:95},{nominalThicknessMm:3.04,slabTotalDepthMm:101},{steelFyMPa:220}]
+ const services=[{},type1,{...type1,embossmentHeightMm:5},{fcMPa:16},{topBarDiameterMm:16,topBarSpacingMm:75}]
+ for(const spans of [1,2,4])for(const profile of profiles)for(const service of services){
+  const r=deckCompleteChecks(example({spansM:Array(spans).fill(2.25),profile,service:{kMethod:'embossment',...service}}))
+  for(const x of r.rows)assert.ok(x.status==='NOT_APPLICABLE'||x.ratio>0,`${x.id} ${x.status} ${x.reasonCode} ${spans} ${JSON.stringify([profile,service])}`)
  }
 })

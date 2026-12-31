@@ -65,7 +65,7 @@ test('the map uses the strengths of the complete D/C table in both stages',()=>{
  for(const s of service)for(const p of s.points){near(p.plus.resistance,row('S1').capacity);near(p.minus.resistance,row('S3').capacity);near(p.shear.resistance,row('S4').capacity)}
  const construction=deckPositionDcMap(input.envelopes.construction,deckPositionCapacity(c,'construction')).spans
  near(construction[0].points[2].minus.ratio,row('C2').ratio);assert.equal(construction[0].points[2].minus.status,row('C2').ratio>1?'FAIL':'PASS')
- assert.equal(deckPositionDcMap(input.envelopes.service,deckPositionCapacity(deckCompleteChecks(example()),'service')).spans[0].points[1].plus.ratio,null)
+ assert.equal(deckPositionDcMap(input.envelopes.service,deckPositionCapacity(deckCompleteChecks(example({service:{K:1.2}})),'service')).spans[0].points[1].plus.ratio,null)
 })
 test('I18n technical symbols and domain-specific names survive EN/VI toggles',()=>{
  for(const locale of ['en','vi']){

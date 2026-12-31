@@ -52,7 +52,7 @@ const embossmentFields=computed(()=>{
 // Low-strength concrete only: a numerical trial outside SDI C-2017, not used in Section 07.
 const positiveTrial=computed(()=>construction.value||!(form.fcMPa<21)?null:trialPositiveFlexure({
  geometry:props.geometry,profile:props.profile,fcMPa:form.fcMPa,FyMPa:steelFy.value,elongation:form.deckElongation,
- K:form.kMethod==='embossment'?embossment.value?.status==='COMPUTED'?embossment.value.K:null:form.K,
+ K:rowOf('S1')?.K??null,
  demandKnMPerM:props.envelope?.governing?.Mmax?.value,confirmedConcrete:form.confirmedCylinderFcMPa!==null,
  qualifiedK:form.qualifiedK,qualifiedProfile:form.qualifiedProfile,sourceReference:form.positiveSource
 }))
@@ -213,8 +213,9 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
           <small>{{L('Lấy từ bản vẽ tôn của nhà sản xuất. Chiều dài gân đo ở nửa chiều cao ph.','From the manufacturer deck drawing. Lengths are measured at half of ph.')}}</small>
         </label>
         <label v-for="x in embossmentFields" :key="x.key">{{x.label}}<DeckDecimalInput :model-value="form[x.key]" :field-label="x.label" :min="1e-9" @update:model-value="form[x.key]=$event" /></label>
-        <div class="resistance-readout"><small>K</small><strong>{{embossment?.status==='COMPUTED'?fmt(embossment.K):'—'}}</strong>
+        <div class="resistance-readout"><small>K</small><strong>{{fmt(rowOf('S1')?.K)}}</strong>
           <span v-if="embossment?.status==='COMPUTED'">ps = {{fmt(embossment.ps)}} ≥ {{fmt(embossment.psMin)}} · K1 = {{fmt(embossment.K1)}} · Dw = {{fmt(embossment.Dw)}} mm</span>
+          <span v-else-if="rowOf('S1')?.minimumK">{{L('K nhỏ nhất theo Phụ lục 2 cho tôn này. Nhập gân dập để có K chính xác.','Smallest Appendix 2 K for this deck. Enter the embossments for the exact K.')}}</span>
           <span v-else-if="embossment">{{completeReason(locale,embossment.reasonCode)}}</span>
         </div>
       </div>

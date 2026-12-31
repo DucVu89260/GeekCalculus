@@ -2,7 +2,7 @@
 
 ## Deck Slab automatic SDI/AISI checks, 2026-12-31
 
-Branch `claude/project-thread-vnlzt8`. Confirmation checkboxes in 06 and 07 are replaced by calculations: K from embossments, over-reinforced flexure, AISI limits, fastening fallback, bar development. Sections 06, 07.1 to 07.3 and the report all read `deckCompleteChecks.js`. The manual screens and their modules are deleted. What the user still supplies, and the engineering readings to review: `structural-platform/docs/DeckSlab-Complete-DC-And-Report.md`. Checks: `npm test`, `npm run typecheck`, demo build, browser VI/EN. C7 always checks Eq. H3-1; the 254 mm exception is not used (project decision). Next: AISI S3-22 full review; confirm the ACI 318M-19 development constants.
+Branch `claude/project-thread-vnlzt8`. Confirmation checkboxes in 06 and 07 are replaced by calculations: K from embossments, over-reinforced flexure, AISI limits, fastening fallback, bar development. Every applicable check shows a D/C; without embossment data S1 uses the smallest Appendix 2 K. Sections 06, 07.1 to 07.3 and the report all read `deckCompleteChecks.js`. The manual screens and their modules are deleted. What the user still supplies, and the engineering readings to review: `structural-platform/docs/DeckSlab-Complete-DC-And-Report.md`. Checks: `npm test`, `npm run typecheck`, demo build, browser VI/EN. C7 always checks Eq. H3-1; the 254 mm exception is not used (project decision). Next: AISI S3-22 full review; confirm the ACI 318M-19 development constants.
 
 ## GitHub Pages without a backend, 2026-12-30
 

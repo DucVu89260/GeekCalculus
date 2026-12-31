@@ -58,7 +58,7 @@ export function checkEquations(r,input,locale){
   const c=d.coefficientSet
   add(`P_n=Ct^2F_y\\sin\\theta\\left(1-C_R\\sqrt{\\tfrac Rt}\\right)\\left(1+C_N\\sqrt{\\tfrac Nt}\\right)\\left(1-C_h\\sqrt{\\tfrac ht}\\right)`,
    L(`Trường hợp ${d.loadCase}, ${d.fastened?'có':'không'} liên kết: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`,`Case ${d.loadCase}, ${d.fastened?'fastened':'unfastened'}: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`))
-  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web'))
+  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web')+(d.bearingMm<d.bearingFullMm?L(`. Chỉ tính N = ${f(d.bearingMm,0)} mm trong ${f(d.bearingFullMm,0)} mm theo giới hạn N/t ≤ 210 và N/h ≤ 3.`,`. Only N = ${f(d.bearingMm,0)} mm of ${f(d.bearingFullMm,0)} mm counts, limits N/t ≤ 210 and N/h ≤ 3.`):''))
   add(`\\phi_wP_n=${f(c.phi)}\\cdot${f(d.PnPerWebN/1000)}\\cdot${f(d.websPerM,1)}=${f(r.capacity)}\\ \\text{kN/m}`)
   dc('R_u','\\phi_wP_n')
  }
@@ -88,12 +88,17 @@ export function checkEquations(r,input,locale){
    if(e.type!==2)add(`K_{1}${e.type===3?"'":''}=\\min\\left(1.55,\\frac{0.07\\sqrt{D_w}}{p_h}\\right)=${f(e.K11,3)}`,L('Dw, ph tính bằng inch (pt. A2-12).','Dw and ph in inches (Eq. A2-12).'))
    if(e.type!==1)add(`K_{1}${e.type===3?"''":''}=\\frac{15t}{D_w\\sqrt{p_h}}=${f(e.K12,3)}`,L('t, Dw, ph tính bằng inch (pt. A2-13).','t, Dw and ph in inches (Eq. A2-13).'))
    if(e.type===3)add(`K_1=\\frac{K_1'p_{s1}+K_1''p_{s2}}{p_{s1}+p_{s2}}=${f(e.K1,3)}`,L('Pt. A2-14.','Eq. A2-14.'))
-   if(e.status==='COMPUTED')add(`K=\\frac{K_3}{K_1}=\\frac{1.4}{${f(e.K1,3)}}\\le1\\Rightarrow K=${f(e.K,3)}`,L('Pt. A2-10, K3 = 1.4 cho dải sàn có nhiều sóng tôn kề nhau.','Eq. A2-10, K3 = 1.4 for a slab with many adjacent ribs.'))
+   add(`K=\\frac{K_3}{K_1}=\\frac{1.4}{${f(e.K1,3)}}\\le1\\Rightarrow K=${f(e.K,3)}`,L('Pt. A2-10, K3 = 1.4 cho dải sàn có nhiều sóng tôn kề nhau.','Eq. A2-10, K3 = 1.4 for a slab with many adjacent ribs.'))
+  }
+  if(d.minimumK){
+   const m=d.minimumK
+   add(`K_1=\\max\\left(1.55,\\ \\frac{15t}{D_w\\sqrt{p_h}}\\right)=\\max(1.55,\\ ${f(m.K12,3)})=${f(m.K1,3)};\\quad K_{min}=\\frac{1.4}{${f(m.K1,3)}}\\le1\\Rightarrow K=${f(m.K,3)}`,L(`Chưa có kích thước gân dập: K nhỏ nhất cho mọi loại gân của Phụ lục 2, với ph = ${f(m.ph)} mm (nhỏ nhất cho phép) và Dw = ${f(m.Dw,1)} mm (pt. A2-10 đến A2-14).`,`No embossment dimensions yet: smallest K for all embossment types of Appendix 2, with ph = ${f(m.ph)} mm (least permitted) and Dw = ${f(m.Dw,1)} mm (Eqs. A2-10 to A2-14).`))
   }
   if(o){
    add(`c=d\\left[\\sqrt{\\rho m+\\left(\\tfrac{\\rho m}2\\right)^2}-\\tfrac{\\rho m}2\\right]=${f(o.cMm,1)}\\ \\text{mm};\\quad\\rho=${f(o.rho,4)};\\quad m=${f(o.m,2)}`,L('Pt. A3-7 đến A3-9.','Eqs. A3-7 to A3-9.'))
    add(`\\varepsilon_{bot}=0.003\\frac{h-c}c=${f(o.bottomStrain,5)}\\ ${o.bottomStrain<=o.yieldStrain?'\\le':'>'}\\ \\frac{f_{yd}}{E_s}=${f(o.yieldStrain,5)}`,L('Biến dạng ở đáy tôn.','Strain at the bottom of the deck.'))
-   if(finite(r.ratio))add(`\\phi_cf'_cb\\beta_1c\\left(d-\\tfrac{\\beta_1c}2\\right)=0.65\\cdot${f(o.concreteKnMPerM)}=${f(o.phiC*o.concreteKnMPerM)}\\ \\text{kN·m/m}`)
+   if(finite(o.cYieldedMm))add(`c=${f(o.cYieldedMm,1)}\\ \\text{mm};\\quad\\phi_cM_n=0.65\\cdot${f(o.concreteKnMPerM)}=${f(o.phiC*o.concreteKnMPerM)}\\ \\text{kN·m/m}`,L('Cân bằng lực theo tương thích biến dạng, ứng suất tôn không vượt fyd.','Force equilibrium by strain compatibility, deck stress capped at fyd.'))
+   else add(`\\phi_cf'_cb\\beta_1c\\left(d-\\tfrac{\\beta_1c}2\\right)=0.65\\cdot${f(o.concreteKnMPerM)}=${f(o.phiC*o.concreteKnMPerM)}\\ \\text{kN·m/m}`)
   }
   if(finite(r.ratio)){
    if(o)add(`\\phi M_n=\\min(${f(o.phiC*o.concreteKnMPerM)},\\ ${d.tested?'\\phi_sM_y':'\\phi_sKM_y'}=${f(o.limitKnMPerM)})=${f(r.capacity)}\\ \\text{kN·m/m}`)
@@ -106,7 +111,7 @@ export function checkEquations(r,input,locale){
   add(`A_s=${f(d.AsMm2M,0)}\\ \\text{mm}^2/\\text{m};\\quad d=${f(d.dMm,1)}\\ \\text{mm};\\quad A_sf_y=0.85f'_c\\int_0^a b(y)\\,dy\\Rightarrow a=${f(d.aMm)}\\ \\text{mm}`,L(`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) là bề rộng bê tông trong sóng.`,`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) is the concrete width in the ribs.`))
   add(`c=\\frac{a}{\\beta_1}=${f(d.cMm)}\\ \\text{mm};\\quad\\varepsilon_t=0.003\\frac{d-c}{c}=${f(d.epsilonT,5)}\\ ${d.epsilonT<d.epsY+.003?'<':'\\ge'}\\ \\varepsilon_y+0.003=${f(d.epsY+.003,5)}`)
   if(finite(r.ratio)){
-   add(`\\phi M_n=\\phi A_sf_y(d-y_c)=0.90\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+   add(`\\phi M_n=\\phi A_sf_y(d-y_c)=${f(d.phi)}\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
    dc('M_u','\\phi M_n')
    const v=d.development
    if(v)add(`\\ell_d=\\frac{f_y\\psi_t\\psi_e\\psi_g}{${v.coefficient}\\lambda\\sqrt{f'_c}}d_b\\ge300\\Rightarrow\\ell_d=${f(v.ldMm,0)}\\ \\text{mm};\\quad\\ell_{st}=1.3\\ell_d=${f(v.lapMm,0)}\\ \\text{mm}`,L(`Chiều dài neo và nối chồng lớp B của thép lớp trên, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`,`Development and Class B lap length of the top bars, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`))
@@ -235,7 +240,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
  sec(L('Kết luận','Conclusion'),
   para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Kết quả: ${completeStatusLabel(locale,o.status)}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Result: ${completeStatusLabel(locale,o.status)}.`):completeStatusLabel(locale,o.status)),
   failed.length?para(L('Kiểm tra không đạt: ','Checks not satisfied: ')+failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)})`).join(', ')+'.'):null,
-  blocked.length?para(L('Kiểm tra chưa có kết quả:','Checks without a result:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
+  blocked.length?para(L('Kiểm tra chưa đủ điều kiện kết luận:','Checks that cannot be concluded yet:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
   used.length?para(L('Hồ sơ cần bổ sung trước khi nộp:','Documents needed before submission:')):null,used.length?list(used):null,
   o.basis.length?para(L('Giả thiết tính toán phải ghi trên bản vẽ:','Design basis to be stated on the drawings:')):null,o.basis.length?list(o.basis.map(x=>completeBasis(locale,x))):null,
   para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))

@@ -19,7 +19,7 @@ import {sdiPrequalifiedPositiveMoment} from './sdiCompositeMoment.js'
 import {aciSlabReinforcement,parseRebarDesignation} from './sdiServiceLimitStates.js'
 import {compositeSlabStiffness,uniformDeflections,patternedDeflections} from './deckServiceStiffness.js'
 import {sdiShearArea} from './sdiShearArea.js'
-import {sdiEmbossmentFactor} from './sdiEmbossmentFactor.js'
+import {sdiEmbossmentFactor,minimumEmbossmentK} from './sdiEmbossmentFactor.js'
 import {aisiDeckLimits} from './aisiDeckLimits.js'
 import {topBarDevelopment} from './aciDevelopment.js'
 import {DECK_PHI,SDI_FC_MIN_MPA,SDI_FY_MIN_MPA,sdiStrengthFc,sdiDeckDesignFy,sdiLambda} from './lrfdResistanceFactors.js'
@@ -46,6 +46,8 @@ function finish(r,{demand,capacity,ratio=demand/capacity,...rest}){
  return out
 }
 const stop=(r,status,reasonCode,extra={})=>({...r,...extra,status,reasonCode})
+/** Keep the calculated D/C but mark the row: a code limit is not met. A ratio above 1 always fails. */
+const limited=(r,status,reasonCode)=>({...r,status:r.ratio>1?'NG':status,reasonCode})
 const at=g=>g?{span:g.span,xM:g.globalXM,comboId:g.comboId,caseId:g.caseId}:{}
 const need=(...pairs)=>pairs.filter(([ok])=>!ok).map(([,code])=>code)
 
@@ -84,8 +86,10 @@ export function constructionChecks({profile,geometry,spansM,supportWidthMm,shore
  // Table G5-5: a multi-web deck fastened at more than 460 mm counts as unfastened.
  const fastened=profile.deckFastenedToSupport===true&&pos(profile.fastenerSpacingMm)&&profile.fastenerSpacingMm<=460
  const radius=profile.insideRadiusMm
+ // A longer bearing is never weaker, so only the length within the table limits is counted.
+ const bearing=Number(supportWidthMm),bearingUsed=Math.min(bearing,210*t,3*web)
  const supports=finite(radius)?deckSupportReactionEnvelope(envelope).supports.map(s=>({...s,result:aisiDeckWebCrippling({
-  tMm:t,FyMPa:Fy,webFlatMm:web,bearingMm:Number(supportWidthMm),insideRadiusMm:radius,webAngleDeg:angle,pitchMm:pitch,
+  tMm:t,FyMPa:Fy,webFlatMm:web,bearingMm:bearingUsed,insideRadiusMm:radius,webAngleDeg:angle,pitchMm:pitch,
   loadCase:s.type==='END'?'EOF':'IOF',fastened,fastenerSpacingMm:profile.fastenerSpacingMm,connectionVerified:true})})):[]
  const connection=[fastened?'FASTENED':'UNFASTENED','SUPPORT_ATTACHMENT']
  for(const [index,type] of [[3,'END'],[4,'INTERIOR']]){
@@ -97,7 +101,7 @@ export function constructionChecks({profile,geometry,spansM,supportWidthMm,shore
   const w=list.reduce((a,b)=>b.reactionKn>a.reactionKn?b:a)
   rows[index]=finish({...rows[index],basis:connection},{demand:Math.max(0,w.reactionKn),capacity:w.result.availableKnPerM,
    support:w.support,comboId:w.comboId,caseId:w.caseId,
-   data:{...w.result,Fy,tMm:t,webMm:web,angle,bearingMm:Number(supportWidthMm),radiusMm:radius}})
+   data:{...w.result,Fy,tMm:t,webMm:web,angle,bearingMm:bearingUsed,bearingFullMm:bearing,radiusMm:radius}})
  }
 
  const h2=aisiConstructionInteraction({envelope,momentPlusAvailable:phiMp,momentMinusAvailable:phiMn,shearAvailable:phiV,
@@ -160,26 +164,32 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  const elongation=form.deckElongation,FyDesign=sdiDeckDesignFy(Fy,elongation)
  const steelConfirm=need([['atLeast10','below10'].includes(elongation),'DECK_ELONGATION'])
  const sdiConcrete=fc>=SDI_FC_MIN_MPA,sdiSteel=Fy>=SDI_FY_MIN_MPA,interior=spansM.length>1
- const classification=classifyCompositePositiveSection(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation})
+ const classification=classifyCompositePositiveSection(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation,allowOutsideLimits:true})
  const steel=sdiPrequalifiedPositiveMoment(geometry,profile,{K:1,FyMPa:Fy,elongation,fcMPa:fc,EcMPa:form.EcMPa||undefined,
-  qualifiedK:true,qualifiedProfile:true,sourceReference:'My only'})
+  qualifiedK:true,qualifiedProfile:true,allowOutsideLimits:true,sourceReference:'My only'})
  // S1: K x My (App. 2) or My with a separate tested bond check (App. 3).
- const fromEmbossment=!tested&&form.kMethod==='embossment'
- const emboss=fromEmbossment?sdiEmbossmentFactor(profile,geometry,form):null
- const K=tested?1:fromEmbossment?emboss.K:form.K
+ const emboss=!tested&&form.kMethod==='embossment'?sdiEmbossmentFactor(profile,geometry,form):null
+ const given=tested?1:emboss?emboss.K:form.K
+ // Without embossment data or a manufacturer K, the smallest K of Appendix 2 is used and the data is requested.
+ const minimumK=pos(given)?null:minimumEmbossmentK(profile,geometry)
+ const K=pos(given)?given:minimumK?.K
  const over=classification.classification==='OVER_REINFORCED'&&pos(K)&&K<=1
-  ?sdiOverReinforcedMoment(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation,K,MyKnMPerM:steel.MyKnMPerM}):null
+  ?sdiOverReinforcedMoment(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation,K,MyKnMPerM:steel.MyKnMPerM,allowOutsideLimits:true}):null
  // The demand is known even when the strength still waits for data.
  rows[0]={...rows[0],demand:Math.max(0,g.Mmax.value),...at(g.Mmax)}
- if(!sdiConcrete)rows[0]=stop(rows[0],'NG','FC_BELOW_SDI')
- else if(!sdiSteel)rows[0]=stop(rows[0],'NG','FY_BELOW_SDI')
- else if(classification.status!=='CALCULATED')rows[0]=stop(rows[0],'NG','TOPPING')
- else if(!tested&&!appendix2Geometry(profile).ok)rows[0]=stop(rows[0],'INPUT_REQUIRED','APP2_LIMITS')
- else if(emboss&&emboss.status!=='COMPUTED')rows[0]=stop(rows[0],'INPUT_REQUIRED',emboss.reasonCode,{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification,emboss}})
- else if(!pos(K)||K>1)rows[0]=stop(rows[0],'INPUT_REQUIRED','K',{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification}})
- else if(over&&over.status!=='CALCULATED')rows[0]=stop(rows[0],'REVIEW_REQUIRED','OVER_REINFORCED_YIELDS',{data:{...steel,K,Fy,FyDesign,elongation,H,tested,classification,emboss,over}})
- else rows[0]=finish({...rows[0],basis:[...fcBasis,...(emboss?['EMBOSSMENT_DRAWING']:[])],conditions:[...steelConfirm,...(tested||emboss?[]:need([form.qualifiedK&&text(form.positiveSource),'K_CERT'],[form.qualifiedProfile,'PROFILE_MATCH']))]},
-  {demand:rows[0].demand,capacity:over?over.availableKnMPerM:steel.phi*K*steel.MyKnMPerM,data:{...steel,K,Fy,FyDesign,elongation,H,tested,classification,emboss,over}})
+ if(!pos(steel.MyKnMPerM)||!pos(K)||K>1)rows[0]=stop(rows[0],'INPUT_REQUIRED','K',{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification}})
+ else{
+  const proof=tested?[]:minimumK?['K_MINIMUM']:emboss?[]:need([form.qualifiedK&&text(form.positiveSource),'K_CERT'],[form.qualifiedProfile,'PROFILE_MATCH'])
+  rows[0]=finish({...rows[0],basis:[...fcBasis,...(emboss&&!minimumK?['EMBOSSMENT_DRAWING']:[])],conditions:[...steelConfirm,...proof]},
+   {demand:rows[0].demand,capacity:over?over.availableKnMPerM:steel.phi*K*steel.MyKnMPerM,data:{...steel,K,Fy,FyDesign,elongation,H,tested,classification,emboss,minimumK,over}})
+  // Outside a limit the D/C is still shown, but it can never pass.
+  if(!sdiConcrete)rows[0]=limited(rows[0],'NG','FC_BELOW_SDI')
+  else if(!sdiSteel)rows[0]=limited(rows[0],'NG','FY_BELOW_SDI')
+  else if(H-h<50)rows[0]=limited(rows[0],'NG','TOPPING')
+  else if(!tested&&!appendix2Geometry(profile).ok)rows[0]=limited(rows[0],'INPUT_REQUIRED','APP2_LIMITS')
+  else if(emboss?.status==='OUTSIDE_LIMITS')rows[0]=limited(rows[0],'INPUT_REQUIRED',emboss.reasonCode)
+  else if(over?.status==='DECK_YIELDS')rows[0]=limited(rows[0],'REVIEW_REQUIRED','OVER_REINFORCED_YIELDS')
+ }
  // S2
  if(!tested)rows[1]=stop(rows[1],'NOT_APPLICABLE','BOND_BY_K')
  else if(!pos(form.testedVtKnPerM))rows[1]=stop(rows[1],'INPUT_REQUIRED','VT')
@@ -194,7 +204,11 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  if(!interior)rows[2]=stop(rows[2],'NOT_APPLICABLE','SIMPLE_SPAN')
  else if(bar.status!=='PARSED')rows[2]=stop(rows[2],'INPUT_REQUIRED','TOP_BAR')
  else if(negatives.some(n=>finite(n.details?.epsilonT)&&n.details.epsilonT<n.details.epsY+.003))
-  rows[2]=stop(rows[2],'NG','NOT_TENSION_CONTROLLED',{data:{...negatives[0].details,designation,fyBar:form.rebarFyMPa}})
+{
+  const w=negatives.reduce((a,b)=>b.MuKnMPerM>a.MuKnMPerM?b:a),d=w.details
+  rows[2]={...finish(rows[2],{demand:w.MuKnMPerM,capacity:d.reducedPhi*d.reducedNominalKnMPerM,support:w.support,comboId:w.comboId,caseId:w.caseId,
+   data:{...d,phi:d.reducedPhi,designation,fyBar:form.rebarFyMPa}}),status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}
+ }
  else if(negatives.some(n=>!pos(n.phiMnKnMPerM)))rows[2]=stop(rows[2],'REVIEW_REQUIRED','NEGATIVE_SECTION')
  else{
   const w=negatives.reduce((a,b)=>b.ratio>a.ratio?b:a)
@@ -208,9 +222,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  const web=geometry.segments[1].length,angle=Math.atan2(h,geometry.webOffsetMm)*180/Math.PI
  const g2=aisiG2UnstiffenedWebShear({webFlatMm:web,tMm:geometry.designThicknessMm,FyMPa:FyDesign,EMPa:Number(profile.steelModulusMpa),
   nu:Number(profile.steelPoissonRatio),pitchMm:pitch,webAngleDeg:angle,aisib4Verified:true})
- if(!sdiConcrete)rows[3]=stop(rows[3],'NG','FC_BELOW_SDI')
- else if(!sdiSteel)rows[3]=stop(rows[3],'NG','FY_BELOW_SDI')
- else if(!pos(g2.nominalKnPerM))rows[3]=stop(rows[3],'REVIEW_REQUIRED','SHEAR_INPUT')
+ if(!pos(g2.nominalKnPerM))rows[3]=stop(rows[3],'REVIEW_REQUIRED','SHEAR_INPUT')
  else{
   const autoAc=!pos(form.shearAreaMm2M),area=sdiShearArea(profile)
   const Ac=autoAc?area.AcMm2M:form.shearAreaMm2M
@@ -220,6 +232,8 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   rows[3]=finish({...rows[3],basis:fcBasis,conditions:[...steelConfirm,...need([autoAc||form.shearAreaVerified,'SHEAR_AREA'])]},
    {demand:Math.abs(g.Vabs.value),capacity:Math.min(sum,cap),...at(g.Vabs),
     data:{Ac,autoAc,area,H,h,wb:Number(profile.bottomFlatMm),FyDesign,pitch,lambda,fc:sdiStrengthFc(fc),phiC,phiS,Vc,VD,sum,cap}})
+  if(!sdiConcrete)rows[3]=limited(rows[3],'NG','FC_BELOW_SDI')
+  else if(!sdiSteel)rows[3]=limited(rows[3],'NG','FY_BELOW_SDI')
  }
  // S5/S6: deflection on the composite section only.
  const stiffness=compositeSlabStiffness(geometry,profile,{fcMPa:fc})

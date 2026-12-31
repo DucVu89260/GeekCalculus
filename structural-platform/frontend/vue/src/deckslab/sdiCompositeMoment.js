@@ -16,7 +16,7 @@ export function sdiPrequalifiedPositiveMoment(geometry,profile,input={}){
     ![input.K,input.FyMPa,input.fcMPa].every(valid))
   return {status:'REVIEW_REQUIRED',reason:'Prequalified section requires verified profile embossment K, Fy, concrete fc and manufacturer/SDI evidence.'};
  if(input.K>1)return {status:'INVALID_INPUT',reason:'SDI C-2017 A2-10 K ≤ 1.'};
- if(input.fcMPa<21)return {status:'NOT_APPLICABLE',reason:'Minimum specified concrete strength 21 MPa per SDI C-2017.'};
+ if(input.fcMPa<21&&!input.allowOutsideLimits)return {status:'NOT_APPLICABLE',reason:'Minimum specified concrete strength 21 MPa per SDI C-2017.'};
  const Es=Number(profile.steelModulusMpa??203000);
  const fcDesign=sdiStrengthFc(input.fcMPa);
  const Ec=Number(input.EcMPa??sdiConcreteModulus(fcDesign,Number(profile.concreteUnitWeightKnM3)));
@@ -96,7 +96,9 @@ export function sdiNegativeMomentTopRebar(profile,input={}){
  const epsY=input.rebarFyMPa/(input.rebarEMPa??200000);
  if(epsilonT<epsY+.003)
   return {status:'REVIEW_REQUIRED',reason:'Not tension-controlled (epsilon_t < epsilon_y + 0.003); variable phi and ductility design required.',
-   AsMm2M:As,dMm:d,aMm:a,cMm:c,epsilonT,epsY};
+   AsMm2M:As,dMm:d,aMm:a,cMm:c,compressionCentroidYfromBottomMm:yc,epsilonT,epsY,
+   // ACI 318-19 Table 21.2.2 (ties). Strength for information, the section itself is not permitted.
+   reducedPhi:Math.min(.9,.65+.25*Math.max(0,epsilonT-epsY)/.003),reducedNominalKnMPerM:T*(d-yc)/1e6};
  const Mn=T*(d-yc)/1e6;
  if(!valid(Mn))return {status:'INVALID_INPUT',reason:'Compression resultant/lever arm not positive.'};
  return {status:'TENSION_CONTROLLED_FLEXURE',method:'ACI 318 Whitney stress block on rib-aware strip',

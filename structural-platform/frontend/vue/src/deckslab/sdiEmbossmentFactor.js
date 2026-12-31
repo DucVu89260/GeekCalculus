@@ -23,6 +23,17 @@ export function webFlatWidthMm(profile,geometry){
  const R=Number(profile.insideRadiusMm)
  return slant-2*((Number.isFinite(R)?R:0)+geometry.designThicknessMm/2)*Math.tan(angle/2)
 }
+/**
+ * Smallest K that Eqs. A2-10 to A2-14 give for this deck with any permitted
+ * embossment. K1 is largest at the least height, and K1 of type 3 lies between
+ * those of types 1 and 2. Used while the embossment data is missing.
+ */
+export function minimumEmbossmentK(profile,geometry){
+ const Dw=webFlatWidthMm(profile,geometry),t=geometry.designThicknessMm,ph=EMBOSSMENT_HEIGHT_MM.min
+ if(!pos(Dw)||!pos(t))return null
+ const K11=1.55,K12=15*(t/IN)/((Dw/IN)*Math.sqrt(ph/IN)),K1=Math.max(K11,K12),K3=1.4
+ return {status:'MINIMUM',ph,Dw,t,K11,K12,K1,K3,K:Math.min(1,K3/K1)}
+}
 export function sdiEmbossmentFactor(profile,geometry,input={}){
  const type=Number(input.embossmentType),ph=input.embossmentHeightMm
  const {embossmentL1Mm:l1,embossmentL2Mm:l2,embossmentS1Mm:s1,embossmentS2Mm:s2}=input

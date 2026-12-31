@@ -15,7 +15,8 @@ export function deckPositionCapacity(calculation,stage){
  const d=calculation?.[stage]
  if(!d)return {}
  if(stage==='construction')return {phiMplus:d.data?.phiMp,phiMminus:d.data?.phiMn,phiV:d.data?.phiV}
- const strength=id=>d.rows.find(r=>r.id===id)?.capacity
+ // A D/C for information only (outside the formula limits) is not shown as a pass on the map.
+ const strength=id=>{const r=d.rows.find(x=>x.id===id);return ['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r?.status)?null:r?.capacity}
  return {phiMplus:strength('S1'),phiMminus:strength('S3'),phiV:strength('S4')}
 }
 /** At every L/R/mid sample use the SAME LRFD case's M/V, with no interpolation

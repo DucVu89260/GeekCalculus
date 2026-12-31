@@ -23,6 +23,14 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 
 `OK_CONDITIONAL` means the D/C is at most 1 but a document is still missing. `INPUT_REQUIRED` never becomes a pass.
 
+Every applicable check shows a D/C:
+
+- No embossment data and no K: S1 uses the smallest K that Eqs. A2-10 to A2-14 give for the deck with any permitted embossment, and asks for the data.
+- A code limit is not met (f'c, deck Fy, topping, tension control): the D/C is shown and the check is not OK, whatever the ratio.
+- Outside Appendix 2 (web angle, depth, embossment height or ps), or an over-reinforced section with a yielding deck: the D/C is for information and the check stays open.
+- Support wider than the Table G5-5 limits: only N = min(210t, 3h) counts.
+- Not applicable: S2 with the K method; C2, C5, C7, S3, S8 on a simple span; C1 to C8 for a shored slab.
+
 ## What the user still has to supply
 
 Everything the codes let us calculate is calculated. The tool asks only for facts it cannot know:
@@ -45,7 +53,7 @@ Assumptions that belong on the drawings (specified f'c, deck fastening, embossme
 | Interior support interaction (H3) | Eq. H3-1 is always checked. The exception for webs at most 254 mm apart is not used (project decision, 2026-12-31) |
 | Verified fastening | Fastened coefficients only at spacing ≤ 460 mm, otherwise unfastened |
 | K certificate | K from the embossment dimensions, Eqs. A2-1 to A2-14 and the minimum ps of Table A2-1 |
-| Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. Stops if the deck bottom strain exceeds Fy/Es |
+| Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. If the deck bottom strain exceeds Fy/Es, strain compatibility gives a D/C for information |
 | Neutral axis below the topping | ycc limited to the concrete above the deck, Eq. A5-1 |
 | Top bar continuity and anchorage | Bars assumed continuous; ld and lap length calculated (ACI 318-19 §25.4.2.3, §25.5.2) |
 | f'c below 21 MPa, deck Fy below 230 MPa | Fails the SDI minimum |

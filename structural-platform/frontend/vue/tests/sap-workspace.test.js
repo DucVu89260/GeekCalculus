@@ -61,7 +61,7 @@ const end = (frame, e) => endData(items.find(i => i.frame === frame), e, context
 const at = o => { const item = items.find(i => i.frame === o.frame); return o.at === 'span' ? { item, end: 'span', station: o.x, rows: rowsAt(item, [['end', o.x]]).filter(r => Number.isFinite(r.forces?.P)), section: sectionAt(item, o.x, portal.snapshot, layout) } : end(o.frame, o.at) }
 const suits = (frame, e) => CONNECTIONS.filter(c => judge(c.id, end(frame, e), contexts[frame + e], at).ok).map(c => c.id)
 test('only suitable connection calculators are accepted at each end', () => {
-  assert.deepEqual(suits('1', 'I'), ['headed_anchor', 'hooked_anchor', 'moment_base', 'shear_lug'])
+  assert.deepEqual(suits('1', 'I'), ['headed_anchor', 'hooked_anchor', 'expansion_anchor', 'moment_base', 'shear_lug'])
   const knee = suits('1', 'J'); for (const id of ['extended_end_plate', 'bolted_flange_plate', 'welded_flange_plate', 'direct_welded_moment']) assert.ok(knee.includes(id), id); assert.ok(!knee.some(id => /base|anchor|lug|tab/.test(id)))
   assert.ok(suits('3', 'I').some(id => /splice/.test(id))); assert.ok(suits('8', 'J').concat(suits('8', 'I')).includes('hss_slotted_gusset')); assert.deepEqual(suits('6', 'I'), [])
   for (const f of all) for (const e of ['I', 'J']) for (const c of CONNECTIONS) { const v = judge(c.id, end(f.frame, e), contexts[f.frame + e], at); if (!v.ok) assert.ok(v.reason[0] && v.reason[1], `${f.frame}${e} ${c.id}`) }

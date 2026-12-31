@@ -12,7 +12,7 @@ export const EXTENDED = 'extended_end_plate'
 export const CONNECTIONS = CONNECTION_TYPES.filter(c => c.status === 'calculation_available').map(c => ({ id: c.id, title: [c.name_vi, c.name_en] }))
 const MOMENT = new Set([EXTENDED, 'bolted_flange_plate', 'welded_flange_plate', 'direct_welded_moment'])
 const SHEAR = new Set(['shear_tab', 'double_angle_shear', 'single_angle_shear', 'shear_end_plate', 'unstiffened_seat', 'stiffened_seat'])
-const BASE = new Set(['simple_base', 'moment_base', 'shear_lug', 'headed_anchor', 'hooked_anchor'])
+const BASE = new Set(['simple_base', 'moment_base', 'shear_lug', 'headed_anchor', 'hooked_anchor', 'expansion_anchor'])
 const SPLICE = { bolted_beam_splice: 'beam', welded_beam_splice: 'beam', bolted_column_splice: 'column', welded_column_splice: 'column' }
 const HSS = new Set(['hss_t_y', 'hss_longitudinal_plate', 'hss_transverse_plate'])
 const OUTSIDE = {

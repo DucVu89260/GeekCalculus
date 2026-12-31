@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as F from '../src/cfs/beam-form.js'
-import { asceCombinations, unusedLoads } from '../src/cfs/load-combinations.js'
+import { asceCombinations, isPreset, unusedLoads } from '../src/cfs/load-combinations.js'
 import { allSections } from '../src/cfs/standard-sections.js'
 
 test('the starting form is computed for all three schemes in LRFD and ASD', () => {
@@ -143,4 +143,18 @@ test('the search can keep laps set by hand and then picks sections only', () => 
   const passing = rows.filter(r => { const f = { ...structuredClone(form), section: r.section }; const c = F.calculate(f, rows); return c.ASD.verdict === 'PASS' && c.deflection.verdict === 'PASS' })
   assert.equal(kept.selected.sections[0], passing[0].name)
   const auto = find({ grouping: 'ALL' }); assert.ok(auto.selected.laps.every(l => l.left === l.right && l.left % 50 === 0))
+})
+test('ASCE 7 editions differ in snow and in roof live load with earthquake only', () => {
+  const rows = (cases, edition, method) => asceCombinations(cases, edition).filter(c => c.method === method).map(F.combinationName)
+  for (const e of ['7-10', '7-22']) assert.deepEqual(asceCombinations(['D', 'L', 'P', 'Lr', 'W'], e), asceCombinations(['D', 'L', 'P', 'Lr', 'W'], '7-16'))
+  assert.deepEqual(asceCombinations(['D', 'L', 'S', 'W', 'E'], '7-10'), asceCombinations(['D', 'L', 'S', 'W', 'E'], '7-16'))
+  assert.deepEqual(rows(['D', 'L', 'S', 'W'], '7-22', 'LRFD'), ['1.4D', '1.2D + 1.6L + 0.3S', '1.2D + 1L + 1S', '1.2D + 1S + 0.5W', '1.2D + 1L + 0.3S + 1W', '0.9D + 1W'])
+  assert.deepEqual(rows(['D', 'L', 'S', 'W'], '7-22', 'ASD'), ['1D', '1D + 1L', '1D + 0.7S', '1D + 0.75L + 0.525S', '1D + 0.6W', '1D + 0.75L + 0.525S + 0.45W', '0.6D + 0.6W'])
+  assert.deepEqual(rows(['D', 'S', 'W'], '7-16', 'ASD'), ['1D', '1D + 1S', '1D + 0.6W', '1D + 0.75S + 0.45W', '0.6D + 0.6W'])
+  assert.ok(rows(['D', 'L', 'S', 'E'], '7-22', 'LRFD').includes('1.2D + 1L + 0.15S + 1E')); assert.ok(rows(['D', 'L', 'S', 'E'], '7-22', 'ASD').includes('1D + 0.75L + 0.1S + 0.525E'))
+  assert.deepEqual(rows(['D', 'S'], '7-22', 'deflection'), ['1D + 0.7S'])
+  const only = asceCombinations(['D', 'L', 'Lr', 'E'], '7-10').map(F.combinationName).filter(n => !asceCombinations(['D', 'L', 'Lr', 'E'], '7-16').map(F.combinationName).includes(n))
+  assert.deepEqual(only, ['1D + 0.75L + 0.75Lr + 0.525E', '1D + 0.75L + 0.75Lr − 0.525E'])
+  const form = F.defaultForm(); form.combinationCode = '7-22'; assert.ok(isPreset(form))
+  F.toggleCase(form, 'S'); assert.deepEqual(form.combinations, asceCombinations(['D', 'L', 'S', 'W'], '7-22'))
 })

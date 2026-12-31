@@ -3,6 +3,7 @@
  * {label, formula, value, clause} and drawings (beam-figures.js). A formula is followed by the numbers put into it. In formulas and labels _{..} is a subscript and ^{..} a superscript.
  * Strengths are recomputed from the governing check, so a test can compare the report with the result.
  */
+import { EDITIONS, isPreset } from './load-combinations.js'
 import { grossProperties } from '../../../../cold-formed/geometry.mjs'
 import { FACTORS, available, flexuralStrength, shearStrength, webCripplingStrength } from '../../../../cold-formed/strength.mjs'
 import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/weak-axis.mjs'
@@ -92,6 +93,9 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     text(m('Tải dương hướng xuống; tải ngang dương hướng sang phải tiết diện. Tải nghiêng được tách thành hai thành phần.', 'Positive loads act downwards; positive loads across the web act to the right of the section. Inclined loads are split into both components.') + (form.selfWeight ? ` ${m(`D còn cộng trọng lượng bản thân ${ownText} kN/m${form.selfWeightAcross ? ', tác dụng ngang bản bụng' : ''} (không vẽ trên sơ đồ tải).`, `D also includes the self weight of ${ownText} kN/m${form.selfWeightAcross ? ', acting across the web' : ''} (not drawn in the load diagram).`)}` : '')),
     caseRows.length > 0 && loadFigure({ geometry, rows: caseRows, n, dimensions: true, braces: anyPoints ? bracePositions(form) : [], title: m('Sơ đồ tải trọng theo từng loại tải; tải phân bố kN/m, tải tập trung kN, chiều dài mm', 'Load diagram of each load case; line loads kN/m, point loads kN, lengths mm') }),
     table([m('Loại tải', 'Load case'), m('Dạng', 'Type'), m('Hướng', 'Direction'), m('Giá trị', 'Value'), m('Phạm vi (mm)', 'Extent (mm)')], form.loadItems.map(l => [names[l.case], { UNIFORM: m('phân bố đều', 'uniform'), LINEAR: m('phân bố tuyến tính', 'linear'), POINT: m('tập trung', 'point') }[l.type], directionName(l.angle), l.type === 'POINT' ? `${n(l.w, 3)} kN` : l.type === 'LINEAR' ? `${n(l.w, 3)} → ${n(l.w2, 3)} kN/m` : `${n(l.w, 3)} kN/m`, extent(l)])),
+    text(isPreset(form)
+      ? m(`Tổ hợp cơ bản theo ASCE ${form.combinationCode}, mục ${EDITIONS[form.combinationCode].clauses[method]}; W và E ở mức cường độ.`, `Basic combinations of ASCE ${form.combinationCode}, section ${EDITIONS[form.combinationCode].clauses[method]}; W and E are strength-level.`)
+      : m('Tổ hợp do người dùng nhập.', 'Combinations entered by the user.')),
     table([m('Nhóm', 'Group'), m('Tổ hợp', 'Combination')], methods.flatMap(k => form.combinations.filter(c => c.method === k).map((c, i) => [k === 'deflection' ? m('Độ võng', 'Deflection') : k, `${i + 1}: ${combinationName(c)}`]))),
     result.weakAnalysis && text(form.weakSupports === 'SUPPORTS' ? m('Gối theo phương ngang: chỉ các gối chính.', 'Lateral supports: main supports only.') : m('Gối theo phương ngang: các gối chính và điểm giằng. Hệ giằng phải truyền được các phản lực ngang này vào kết cấu.', 'Lateral supports: main supports and brace points. The bracing must carry these lateral reactions to the structure.')))
 

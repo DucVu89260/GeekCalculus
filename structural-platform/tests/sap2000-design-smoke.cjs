@@ -12,7 +12,13 @@ const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻ�
     // The launcher opens the hosted panel with the private code after '#'; the panel hands it to the workspace.
     await page.goto(new URL(`sap2000-api/26.2.0/index.html?design=vi#token=${token}`, base).href); await page.waitForURL(/#\/modules\/steel\/sap2000-design/)
     await page.locator('[data-model]').waitFor(); assert.match(await page.locator('[data-model]').innerText(), /Portal\.sdb · 8 /); assert.ok(!page.url().includes(token))
-    assert.deepEqual(await page.locator('[data-role]').allInnerTexts(), ['Cột thép 3', 'Kèo thép 2', 'Tường chắn mái 1', 'Canopy 1', 'Khác 1']); assert.match(await page.locator('[data-chosen]').innerText(), /7$/)
+    assert.deepEqual(await page.locator('[data-role]').allInnerTexts(), ['Cột thép 3', 'Kèo thép 2', 'Tường chắn mái 1', 'Canopy 1', 'Khác 1']); // Frames 1 and 3 are selected in the synthetic SAP2000: they are taken on reading, and again on request.
+    const names = () => page.locator('.panel .tall').first().locator('tbody tr td:nth-child(2)').allInnerTexts()
+    assert.match(await page.locator('[data-chosen]').innerText(), /2$/); assert.deepEqual(await names(), ['1', '3'])
+    await page.locator('[data-action=pick-recognised]').click(); assert.match(await page.locator('[data-chosen]').innerText(), /7$/); assert.equal((await names()).length, 8)
+    await page.locator('[data-action=pick-sap]').click(); await page.locator('.notice').filter({ hasText: 'Đã lấy 2 thanh' }).waitFor(); assert.deepEqual(await names(), ['1', '3']); await shot('0-chon-tu-sap')
+    await page.locator('[data-only-chosen]').uncheck(); await page.locator('[aria-label="Chọn 5"]').check(); await page.locator('[data-action=add-sap]').click(); await page.waitForFunction(() => document.querySelectorAll('.panel .tall')[0].querySelectorAll('tbody tr').length === 3); assert.deepEqual(await names(), ['1', '3', '5'])
+    await page.locator('[data-action=pick-recognised]').click(); assert.match(await page.locator('[data-chosen]').innerText(), /7$/)
     await page.locator('[data-method=LRFD]').click(); assert.match(await page.locator('[data-picked]').innerText(), /2\/6/); await page.locator('[data-wind]').selectOption('700'); assert.match(await page.locator('[data-picked]').innerText(), /3\/6/)
     await page.locator('[data-set=column] [data-custom]').fill('0.25L; 3.2'); await shot('1-chon-cau-kien'); await page.locator('[data-action=run]').click(); await page.locator('#sap-results').waitFor()
     assert.equal(await page.locator('[data-result]').count(), 7); assert.equal(await page.locator('[data-stale]').count(), 0)

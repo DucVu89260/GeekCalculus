@@ -10,7 +10,7 @@ import { endContext, kindText } from '../src/sap/joints.js'
 import { defaultPositions, designMember, parsePositions, prepareMembers, rowsAt } from '../src/sap/design.js'
 import { CONNECTIONS, checkForm, endData, fillForm, judge, refreshForm, sectionAt, sizeForm } from '../src/sap/fit.js'
 import { blockedReason, codesOf } from '../src/sap/combos.js'
-import { SapClientError, connectClient, readForces } from '../src/sap/client.js'
+import { SapClientError, connectClient, readForces, readSelection, sortSelection } from '../src/sap/client.js'
 
 // The synthetic portal: columns 1 and 2, rafters 3 and 4, parapet 5, canopy 6, box column 7, brace 8.
 const portal = JSON.parse(fs.readFileSync(new URL('fixtures/sap-portal.json', import.meta.url)))
@@ -76,6 +76,13 @@ test('combinations: envelope, method, code pair and wind period', () => {
   const list = portal.combinations.data; const of = name => list.find(c => c.name === name); const ask = (name, extra = {}) => blockedReason(of(name), { confirmed: {}, method: 'LRFD', wind: '', code: '7-10', ...extra })
   assert.equal(ask('LRFD1'), null); assert.ok(ask('ENV')); assert.ok(ask('ASD1')); assert.ok(ask('LRFD3')); assert.equal(ask('LRFD3', { wind: '700' }), null); assert.ok(codesOf(list, {}, 'LRFD').includes('7-10'))
   assert.equal(ask('ASD1', { confirmed: { ASD1: { method: 'LRFD', fingerprint: of('ASD1').fingerprint } } }), null); assert.ok(ask('ASD1', { confirmed: { ASD1: { method: 'LRFD', fingerprint: 'old' } } }), 'a changed definition cancels the confirmation')
+})
+test('selection from the SAP2000 window', async () => {
+  const model = { model: 'a.sdb' }; const fail = message => async () => { throw new SapClientError('SAP', message) }
+  assert.deepEqual(await readSelection(async () => ({ model: 'a.sdb', frames: ['3', '1'] }), model), ['3', '1'])
+  assert.deepEqual(await readSelection(fail('SAP2000_API_CALL: Select.GetSelected() failed (return code 1)'), model), [])
+  await assert.rejects(readSelection(async () => ({ model: 'b.sdb', frames: [] }), model), e => e.code === 'MODEL_CHANGED'); await assert.rejects(readSelection(fail('SAP2000_MODEL_CHANGED: x'), model), e => e.code === 'MODEL_CHANGED'); await assert.rejects(readSelection(fail('SAP2000_ATTACH'), model), e => e.code === 'SAP')
+  assert.deepEqual(sortSelection(['1', '9', 'new'], all, [{ frame: '9' }]), { found: ['1'], left: ['9'], unknown: ['new'] })
 })
 test('connector client: clear error kinds and unique force records', async () => {
   const answer = (status, body) => connectClient('t', { fetcher: async () => ({ ok: status < 400, status, json: async () => body }) })

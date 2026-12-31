@@ -50,3 +50,16 @@ test('hand checks: fillets, elastic groups, editions', () => {
   const g = B.elasticGroup(B.pattern({ rows: 2, columns: 2, pitch: 100, gauge: 100 }), { Py: -40, M: -2000 }); near(g.J, 20000, 1e-9, 'J'); near(g.max, Math.hypot(5, 15), 1e-9, 'corner bolt')
   assert.equal(B.gradesOf('360-10').A490M.N, 457); assert.equal(B.gradesOf('360-10').A490M.X, 579); assert.throws(() => context({ edition: '360-05' }))
 })
+
+test('bolt line of a lap: the free edges of the two plies belong to two different end bolts', async () => {
+  const B = await import('../engine/bolts.mjs'); const { context } = await import('../engine/core.mjs'); const ctx = context({ method: 'LRFD', edition: '360-10' }); const b = B.bolt({ d: 24, grade: '10.9', threads: 'X', type: 'STD' })
+  const line = (e1, e2, rows = 3) => B.boltLine(ctx, b, { rows, pitch: 75, plies: [{ t: 8, Fu: 400, edge: e1 }, { t: 8, Fu: 400, edge: e2 }] }).Rn
+  // End bolt: 1.2(40 − d_h/2)·8·400; inner bolt: 1.2(75 − d_h)·8·400, at most 2.4·24·8·400 = 184 320.
+  const end = 1.2 * (40 - b.dl / 2) * 3200; const inner = Math.min(1.2 * (75 - b.dl) * 3200, 184320)
+  assert.ok(end < inner); assert.ok(Math.abs(line(40, 40) - (2 * end + inner)) < 1); assert.ok(Math.abs(line(40, Infinity) - (end + 2 * inner)) < 1); assert.ok(Math.abs(line(40, 40, 1) - end) < 1)
+})
+test('cast-in anchors: a negative shear acts towards the other edge', async () => {
+  const { headedAnchor } = await import('../modules/bases.mjs'); const { compute, defaults } = await import('../modules/base.mjs')
+  const run = (cx1, cx2, V, M) => { const f = defaults(headedAnchor); f.cx1 = cx1; f.cx2 = cx2; f.cases = [{ name: 'a', N: 50, V, M }]; return compute(headedAnchor, f).checks.map(k => k.ratio) }
+  assert.deepEqual(run(300, 700, -30, -5), run(700, 300, 30, 5)); assert.notDeepEqual(run(300, 700, -30, -5), run(300, 700, 30, 5))
+})

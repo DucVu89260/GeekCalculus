@@ -61,6 +61,7 @@ export function webTab(ctx, i, V) {
   W.filletRules(ctx, 'webWeld', ['Hàn bản bụng', 'Web plate weld'], { w: web.w, thinner: Math.min(web.t, i.column.tf) })
 }
 /** Flexural strength of the beam at bolted flanges, F13.1. */
+const axialNote = (ctx, load) => { if (load.N > 0) ctx.note('Phá hoại tiết diện thực của dầm tại lỗ bu lông cánh kiểm tra với mô men (F13.1). Tác dụng đồng thời của lực kéo N và mô men tại tiết diện này (AISC 360-10 H4) chưa được kiểm tra ở đây.', 'Rupture of the beam at the flange holes is checked for the moment (F13.1). The combined effect of the tensile force N and the moment on that section (AISC 360-10 H4) is not checked here.') }
 export function netFlange(ctx, beam, b, columns, load, group = 'flange') {
   const dn = B.deducted(b); const Afg = beam.bf * beam.tf; const Afn = Afg - columns * dn * beam.tf; const Yt = beam.Fy / beam.Fu <= 0.8 ? 1 : 1.1
   const I = beam.bf * beam.d ** 3 / 12 - (beam.bf - beam.tw) * (beam.d - 2 * beam.tf) ** 3 / 12; const S = 2 * I / beam.d
@@ -126,7 +127,7 @@ export const boltedFlangePlate = {
   run(ctx, i, load) {
     const { beam, plate: p } = i; const b = B.bolt(i.bolt, i.edition); pretensionNote(ctx, i.bolt); const arm = beam.d; const wide = beam.d + p.t
     const t = flangeForce(ctx, load, arm, 'd'); const c = flangeForce(ctx, load, arm, 'd', -1)
-    netFlange(ctx, beam, b, 2, load)
+    netFlange(ctx, beam, b, 2, load); axialNote(ctx, load)
     boltedFlange(ctx, i, b, { Ft: t.Ff, Fc: c.Ff, leadT: [t.step], leadC: [c.step], free: p.first })
     if (p.weld === 'FILLET') { ctx.check('plateWeld', 'flange', W.fillet({ w: p.w, L: p.b, Fexx: i.weld.Fexx, theta: 90, lines: 2 }, ['Hàn bản nối cánh vào cột', 'Flange plate to column weld']), t.Ff, [t.step]); W.filletRules(ctx, 'plateWeld', ['Hàn bản nối cánh', 'Flange plate weld'], { w: p.w, thinner: Math.min(p.t, i.column.tf) }) } else ctx.note('Đường hàn đối đầu ngấu hoàn toàn: cường độ bằng thép cơ bản (Table J2.5).', 'Complete penetration welds: the strength is that of the base metal (Table J2.5).')
     webTab(ctx, i, Math.abs(load.V))
@@ -228,7 +229,7 @@ export const beamSplice = {
     const A = 2 * beam.bf * beam.tf + (beam.d - 2 * beam.tf) * beam.tw; const share = beam.bf * beam.tf / A; const M = Math.abs(load.M)
     const force = N => { const v = M / arm + N * share; return { v, s: step('P_{f}', `M/${inner ? '(d − t_{f})' : 'd'} + N·A_{f}/A`, '[M] / [a] + [N] · [k]', { M, a: arm, N, k: share }, v, 'kN', 'J6') } }
     const t = force(Math.max(0, load.N)); const c = force(Math.max(0, -load.N))
-    netFlange(ctx, beam, b, 2, load); boltedFlange(ctx, i, b, { Ft: t.v, Fc: c.v, leadT: [t.s], leadC: [c.s], planes: inner ? 2 : 1, inner, free: i.gap + 2 * p.flangeEnd })
+    netFlange(ctx, beam, b, 2, load); axialNote(ctx, load); boltedFlange(ctx, i, b, { Ft: t.v, Fc: c.v, leadT: [t.s], leadC: [c.s], planes: inner ? 2 : 1, inner, free: i.gap + 2 * p.flangeEnd })
     webSplice(ctx, i, Math.abs(load.V), Math.abs(load.N) * (1 - 2 * share))
     ctx.note('Cường độ mối nối được tính theo nội lực tại vị trí nối (J6); mối nối không được mặc định đạt cường độ toàn tiết diện.', 'The splice is designed for the forces at the splice (J6); full member strength is not implied.')
     return {}

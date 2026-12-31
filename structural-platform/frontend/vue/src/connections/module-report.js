@@ -28,6 +28,11 @@ const DOCUMENTS = [
   [/ACI 355\.2/, 'ACI 355.2, Qualification of Post-Installed Mechanical Anchors in Concrete'], [/ESR-4266/, 'ICC-ES ESR-4266, Hilti Kwik Bolt TZ2 Carbon and Stainless Steel Anchors in Cracked and Uncracked Concrete'], [/ESR-1545/, 'ICC-ES ESR-1545, Hilti HSL-3 Carbon and Stainless Steel Heavy Duty Expansion Anchors'],
   [/ETA-11\/0374/, 'ETA-11/0374, Hilti stud anchor HSA, mechanical fastener for use in uncracked concrete (EN 1992-4)'], [/TCVN 5574/, 'TCVN 5574:2018, Design of concrete and reinforced concrete structures'],
   [/DG ?29|Design Guide 29/, 'AISC Design Guide 29, Vertical Bracing Connections'], [/DG ?39|Design Guide 39/, 'AISC Design Guide 39, End-Plate Moment Connections'], [/DG ?24|Design Guide 24/, 'AISC Design Guide 24, Hollow Structural Section Connections'],
+  [/DG ?7\b|Design Guide 7\b/, 'AISC Design Guide 7, 2nd edition, Industrial Buildings: Roofs to Anchor Rods'], [/DG ?8\b|Design Guide 8\b/, 'AISC Design Guide 8, Partially Restrained Composite Connections'], [/DG ?13\b|Design Guide 13\b/, 'AISC Design Guide 13, Stiffening of Wide-Flange Columns at Moment Connections'],
+  [/DG ?16\b|Design Guide 16\b/, 'AISC Design Guide 16, Flush and Extended Multiple-Row Moment End-Plate Connections'], [/DG ?22\b|Design Guide 22\b/, 'AISC Design Guide 22, Facade Attachments to Steel-Framed Buildings'],
+  [/ACI 355\.4/, 'ACI 355.4, Qualification of Post-Installed Adhesive Anchors in Concrete'], [/ESR-3814/, 'ICC-ES ESR-3814, Hilti HIT-RE 500 V3 Adhesive Anchors'], [/ESR-4868/, 'ICC-ES ESR-4868, Hilti HIT-HY 200 V3 Adhesive Anchors'], [/AWS D1\.1/, 'AWS D1.1, Structural Welding Code: Steel'],
+  [/Timoshenko/, 'Timoshenko, S. and Woinowsky-Krieger, S., Theory of Plates and Shells, 2nd edition'], [/Kishi/, 'Kishi, N., Chen, W.F., Goto, Y. and Matsuoka, K.G. (1993), Design Aid of Semi-rigid Connections for Frame Analysis, AISC Engineering Journal'],
+  [/Ricker/, 'Ricker, D.T. (1982), Tips for Avoiding Crane Runway Problems, AISC Engineering Journal'], [/Picard/, 'Picard, A. and Beaulieu, D. (1987), Design of Diagonal Cross-Bracings, AISC Engineering Journal'],
 ]
 /** Symbols explained at the end of a report when its formulas use them. */
 const SYMBOLS = [
@@ -38,9 +43,11 @@ const SYMBOLS = [
 ]
 const usesSymbol = (text, symbol) => { const i = text.split(symbol); return i.slice(1).some((rest, k) => !/^[A-Za-z_{']/.test(rest) && !/[A-Za-z_{]$/.test(i[k])) }
 export const groupsOf = result => [...new Set(result.checks.map(k => k.group))]
+/** Figure text is plain: a subscript written as _{…} is printed without its marks. */
+const flat = shape => (shape[0] === 'text' ? [shape[0], shape[1], String(shape[2]).replace(/_\{([^}]*)\}/g, '$1')] : shape)
 export const figureOf = (calculator, form, result, locale) => {
   const f = calculator.figure(toInput(calculator, form), result, locale === 'vi')
-  return { kind: 'figure', title: locale === 'vi' ? 'Cấu tạo liên kết, mm' : 'Connection layout, mm', width: f.width, height: f.height, shapes: f.shapes }
+  return { kind: 'figure', title: locale === 'vi' ? 'Cấu tạo liên kết, mm' : 'Connection layout, mm', width: f.width, height: f.height, shapes: f.shapes.map(flat) }
 }
 /** 3D models of a calculator that has them, else null. */
 export const modelsOf = (calculator, form, locale) => (MODELS[calculator.id] ? MODELS[calculator.id](toInput(calculator, form), locale === 'vi') : null)

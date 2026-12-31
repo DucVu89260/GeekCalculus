@@ -75,8 +75,8 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       for (const code of ['VI', 'EN']) {
         await page.locator('.cfs-report-bar').getByRole('button', { name: code, exact: true }).click()
         await page.locator('.cfs-report h2').first().filter({ hasText: code === 'VI' ? 'Kết luận' : 'Summary' }).waitFor()
-        const text = await page.locator('.cfs-report-page').innerText()
-        assert.ok(!/undefined|NaN|\[object|Infinity/.test(text), `${entry.id} ${code}`)
+        const text = await page.locator('.cfs-report-page').innerText() // the symbols N_{a}N_{ba} of adhesive anchors read "NaNba"
+        assert.ok(!/undefined|NaN(?![a-z])|\[object|Infinity/.test(text), `${entry.id} ${code}`)
         if (code === 'EN') { const found = text.match(/.{0,40}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,40}/i); assert.equal(found, null, `${entry.id}: Vietnamese in the English report: ${found}`) }
         if (out) await page.pdf({ path: path.join(out, `${entry.id}-${code.toLowerCase()}.pdf`), preferCSSPageSize: true })
       }

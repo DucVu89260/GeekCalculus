@@ -42,6 +42,8 @@ const verdict = computed(() => ({ PASS: m('Đạt', 'OK'), FAIL: m('Không đạ
 const state = s => ({ PASS: m('đạt', 'OK'), FAIL: m('không đạt', 'not OK'), REVIEW: m('kiểm tra riêng', 'check separately') })[s]
 const number = value => (value === '' ? null : Number(value))
 const chosen = (field, raw) => field.options.find(o => String(o[0]) === raw)[0]
+// A choice from a library also fills the fields it governs; they stay editable.
+function choose(field, raw) { const v = chosen(field, raw); write(form, field.key, v); for (const [k, x] of Object.entries(field.fill?.(v) ?? {})) write(form, k, x) }
 
 // ---- library and automatic sizing ----
 const proposal = ref(null)
@@ -112,7 +114,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
           <label v-for="g in libraryOf[i].shapes" :key="g">{{ m('Lấy từ thư viện thép H', 'Fill from H sections') }}{{ forPart(g, libraryOf[i].shapes) }}<select :data-library="`${g}.shape`" @change="fromLibrary(fillShape, g, $event)"><option value="">—</option><option v-for="r in SECTIONS" :key="r.name">{{ r.name }}</option></select></label>
           <label v-for="g in libraryOf[i].steels" :key="g">{{ m('Lấy từ mác thép', 'Fill from steel grade') }}{{ forPart(g, libraryOf[i].steels) }}<select :data-library="`${g}.steel`" @change="fromLibrary(fillSteel, g, $event)"><option value="">—</option><option v-for="r in STEELS" :key="r.name">{{ r.name }}</option></select></label></div>
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
-          <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="write(form, f.key, chosen(f, $event.target.value))"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
+          <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="choose(f, $event.target.value)"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
           <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>
         <template v-if="hasChecks(s.fields)"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind === 'check' && visible(f, form)" class="check"><input type="checkbox" :checked="read(form, f.key)" :data-field="f.key" @change="write(form, f.key, $event.target.checked)"><RichText :value="say(f.label)" /></label></template></template></section></div>
 

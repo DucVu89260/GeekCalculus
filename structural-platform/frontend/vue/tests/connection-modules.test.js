@@ -38,3 +38,11 @@ test('the report shows the 3D model in the view chosen on the page, for every ty
   assert.notDeepEqual(figures('shear_tab', { az: 20, el: 40 })[1].shapes, model.shapes)
   for (const id of Object.keys(CALCULATORS)) assert.equal(figures(id, {}).length, 2, id)
 })
+
+test('a saved expansion anchor project without the library fields opens as manual input', () => {
+  const calculator = CALCULATORS.expansion_anchor
+  const old = { format: makeProject({ calculator, name: 'x', form: defaults(calculator) }).format, version: 1, connection: 'expansion_anchor', name: 'old', form: { method: 'LRFD', rod: { type: 'TORQUE', d: 12, hef: 70, category: '2', kc: 7 }, conc: { fc: 25 }, cases: [{ name: '1', N: 5, V: 1, M: 0 }] } }
+  const opened = openProject(calculator, old).form; assert.equal(opened.rod.product, ''); assert.equal(opened.rod.Nsa, 0); assert.equal(opened.rod.noPullout, false); assert.equal(opened.rod.sleeve, false); assert.equal(opened.rod.d, 12)
+  assert.equal(openProject(calculator, { ...old, form: { ...old.form, rod: { ...old.form.rod, product: 'UNKNOWN' } } }).form.rod.product, '')
+  const kept = openProject(calculator, makeProject({ calculator, name: 'new', form: defaults(calculator) })).form; assert.equal(kept.rod.product, 'HSL3-M16'); assert.equal(kept.rod.Nsa, 125.4)
+})

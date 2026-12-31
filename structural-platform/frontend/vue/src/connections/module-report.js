@@ -25,6 +25,8 @@ const DOCUMENTS = [
   [/341/, 'ANSI/AISC 341-16, Seismic Provisions for Structural Steel Buildings'], [/358/, 'ANSI/AISC 358-16, Prequalified Connections for Special and Intermediate Steel Moment Frames for Seismic Applications'],
   [/ACI 318/, 'ACI 318-19, Building Code Requirements for Structural Concrete, Chapter 17'], [/S100/, 'AISI S100-16, North American Specification for the Design of Cold-Formed Steel Structural Members'],
   [/Manual/, 'AISC Steel Construction Manual, 14th edition'], [/DG ?1\b|Design Guide 1\b/, 'AISC Design Guide 1, Base Plate and Anchor Rod Design'], [/DG ?4\b|Design Guide 4\b/, 'AISC Design Guide 4, Extended End-Plate Moment Connections'],
+  [/ACI 355\.2/, 'ACI 355.2, Qualification of Post-Installed Mechanical Anchors in Concrete'], [/ESR-4266/, 'ICC-ES ESR-4266, Hilti Kwik Bolt TZ2 Carbon and Stainless Steel Anchors in Cracked and Uncracked Concrete'], [/ESR-1545/, 'ICC-ES ESR-1545, Hilti HSL-3 Carbon and Stainless Steel Heavy Duty Expansion Anchors'],
+  [/ETA-11\/0374/, 'ETA-11/0374, Hilti stud anchor HSA, mechanical fastener for use in uncracked concrete (EN 1992-4)'], [/TCVN 5574/, 'TCVN 5574:2018, Design of concrete and reinforced concrete structures'],
   [/DG ?29|Design Guide 29/, 'AISC Design Guide 29, Vertical Bracing Connections'], [/DG ?39|Design Guide 39/, 'AISC Design Guide 39, End-Plate Moment Connections'], [/DG ?24|Design Guide 24/, 'AISC Design Guide 24, Hollow Structural Section Connections'],
 ]
 /** Symbols explained at the end of a report when its formulas use them. */
@@ -76,8 +78,10 @@ export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', 
   for (const group of groupsOf(result)) add(say(GROUP_TEXT[group], vi) || group, result.checks.filter(k => k.group === group).flatMap(k => [
     { kind: 'heading', value: `${say(k.label, vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
     ...(k.ratio === null ? [text(say(k.reason, vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: k.unit ? `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}` : '', value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: say(k.clause, vi) }])]))
-  const steps = result.checks.flatMap(k => k.steps ?? []); const formulas = steps.map(k => `${say(k.label, vi)} ${say(k.formula, vi)}`).join(' ; ') + (form.method === 'LRFD' ? ' φ ' : ' Ω ')
-  const symbols = SYMBOLS.filter(([symbol]) => usesSymbol(formulas, symbol))
+  const steps = result.checks.flatMap(k => k.steps ?? []); const formulas = steps.map(k => `${say(k.label, vi)} ${say(k.formula, vi)}`).join(' ; '); const phi = steps.some(k => /^φ/.test(say(k.label, vi))); const all = formulas
+  // Strength-level checks to ACI 318 print φR_n in ASD too; Ω is listed only where a check uses it.
+  const listed = all + (form.method === 'LRFD' || phi ? ' φ ' : '') + (form.method !== 'LRFD' && (!phi || /Ω/.test(all)) ? ' Ω ' : '')
+  const symbols = SYMBOLS.filter(([symbol]) => usesSymbol(listed, symbol))
   if (symbols.length) add(m('Ký hiệu', 'Notation'), table([m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning')], symbols.map(([symbol, a, b]) => [symbol, m(a, b)])))
   const clauses = [say(calculator.basis, false), ...[...result.checks, ...result.detail, ...steps].map(k => say(k.clause, false)), ...result.notes.map(k => say(k, false))].join(' ; ')
   add(m('Tài liệu viện dẫn', 'References'), ...['ANSI/AISC 360-10, Specification for Structural Steel Buildings', ...DOCUMENTS.filter(([pattern]) => pattern.test(clauses)).map(([, name]) => name)].map((name, i) => text(`[${i + 1}] ${name}`)))

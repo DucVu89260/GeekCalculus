@@ -6,6 +6,7 @@
  * Local EWM stresses use Fn = Fy, because the deck sheet does not buckle
  * laterally (F2.1) and has no edge-stiffened flanges (F4 does not apply).
  */
+import {webFlatWidthMm} from './sdiEmbossmentFactor.js'
 import {aisiDeckEffectivePair,deckFlangeWidths} from './aisiDeckEffectiveWidth.js'
 import {aisiG2UnstiffenedWebShear} from './aisiDeckShear.js'
 import {aisiDeckLimits} from './aisiDeckLimits.js'
@@ -24,7 +25,7 @@ export function deckDesignSectionInventory(geometry,profile,{supportWidthMm=null
  const [topPlate]=deckFlangeWidths(geometry,'top',{FyMPa:fy,EMPa:E,nu})
  // The valley inside the sheet; the unstiffened side lap is included in Ieff and Seff.
  const [bottomPlate]=deckFlangeWidths(geometry,'bottom',{FyMPa:fy,EMPa:E,nu})
- const {webLengthMm:webFlatMm,webAngleDeg}=geometry
+ const {webAngleDeg}=geometry,webFlatMm=webFlatWidthMm(profile,geometry)
  const plateNote=(plate,text)=>plate.stiffened?'With one longitudinal stiffener: k is the smaller of R·kd and kloc, and be counts the stiffener area.':text
  const plateRef=plate=>plate.stiffened?base+' §1.4.1.1':null
  const shear=aisiG2UnstiffenedWebShear({webFlatMm,tMm:t,FyMPa:fy,EMPa:E,nu,pitchMm:p,webAngleDeg,aisib4Verified:aisiDeckLimits(profile,geometry).b4Ok})

@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Deck Slab overall calculation review, 2027-01-01
+
+Branch `claude/project-thread-vnlzt8`. Independent recalculation of C1 to C8, S1, S3 to S6 and S11 (`tests/independentReference.test.js`). Fixed: web height h in AISI G2 and G5 is the flat portion between bends; S8 has the crack-control spacing of ACI 318-19 Table 24.3.2. Checks: `npm test`, typecheck, demo build, browser VI/EN. Open: service concentrated loads and punching (SDI C-2017 §2.4.B.10, §2.4.B.11) are not checked.
+
 ## Deck Slab longitudinal bond and shear studs, 2026-12-31
 
 Branch `claude/project-thread-vnlzt8`. S2 now has a D/C with the K method; S11 and S12 add headed studs per SDI C-2017 Appendix 4 (`shearStud.js`). Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: composite beam design (AISC 360 Chapter I) if requested.

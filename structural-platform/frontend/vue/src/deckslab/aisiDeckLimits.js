@@ -1,3 +1,4 @@
+import {webFlatWidthMm} from './sdiEmbossmentFactor.js'
 /**
  * AISI S100-16 (2020) conditions that follow from the deck shape itself.
  * - Table B4.1-1, Effective Width Method: w/t <= 500 (stiffeners disregarded, at most 4),
@@ -9,7 +10,7 @@
  */
 export function aisiDeckLimits(profile,geometry){
  const t=geometry.designThicknessMm,R=Number(profile.insideRadiusMm)
- const wt=Math.max(...[...geometry.flanges.top,...geometry.flanges.bottom].map(f=>f.widthMm))/t,ht=geometry.webLengthMm/t,rt=R/t,Fy=Number(profile.steelFyMPa)
+ const wt=Math.max(...[...geometry.flanges.top,...geometry.flanges.bottom].map(f=>f.widthMm))/t,ht=webFlatWidthMm(profile,geometry)/t,rt=R/t,Fy=Number(profile.steelFyMPa)
  return {wt,ht,rt,Fy,hasRadius:Number.isFinite(R)&&profile.insideRadiusMm!==null,
   b4Ok:wt<=500&&ht<200&&!(rt>10)&&Fy<552}
 }

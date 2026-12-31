@@ -44,7 +44,10 @@ test('Section 02.2 EWM numerical screens respond to requested Fy=350, t=1.11 and
 })
 test('G2 independent web shear matches nominal Fy and web elastic buckling equations; phi not invented',()=>{
  const i=deckDesignSectionInventory(geometry,profile)
- const s=aisiG2UnstiffenedWebShear({webFlatMm:geometry.segments[1].length,
+ // Flat portion of the web: the slanted length less the two bend tangents.
+ const angle=Math.atan2(profile.deckDepthMm,geometry.webOffsetMm)
+ const flat=geometry.segments[1].length-2*(profile.insideRadiusMm+geometry.designThicknessMm/2)*Math.tan(angle/2)
+ const s=aisiG2UnstiffenedWebShear({webFlatMm:flat,
   tMm:geometry.designThicknessMm,FyMPa:profile.steelFyMPa,
   EMPa:profile.steelModulusMpa,nu:profile.steelPoissonRatio,
   pitchMm:profile.pitchMm,aisib4Verified:false,

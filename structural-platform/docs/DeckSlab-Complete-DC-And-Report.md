@@ -19,7 +19,7 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 | S4 | One-way shear, deck plus concrete | SDI §2.4.B.9, Fig. 2-1 |
 | S5, S6 | Live-load and long-term deflection | SDI §2.4.B.7, App. 5; ACI Table 24.2.2 |
 | S7 | Shrinkage and temperature steel | SDI §2.4.B.15.a.1 |
-| S8, S9 | Top steel minimum and spacing; topping and cover | ACI §7.6.1.1, §7.7.2.3; SDI §2.4.B.6.a, ACI Table 20.5.1.3.1 |
+| S8, S9 | Top steel minimum and spacing; topping and cover | ACI §7.6.1.1, §7.7.2.2, §7.7.2.3, Table 24.3.2; SDI §2.4.B.6.a, ACI Table 20.5.1.3.1 |
 
 `OK_CONDITIONAL` means the D/C is at most 1 but a document is still missing. `INPUT_REQUIRED` never becomes a pass.
 
@@ -126,6 +126,15 @@ Source: ANSI/SDI C-2017 PDF supplied by the project owner, SHA-256 `43eec9668cad
 | Concrete modulus for lightweight concrete | App. 5, p. 42 | Added |
 
 The hand calculations are in `sdiC2017Clauses.test.js` and `sdiAutomaticChecks.test.js`.
+
+## Independent check, 2027-01-01
+
+A separate script without shared code (three-moment equation, own effective-width iteration, code equations typed again) was compared with C1 to C8, S1, S3 to S6 and S11 for the five library profiles, six equal and three unequal spans. For equal spans demand and capacity agree within 0.2 %. For unequal spans C3 and C4 of the page are up to 2.3 % higher, because the page also places the construction point load just inside the last support. `tests/independentReference.test.js` keeps the reference numbers of two profiles. S2, S7 to S10 and S12 were read against the standards, not recalculated.
+
+Two corrections came out of it:
+
+- AISI G2 and G5 define h as the flat portion of the web. The page used the slanted length including the bends, which gave 1 % to 4 % too much shear strength (C3, C6 and the deck part of S4). Web crippling changes by less than 1 %. The strip model outside Table G5-5 keeps the full length, which is on the safe side.
+- S8 now includes the crack-control spacing of ACI 318-19 Table 24.3.2 with fs = 2/3 fy.
 
 ## Assumptions to review
 

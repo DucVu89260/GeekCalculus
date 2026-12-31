@@ -189,7 +189,8 @@ export function checkEquations(r,input,locale){
   add(`A_s=${f(r.capacity,1)}\\ \\text{mm}^2/\\text{m}`,`${d.designation}`);dc('A_{s,min}','A_s')
  }
  if(r.id==='S8'){
-  add(`\\frac{A_{s,min}}{A_s}=\\frac{0.0018\\cdot1000\\cdot${f(d.H,0)}}{${f(d.As,0)}}=${f(d.area,3)};\\quad\\frac s{\\min(3h,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.spacing,3)}`,d.designation)
+  add(`\\frac{A_{s,min}}{A_s}=\\frac{0.0018\\cdot1000\\cdot${f(d.H,0)}}{${f(d.As,0)}}=${f(d.area,3)};\\quad\\frac s{s_{max}}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.spacing,3)}`,d.designation)
+  add(`s_{max}=\\min\\left(3h,\\ 450,\\ 380\\tfrac{280}{f_s}-2.5c_c,\\ 300\\tfrac{280}{f_s}\\right)=${f(d.sMax,0)}\\ \\text{mm};\\quad f_s=\\tfrac23f_y=${f(d.fs,0)}\\ \\text{MPa};\\quad c_c=${f(d.cc,0)}\\ \\text{mm}`,L('Hai số hạng sau là giới hạn kiểm soát nứt, Bảng 24.3.2.','The last two terms are the crack-control limit of Table 24.3.2.'))
   add(`D/C=${f(r.ratio,3)}`)
  }
  if(r.id==='S10'){

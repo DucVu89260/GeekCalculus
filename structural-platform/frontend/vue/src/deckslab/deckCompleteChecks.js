@@ -20,7 +20,7 @@ import {sdiPrequalifiedPositiveMoment} from './sdiCompositeMoment.js'
 import {aciSlabReinforcement,parseRebarDesignation} from './sdiServiceLimitStates.js'
 import {compositeSlabStiffness,uniformDeflections,patternedDeflections} from './deckServiceStiffness.js'
 import {sdiShearArea} from './sdiShearArea.js'
-import {sdiEmbossmentFactor,minimumEmbossmentK} from './sdiEmbossmentFactor.js'
+import {sdiEmbossmentFactor,minimumEmbossmentK,webFlatWidthMm} from './sdiEmbossmentFactor.js'
 import {aisiDeckLimits} from './aisiDeckLimits.js'
 import {topBarDevelopment} from './aciDevelopment.js'
 import {DECK_PHI,SDI_FC_MIN_MPA,SDI_FY_MIN_MPA,sdiStrengthFc,sdiDeckDesignFy,sdiLambda} from './lrfdResistanceFactors.js'
@@ -80,7 +80,8 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  const all=(status,code)=>({rows:rows.map(r=>stop(r,status,code)),data:null})
  if(!geometry||envelope?.status!=='ENVELOPE_ANALYSIS')return all('INPUT_REQUIRED','NO_ANALYSIS')
  const g=envelope.governing,Fy=Number(profile.steelFyMPa),E=Number(profile.steelModulusMpa),nu=Number(profile.steelPoissonRatio)
- const web=geometry.webLengthMm,t=geometry.designThicknessMm,pitch=Number(profile.pitchMm)
+ // AISI G2 and G5 define h as the flat portion of the web between the bends.
+ const web=webFlatWidthMm(profile,geometry),t=geometry.designThicknessMm,pitch=Number(profile.pitchMm)
  const angle=geometry.webAngleDeg
  const limits=aisiDeckLimits(profile,geometry)
  // Outside Table B4.1-1: plate-buckling analysis with the phi of AISI §A1.2(c).
@@ -115,7 +116,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
    loadCase,fastened,fastenerSpacingMm:profile.fastenerSpacingMm,connectionVerified:true})
   if(!pos(result.availableKnPerM)){
    // Outside Table G5-5: strip model of one web, phi not above that of the table.
-   const strip=webStripStrength({tMm:t,FyMPa:Fy,EMPa:E,nu,webMm:web,bearingMm:used,radiusMm:radius,webAngleDeg:angle}),phi=loadCase==='EOF'&&!fastened?.6:RATIONAL_PHI
+   const strip=webStripStrength({tMm:t,FyMPa:Fy,EMPa:E,nu,webMm:geometry.webLengthMm,bearingMm:used,radiusMm:radius,webAngleDeg:angle}),phi=loadCase==='EOF'&&!fastened?.6:RATIONAL_PHI
    if(strip){const nominalKnPerM=strip.PnPerWebN*2/pitch;result={strip,loadCase,fastened,coefficientSet:{phi},PnPerWebN:strip.PnPerWebN,websPerM:2000/pitch,nominalKnPerM,availableKnPerM:phi*nominalKnPerM}}
   }else if(!limits.b4Ok){const phi=rational(result.coefficientSet.phi);result={...result,coefficientSet:{...result.coefficientSet,phi},availableKnPerM:phi*result.nominalKnPerM}}
   return {...s,bearingMm:used,bearingFullMm:full,result}
@@ -131,7 +132,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
   const dc=s=>s.reactionKn/s.result.availableKnPerM,w=list.reduce((a,b)=>dc(b)>dc(a)?b:a)
   rows[index]=finish({...rows[index],basis:connection},{demand:Math.max(0,w.reactionKn),capacity:w.result.availableKnPerM,
    support:w.support,comboId:w.comboId,caseId:w.caseId,
-   data:{...w.result,Fy,tMm:t,webMm:web,angle,bearingMm:w.bearingMm,bearingFullMm:w.bearingFullMm,radiusMm:radius}})
+   data:{...w.result,Fy,tMm:t,webMm:w.result.strip?geometry.webLengthMm:web,angle,bearingMm:w.bearingMm,bearingFullMm:w.bearingFullMm,radiusMm:radius}})
   rows[index]=w.result.strip?outside(rows[index],'G5_LIMITS','WEB_STRIP'):mark(rows[index])
  }
 
@@ -189,7 +190,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   row(S,'S5','LIVE_DEFLECTION','mm','ANSI/SDI C-2017 §2.4.B.7.a, App. 5; ACI 318-19 Table 24.2.2'),
   row(S,'S6','TOTAL_DEFLECTION','mm','ANSI/SDI C-2017 §2.4.B.7.b, App. 5; ACI 318-19 Table 24.2.2'),
   row(S,'S7','TEMP_STEEL','mm²/m','ANSI/SDI C-2017 §2.4.B.15.a.1'),
-  row(S,'S8','TOP_STEEL','—','ACI 318-19 §7.6.1.1, §7.7.2.3'),
+  row(S,'S8','TOP_STEEL','—','ACI 318-19 §7.6.1.1, §7.7.2.2, §7.7.2.3, Table 24.3.2'),
   row(S,'S9','DETAIL','mm','ANSI/SDI C-2017 §2.4.B.6.a; ACI 318-19 Table 20.5.1.3.1'),
   row(S,'S11','STUD_MOMENT','kN·m/m','ANSI/SDI C-2017 App. 4, Eqs. A4-4 to A4-12a'),
   row(S,'S12','STUD_DETAIL','—','ANSI/SDI C-2017 §A4.1, §A4.3; AISC 360 §I3.2c, §I8'),
@@ -267,7 +268,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
     data:{...w.details,designation,fyBar:form.rebarFyMPa,fc,development}})
  }
  // S4: phi Vn = phi_v Vc + phi_s VD <= phi_v 0.332 sqrt(f'c) Ac; the limit has no lambda.
- const web=geometry.webLengthMm,angle=geometry.webAngleDeg
+ const web=webFlatWidthMm(profile,geometry),angle=geometry.webAngleDeg
  const g2=aisiG2UnstiffenedWebShear({webFlatMm:web,tMm:geometry.designThicknessMm,FyMPa:FyDesign,EMPa:Number(profile.steelModulusMpa),
   nu:Number(profile.steelPoissonRatio),pitchMm:pitch,webAngleDeg:angle,aisib4Verified:true})
  if(!pos(g2.nominalKnPerM))rows[3]=stop(rows[3],'REVIEW_REQUIRED','SHEAR_INPUT')
@@ -311,8 +312,11 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  if(!interior)rows[7]=stop(rows[7],'NOT_APPLICABLE','SIMPLE_SPAN')
  else if(bar.status!=='PARSED')rows[7]=stop(rows[7],'INPUT_REQUIRED','TOP_BAR')
  else{
-  const AsMin=.0018*1000*H,sMax=Math.min(3*H,450),area=AsMin/bar.AsMm2M,spacing=bar.spacingMm/sMax
-  rows[7]=finish(rows[7],{demand:Math.max(area,spacing),capacity:1,data:{AsMin,As:bar.AsMm2M,sMax,s:bar.spacingMm,H,designation,area,spacing}})
+  // Table 24.3.2 crack control with fs = 2/3 fy (24.3.2.1).
+  const fs=2/3*Number(form.rebarFyMPa),cc=Number(form.topCoverMm)||0
+  const sCrack=pos(fs)?Math.min(380*280/fs-2.5*cc,300*280/fs):Infinity
+  const AsMin=.0018*1000*H,sMax=Math.max(1,Math.min(3*H,450,sCrack)),area=AsMin/bar.AsMm2M,spacing=bar.spacingMm/sMax
+  rows[7]=finish(rows[7],{demand:Math.max(area,spacing),capacity:1,data:{AsMin,As:bar.AsMm2M,sMax,sCrack,fs,cc,s:bar.spacingMm,H,designation,area,spacing}})
  }
  const top=50/(H-h),cover=pos(form.topCoverMm)?20/form.topCoverMm:NaN
  rows[8]=!interior?finish(rows[8],{demand:50,capacity:H-h,data:{topping:H-h,cover:null}})

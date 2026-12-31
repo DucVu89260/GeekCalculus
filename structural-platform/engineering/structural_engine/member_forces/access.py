@@ -66,10 +66,10 @@ def access_hint(report):
     if report['same_user'] is False or report['same_session'] is False:
         return prefix+'Hãy chạy SAP2000 và connector trong cùng tài khoản/phiên đăng nhập Windows.'
     if report['connector_elevated'] is False and report['sap_elevated'] is True:
-        return prefix+'SAP2000 đang chạy Administrator. Dừng connector rồi chạy start-sap2000-panel.cmd bằng Run as administrator.'
+        return prefix+'SAP2000 đang chạy Administrator. Đóng cửa sổ này (dừng connector nếu đang chạy) rồi chạy lại file .cmd bằng Run as administrator.'
     if report['connector_elevated'] is True and report['sap_elevated'] is False:
         return prefix+'Mức quyền hai bên khác nhau. Hãy chạy SAP2000 và connector cùng mức quyền.'
     if report['inspection_error']:
         return prefix+f"Không đọc đủ quyền tiến trình (Windows error {report['inspection_error']}). Kiểm tra quyền và chạy chẩn đoán cùng PID."
-    return prefix+'Helper không trả về đối tượng SAP2000. Chạy diagnose-sap2000.cmd --pid '+str(report['sap_pid'])+' để kiểm tra phiên này.'
+    return prefix+'Helper không trả về đối tượng SAP2000. Chạy diagnose-sap2000-v2.cmd --pid '+str(report['sap_pid'])+' để kiểm tra phiên này.'
 

@@ -42,6 +42,17 @@ def normalize(value, system):
     return value
 
 
+class ApiResult(tuple):
+    """Values of one API call, remembering which call it was for error messages."""
+    call = ''
+
+
+def api_result(values, call):
+    result = ApiResult(values)
+    result.call = call
+    return result
+
+
 def members(interface):
     """Include inherited interfaces; COM runtime classes may expose no methods."""
     return [interface, *interface.GetInterfaces()]
@@ -63,6 +74,8 @@ class DotNetProxy:
         methods = [m for i in members(self._interface) for m in i.GetMethods() if m.Name == name]
         if not methods:
             raise SapError(f'SAP2000_DOTNET_SIGNATURE: Missing API member {name}')
+
+        interface_name = str(getattr(self._interface, 'Name', '')).removeprefix('c')
 
         def invoke(*inputs):
             candidates = []
@@ -113,7 +126,8 @@ class DotNetProxy:
                 raise SapError(f'SAP2000_DOTNET_CALL: {name} failed{code}. Check the selected SAP2000 PID and model.') from error
             result = normalize(result, system)
             if refs:
-                return (*[normalize(arguments[i], system) for i in refs], result)
+                shown = ', '.join(repr(x)[:60] for x in inputs)
+                return api_result((*[normalize(arguments[i], system) for i in refs], result), f'{interface_name}.{name}({shown})')
             return result
         return invoke
 
@@ -167,4 +181,4 @@ def connect_dotnet(settings: ConnectionSettings):
         if isinstance(error, ValidationError):
             from .sap2000 import validation_details
             raise SapError('SAP2000_DATA_INVALID: '+validation_details(error)) from error
-        raise SapError('SAP2000_DOTNET_READ: ' + type(error).__name__ + '. Run diagnose-sap2000.cmd with the same --pid and --dll settings.') from error
+        raise SapError('SAP2000_DOTNET_READ: ' + type(error).__name__ + '. Run diagnose-sap2000-v2.cmd with the same --pid and --dll settings.') from error

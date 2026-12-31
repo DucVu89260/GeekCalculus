@@ -20,6 +20,9 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 | S5, S6 | Live-load and long-term deflection | SDI §2.4.B.7, App. 5; ACI Table 24.2.2 |
 | S7 | Shrinkage and temperature steel | SDI §2.4.B.15.a.1 |
 | S8, S9 | Top steel minimum and spacing; topping and cover | ACI §7.6.1.1, §7.7.2.2, §7.7.2.3, Table 24.3.2; SDI §2.4.B.6.a, ACI Table 20.5.1.3.1 |
+| S13 | Concentrated live load: flexure, shear, deflection | SDI §2.4.B.11.a, Eqs. 2.4.10 to 2.4.13 |
+| S14 | Concentrated live load: weak-axis bending of the concrete above the deck | SDI §2.4.B.11.b; ACI §7.5, §7.6.1.1, §7.7.2.3 |
+| S15 | Punching shear | SDI §2.4.B.10, Eq. 2.4.9b |
 
 `OK_CONDITIONAL` means the D/C is at most 1 but a document is still missing. `INPUT_REQUIRED` never becomes a pass.
 
@@ -136,6 +139,16 @@ Two corrections came out of it:
 - AISI G2 and G5 define h as the flat portion of the web. The page used the slanted length including the bends, which gave 1 % to 4 % too much shear strength (C3, C6 and the deck part of S4). Web crippling changes by less than 1 %. The strip model outside Table G5-5 keeps the full length, which is on the safe side.
 - S8 now includes the crack-control spacing of ACI 318-19 Table 24.3.2 with fs = 2/3 fy.
 
+## Concentrated load in service
+
+`concentratedLoad.js`. Inputs in 06.2.4: P, loaded area b2 × b3, rigid topping, level of the distribution bars.
+
+- P replaces the uniform live load (ASCE 7-16 §4.3, §4.4) and takes the live-load factor. The factored dead load stays on all spans. The preset is the office value of Table 4.3-1, 8.90 kN on 762 × 762 mm; storage and rack posts need the real load and base plate.
+- P moves in steps of L/20 over each span as a line load P/be. The capacities are those of S1, S3 and S4 (and S2 with a tested bond). Studs (S11) are not counted.
+- The limit 106.8 tc/h of the effective width is in inches (8.9 ft), so the code uses 106.8 × 25.4 mm. The standard prints it without a unit.
+- S14 takes ACI Chapter 7 literally, so the bars across the ribs also need 0.0018 × 1000 × tc and the spacing min(3tc, 450). With 110 mm of concrete D6a200 is not enough, therefore the page now starts with D8a200. Only the distribution bars count. Their default level is directly under the top bars, which is on the safe side; SDI Figure 2-2 draws them near the deck.
+- Tests compare the actions with a separate three-moment calculation.
+
 ## Assumptions to review
 
 - The deck elongation over 50 mm is not on the drawings. Until it is confirmed, S1 and S4 assume at least 10 % and stay conditional. Below 10 %, the design yield stress becomes min(345, 0.75Fy).
@@ -148,7 +161,7 @@ Two corrections came out of it:
 
 ## Not checked
 
-Concentrated and line loads in service. Diaphragm action, punching, pour sequence, ponding, uplift fastening, fire, vibration and crack width. The report lists these.
+Line loads, moving loads and groups of concentrated loads with overlapping effective widths. Diaphragm action, pour sequence, ponding, uplift fastening, fire, vibration and crack width. The report lists these.
 
 ## Code
 

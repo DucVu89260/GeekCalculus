@@ -56,7 +56,7 @@ test('S2 from K: Vt equals the uniform-load shear at K My, tested Vt stays Appen
 test('report shows S2, S11 and S12 in both languages, S10 stays before S11',()=>{
  for(const shores of [0,1])for(const fcMPa of [20,24]){
   const i=example({profile:AWS,shores,service:{...emb,fcMPa}}),r=deckCompleteChecks(i),ids=r.service.rows.map(x=>x.id)
-  assert.deepEqual(ids.slice(-3),shores?['S10','S11','S12']:['S9','S11','S12'])
+  assert.deepEqual(ids.slice(-6,-3),shores?['S10','S11','S12']:['S9','S11','S12'])
   for(const locale of ['vi','en']){const h=deckReportHtml(buildDeckReport(i,r,{locale}),x=>x);assert.doesNotMatch(h,/NaN|undefined|Infinity/);assert.match(h,/S11\./);assert.match(h,/N_\{su\}/)}
  }
 })

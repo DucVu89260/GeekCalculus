@@ -9,7 +9,7 @@
  * SDI or AISI formula the strength follows from strength of materials
  * (mechanicsStrength.js), and the condition list says what must be accepted.
  *
- * Not in scope (see SCOPE_EXCLUSIONS): service concentrated loads and diaphragm.
+ * Not in scope: see SCOPE_EXCLUSIONS.
  */
 import {aisiDeckEffectivePair} from './aisiDeckEffectiveWidth.js'
 import {aisiG2UnstiffenedWebShear} from './aisiDeckShear.js'
@@ -30,19 +30,22 @@ import {SHORE_REMOVAL_STRENGTH_RATIO} from './shoring.js'
 import {sdiStudDiameter,studDetailing,studLayout,studMomentStrength} from './shearStud.js'
 import {studFromMaterialCode} from './serviceMaterialPresets.js'
 import {solveDeckBeam} from './beamAnalysis.js'
+import {concentratedActions,punchingStrength,toppingFlexure,weakAxisMoment} from './concentratedLoad.js'
 import {RATIONAL_PHI,elasticCompositeMoment,interfaceShearStress,webStripStrength} from './mechanicsStrength.js'
 import {constructionDefaultLoads} from './stageLoadCases.js'
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const pos=x=>finite(x)&&x>0
 const text=x=>String(x??'').trim()
-export const SCOPE_EXCLUSIONS=Object.freeze(['CONCENTRATED','DIAPHRAGM','PUNCHING','POUR_SEQUENCE','FIRE_VIBRATION'])
+export const SCOPE_EXCLUSIONS=Object.freeze(['LINE_LOADS','DIAPHRAGM','POUR_SEQUENCE','FIRE_VIBRATION'])
 /** SDI C-2017 §2.4.A.5.a, deck used as a form: lesser of Ln/180 and 19 mm. */
 export const CONSTRUCTION_DEFLECTION={ratio:180,maxMm:19}
 export const SERVICE_DEFAULTS=Object.freeze({
  kMethod:'entered',embossmentType:1,embossmentHeightMm:null,embossmentL1Mm:null,embossmentL2Mm:null,embossmentS1Mm:null,embossmentS2Mm:null,
- deckElongation:'unconfirmed',tempBarDiameterMm:6,tempBarSpacingMm:200,shearAreaMm2M:null,shearAreaVerified:false,
+ deckElongation:'unconfirmed',tempBarDiameterMm:8,tempBarSpacingMm:200,tempBarDepthMm:null,shearAreaMm2M:null,shearAreaVerified:false,
  deflectionRatio:360,totalDeflectionRatio:240,creepXi:2,sustainedLivePercent:0,
+ // ASCE 7-16 Table 4.3-1 (office floors, 2000 lb) on 2.5 ft x 2.5 ft, §4.4.
+ concentratedKn:8.9,concentratedB2Mm:762,concentratedB3Mm:762,rigidToppingMm:0,
 })
 const row=(stage,id,key,unit,clause,extra={})=>({stage,id,key,unit,clause,demand:null,capacity:null,
  ratio:null,status:'REVIEW_REQUIRED',conditions:[],basis:[],reasonCode:null,data:null,...extra})
@@ -178,7 +181,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  return {rows,data:{limits,effective:eff,g2,bearing,supports,phiMp,phiMn,phiV,angle,webMm:web,tMm:t}}
 }
 
-export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,envelope,form:raw={},early=false}){
+export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,envelope,factors,form:raw={},early=false}){
  const S='service',form={...SERVICE_DEFAULTS,...raw}
  const H=Number(profile?.slabTotalDepthMm),h=Number(profile?.deckDepthMm),pitch=Number(profile?.pitchMm)
  const fc=form.fcMPa,Fy=Number(profile?.steelFyMPa),tested=form.compositeMethod==='testedShearBond'
@@ -194,6 +197,9 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   row(S,'S9','DETAIL','mm','ANSI/SDI C-2017 §2.4.B.6.a; ACI 318-19 Table 20.5.1.3.1'),
   row(S,'S11','STUD_MOMENT','kN·m/m','ANSI/SDI C-2017 App. 4, Eqs. A4-4 to A4-12a'),
   row(S,'S12','STUD_DETAIL','—','ANSI/SDI C-2017 §A4.1, §A4.3; AISC 360 §I3.2c, §I8'),
+  row(S,'S13','CONCENTRATED','—','ANSI/SDI C-2017 §2.4.B.11.a, Eqs. 2.4.10 to 2.4.13; ASCE 7-16 §4.4'),
+  row(S,'S14','WEAK_AXIS','—','ANSI/SDI C-2017 §2.4.B.11.b, Eqs. 2.4.14, 2.4.15b; ACI 318-19 §7.5, §7.6.1.1, §7.7.2.3'),
+  row(S,'S15','PUNCHING','kN','ANSI/SDI C-2017 §2.4.B.10, Eq. 2.4.9b'),
  ]
  if(!geometry||envelope?.status!=='ENVELOPE_ANALYSIS')return {rows:rows.map(r=>stop(r,'INPUT_REQUIRED','NO_ANALYSIS')),data:null}
  if(!pos(fc))return {rows:rows.map(r=>stop(r,'INPUT_REQUIRED','FC')),data:null}
@@ -341,6 +347,40 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   }
   const items=studDetailing(profile,layout),w=items.reduce((a,b)=>b.ratio>a.ratio?b:a)
   rows[10]=finish({...rows[10],basis:['STUD_LAYOUT']},{demand:w.ratio,capacity:1,data:{layout,items,governs:w.id}})
+ }
+ // S13 to S15: one concentrated live load in place of the uniform live load.
+ const P=form.concentratedKn,b2Mm=form.concentratedB2Mm,b3Mm=form.concentratedB3Mm,toppingMm=form.rigidToppingMm??0,hcMm=H-h
+ if(early||P===0||P===null)for(const i of [11,12,13])rows[i]=stop(rows[i],'NOT_APPLICABLE','NO_CONCENTRATED')
+ else if(![P,b2Mm,b3Mm,hcMm].every(pos)||!finite(toppingMm)||toppingMm<0)for(const i of [11,12,13])rows[i]=stop(rows[i],'INPUT_REQUIRED','CONCENTRATED_INPUT')
+ else{
+  const k={...defaultDesignFactors.service,...factors?.service},PuKn=k.live*P,shape={b2Mm,toppingMm,hcMm,HMm:H}
+  const qDead=k.dead*(dead.steel+dead.concrete+dead.reinforcement)+k.col*loads.col+k.otherDead*loads.otherDead
+  const w=concentratedActions({spansM,qDeadKnM:qDead,PuKn,PKn:P,EIknM2:EI,...shape})
+  const part=(id,action,capacity)=>({id,...action,capacity,ratio:action.value/capacity})
+  const strength=i=>pos(rows[i].capacity)?rows[i].capacity:null
+  const needed=[['S1',w.Mplus,0],...(interior?[['S3',w.Mminus,2]]:[]),['S4',w.V,3],...(tested?[['S2',w.V,1]]:[])]
+  const load={P,PuKn,gammaL:k.live,b2Mm,b3Mm,toppingMm,hcMm,H,qDead,spansM}
+  if(needed.some(([,,i])=>!strength(i))||!w.deflection||!pos(form.deflectionRatio))rows[11]=stop(rows[11],'INPUT_REQUIRED','CONCENTRATED_STRENGTH')
+  else{
+   const parts=[...needed.map(([id,a,i])=>part(id,a,strength(i))),part('S5',w.deflection,w.deflection.deflectedLMm/form.deflectionRatio)]
+   const worst=parts.reduce((a,b)=>b.ratio>a.ratio?b:a)
+   rows[11]=finish({...rows[11],basis:['CONCENTRATED_SINGLE'],conditions:[...new Set(needed.flatMap(([,,i])=>rows[i].conditions))]},
+    {demand:worst.ratio,capacity:1,span:worst.span,xM:worst.xM,data:{...load,parts,governs:worst.id}})
+  }
+  // S14: only the distribution bars run across the ribs. Default level: directly under the top bars.
+  const db=form.tempBarDiameterMm,auto=!pos(form.tempBarDepthMm)
+  const dMm=auto?Math.min((Number(form.topCoverMm)||0)+(interior?Number(form.topBarDiameterMm)||0:0)+db/2,hcMm-db/2):form.tempBarDepthMm
+  const flexure=dMm+db/2<=hcMm+1e-9?toppingFlexure({AsMm2M:temp.AsMm2M,fyMPa:form.rebarFyMPa,fcMPa:sdiStrengthFc(fc),dMm}):null
+  if(!flexure)rows[12]=stop(rows[12],'INPUT_REQUIRED','WEAK_AXIS_INPUT')
+  else{
+   const m=weakAxisMoment({spansM,PuKn,b3Mm,...shape}),AsMin=.0018*1000*hcMm,sMax=Math.min(3*hcMm,450)
+   const items={moment:m.MwaKnM/flexure.phiMnKnM,area:AsMin/temp.AsMm2M,spacing:temp.spacingMm/sMax}
+   rows[12]=finish({...rows[12],basis:[...fcBasis,'DISTRIBUTION_LEVEL']},{demand:Math.max(...Object.values(items)),capacity:1,span:m.span,
+    data:{...load,...m,...flexure,items,AsMin,sMax,auto,dMm,As:temp.AsMm2M,s:temp.spacingMm,designation:temp.normalized,fy:form.rebarFyMPa,fc:sdiStrengthFc(fc)}})
+   if(!flexure.tensionControlled)rows[12]={...rows[12],status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}
+  }
+  const punch=punchingStrength({b2Mm,b3Mm,hcMm,fcMPa:sdiStrengthFc(fc)})
+  rows[13]=finish({...rows[13],basis:fcBasis},{demand:PuKn,capacity:punch.VprKn,data:{...load,...punch,fc:sdiStrengthFc(fc)}})
  }
  return {rows,data:{classification,negatives,stiffness,designation,g2}}
 }

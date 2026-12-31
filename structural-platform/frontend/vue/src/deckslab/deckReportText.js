@@ -12,6 +12,9 @@ const CHECKS={
  S9:['Chiều dày bê tông trên sóng và lớp bảo vệ','Concrete topping and cover'],
  S10:['Sàn liên hợp khi tháo cột chống','Composite slab when the shores are removed'],
  S11:['Uốn dương có kể đinh chống cắt','Positive flexure with shear studs'],S12:['Cấu tạo đinh chống cắt','Shear stud detailing'],
+ S13:['Tải tập trung: uốn, cắt và độ võng','Concentrated load: flexure, shear and deflection'],
+ S14:['Tải tập trung: uốn ngang sóng của lớp bê tông trên tôn','Concentrated load: weak-axis bending of the topping'],
+ S15:['Chọc thủng','Punching shear'],
 }
 const STATUS={
  OK:['Đạt','OK'],OK_CONDITIONAL:['Đạt, còn chờ hồ sơ','OK, documents pending'],NG:['Không đạt','Not OK'],
@@ -45,6 +48,10 @@ const REASONS={
  NEGATIVE_SECTION:['Không tính được sức kháng uốn âm với số liệu này.','Negative flexural strength is unavailable for these inputs.'],
  DEFLECTION_INPUT:['Kiểm tra giới hạn võng, hệ số ξ và tỷ lệ hoạt tải dài hạn.','Check the deflection limits, ξ and the sustained live-load share.'],
  TEMP_BAR:['Nhập đường kính và bước thép phân bố.','Enter the distribution bar diameter and spacing.'],
+ NO_CONCENTRATED:['Không có tải tập trung khi sử dụng.','No concentrated load in service.'],
+ CONCENTRATED_INPUT:['Nhập P, kích thước diện truyền tải b2, b3 và chiều dày lớp láng cứng.','Enter P, the loaded area b2, b3 and the rigid topping thickness.'],
+ CONCENTRATED_STRENGTH:['Cần sức kháng S1, S3, S4 và độ cứng của sàn để kiểm tra tải tập trung.','The strengths S1, S3, S4 and the slab stiffness are needed for the concentrated load.'],
+ WEAK_AXIS_INPUT:['Kiểm tra thép phân bố và vị trí của nó. Thép phải nằm trong lớp bê tông trên đỉnh sóng.','Check the distribution bars and their level. The bars must lie in the concrete above the deck.'],
  COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
 }
 const CONDITIONS={
@@ -70,6 +77,8 @@ const CONDITIONS={
 }
 /** Assumptions of the calculation that the drawings must state. */
 const BASIS={
+ CONCENTRATED_SINGLE:['Tải tập trung khi sử dụng không vượt giá trị P trên diện b2 × b3 đã nhập, không tác dụng cùng hoạt tải phân bố. Các tải đặt cách nhau đủ xa để bề rộng hữu hiệu không chồng lên nhau.','The concentrated service load does not exceed the entered P on the area b2 × b3 and does not act together with the uniform live load. Loads are far enough apart that their effective widths do not overlap.'],
+ DISTRIBUTION_LEVEL:['Thép phân bố chạy vuông góc sóng tôn, đặt đúng khoảng cách d từ mặt sàn ghi ở mục S14.','The distribution bars run perpendicular to the ribs at the depth d from the slab surface given in check S14.'],
  BOND_FROM_K:['S2 suy từ hệ số K của Phụ lục 2 SDI C-2017, không phải từ thí nghiệm. Khi có Vt thí nghiệm, chọn phương pháp Phụ lục 3.','S2 is derived from the K factor of SDI C-2017 Appendix 2, not from a test. With a tested Vt, select the Appendix 3 method.'],
  STUD_LAYOUT:['Đinh hàn trong đáy sóng, trên mọi dầm đỡ, đúng bước và số lượng đã nhập. Tại mí nối đầu tôn, mỗi bên có đủ số đinh này (SDI C-2017 §A4.3). Đường kính đinh ≤ 2.5 lần chiều dày cánh dầm (AISC 360 §I8.1).','Studs are welded in the valleys on every supporting beam at the entered spacing and number. At butted deck ends each side has this full number (SDI C-2017 §A4.3). Stud diameter ≤ 2.5 times the beam flange thickness (AISC 360 §I8.1).'],
  PROFILE_DRAWING:['Kích thước cánh, bụng, gân dọc và chiều dày thép nền đúng tấm tôn cán thực tế của nhà cung cấp. Bản vẽ trong thư viện là mô hình tính, có kích thước giả định.','Flat widths, webs, longitudinal stiffeners and base thickness agree with the roll-formed sheet of the supplier. The library drawing is a calculation model with assumed dimensions.'],
@@ -83,9 +92,8 @@ const BASIS={
  BAR_CONTINUITY:['Thép lớp trên chạy liên tục suốt chiều dài sàn, nối chồng không nhỏ hơn chiều dài nối tính ở mục S3.','The top bars run continuously over the full slab length, lapped by at least the length calculated in check S3.'],
 }
 const EXCLUSIONS={
- CONCENTRATED:['Tải tập trung và tải đường trên sàn ở giai đoạn sử dụng. Tải tập trung khi thi công có kiểm tra (tổ hợp C-POINT).','Concentrated and line loads on the slab in service. The concentrated construction load is checked (combination C-POINT).'],
+ LINE_LOADS:['Tải đường, tải di động và nhóm tải tập trung có vùng phân bố chồng nhau.','Line loads, moving loads and groups of concentrated loads with overlapping effective widths.'],
  DIAPHRAGM:['Khả năng làm việc như vách cứng ngang.','Diaphragm action.'],
- PUNCHING:['Chọc thủng.','Punching shear.'],
  POUR_SEQUENCE:['Trình tự đổ bê tông, tích tụ bê tông khi võng và liên kết tôn chịu gió bốc.','Pour sequence, ponding and deck fastening against uplift.'],
  FIRE_VIBRATION:['Chịu lửa, rung động và bề rộng vết nứt.','Fire resistance, vibration and crack width.'],
 }

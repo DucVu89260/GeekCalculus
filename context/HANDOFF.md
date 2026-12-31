@@ -1,8 +1,12 @@
 # Repository handoff
 
+## Deck Slab concentrated load and punching, 2027-01-01
+
+Branch `claude/project-thread-vnlzt8`. New checks S13 to S15 (`concentratedLoad.js`), inputs in 06.2.4, default distribution bars D8a200. Rules and readings to review: `structural-platform/docs/DeckSlab-Complete-DC-And-Report.md`. Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: line loads and overlapping load groups if requested.
+
 ## Deck Slab overall calculation review, 2027-01-01
 
-Branch `claude/project-thread-vnlzt8`. Independent recalculation of C1 to C8, S1, S3 to S6 and S11 (`tests/independentReference.test.js`). Fixed: web height h in AISI G2 and G5 is the flat portion between bends; S8 has the crack-control spacing of ACI 318-19 Table 24.3.2. Checks: `npm test`, typecheck, demo build, browser VI/EN. Open: service concentrated loads and punching (SDI C-2017 §2.4.B.10, §2.4.B.11) are not checked.
+Branch `claude/project-thread-vnlzt8`. Independent recalculation of C1 to C8, S1, S3 to S6 and S11 (`tests/independentReference.test.js`). Fixed: web height h in AISI G2 and G5 is the flat portion between bends; S8 has the crack-control spacing of ACI 318-19 Table 24.3.2. Checks: `npm test`, typecheck, demo build, browser VI/EN.
 
 ## SAP2000 Design workspace, 2026-12-31
 

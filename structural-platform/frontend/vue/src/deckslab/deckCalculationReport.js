@@ -156,6 +156,30 @@ export function checkEquations(r,input,locale){
   for(const x of d.items)add(`\\frac{${f(x.required,0)}}{${f(x.provided,0)}}=${f(x.ratio,3)}`,label[x.id])
   add(`D/C=${f(r.ratio,3)}`)
  }
+ if(r.id==='S13'){
+  add(`P_u=${f(d.gammaL,1)}P=${f(d.gammaL,1)}\\cdot${f(d.P)}=${f(d.PuKn)}\\ \\text{kN};\\quad q_D=${f(d.qDead,3)}\\ \\text{kN/m}^2`)
+  add(`b_m=b_2+2t_c+2t_t=${f(d.b2Mm,0)}+2\\cdot${f(d.hcMm,0)}+2\\cdot${f(d.toppingMm,0)}=${f(d.parts[0].bm,0)}\\ \\text{mm}`,L('P thay cho hoạt tải phân bố (ASCE 7-16 §4.4), đặt tại mỗi 1/20 chiều dài nhịp. Tĩnh tải có hệ số đặt trên mọi nhịp.','P replaces the uniform live load (ASCE 7-16 §4.4) and is placed at every 1/20 of each span. The factored dead load acts on all spans.'))
+  const name={S1:['M_u^+','\\phi M_n^+','kN·m/m'],S3:['M_u^-','\\phi M_n^-','kN·m/m'],S4:['V_u','\\phi V_n','kN/m'],S2:['V_u','\\phi_vV_t','kN/m'],S5:['\\Delta_P','','mm']}
+  for(const x of d.parts){
+   const k=x.factor===4/3?'\\tfrac43':String(x.factor)
+   if(x.id!=='S2')add(`b_e=b_m+${k==='1'?'':k}\\left(1-\\tfrac xL\\right)x=${f(x.beMm,0)}\\ \\text{mm}\\ \\left(\\le106.8\\cdot25.4\\,\\tfrac{t_c}h=${f(x.limit,0)}\\right);\\quad P/b_e=${f((x.id==='S5'?d.P:d.PuKn)*1000/x.beMm)}\\ \\text{kN/m}`,L(`P tại nhịp ${x.span}, x = ${f(x.xMm,0)} mm từ gối gần nhất.`,`P in span ${x.span}, x = ${f(x.xMm,0)} mm from the nearest support.`))
+   const [a,b,u]=name[x.id]
+   add(`\\frac{${a}}{${x.id==='S5'?'\\Delta_{lim}':b}}=\\frac{${f(x.value)}}{${f(x.capacity)}}=${f(x.ratio,3)}`,x.id==='S5'?L('Độ võng do P không hệ số, giới hạn như S5 (mm).','Deflection from the unfactored P, same limit as S5 (mm).'):L(`Sức kháng lấy từ ${x.id} (${u}).`,`Strength from ${x.id} (${u}).`))
+  }
+  add(`D/C=${f(r.ratio,3)}`)
+ }
+ if(r.id==='S14'){
+  add(`b_e=${f(d.beMm,0)}\\ \\text{mm};\\quad W=\\frac L2+b_3=${f(d.WMm,0)}\\ \\text{mm}\\ (\\le L);\\quad M_{wa}=\\frac{P_ub_e}{15W}=\\frac{${f(d.PuKn)}\\cdot${f(d.beMm,0)}}{15\\cdot${f(d.WMm,0)}}=${f(d.MwaKnM,3)}\\ \\text{kN·m/m}`,L('P đặt giữa nhịp, nơi be lớn nhất.','P at midspan, where be is largest.'))
+  add(`a=\\frac{A_sf_y}{0.85f'_c\\cdot1000}=\\frac{${f(d.As,0)}\\cdot${f(d.fy,0)}}{0.85\\cdot${f(d.fc,1)}\\cdot1000}=${f(d.aMm)}\\ \\text{mm};\\quad\\varepsilon_t=${f(d.epsilonT,4)}\\ ${d.tensionControlled?'\\ge':'<'}\\ ${f(d.limit,4)}`,`${d.designation}`)
+  add(`\\phi M_n=0.9A_sf_y\\left(d-\\tfrac a2\\right)=0.9\\cdot${f(d.As,0)}\\cdot${f(d.fy,0)}\\,(${f(d.dMm,1)}-${f(d.aMm/2)})\\cdot10^{-6}=${f(d.phiMnKnM,3)}\\ \\text{kN·m/m}`,d.auto?L('d tính từ mặt sàn đến tâm thép phân bố, đặt ngay dưới thép lớp trên.','d is measured from the slab surface to the distribution bars, placed directly under the top bars.'):L('d do kỹ sư nhập.','d entered by the engineer.'))
+  add(`\\frac{M_{wa}}{\\phi M_n}=${f(d.items.moment,3)};\\quad\\frac{0.0018\\cdot1000\\,t_c}{A_s}=\\frac{${f(d.AsMin,0)}}{${f(d.As,0)}}=${f(d.items.area,3)};\\quad\\frac s{\\min(3t_c,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.items.spacing,3)}`)
+  add(`D/C=${f(r.ratio,3)}`)
+ }
+ if(r.id==='S15'){
+  add(`b_o=2(b_2+h_c)+2(b_3+h_c)=${f(d.boMm,0)}\\ \\text{mm};\\quad\\beta_c=${f(d.betaC)};\\quad0.043\\left(2+\\tfrac4{\\beta_c}\\right)\\le0.332\\Rightarrow${f(d.factor,3)}`,L('Tiết diện tới hạn cách mép diện truyền tải hc/2.','Critical section at hc/2 from the loaded area.'))
+  add(`V_{pr}=\\phi_v\\cdot${f(d.factor,3)}\\sqrt{f'_c}\\,b_oh_c=${f(d.phi)}\\cdot${f(d.factor,3)}\\sqrt{${f(d.fc,1)}}\\cdot${f(d.boMm,0)}\\cdot${f(d.hcMm,0)}\\cdot10^{-3}=${f(r.capacity)}\\ \\text{kN}`)
+  dc('P_u','V_{pr}')
+ }
  if(r.id==='S3'){
   add(`A_s=${f(d.AsMm2M,0)}\\ \\text{mm}^2/\\text{m};\\quad d=${f(d.dMm,1)}\\ \\text{mm};\\quad A_sf_y=0.85f'_c\\int_0^a b(y)\\,dy\\Rightarrow a=${f(d.aMm)}\\ \\text{mm}`,L(`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) là bề rộng bê tông trong sóng.`,`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) is the concrete width in the ribs.`))
   add(`c=\\frac{a}{\\beta_1}=${f(d.cMm)}\\ \\text{mm};\\quad\\varepsilon_t=0.003\\frac{d-c}{c}=${f(d.epsilonT,5)}\\ ${d.epsilonT<d.epsY+.003?'<':'\\ge'}\\ \\varepsilon_y+0.003=${f(d.epsY+.003,5)}`)
@@ -228,7 +252,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
  const status=r=>completeStatusLabel(locale,r.status)
  sec(L('Tiêu chuẩn và phạm vi','Standards and scope'),
   para(L('Phương pháp LRFD. Tính cho dải sàn rộng 1 m. Tiêu chuẩn áp dụng:','LRFD method. A 1 m wide strip is designed. Standards used:')),list(DECK_STANDARDS),
-  para(L('Phạm vi: tôn làm cốp pha khi đổ bê tông, sau đó sàn liên hợp khi sử dụng (uốn, cắt, độ võng, cốt thép tối thiểu). Chưa kiểm tra:','Scope: deck as formwork during concrete placement, then the composite slab in service (flexure, shear, deflection, minimum reinforcement). Not checked:')),
+  para(L('Phạm vi: tôn làm cốp pha khi đổ bê tông, sau đó sàn liên hợp khi sử dụng (uốn, cắt, độ võng, tải tập trung, chọc thủng, cốt thép tối thiểu). Chưa kiểm tra:','Scope: deck as formwork during concrete placement, then the composite slab in service (flexure, shear, deflection, concentrated load, punching, minimum reinforcement). Not checked:')),
   list(checks.exclusions.map(c=>completeExclusion(locale,c))))
  const s={...SERVICE_DEFAULTS,...input.forms.service}
  sec(L('Số liệu đầu vào','Input data'),{type:'svg',svg:sectionSvg(p,g,locale)},
@@ -262,12 +286,14 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [L('Thiết bị thi công','Construction equipment'),f(c.equipment),f(F.construction.equipment,1),'—'],
    [L('Tĩnh tải thi công khác','Other construction dead load'),f(c.otherDead),f(F.construction.otherDead,1),'—'],
    [L('Tải treo','Suspended dead load'),f(v.col),'—',f(F.service.col,1)],[L('Tĩnh tải hoàn thiện','Superimposed dead load'),f(v.otherDead),'—',f(F.service.otherDead,1)],
-   [L('Hoạt tải sử dụng','Service live load'),f(v.mell),'—',f(F.service.live,1)]]),
+   [L('Hoạt tải sử dụng','Service live load'),f(v.mell),'—',f(F.service.live,1)],
+   ...(s.concentratedKn>0?[[L(`Tải tập trung khi sử dụng P (kN) trên diện ${f(s.concentratedB2Mm,0)} × ${f(s.concentratedB3Mm,0)} mm`,`Concentrated service load P (kN) on ${f(s.concentratedB2Mm,0)} × ${f(s.concentratedB3Mm,0)} mm`),f(s.concentratedKn),'—',f(F.service.live,1)]]:[])]),
   list([
    L('C-WET: tôn + bê tông ướt + hoạt tải khi đổ bê tông (SDI C-2017 §2.4.A.2.b, pt. 2.4.4).','C-WET: deck + wet concrete + live load during placement (SDI C-2017 §2.4.A.2.b, Eq. 2.4.4).'),
    L('C-BARE: tôn + hoạt tải trên tôn trần (SDI C-2017 §2.4.A.2.b, pt. 2.4.6).','C-BARE: deck + live load on bare deck (SDI C-2017 §2.4.A.2.b, Eq. 2.4.6).'),
    ...(c.point>0?[L('C-POINT: tôn + bê tông ướt + tải tập trung P, không cộng hoạt tải phân bố khi đổ bê tông (SDI C-2017 §2.4.A.2.b, pt. 2.4.5).','C-POINT: deck + wet concrete + concentrated load P, without the uniform live load during placement (SDI C-2017 §2.4.A.2.b, Eq. 2.4.5).')]:[]),
-   L('S-D: 1.4D (ASCE 7-16 §2.3.1).','S-D: 1.4D (ASCE 7-16 §2.3.1).'),L('S-DL: tĩnh tải + hoạt tải với hệ số trong bảng (ASCE 7-16 §2.3.1).','S-DL: dead + live with the tabulated factors (ASCE 7-16 §2.3.1).')]),
+   L('S-D: 1.4D (ASCE 7-16 §2.3.1).','S-D: 1.4D (ASCE 7-16 §2.3.1).'),L('S-DL: tĩnh tải + hoạt tải với hệ số trong bảng (ASCE 7-16 §2.3.1).','S-DL: dead + live with the tabulated factors (ASCE 7-16 §2.3.1).'),
+   ...(s.concentratedKn>0?[L('S-P: tĩnh tải + tải tập trung P với hệ số trong bảng, không cộng hoạt tải phân bố (ASCE 7-16 §2.3.1, §4.4). Xem S13 đến S15.','S-P: dead + concentrated load P with the tabulated factors, without the uniform live load (ASCE 7-16 §2.3.1, §4.4). See S13 to S15.')]:[])]),
   c.point>0?para(L('Vị trí P được xét tại mỗi 1/20 chiều dài của từng nhịp, kể cả sát hai mép gối. Ký hiệu C-POINT:P06@L3:0.55 là cách chất tải 6, P đặt tại 0.55L của nhịp 3.','P is placed at every 1/20 of each span, including just beside both supports. C-POINT:P06@L3:0.55 means load pattern 6 with P at 0.55L of span 3.')):null,
   c.point>0?null:para(L('Tải tập trung khi thi công được nhập bằng 0 nên tổ hợp C-POINT không được tính.','The concentrated construction load was entered as zero, so combination C-POINT is not calculated.')),
   checks.warnings.length?list(checks.warnings.map(w=>completeWarning(locale,w))):null)

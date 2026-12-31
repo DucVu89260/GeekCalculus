@@ -65,7 +65,7 @@ test('Appendix 1 Figure 1 and 2 coefficients agree with the beam solver',()=>{
 })
 test('report shows the design yield stress, Figure 2-1 and lightweight branches in both languages',()=>{
  for(const locale of ['vi','en'])for(const extra of [{},{profile:{concreteUnitWeightKnM3:18}}])for(const deckElongation of ['unconfirmed','below10']){
-  const input=example({service:{K:.8,deckElongation},...extra}),out=deckReportHtml(buildDeckReport(input,deckCompleteChecks(input),{locale}),x=>x)
+  const input=example({service:{K:.8,deckElongation,concentratedKn:0},...extra}),out=deckReportHtml(buildDeckReport(input,deckCompleteChecks(input),{locale}),x=>x)
   assert.match(out,/f_\{yd\}/);assert.match(out,locale==='vi'?/Theo Hình 2-1/:/Per Figure 2-1/)
   assert.doesNotMatch(out,/undefined|NaN/);assert.equal(out.includes('0.043'),Boolean(extra.profile))
  }

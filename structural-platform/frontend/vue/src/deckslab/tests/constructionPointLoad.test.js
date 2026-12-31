@@ -129,14 +129,14 @@ test('diagrams show the shear jump P and the envelope covers every listed case',
  for(const c of e.listedCases){const s=sectionAtGlobalX(c.solution,1);assert.ok(s.MKnM<=x.Mmax.M+1e-9&&s.MKnM>=x.Mmin.M-1e-9)}
  for(const k of ['Mmax','Mmin','Vmax','Vmin'])assert.ok(e.listedCases.some(c=>c.caseId===e.governing[k].caseId))
 })
-test('P = 0 removes C-POINT and is flagged; invalid P and uniform-only deflection stay blocked',()=>{
+test('P = 0 removes C-POINT and is flagged; invalid P stays blocked, point-load deflection is PL^3/48EI',()=>{
  assert.deepEqual(construction([2,2],{...C,point:0}).combinations.map(c=>c.id),['C-WET','C-BARE'])
  const input=example();assert.ok(!deckCompleteChecks(input).warnings.includes('CONSTRUCTION_LOAD_LOW'))
  input.loads.construction.point=0;assert.ok(deckCompleteChecks(input).warnings.includes('CONSTRUCTION_LOAD_LOW'))
  assert.throws(()=>construction([2],{...C,point:NaN}))
  assert.throws(()=>solveDeckBeam({spansM:[2],loadsKnM:[0],pointLoad:{span:1,PKn:1,aM:3}}))
  const analysis=solveDeckBeam({spansM:[2],loadsKnM:[0],pointLoad:{span:1,PKn:1,aM:1}})
- assert.equal(deckElasticDeflection({analysis,EIknM2:100}).status,'REVIEW_REQUIRED')
+ assert.ok(Math.abs(deckElasticDeflection({analysis,EIknM2:100}).spans[0].peakMm-1000*8/48/100)<1e-6)
 })
 test('placement text is translated',()=>{
  assert.equal(deckMessage('vi','Span 1 + Span 3; P at 0.55L of span 3'),'Nhịp 1 + Nhịp 3; P tại 0.55L của nhịp 3')

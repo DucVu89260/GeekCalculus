@@ -63,7 +63,7 @@ const labels = {
    constructionLive: 'L_CONST — Khi đổ BT (20 psf tối thiểu)', constructionPoint: 'P_CONST — Tải tập trung thi công trên 1 m bề rộng (150 lb/ft tối thiểu)', prePourLive: 'L_PREPOUR — Chưa đổ BT (50 psf tối thiểu)', equipment: 'E_CONST — Tải thiết bị thi công',
    otherDead: 'D_EXTRA — Tĩnh tải bổ sung', point: 'CONCEN — Tải tập trung điểm',
    line: 'CONCEN — Tải đường', loading: 'Tải trọng phân bố đều',
-   deferred: 'Tải tập trung khi sử dụng và tải đường chưa được tính.',
+   deferred: 'Tải tập trung khi sử dụng nhập ở mục 06.2.4. Tải đường chưa được tính.',
    noSolver: 'Nội lực đàn hồi cho 1–6 nhịp, tải phân bố đều và tải tập trung khi thi công. Nhịp và gối dùng cho cả hai giai đoạn.',
    invalid: 'Kiểm tra chiều dài các nhịp (> 0) và bề rộng gối.',
    notes: 'Lưu ý: tải trọng hai giai đoạn độc lập. Không tự cộng hoạt tải thi công vào hoạt tải sử dụng.',
@@ -89,7 +89,7 @@ const labels = {
    constructionLive: 'L_CONST — With wet concrete (20 psf minimum)', constructionPoint: 'P_CONST — Concentrated construction load per 1 m width (150 lb/ft minimum)', prePourLive: 'L_PREPOUR — Bare deck (50 psf minimum)', equipment: 'E_CONST — Construction equipment load',
    otherDead: 'D_EXTRA — Additional dead load', point: 'CONCEN — Point load',
    line: 'CONCEN — Line load', loading: 'Uniform loading',
-   deferred: 'Service point loads and line loads are recorded only and not analyzed.',
+   deferred: 'The concentrated service load is entered in Section 06.2.4. Line loads are not analyzed.',
    noSolver: 'Elastic analysis of 1–6 spans under uniform load and the concentrated construction load. Spans and supports apply to both stages.',
    invalid: 'Provide positive span lengths and nonnegative support width.',
    notes: 'Construction and service loads remain separate; do not carry construction live loads into service automatically.',
@@ -373,7 +373,7 @@ async function copyInput() {
           </div>
         </section>
       </div>
-      <p class="pending-concen"><template v-if="vi"><strong>Tải tập trung khi sử dụng và tải đường:</strong> chưa tính trong phiên bản này.</template><template v-else><strong>Service point loads and line loads:</strong> not analyzed in this version.</template></p>
+      <p class="pending-concen"><template v-if="vi"><strong>Tải tập trung khi sử dụng:</strong> nhập ở mục 06.2.4, kiểm tra ở S13 đến S15. Tải đường chưa tính.</template><template v-else><strong>Concentrated service load:</strong> entered in Section 06.2.4 and checked in S13 to S15. Line loads are not analyzed.</template></p>
       <p v-if="!validDead" class="danger" role="alert"><template v-if="vi">Hình học tôn không hợp lệ, chưa tính được tĩnh tải.</template><template v-else>Invalid deck profile — calculated dead load unavailable.</template></p>
       <p v-if="!loadsValid" class="danger" role="alert"><template v-if="vi">Tải trọng phải là số không âm.</template><template v-else>Load inputs must be nonnegative finite numbers.</template></p>
       <details class="load-explanations">
@@ -394,7 +394,7 @@ async function copyInput() {
             <p><template v-if="vi"><strong>COL — Tải treo:</strong> cơ điện, ống, máng cáp và trần treo cố định, thuộc tĩnh tải.</template><template v-else><strong>COL — Suspended dead load:</strong> Permanently suspended MEP, pipes, cable trays and ceilings. This is a dead-load classification, not a separate ASCE 7 load category.</template></p>
             <p><template v-if="vi"><strong>SDL — Tĩnh tải hoàn thiện:</strong> lớp láng, hoàn thiện, chống thấm và tải cố định khác.</template><template v-else><strong>SDL — Superimposed dead load:</strong> Screed, floor finishing, waterproofing and other permanent non-suspended items. SDL and COL are both dead loads but kept separate for input transparency; neither should duplicate the other.</template></p>
             <p><template v-if="vi"><strong>MELL — Hoạt tải sàn:</strong> chọn theo công năng và tiêu chuẩn dự án, giá trị mặc định chỉ là ví dụ.</template><template v-else><strong>MELL — Floor live load:</strong> Occupancy/use-dependent floor live load to be selected from the adopted ASCE 7 edition and project requirements; the example value is not a universal requirement.</template></p>
-            <p><template v-if="vi"><strong>Tải tập trung (chưa tính):</strong> cần vị trí, diện truyền tải và bề rộng phân bố.</template><template v-else><strong>CONCEN (future):</strong> Point/line loads from equipment, partitions or other concentrated actions require position along span, footprint, line orientation and effective transverse load distribution. No default midspan or line orientation is assumed.</template></p>
+            <p><template v-if="vi"><strong>Tải tập trung P:</strong> thay cho MELL, không cộng. P được đặt tại mỗi 1/20 chiều dài nhịp, bề rộng phân bố theo SDI C-2017 §2.4.B.11. Tải đường chưa tính.</template><template v-else><strong>Concentrated load P:</strong> It replaces MELL and is not added to it. P is placed at every 1/20 of each span and spread over the effective width of SDI C-2017 §2.4.B.11. Line loads are not analyzed.</template></p>
           </section>
         </div>
         <p class="explanation-disclaimer"><template v-if="vi">Mục 05 dùng các giá trị này với hệ số tải trọng LRFD hiển thị tại đó.</template><template v-else>The current 05.1 / 05.2 results are preliminary unfactored elastic analyses of uniform loads, not SDI/ASCE 7 strength combinations or complete deck-slab design checks.</template></p>
@@ -434,7 +434,7 @@ async function copyInput() {
           <p class="pattern-meta">{{deckMessage(locale,stageResults[diagramPreviewStage].namedCase.description)}} · q = {{f(stageResults[diagramPreviewStage].namedCase.qKnM2)}} kN/m² <template v-if="vi">(không hệ số, mọi nhịp)</template><template v-else>(unfactored, all spans)</template></p>
           <DeckBeamDiagrams :analysis="stageResults[diagramPreviewStage].namedCase.solution" :locale="locale" v-bind="stageNames(diagramPreviewStage)" />
           <h5 class="diagram-subheading"><template v-if="vi">B · Biểu đồ bao tổ hợp LRFD</template><template v-else>B · Factored LRFD Combination Envelope</template></h5>
-          <p class="pattern-meta"><template v-if="vi">Thi công: bê tông ướt, tôn trần và tải tập trung P. Sử dụng: 1.4D và 1.2D + 1.6L. Chưa tính tải tập trung khi sử dụng.</template><template v-else>Construction: wet concrete, bare deck and concentrated load P. Service: 1.4D and 1.2D + 1.6L. Service concentrated loads and other combinations are not calculated.</template></p>
+          <p class="pattern-meta"><template v-if="vi">Thi công: bê tông ướt, tôn trần và tải tập trung P. Sử dụng: 1.4D và 1.2D + 1.6L. Tải tập trung khi sử dụng tính riêng ở S13 đến S15.</template><template v-else>Construction: wet concrete, bare deck and concentrated load P. Service: 1.4D and 1.2D + 1.6L. The concentrated service load is checked separately in S13 to S15.</template></p>
           <div class="table-scroll"><table class="combo-summary"><thead><tr><template v-if="vi"><th>Tổ hợp</th></template><template v-else><th>Combination</th></template><th><template v-if="vi">q trên nhịp (kN/m²)</template><template v-else>Full-span q (kN/m²)</template></th><template v-if="vi"><th>Số cách đặt tải</th></template><template v-else><th>Patterns</th></template></tr></thead>
             <tbody><tr v-for="combo in stageResults[diagramPreviewStage].envelope.combinations" :key="combo.id">
               <td>{{deckMessage(locale,combo.label)}}</td><td>{{f(combo.designKnM2)}}<template v-if="combo.pointLoad"> + P = {{f(combo.pointLoad.designKn)}} kN</template></td><td>{{combo.patternCount}}</td>
@@ -469,7 +469,7 @@ async function copyInput() {
         <p class="notice">{{t('warningAnalysis')}}</p>
         <p class="notice"><template v-if="vi">Nội lực có hệ số và biểu đồ bao đã được tính. D/C xem ở mục 07.</template><template v-else>Factored actions and span-pattern envelopes are calculated here. D/C values are in Section 07.</template></p>
         <p class="notice">{{t('forceNote')}}</p>
-        <p class="notice"><template v-if="vi">Chưa tính tải đường và tải tập trung khi sử dụng.</template><template v-else>Line loads and service point loads are not analyzed.</template></p>
+        <p class="notice"><template v-if="vi">Biểu đồ không gồm tải tập trung khi sử dụng (xem S13 đến S15) và tải đường.</template><template v-else>The diagrams exclude the concentrated service load (see S13 to S15) and line loads.</template></p>
       </details>
       <template>
         <section v-for="key in ['construction','service']" :key="key" :id="'deckslab-stage-'+key" class="stage-analysis" :aria-label="t(key)">

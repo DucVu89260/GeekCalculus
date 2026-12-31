@@ -71,6 +71,7 @@ function unstiffenedSeat(i, vi) {
 }
 function directWelded(i, vi) {
   const s = scene(); const { beam: b } = i; const { zTop } = frame(s, i, vi)
+  for (const z of [zTop - b.tf, zTop - b.d]) s.box(0, -b.bf / 2, z, 10, b.bf, b.tf, STEEL) // the flanges reach the column
   for (const z of [zTop, zTop - b.tf, zTop - b.d + b.tf, zTop - b.d]) weld(s, [0, -b.bf / 2, z], [0, b.bf / 2, z])
   s.legend.push(`${vi ? 'Cánh dầm hàn vào cánh cột' : 'Beam flanges welded to the column flange'}: ${i.flange.weld === 'CJP' ? (vi ? 'hàn thấu hoàn toàn' : 'CJP groove') : `${vi ? 'hàn góc' : 'fillets'} ${mm(i.flange.w)}`}`, `${vi ? 'Bản bụng' : 'Web plate'} ${mm(i.web.L)} × ${mm(i.web.t)}, ${i.web.rows} M${i.bolt.d}`)
   return one(s, vi)
@@ -137,7 +138,7 @@ function weldGroup(i, vi) {
 // ---- anchors in concrete ----
 function anchors(i, vi, hooked) {
   const s = scene(); const { rod, conc } = i; const nx = Number(i.nx); const ny = Number(i.ny); const hx = (nx - 1) * i.sx / 2; const hy = (ny - 1) * i.sy / 2
-  const depth = Math.min(conc.h, Math.max(rod.hef + 120, 300)); const X = [-hx - i.cx2, hx + i.cx1]; const Y = [-hy - i.cy1, hy + i.cy2]; const up = conc.grout + 2.2 * rod.d
+  const depth = Math.min(conc.h, Math.max(rod.hef + 120, 300)); const X = [-hx - i.cx2, hx + i.cx1]; const Y = [-hy - i.cy2, hy + i.cy1]; const up = conc.grout + 2.2 * rod.d
   for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) {
     const x = -hx + a * i.sx; const y = -hy + c * i.sy; const z = -Math.min(rod.hef, depth - 20)
     s.line([x, y, z], [x, y, up], { color: BOLT, w: 3 })
@@ -150,9 +151,9 @@ function anchors(i, vi, hooked) {
   for (const x of X) for (const y of Y) s.line([x, y, -depth], [x, y, 0])
   for (const z of [0, -depth]) { for (const x of X) s.line([x, Y[0], z], [x, Y[1], z]); for (const y of Y) s.line([X[0], y, z], [X[1], y, z]) }
   arrow(s, [hx + 0.6 * i.cx1, 0, up], [1, 0, 0], Math.max(120, 0.5 * i.cx1))
-  if (nx > 1) s.dim([-hx, Y[0], 0], [hx, Y[0], 0], [0, -60, 0], `s_{x} = ${mm(i.sx)}`)
+  if (nx > 1) s.dim([hx - i.sx, Y[0], 0], [hx, Y[0], 0], [0, -60, 0], `s_{x} = ${mm(i.sx)}`)
   s.dim([hx, Y[0], 0], [X[1], Y[0], 0], [0, -140, 0], `c_{x1} = ${mm(i.cx1)}`)
-  if (ny > 1) s.dim([X[1], -hy, 0], [X[1], hy, 0], [60, 0, 0], `s_{y} = ${mm(i.sy)}`)
+  if (ny > 1) s.dim([X[1], -hy, 0], [X[1], -hy + i.sy, 0], [60, 0, 0], `s_{y} = ${mm(i.sy)}`)
   s.dim([X[1], Y[0], -Math.min(rod.hef, depth - 20)], [X[1], Y[0], 0], [50, -50, 0], `h_{ef} = ${mm(rod.hef)}`)
   s.legend.push(`${nx * ny} ${vi ? 'neo' : 'anchors'} M${rod.d}${hooked ? `, e_{h} = ${mm(rod.eh)}` : rod.plate > 0 ? `, ${vi ? 'bản neo' : 'anchor plate'} ${mm(rod.plate)}` : ''}`, `${vi ? 'Mép' : 'Edges'}: c_{x2} = ${mm(i.cx2)}, c_{y1} = ${mm(i.cy1)}, c_{y2} = ${mm(i.cy2)}`, `${vi ? 'Bê tông dày' : 'Concrete depth'} h_{a} = ${mm(conc.h)}${depth < conc.h ? (vi ? ' (hình cắt bớt)' : ' (cut in the figure)') : ''}`, loadNote(vi, 'V'))
   return one(s, vi, { az: -55, el: 22 })
@@ -160,17 +161,19 @@ function anchors(i, vi, hooked) {
 
 // ---- HSS joints: the chord runs along x through the origin ----
 const isRound = i => i.shape === 'ROUND'
+/** Inner outline of a hollow section; a wall thicker than half the size leaves no hole. */
+const hollow = (round, m) => (round ? circle(Math.max(m.D - 2 * m.t, 0)) : rect(Math.max(m.H - 2 * m.t, 0), Math.max(m.B - 2 * m.t, 0)))
 const sizeOf = (i, m) => (isRound(i) ? `D${mm(m.D)} × ${mm(m.t)}` : `${mm(m.H)} × ${mm(m.B)} × ${mm(m.t)}`)
 function chord(s, i, L) {
   const c = i.chord; const round = isRound(i)
-  sweep(s, [-L / 2, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0], round ? circle(c.D) : rect(c.H, c.B), 0, L, STEEL, { inner: round ? circle(c.D - 2 * c.t) : rect(c.H - 2 * c.t, c.B - 2 * c.t) })
+  sweep(s, [-L / 2, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0], round ? circle(c.D) : rect(c.H, c.B), 0, L, STEEL, { inner: hollow(round, c) })
   return round ? c.D / 2 : c.H / 2
 }
 /** Height of the chord surface above its axis at the distance y from the centre plane. */
 const surface = (i, y) => (isRound(i) ? Math.sqrt(Math.max((i.chord.D / 2) ** 2 - y * y, 0)) : i.chord.H / 2)
 function branch(s, i, br, xc, lean, up, len) {
   const round = isRound(i); const th = rad(br.theta); const dir = [lean * Math.cos(th), 0, up * Math.sin(th)]; const ea = [Math.sin(th), 0, -lean * up * Math.cos(th)]; const top = surface(i, 0); const o = [xc, 0, up * top]
-  const ring = round ? circle(br.D) : rect(br.H, br.B); const inner = round ? circle(br.D - 2 * br.t) : rect(br.H - 2 * br.t, br.B - 2 * br.t)
+  const ring = round ? circle(br.D) : rect(br.H, br.B); const inner = hollow(round, br)
   sweep(s, o, dir, ea, [0, 1, 0], ring, -0.55 * top / Math.sin(th), len, LIGHT, { inner })
   const toe = ring.map(([a, c]) => { const base = plus(plus(o, ea, a), [0, 1, 0], c); return plus(base, dir, (up * surface(i, c) - base[2]) / dir[2]) })
   toe.forEach((p, k) => weld(s, p, toe[(k + 1) % toe.length]))
@@ -194,12 +197,12 @@ function hssK(i, vi) {
   return one(s, vi, { az: -68, el: 16 })
 }
 function hssPlate(i, vi, along) {
-  const s = scene(); const p = i.plate; const round = isRound(i); const top = surface(i, 0); const h = Math.max(150, 0.6 * p.l); const L = Math.max(p.l + 600, 900); chord(s, i, L)
+  const s = scene(); const p = i.plate; const round = isRound(i); const through = i.through && !round; const top = surface(i, 0); const h = Math.max(150, 0.6 * p.l); const L = Math.max(p.l + 600, 900); chord(s, i, L)
   const wide = round ? i.chord.D : i.chord.B
   if (along) {
-    const z0 = surface(i, p.t / 2) - (round ? 2 : 0); const low = i.through ? -top - 0.5 * h : z0
+    const z0 = surface(i, p.t / 2) - (round ? 2 : 0); const low = through ? -top - 0.5 * h : z0
     s.box(-p.l / 2, -p.t / 2, low, p.l, p.t, top + h - low, PLATE)
-    for (const m of [-1, 1]) { weld(s, [-p.l / 2, m * p.t / 2, z0], [p.l / 2, m * p.t / 2, z0]); if (i.through) weld(s, [-p.l / 2, m * p.t / 2, -z0], [p.l / 2, m * p.t / 2, -z0]) }
+    for (const m of [-1, 1]) { weld(s, [-p.l / 2, m * p.t / 2, z0], [p.l / 2, m * p.t / 2, z0]); if (through) weld(s, [-p.l / 2, m * p.t / 2, -z0], [p.l / 2, m * p.t / 2, -z0]) }
     s.dim([-p.l / 2, -p.t / 2, top + h], [p.l / 2, -p.t / 2, top + h], [0, 0, 60], `l_{b} = ${mm(p.l)}`)
   } else {
     const half = Math.min(p.l, wide) / 2; const z0 = surface(i, half) - (round ? 2 : 0)
@@ -209,7 +212,7 @@ function hssPlate(i, vi, along) {
     }
     s.dim([-p.t / 2, -p.l / 2, top + h], [-p.t / 2, p.l / 2, top + h], [0, 0, 60], `B_{p} = ${mm(p.l)}`)
   }
-  s.legend.push(`HSS ${sizeOf(i, i.chord)}`, `${vi ? 'Bản' : 'Plate'} ${mm(p.l)} × ${mm(p.t)}${along && i.through ? (vi ? ', xuyên qua hai thành' : ', through both walls') : ''}`, `${vi ? 'Đường đỏ: hàn góc' : 'Red lines: fillet'} ${mm(i.w)}`, vi ? 'Chiều cao bản trong hình chỉ để minh hoạ' : 'Plate height in the figure is illustrative')
+  s.legend.push(`HSS ${sizeOf(i, i.chord)}`, `${vi ? 'Bản' : 'Plate'} ${mm(p.l)} × ${mm(p.t)}${along && through ? (vi ? ', xuyên qua hai thành' : ', through both walls') : ''}`, `${vi ? 'Đường đỏ: hàn góc' : 'Red lines: fillet'} ${mm(i.w)}`, vi ? 'Chiều cao bản trong hình chỉ để minh hoạ' : 'Plate height in the figure is illustrative')
   return one(s, vi, { az: -62, el: 20 })
 }
 
@@ -218,7 +221,7 @@ function gusset(i, vi, slotted) {
   const s = scene(); const { beam: b, column: c } = i; const g = i.gusset; const th = rad(i.theta); const web = i.side === 'WEB'; const span = Math.max(i.Lb, i.Lc) + 420
   const zTop = b.d + 160; const H = zTop + span; const x1 = i.clip + i.Lb; const z1 = i.clip + i.Lc
   if (web) { s.box(-c.tw, -c.d / 2, 0, c.tw, c.d, H, LIGHT); for (const m of [-1, 1]) s.box(-c.tw / 2 - c.bf / 2, m > 0 ? c.d / 2 - c.tf : -c.d / 2, 0, c.bf, c.tf, H, LIGHT) } else column(s, c, 0, H)
-  beam(s, b, web ? Math.max(10, (c.bf - c.tw) / 2 + 10) : 10, span * 1.25, zTop)
+  beam(s, b, web && b.bf > c.d - 2 * c.tf ? (c.bf - c.tw) / 2 + 10 : 10, span * 1.25, zTop)
   prism(s, 'y', [[i.clip, 0], [0, i.clip], [0, x1], [0.62 * z1, x1 + 40], [z1 + 40, 0.62 * x1], [z1, 0]].map(([z, x]) => [zTop + z, x]), -g.t / 2, g.t / 2, PLATE, { edge: true })
   for (const y of [-g.t / 2, g.t / 2]) { weld(s, [i.clip, y, zTop], [x1, y, zTop]); weld(s, [0, y, zTop + i.clip], [0, y, zTop + z1]) }
   const ec = web ? 0 : c.d / 2; const eb = b.d / 2; const u = [Math.sin(th), 0, Math.cos(th)]; const ea = [Math.cos(th), 0, -Math.sin(th)]; const wp = [-ec, 0, zTop - eb]
@@ -226,11 +229,11 @@ function gusset(i, vi, slotted) {
   s.line(wp, plus(wp, u, far), { dash: '6 4' })
   if (slotted) {
     const m = i.brace; const hw = round ? m.D : m.H
-    sweep(s, o, u, ea, [0, 1, 0], round ? circle(m.D) : rect(m.H, m.B), 0, far - near, LIGHT, { inner: round ? circle(m.D - 2 * m.t) : rect(m.H - 2 * m.t, m.B - 2 * m.t) })
+    sweep(s, o, u, ea, [0, 1, 0], round ? circle(m.D) : rect(m.H, m.B), 0, far - near, LIGHT, { inner: hollow(round, m) })
     for (const a of [-1, 1]) for (const y of [-1, 1]) { const p = plus(plus(o, ea, a * hw / 2), [0, 1, 0], y * g.t / 2); weld(s, p, plus(p, u, i.l)) }
     s.legend.push(`${vi ? 'Thanh giằng' : 'Brace'} HSS ${round ? `D${mm(m.D)}` : `${mm(m.H)} × ${mm(m.B)}`} × ${mm(m.t)}, ${vi ? 'xẻ rãnh, 4 đường hàn' : 'slotted, 4 fillets'} ${mm(i.w)} × ${mm(i.l)}`)
   } else {
-    const m = i.brace; const two = Number(i.planes) === 2; const t = two ? m.t / 2 : m.t; const bars = two ? [[-g.t / 2 - t, -g.t / 2], [g.t / 2, g.t / 2 + t]] : [[-g.t / 2 - t, -g.t / 2]]
+    const m = i.brace; const two = Number(i.attach === 'WELD' ? i.faces : i.planes) === 2; const t = two ? m.t / 2 : m.t; const bars = two ? [[-g.t / 2 - t, -g.t / 2], [g.t / 2, g.t / 2 + t]] : [[-g.t / 2 - t, -g.t / 2]]
     for (const [y0, y1] of bars) sweep(s, o, u, ea, [0, 1, 0], [[-m.width / 2, y0], [m.width / 2, y0], [m.width / 2, y1], [-m.width / 2, y1]], 0, far - near, LIGHT)
     if (i.attach === 'BOLT') {
       for (let a = 0; a < i.rows; a++) for (let n = 0; n < i.columns; n++) { const p = plus(plus(o, u, i.edge + a * i.pitch), ea, (n - (i.columns - 1) / 2) * i.gauge); bolt(s, 'y', p[2], p[0], bars[0][0], two ? bars[1][1] : g.t / 2, i.bolt.d, true) }

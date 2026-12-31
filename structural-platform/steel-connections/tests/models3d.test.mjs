@@ -67,3 +67,27 @@ test('the models draw for the other input options', () => {
   const size = (id, axis) => extent(modelOf(id).scene, axis)
   assert.ok(size('bolted_column_splice', 2) > size('bolted_column_splice', 0)); assert.ok(size('bolted_beam_splice', 0) > size('bolted_beam_splice', 2))
 })
+
+test('review fixes: hidden empty fields, welded brace faces, round through plate, anchor spacing, thick walls', () => {
+  const clean = model => { const f = draw(model.scene, model.view, { width: 400, height: 300 }); assert.ok(!/NaN|Infinity|undefined/.test(JSON.stringify(f.shapes) + model.scene.legend.join())); return f }
+  const faces = model => model.scene.items.filter(i => i.fill).length
+  // A spacing hidden by "one column" or "one row" may be empty.
+  for (const [id, change] of [['bolted_beam_splice', { 'web.gauge': null }], ['bolted_column_splice', { 'web.gauge': null }], ['headed_anchor', { nx: 1, sx: null }], ['hooked_anchor', { ny: 1, sy: null }], ['purlin_girt_cleat', { rows: 1, pitch: null }], ['purlin_girt_cleat', { columns: 1, gauge: null }], ['bolt_group', { columns: 1, gauge: null }]]) assert.ok(faces(modelOf(id, change)) > 20 && clean(modelOf(id, change)), id)
+  assert.equal(faces(modelOf('purlin_girt_cleat', { columns: 1, gauge: null })), faces(modelOf('purlin_girt_cleat', { columns: 1 })))
+  // A welded brace follows the welded faces, not the bolt shear planes.
+  assert.equal(faces(modelOf('brace_gusset', { attach: 'WELD', faces: 1, planes: 2 })) + 6, faces(modelOf('brace_gusset', { attach: 'WELD', faces: 2, planes: 1 })))
+  // The through plate exists for a rectangular HSS only.
+  const low = change => Math.min(...modelOf('hss_longitudinal_plate', change).scene.items.filter(i => i.fill).flatMap(i => i.points.map(p => p[2])))
+  assert.ok(low({ through: true }) < -100 - 1); assert.ok(low({ through: true, shape: 'ROUND' }) >= -219 / 2 - 1e-6)
+  // s_x is one spacing; the side edge c_y1 is on the +y side as in the plan.
+  const anchors = modelOf('headed_anchor', { nx: 3, ny: 3, sx: 150, sy: 120, cy1: 150, cy2: 600 }).scene
+  const sx = anchors.dims.find(d => d.text.startsWith('s_{x}')); assert.equal(Math.round(Math.abs(sx.q[0] - sx.p[0])), 150)
+  const ys = anchors.items.filter(i => i.fill === '#d6d3cd' || i.opacity < 1).flatMap(i => i.points.map(p => p[1])); assert.equal(Math.round(Math.max(...ys)), 120 + 150); assert.equal(Math.round(Math.min(...ys)), -120 - 600)
+  // A wall as thick as the section must not hang the drawing.
+  clean(modelOf('hss_k_n', { shape: 'ROUND', 'comp.D': 6 })); clean(modelOf('hss_slotted_gusset', { shape: 'ROUND', 'brace.t': 139.7 })); clean(modelOf('hss_x', { shape: 'ROUND', 'branch.t': 114 }))
+  // In a narrow figure the drawing starts below a legend of three lines or more.
+  for (const id of ['brace_gusset', 'bolted_beam_splice', 'moment_base']) {
+    const f = clean(modelOf(id)); const legend = f.shapes.filter(s => s[0] === 'text' && s[1]['text-anchor'] === 'start' && s[1].x === 14).map(s => s[1].y); const top = Math.min(...f.shapes.filter(s => s[0] === 'path' && s[1].d.endsWith('Z')).flatMap(s => [...s[1].d.matchAll(/[ML][\d.-]+ ([\d.-]+)/g)].map(m => Number(m[1]))))
+    assert.ok(Number.isFinite(top) && (legend.length < 3 || top >= Math.max(...legend)), `${id}: ${top} ${Math.max(...legend)}`)
+  }
+})

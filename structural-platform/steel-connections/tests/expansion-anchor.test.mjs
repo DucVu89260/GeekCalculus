@@ -97,7 +97,9 @@ test('product library: fills the form, installation limits and pullout normalisa
   assert.equal(new Set(ANCHOR_PRODUCTS.map(p => p.key)).size, ANCHOR_PRODUCTS.length)
   for (const p of ANCHOR_PRODUCTS) { const r = run({}, { N: 1, V: 1 }, 'LRFD', { 'rod.product': p.key, ...productValues(p.key), 'conc.cracked': !p.uncrackedOnly, 'conc.h': 400, cx1: 400, cx2: 400, cy1: 400, cy2: 400, sx: 400, sy: 400 }); assert.equal(r.status, 'COMPUTED', p.key); assert.equal(r.verdict, 'PASS', p.key) }
   // Default: Hilti HSL-3 M16 (ESR-1545): N_sa 125.4 kN, V_sa 118.8 kN, k_cr = 24, sleeve anchor (l_e = 2d_a = 48).
-  const d = solve({}, { N: 40, V: 12 }, 'LRFD', {}); near(d.at('aciSteel').capacity, 0.75 * 125400, 'HSL-3 steel'); near(d.at('aciShear').capacity, 0.65 * 118800, 'HSL-3 shear'); near(d.at('breakout').capacity, 0.65 * 2.25 * 24 * 5000, 'HSL-3 breakout')
+  const d = solve({}, { N: 40, V: 12 }, 'LRFD', {}); near(d.at('aciSteel').capacity, 0.75 * 125400, 'HSL-3 steel'); near(d.at('aciShear').capacity, 0.65 * 118800, 'HSL-3 shear'); near(d.at('breakout').capacity, 0.65 * 2.25 * 10 * 5000, 'HSL-3 breakout')
+  // k_c is the SI coefficient: no product may carry an inch-pound value (17 to 27).
+  for (const p of ANCHOR_PRODUCTS) assert.ok(p.kc >= 7 && p.kc <= 10 && p.kuncr <= 11.3, p.key)
   near(d.at('shearBreakout').capacity, 0.7 * 550 * 300 / (4.5 * 200 ** 2) * 0.9 * 0.6 * 2 ** 0.2 * Math.sqrt(24) * 5 * 200 ** 1.5, 'HSL-3 shear breakout'); assert.equal(d.r.verdict, 'PASS')
   for (const id of ['edge', 'spacing', 'thick', 'fcMin']) assert.equal(d.rule(id).status, 'PASS', id); assert.equal(d.rule('embed'), undefined)
   // Its pairs (c 120, s 320) and (c 200, s 100): at c = 160 the spacing must reach 210.
@@ -106,7 +108,7 @@ test('product library: fills the form, installation limits and pullout normalisa
   assert.equal(solve({ 'conc.h': 190 }, { N: 40, V: 12 }, 'LRFD', {}).rule('thick').status, 'FAIL'); assert.equal(solve({ cx1: 110 }, { N: 40, V: 12 }, 'LRFD', {}).rule('edge').status, 'FAIL')
   // Kwik Bolt TZ2 5/8 at h_ef 102 in uncracked concrete (ESR-4266): N_p,uncr = 40 kN at 17.2 MPa with n = 0.5, k_uncr = 24.
   const kb = 'KBTZ2-5/8"-102'; const u = solve({ 'conc.cracked': false, 'conc.fc': 30, cx1: 400, cx2: 400, cy1: 400, cy2: 400 }, { N: 20, V: 0 }, 'LRFD', { 'rod.product': kb, ...productValues(kb) })
-  near(u.at('pullout').capacity, 0.65 * 40000 * (30 / 17.2) ** 0.5, 'KB-TZ2 pullout'); near(u.at('breakout').capacity, 0.65 * (150 + 306) ** 2 / (9 * 102 ** 2) * 24 * Math.sqrt(30) * 102 ** 1.5, 'KB-TZ2 breakout')
+  near(u.at('pullout').capacity, 0.65 * 40000 * (30 / 17.2) ** 0.5, 'KB-TZ2 pullout'); near(u.at('breakout').capacity, 0.65 * (150 + 306) ** 2 / (9 * 102 ** 2) * 10 * Math.sqrt(30) * 102 ** 1.5, 'KB-TZ2 breakout')
   // Its exponent differs by size: 3/8 at h_ef 64 has n_uncr = 0.35.
   const kb3 = 'KBTZ2-3/8"-64'; near(solve({ 'conc.cracked': false, 'conc.fc': 30, 'conc.h': 400, cx1: 400, cx2: 400, cy1: 400, cy2: 400 }, { N: 5, V: 0 }, 'LRFD', { 'rod.product': kb3, ...productValues(kb3) }).at('pullout').capacity, 0.65 * 18600 * (30 / 17.2) ** 0.35, 'exponent 0.35')
   // Hilti HSA M16 at h_ef 80 (ETA-11/0374): uncracked only, N_Rk,p = 35.2 kN at C20/25 raised by at most 1.55, steel N_Rk,s = 82.6 kN with φ for a steel that is not ductile.

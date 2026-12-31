@@ -33,14 +33,14 @@ function anchorTension(aci, { r, x, y, hef, conc, T, Tmax, e, lead, eh, rows }) 
   return () => Math.max(...ids.map(id => ratioOf(aci, id)))
 }
 /** Shear limit states. x along the force. front = share of V on the row next to the edge. */
-function anchorShear(aci, { r, x, y, hef, conc, V, lead, n }) {
+function anchorShear(aci, { r, x, y, hef, conc, V, lead, n, post, steel, le, kcp }) {
   const g = 'anchor'; const all = x.n * y.n; const One = V / all
-  aci.check('aciShear', g, A.steelShear(r, conc.grout > 0), One, [...lead, step('V_{u,i}', 'V_{u}/n', '[V] / [n]', { V, n: all }, One, 'kN')])
-  const base = { ha: conc.h, r, hef, fc: conc.fc, cracked: conc.cracked }
+  aci.check('aciShear', g, steel ?? A.steelShear(r, conc.grout > 0), One, [...lead, step('V_{u,i}', 'V_{u}/n', '[V] / [n]', { V, n: all }, One, 'kN')])
+  const base = { ha: conc.h, r, hef, fc: conc.fc, cracked: conc.cracked, le }
   aci.check('shearBreakout', g, A.breakoutShear({ ...base, ca1: x.a, y }, ['Bê tông vỡ do cắt, hàng neo sát mép', 'Concrete breakout in shear, row next to the edge']), V / x.n, [...lead, step('V_{u,1}', 'V_{u}/n_{r}', '[V] / [n]', { V, n: x.n }, V / x.n, 'kN', 'ACI 318-19 R17.7.2.1')])
   if (x.n > 1) aci.check('shearBreakoutBack', g, A.breakoutShear({ ...base, ca1: x.a + (x.n - 1) * x.s, y }, ['Bê tông vỡ do cắt, hàng neo xa mép', 'Concrete breakout in shear, far row']), V, lead)
   aci.check('shearBreakoutSide', g, A.breakoutShear({ ...base, ca1: Math.min(y.a, y.b), y: x, parallel: true }, ['Bê tông vỡ do cắt song song mép bên', 'Concrete breakout, shear parallel to the side edge']), V / y.n, lead)
-  aci.check('pryout', g, A.pryout(A.breakoutTension({ x, y, hef, fc: conc.fc, cracked: conc.cracked }).Rn, hef), V, lead)
+  aci.check('pryout', g, A.pryout(A.breakoutTension({ x, y, hef, fc: conc.fc, cracked: conc.cracked, post }).Rn, hef, undefined, kcp), V, lead)
   return () => Math.max(...['aciShear', 'shearBreakout', 'shearBreakoutBack', 'shearBreakoutSide', 'pryout'].map(id => ratioOf(aci, id)))
 }
 
@@ -216,3 +216,119 @@ const anchorGroup = hooked => ({
 })
 export const headedAnchor = anchorGroup(false)
 export const hookedAnchor = anchorGroup(true)
+
+import { ANCHOR_PRODUCTS, CONCRETE_TCVN, concreteOf, productOf, productValues, spacingAt } from './anchor-products.mjs'
+
+// ---- post-installed mechanical expansion anchors: ACI 318-19 Chapter 17 with product data qualified to ACI 355.2 ----
+const ISO_AREA = { 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353 }
+/** Critical edge distance (17.9.5) and smallest edge distance (Table 17.9.2(b)) in the absence of product data, as multiples of h_ef and d_a. */
+const EXPANSION = { TORQUE: { cac: 4, edge: 8 }, DISP: { cac: 4, edge: 10 } }
+const CATEGORY_PHI = { 1: 0.65, 2: 0.55, 3: 0.45 }
+const fieldOf = key => expansionAnchor.sections.flatMap(s => s.fields).find(f => f.key === key)
+export const expansionAnchor = {
+  id: 'expansion_anchor', title: ['Neo nở cơ học', 'Expansion anchors'],
+  scope: ['Nhóm neo nở cơ học lắp sau (nở bằng mô men xiết hoặc bằng chuyển vị) chịu kéo N, cắt V theo phương x và mô men M trong mặt phẳng x. Cường độ kéo tuột, cấp neo và các hệ số riêng lấy từ báo cáo đánh giá sản phẩm theo ACI 355.2. Bản thép coi là cứng.', 'Post-installed mechanical expansion anchors (torque-controlled or displacement-controlled) under tension N, shear V along x and moment M in the x plane. Pullout strength, anchor category and product factors come from the evaluation report of the product to ACI 355.2. The attachment is taken as rigid.'],
+  basis: ['ACI 318-19 Chương 17 (dạng SI) cho neo lắp sau, hệ số φ khi không có cốt thép bổ sung. Số liệu sản phẩm theo ACI 355.2; riêng Hilti HSA chỉ có đánh giá ETA theo EN 1992-4 nên dùng gần đúng, có ghi chú.', 'ACI 318-19 Chapter 17 (SI form) for post-installed anchors, φ factors without supplementary reinforcement. Product data to ACI 355.2; Hilti HSA has an ETA to EN 1992-4 only and is used as a noted approximation.'],
+  sections: [{ title: ['Neo', 'Anchors'], fields: [
+    pick('rod.product', 'Sản phẩm (điền sẵn số liệu, vẫn sửa được)', 'Product (fills the data, still editable)', 'HSL3-M16', [['', 'Nhập tay', 'Manual input'], ...ANCHOR_PRODUCTS.map(p => [p.key, p.name, p.name])], { fill: productValues }),
+    pick('rod.type', 'Loại neo', 'Anchor type', 'TORQUE', [['TORQUE', 'Nở bằng mô men xiết', 'Torque-controlled'], ['DISP', 'Nở bằng chuyển vị (đóng)', 'Displacement-controlled']]),
+    num('rod.d', 'Đường kính neo d_{a} (đường kính ngoài, kể cả ống nở)', 'Anchor diameter d_{a} (outside diameter, sleeve included)', 16),
+    zero('rod.Ase', 'A_{se} theo sản phẩm (mm², 0: theo ren ISO của d_{a})', 'A_{se} of the product (mm², 0: ISO thread of d_{a})'),
+    zero('rod.Nsa', 'Kéo đứt thép N_{sa} theo sản phẩm (kN, 0: A_{se}f_{uta})', 'Steel tension N_{sa} of the product (kN, 0: A_{se}f_{uta})'),
+    num('rod.fy', 'f_{ya} (MPa)', 'f_{ya} (MPa)', 640), num('rod.fu', 'f_{uta} (MPa)', 'f_{uta} (MPa)', 800), tick('rod.ductile', 'Thép neo dẻo', 'Ductile steel element', true),
+    num('rod.hef', 'Chiều sâu chôn hiệu quả h_{ef}', 'Effective embedment h_{ef}', 100),
+    pick('rod.category', 'Cấp neo theo ACI 355.2', 'Anchor category (ACI 355.2)', '1', [['1', 'Cấp 1', 'Category 1'], ['2', 'Cấp 2', 'Category 2'], ['3', 'Cấp 3', 'Category 3']]),
+    zero('rod.Npcr', 'Kéo tuột N_{p,cr} tại cường độ tham chiếu (kN, 0: không có)', 'Pullout N_{p,cr} at the reference strength (kN, 0: none)', 0, { show: f => f.conc.cracked }),
+    zero('rod.Npun', 'Kéo tuột N_{p,uncr} tại cường độ tham chiếu (kN, 0: không có)', 'Pullout N_{p,uncr} at the reference strength (kN, 0: none)', 0, { show: f => !f.conc.cracked }),
+    num('rod.fcp', 'Cường độ bê tông tham chiếu của N_{p} (MPa)', 'Reference concrete strength of N_{p} (MPa)', 17.2, { show: f => (f.conc.cracked ? f.rod.Npcr : f.rod.Npun) > 0 }),
+    num('rod.ncr', "Số mũ n của (f'_{c}/f_{ref}), bê tông nứt", "Exponent n of (f'_{c}/f_{ref}), cracked", 0.5, { show: f => f.conc.cracked && f.rod.Npcr > 0 }),
+    num('rod.nun', "Số mũ n của (f'_{c}/f_{ref}), bê tông không nứt", "Exponent n of (f'_{c}/f_{ref}), uncracked", 0.5, { show: f => !f.conc.cracked && f.rod.Npun > 0 }),
+    zero('rod.pmax', "Giới hạn trên của (f'_{c}/f_{ref})^{n} theo sản phẩm (0: không có)", "Upper limit of (f'_{c}/f_{ref})^{n} of the product (0: none)", 0, { show: f => (f.conc.cracked ? f.rod.Npcr : f.rod.Npun) > 0 }),
+    zero('rod.Vsa', 'Cắt thép V_{sa} theo sản phẩm (kN, 0: 0,6A_{se}f_{uta})', 'Steel shear V_{sa} of the product (kN, 0: 0.6A_{se}f_{uta})'),
+    tick('rod.noPullout', 'Báo cáo sản phẩm ghi kéo tuột không khống chế', 'The product report states that pullout does not govern', false, { show: f => !((f.conc.cracked ? f.rod.Npcr : f.rod.Npun) > 0) }),
+    num('rod.kc', 'k_{c} cho bê tông nứt (7 nếu không có số liệu sản phẩm)', 'k_{c} for cracked concrete (7 without product data)', 7, { show: f => f.conc.cracked }),
+    zero('rod.kuncr', 'k_{c} cho bê tông không nứt theo sản phẩm, ψ_{c,N} = 1 (0: k_{c} = 7 với ψ_{c,N} = 1,4)', 'k_{c} for uncracked concrete from the product, ψ_{c,N} = 1 (0: k_{c} = 7 with ψ_{c,N} = 1.4)', 0, { show: f => !f.conc.cracked }),
+    tick('rod.sleeve', 'Neo có ống lót tách rời thân neo (l_{e} = 2d_{a} khi tính cắt)', 'Distance sleeve separate from the expansion sleeve (l_{e} = 2d_{a} in shear)', false, { show: f => f.rod.type === 'TORQUE' }),
+    zero('rod.cac', 'Khoảng cách mép tới hạn c_{ac} (0: 4h_{ef})', 'Critical edge distance c_{ac} (0: 4h_{ef})', 0, { show: f => !f.conc.cracked }),
+    num('nx', 'Số hàng theo phương x (phương V)', 'Rows along x (direction of V)', 2, { integer: true, min: 1, max: 6 }), num('sx', 'Khoảng cách theo x', 'Spacing along x', 150, { show: f => f.nx > 1 }), num('ny', 'Số neo mỗi hàng theo y', 'Anchors per row along y', 2, { integer: true, min: 1, max: 6 }), num('sy', 'Khoảng cách theo y', 'Spacing along y', 150, { show: f => f.ny > 1 }), factorField] },
+  { title: ['Bê tông', 'Concrete'], fields: [pick('conc.class', "Cấp bê tông TCVN 5574:2018 (quy đổi gần đúng sang f'_{c})", "Concrete class to TCVN 5574:2018 (approximate conversion to f'_{c})", '', [['', "Nhập f'c trực tiếp", "Enter f'c directly"], ...CONCRETE_TCVN.map(c => [c.key, `${c.name} → ${String(c.fc).replace('.', ',')} MPa`, `${c.en} → ${c.fc} MPa`])], { fill: key => { const c = concreteOf(key); return c ? { 'conc.fc': c.fc } : null } }),
+    num('conc.fc', "f'_{c} mẫu trụ 150 × 300 (MPa)", "f'_{c}, 150 × 300 cylinder (MPa)", 25), num('cx1', 'Mép theo chiều V: hàng ngoài đến mép', 'Edge ahead of V: outer row to edge', 200), num('cx2', 'Mép phía sau', 'Edge behind', 200), num('cy1', 'Mép bên 1', 'Side edge 1', 200), num('cy2', 'Mép bên 2', 'Side edge 2', 200), num('conc.h', 'Chiều dày cấu kiện h_{a}', 'Member thickness h_{a}', 300), tick('conc.cracked', 'Bê tông có nứt ở tải trọng sử dụng', 'Concrete cracked at service load', true)] }],
+  loads: [F.LOAD.N, F.LOAD.V, F.LOAD.M], cases: [{ N: 40, V: 12 }],
+  // The thread area follows from d_a only for a stud of an ISO size; a sleeve anchor or another size needs A_se, or both N_sa and V_sa.
+  geometryErrors: i => (i.rod.Ase > 0 || (i.rod.Nsa > 0 && i.rod.Vsa > 0) || (ISO_AREA[i.rod.d] && !(i.rod.type === 'TORQUE' && i.rod.sleeve)) ? [] : ['rod.Ase']),
+  run(ctx, i, load) {
+    const rod = i.rod; const kind = EXPANSION[rod.type] ?? EXPANSION.TORQUE; const Ase = rod.Ase > 0 ? rod.Ase : ISO_AREA[rod.d] ?? 0; const r = { d: rod.d, Ase, futa: Math.min(rod.fu, 1.9 * rod.fy, 860) }; const grade = concreteOf(i.conc.class)
+    // The library row governs installation limits and product notes only while the anchor is still that product.
+    const row = productOf(rod.product); const product = row && row.d === rod.d && row.hef === rod.hef && row.type === rod.type ? row : null; const eta = product && !product.aci
+    const phiC = CATEGORY_PHI[rod.category] ?? 0.45; const cracked = i.conc.cracked; const cac = rod.cac > 0 ? rod.cac : kind.cac * rod.hef; const post = cracked ? { kc: rod.kc, psi: 1, cac, phi: phiC } : rod.kuncr > 0 ? { kc: rod.kuncr, psi: 1, cac, phi: phiC } : { kc: 7, psi: 1.4, cac, phi: phiC }
+    const fc = Math.min(i.conc.fc, eta ? product.fcRange[1] : 55); const conc = { ...i.conc, fc, grout: 0 }
+    const { aci, k, join } = strengthLevel(ctx, i.factor); const g = 'anchor'; const nx = i.nx; const ny = i.ny; const sx = nx > 1 ? i.sx : 0; const sy = ny > 1 ? i.sy : 0; const n = nx * ny; let M = Math.abs(load.M); const V = Math.abs(load.V)
+    // A positive moment pulls the rows next to edge cx1, a negative one those next to cx2.
+    const [front, back] = load.M < 0 ? [i.cx2, i.cx1] : [i.cx1, i.cx2]
+    const xs = Array.from({ length: nx }, (_, q) => (q - (nx - 1) / 2) * sx); const I = ny * xs.reduce((a, x) => a + x * x, 0)
+    if (M > 0 && !I) { ctx.review('moment', g, ['Neo chịu mô men', 'Anchors in bending'], ['Cần ít nhất hai hàng neo theo phương x để chịu mô men. Các kiểm tra còn lại chưa kể mô men này.', 'At least two rows along x are needed to carry the moment. The other checks leave this moment out.']); M = 0 }
+    const all = xs.map(x => load.N / n + (I ? M * x / I : 0)); const pulled = all.filter(t => t > 1e-9); let nr = () => 0; let vr = () => 0; const y = { a: i.cy1, n: ny, s: sy, b: i.cy2 }
+    if (pulled.length) {
+      const T = ny * pulled.reduce((a, b) => a + b, 0); const top = Math.max(...pulled); const m = pulled.length; const first = nx - m; const mean = xs.slice(first).reduce((a, x) => a + x, 0) / m; const e = Math.abs(ny * all.slice(first).reduce((a, t, q) => a + t * xs[first + q], 0) / T - mean)
+      const x = { a: front, n: m, s: sx, b: back + first * sx }
+      const lead = [step('r_{t}', 'N/n + M·x/Σx^{2}', '[N] / [n] + [M] · [x] / [I]', { N: load.N, n, M, x: Math.max(...xs), I: I || 1 }, top, 'kN'), given('T', T, 'kN', '', ['tổng lực kéo của nhóm', 'tension of the group']), ...raised('T', T, k)]
+      aci.check('aciSteel', g, rod.Nsa > 0 ? limit(['Thân neo chịu kéo, một neo', 'Anchor steel in tension, one anchor'], rod.Nsa * 1000, rod.ductile ? 0.75 : 0.65, 'kN', 'ACI 318-19 17.6.1', [given('N_{sa}', rod.Nsa * 1000, 'kN', product?.source ?? 'ACI 355.2', ['theo báo cáo sản phẩm', 'from the product report'])]) : A.steelTension(r, ['Thân neo chịu kéo, một neo', 'Anchor steel in tension, one anchor'], rod.ductile ? 0.75 : 0.65), k * top, lead)
+      aci.check('breakout', g, A.breakoutTension({ x, y, hef: rod.hef, fc, cracked, e, post }), k * T, lead)
+      const Np = cracked ? rod.Npcr : rod.Npun
+      if (Np > 0) { const n = cracked ? rod.ncr : rod.nun; const rise = Math.min((fc / rod.fcp) ** n, rod.pmax > 0 ? rod.pmax : Infinity); const Rn = Np * 1000 * rise; aci.check('pullout', g, limit(['Kéo tuột, một neo', 'Pullout, one anchor'], Rn, phiC, 'kN', 'ACI 318-19 17.6.3.2.1', [given(cracked ? 'N_{p,cr}' : 'N_{p,uncr}', Np * 1000, 'kN', product?.source ?? 'ACI 355.2', ['theo báo cáo sản phẩm', 'from the product report']), given('f_{ref}', rod.fcp, 'MPa', '', ['cường độ bê tông tham chiếu của N_{p}', 'reference concrete strength of N_{p}']), step('N_{pn}', rod.pmax > 0 ? "N_{p}·min((f'_{c}/f_{ref})^{n}; giới hạn)" : "N_{p}(f'_{c}/f_{ref})^{n}", rod.pmax > 0 ? '[N] · min(([fc] / [ref])^{[n]} ; [max])' : '[N] · ([fc] / [ref])^{[n]}', rod.pmax > 0 ? { N: Np * 1000, fc, ref: rod.fcp, n, max: rod.pmax } : { N: Np * 1000, fc, ref: rod.fcp, n }, Rn, 'kN', 'ACI 318-19 17.6.3.2.1')]), k * top, lead) } else if (!rod.noPullout) ctx.review('pullout', g, ['Kéo tuột', 'Pullout'], ['Chưa nhập cường độ kéo tuột của sản phẩm. Cường độ này chỉ lấy được từ thử nghiệm theo ACI 355.2 (ACI 318-19 17.6.3.2.1); hãy nhập N_{p} hoặc đánh dấu khi báo cáo ghi kéo tuột không khống chế.', 'No pullout strength of the product was entered. It can only come from tests to ACI 355.2 (ACI 318-19 17.6.3.2.1): enter N_{p}, or tick the box where the report states that pullout does not govern.']); else aci.note('Kéo tuột không kiểm tra vì báo cáo sản phẩm ghi kéo tuột không khống chế (ACI 318-19 17.6.3.2.1).', 'Pullout is not checked because the product report states that it does not govern (ACI 318-19 17.6.3.2.1).')
+      if (eta && !cracked) {
+        // Splitting to the ETA (EN 1992-4 7.2.1.7): N⁰ = min(pullout; cone) on the area set by c_cr,sp, with ψ_h,sp = 1.
+        const cs = cac; const span = q => A.reach(q.a, q.n, q.s, q.b, cs / 1.5); const Ao = 4 * cs * cs; const area = Math.min(x.n * y.n * Ao, span(x) * span(y)); const c = Math.min(x.a, x.b, y.a, y.b)
+        const cone = post.kc * post.psi * Math.sqrt(fc) * rod.hef ** 1.5; const N0 = Np > 0 ? Math.min(Np * 1000 * Math.min((fc / rod.fcp) ** (cracked ? rod.ncr : rod.nun), rod.pmax > 0 ? rod.pmax : Infinity), cone) : cone
+        const ps = Math.min(1, 0.7 + 0.3 * c / cs); const pe = 1 / (1 + e / cs); const Rn = N0 * area / Ao * ps * pe
+        aci.check('splitting', g, limit(['Chẻ tách bê tông (theo ETA)', 'Concrete splitting (to the ETA)'], Rn, phiC, 'kN', 'EN 1992-4 7.2.1.7', [given('c_{cr,sp}', cs, 'mm', product.source), step('N^{0}_{sp}', 'min(N_{pn}; k_{c}ψ_{c,N}√f\'_{c}·h_{ef}^{1.5})', '[N]', { N: N0 }, N0, 'kN', product.source),
+          step('A_{c,N}', 'L_{x}L_{y} ≤ n·(2c_{cr,sp})^{2}', 'min([x] · [y] ; [n] · 4 · [c]^{2})', { x: span(x), y: span(y), n: x.n * y.n, c: cs }, area, 'mm²', 'EN 1992-4 7.2.1.7'), step('ψ_{s,N}', '0.7 + 0.3c/c_{cr,sp} ≤ 1', 'min(1 ; 0.7 + 0.3 · [c] / [cs])', { c, cs }, ps, '', 'EN 1992-4 7.2.1.4'), step('ψ_{ec,N}', "1/(1 + e'_{N}/c_{cr,sp})", '1 / (1 + [e] / [cs])', { e, cs }, pe, '', 'EN 1992-4 7.2.1.4'),
+          step('N_{sp}', 'N^{0}_{sp}(A_{c,N}/A^{0}_{c,N})ψ_{s,N}ψ_{ec,N}', '[N] · [A] / [Ao] · [s] · [e]', { N: N0, A: area, Ao, s: ps, e: pe }, Rn, 'kN', 'EN 1992-4 7.2.1.7')]), k * T, lead)
+      }
+      nr = () => Math.max(...['aciSteel', 'breakout', 'pullout', 'splitting'].map(id => ratioOf(aci, id)))
+    }
+    if (V > 0) {
+      const Rn = rod.Vsa > 0 ? rod.Vsa * 1000 : 0.6 * r.Ase * r.futa
+      const steel = limit(['Thân neo chịu cắt, một neo', 'Anchor steel in shear, one anchor'], Rn, rod.ductile ? 0.65 : 0.6, 'kN', 'ACI 318-19 17.7.1', [rod.Vsa > 0 ? given('V_{sa}', Rn, 'kN', product?.source ?? 'ACI 355.2', ['theo báo cáo sản phẩm', 'from the product report']) : step('V_{sa}', '0.6A_{se,V}f_{uta}', '0.6 · [A] · [f]', { A: r.Ase, f: r.futa }, Rn, 'kN', 'ACI 318-19 Eq. 17.7.1.2b')])
+      vr = anchorShear(aci, { r, x: { a: i.cx1, n: nx, s: sx, b: i.cx2 }, y, hef: rod.hef, conc, V: k * V, lead: [given('V', V, 'kN'), ...raised('V', V, k)], post, steel, le: rod.type === 'TORQUE' && rod.sleeve ? 2 * r.d : undefined, kcp: eta ? 1 : null })
+    }
+    if (!aci.checks.length) aci.checks.push({ id: 'none', group: g, label: ['Neo không chịu kéo hoặc cắt', 'No tension or shear in the anchors'], demand: 0, capacity: 1, unit: '', ratio: 0, status: 'PASS', clause: '', steps: [] })
+    A.anchorInteraction(aci, g, nr(), vr()); join()
+    if (i.conc.fc > 55) ctx.note("f'_{c} lấy bằng 55 MPa khi tính bê tông: neo lắp sau trong bê tông mạnh hơn phải có thử nghiệm riêng (ACI 318-19 17.3.1).", "f'_{c} is taken as 55 MPa in the concrete checks: post-installed anchors in stronger concrete need their own tests (ACI 318-19 17.3.1).")
+    const cmin = Math.min(i.cx1, i.cx2, i.cy1, i.cy2); const smin = Math.min(nx > 1 ? i.sx : 1e4, ny > 1 ? i.sy : 1e4)
+    ctx.rule('fcMin', ["f'_{c} ≥ 17 MPa", "f'_{c} ≥ 17 MPa"], i.conc.fc, 17, 'min', 'ACI 318-19 19.2.1.1')
+    if (product) {
+      // Installation limits of the product replace the general ones of 17.9.
+      const of = [`theo ${product.source}`, `to ${product.source}`]; const need = spacingAt(product, cmin)
+      ctx.rule('edge', [`Khoảng cách mép ≥ c_{min} của sản phẩm (${of[0]})`, `Edge distance ≥ c_{min} of the product (${of[1]})`], cmin, product.pts[0], 'min', product.source)
+      if ((nx > 1 || ny > 1) && Number.isFinite(need)) ctx.rule('spacing', [`Khoảng cách neo ≥ s_{min} của sản phẩm ứng với khoảng cách mép này (${of[0]})`, `Anchor spacing ≥ s_{min} of the product at this edge distance (${of[1]})`], smin, need, 'min', product.source)
+      ctx.rule('thick', [`Chiều dày cấu kiện ≥ h_{min} của sản phẩm (${of[0]})`, `Member thickness ≥ h_{min} of the product (${of[1]})`], i.conc.h, product.hmin, 'min', product.source)
+      if (eta) ctx.rule('fcRange', [`f'_{c} ≥ ${product.fcRange[0]} MPa: phạm vi C20/25 đến C50/60 của ${product.source}`, `f'_{c} ≥ ${product.fcRange[0]} MPa: range C20/25 to C50/60 of ${product.source}`], i.conc.fc, product.fcRange[0], 'min', product.source)
+      const changed = Object.entries(productValues(product.key)).filter(([key, v]) => { const f = fieldOf(key); const now = key.split('.').reduce((o, q) => o?.[q], i); return !(f?.show && !f.show(i)) && now !== v && !(Number.isNaN(now) && v === 0) }).map(([key]) => fieldOf(key)?.label ?? [key, key])
+      ctx.note(`Số liệu neo lấy từ thư viện: ${product.name}, ${product.source}. Phải đối chiếu với báo cáo hiện hành của nhà sản xuất trước khi dùng.`, `Anchor data from the library: ${product.name}, ${product.source}. Check against the current report of the manufacturer before use.`)
+      if (changed.length) ctx.note(`Các giá trị đã sửa khác với thư viện: ${changed.map(c => c[0]).join('; ')}.`, `Values changed from the library: ${changed.map(c => c[1]).join('; ')}.`)
+      if (!product.aci) ctx.note(`${product.source} là đánh giá theo EN 1992-4 (giá trị đặc trưng), không phải ACI 355.2 mà ACI 318-19 17.1.2 yêu cầu. Ở đây dùng gần đúng: hình học, thép N_{Rk,s} và V_{Rk,s}, kéo tuột N_{Rk,p} tại C20/25 và c_{cr,sp} lấy từ ETA; k_{c} = 7 với ψ_{c,N} = 1,4 và các hệ số φ lấy theo ACI 318-19 với cấp neo 1 (γ_{inst} = 1,0), thép coi là không dẻo. Chẻ tách gần mép kiểm tra theo dạng của EN 1992-4 với ψ_{h,sp} = 1; bật ngược do cắt lấy k_{cp} = 1 vì chưa đọc được hệ số k_{8} của ETA; f'_{c} tính toán không quá 50 MPa (C50/60). Giá trị N_{Rk,p} của các chiều sâu chôn nông cần đối chiếu lại với bản ETA.`, `${product.source} is an assessment to EN 1992-4 (characteristic values), not the ACI 355.2 qualification that ACI 318-19 17.1.2 asks for. Used here as an approximation: geometry, steel N_{Rk,s} and V_{Rk,s}, pullout N_{Rk,p} at C20/25 and c_{cr,sp} from the ETA; k_{c} = 7 with ψ_{c,N} = 1.4 and the φ factors of ACI 318-19 for category 1 (γ_{inst} = 1.0), steel taken as not ductile. Splitting near edges is checked in the form of EN 1992-4 with ψ_{h,sp} = 1; pryout uses k_{cp} = 1 because the factor k_{8} of the ETA was not read; f'_{c} is limited to 50 MPa (C50/60). The N_{Rk,p} values of the shallow embedments should be compared with the ETA.`)
+      if (product.uncrackedOnly && cracked) ctx.review('crackedProduct', g, ['Sản phẩm trong bê tông nứt', 'Product in cracked concrete'], [`${product.name} chỉ được đánh giá cho bê tông không nứt (${product.source}). Hãy chọn sản phẩm có đánh giá cho bê tông nứt hoặc chứng minh bê tông không nứt.`, `${product.name} is assessed for uncracked concrete only (${product.source}). Choose a product assessed for cracked concrete, or show that the concrete stays uncracked.`])
+    } else {
+      if (row) ctx.note(`Đường kính, chiều sâu chôn hoặc loại neo đã sửa khác với ${row.name}: không dùng giới hạn lắp đặt và ghi chú của sản phẩm này nữa, các số liệu còn lại là số liệu nhập tay.`, `The diameter, embedment or type was changed from ${row.name}: the installation limits and notes of that product no longer apply, and the remaining data count as manual input.`)
+      if (nx > 1 || ny > 1) ctx.rule('spacing', ['Khoảng cách neo ≥ 6d_{a}', 'Anchor spacing ≥ 6d_{a}'], smin, 6 * r.d, 'min', 'ACI 318-19 17.9.2')
+      ctx.rule('edge', [`Khoảng cách mép ≥ ${kind.edge}d_{a} khi không có số liệu sản phẩm`, `Edge distance ≥ ${kind.edge}d_{a} without product data`], cmin, kind.edge * r.d, 'min', 'ACI 318-19 17.9.2')
+      ctx.rule('embed', ['h_{ef} ≤ max(2h_{a}/3; h_{a} − 100)', 'h_{ef} ≤ max(2h_{a}/3; h_{a} − 100)'], rod.hef, Math.max(2 * i.conc.h / 3, i.conc.h - 100), 'max', 'ACI 318-19 17.9.4')
+    }
+    if (grade) {
+      ctx.note(grade.rule === 'B' ? `f'_{c} quy đổi gần đúng từ cấp ${grade.name} (TCVN 5574:2018, mẫu lập phương 150 mm, xác suất bảo đảm 95 %): f'_{c} ≈ 0,8B, riêng B45 lấy 35 MPa. Đây không phải quy định của TCVN hay ACI 318; sai lệch ước khoảng −5 % đến +7 % về f'_{c}, tức khoảng một nửa về sức kháng vỡ bê tông. Khi hồ sơ quy định f'_{c} hoặc có kết quả thí nghiệm mẫu trụ thì dùng giá trị đó.` : `f'_{c} quy đổi gần đúng từ mác ${grade.name} (cường độ trung bình mẫu lập phương, kG/cm²): lấy giá trị nhỏ hơn giữa cấp B tương ứng (f'_{c} ≈ 0,8B) và f'_{c} ≈ 0,061M. Kém tin cậy hơn quy đổi từ cấp B vì giả định hệ số biến động 13,5 %. Khi hồ sơ quy định f'_{c} hoặc có kết quả thí nghiệm mẫu trụ thì dùng giá trị đó.`,
+        grade.rule === 'B' ? `f'_{c} is an approximate conversion from class ${grade.en} (TCVN 5574:2018, 150 mm cube, 95 % assurance): f'_{c} ≈ 0.8B, and 35 MPa at B45. This is not a rule of TCVN or ACI 318; the deviation is estimated at about −5 % to +7 % on f'_{c}, about half of that on concrete breakout. A specified or tested cylinder strength takes precedence.` : `f'_{c} is an approximate conversion from grade ${grade.en} (mean cube strength, kG/cm²): the lower of its customary class B (f'_{c} ≈ 0.8B) and f'_{c} ≈ 0.061M. Less reliable than the conversion from class B because a variation of 13.5 % is assumed. A specified or tested cylinder strength takes precedence.`)
+      if (Math.abs(i.conc.fc - grade.fc) > 1e-9) ctx.note(`f'_{c} đã nhập (${i.conc.fc} MPa) khác giá trị quy đổi của ${grade.name} (${grade.fc} MPa); phép tính dùng giá trị đã nhập.`, `The entered f'_{c} (${i.conc.fc} MPa) differs from the converted value of ${grade.en} (${grade.fc} MPa); the entered value is used.`)
+    }
+    ctx.note('Trục trung hòa của mô men lấy qua trọng tâm nhóm neo; mô men dương gây kéo các hàng neo phía mép theo chiều V, mô men âm gây kéo các hàng phía mép sau. Bê tông thường (λ_{a} = 1); trong bê tông nứt, sản phẩm phải được đánh giá cho bê tông nứt theo ACI 355.2. Khoảng cách, mép và chiều dày nhỏ hơn giới hạn trên chỉ dùng được khi báo cáo sản phẩm cho phép; khoảng cách mép còn không nhỏ hơn lớp bê tông bảo vệ và hai lần cỡ hạt cốt liệu lớn nhất. Chưa kiểm tra: động đất (ACI 318-19 17.10), tải dài hạn, bản thép, cánh tay đòn khi có lớp đệm.', 'The neutral axis for the moment passes through the centroid of the group; a positive moment pulls the rows next to the edge ahead of V, a negative one those next to the edge behind. Normalweight concrete (λ_{a} = 1); in cracked concrete the product must be qualified for cracked concrete to ACI 355.2. Spacing, edge distance and thickness below the limits above are allowed only where the product report gives them; the edge distance is also not less than the cover and twice the largest aggregate size. Not checked: seismic design (ACI 318-19 17.10), sustained load, the attachment plate, a lever arm over a levelling layer.')
+    return {}
+  },
+  figure(i, r, vi) {
+    const f = F.canvas(760, 360); const sx = i.nx > 1 ? i.sx : 0; const sy = i.ny > 1 ? i.sy : 0; const Lx = i.cx1 + i.cx2 + (i.nx - 1) * sx; const Ly = i.cy1 + i.cy2 + (i.ny - 1) * sy; const k = fit(Lx, Ly, 330, 280); const v = f.view(40, 30, k)
+    v.rect(0, 0, Lx, Ly, F.CONCRETE); for (let a = 0; a < i.nx; a++) for (let b = 0; b < i.ny; b++) v.bolt(Lx - i.cx1 - a * sx, i.cy1 + b * sy, i.rod.d)
+    v.dimH(Ly + 6 / k, Lx - i.cx1, Lx, show(i.cx1)); f.text(40 + Lx * k / 2, 350, vi ? 'Mặt bằng, V hướng sang phải' : 'Plan, V acts to the right')
+    const d = i.rod.d; const K = fit(500, i.conc.h, 230, 270); const q = f.view(610, 50, K); q.rect(-230, 0, 460, i.conc.h, F.CONCRETE); q.line(0, -2 * d, 0, i.rod.hef, F.BOLT, 4)
+    q.poly([[-0.5 * d, i.rod.hef - 1.6 * d], [0.5 * d, i.rod.hef - 1.6 * d], [0.85 * d, i.rod.hef], [-0.85 * d, i.rod.hef]], F.BOLT); q.dimV(150, 0, i.rod.hef, show(i.rod.hef)); f.text(610, 350, `d = ${show(d)}, ${vi ? 'cấu kiện dày' : 'member thickness'} ${show(i.conc.h)}`)
+    return f
+  },
+}

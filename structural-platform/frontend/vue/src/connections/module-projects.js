@@ -10,7 +10,8 @@ export const readProjects = (storage, user, calculator) => readAll(storage, user
 export function writeProjects(storage, user, calculator, rows) { storage.setItem(key(user), JSON.stringify([...readAll(storage, user).filter(r => r.connection !== calculator.id), ...rows])) }
 export function openProject(calculator, project) {
   if (project?.format !== FORMAT || project.version !== 1 || project.connection !== calculator.id || typeof project.name !== 'string' || !project.form) return null
-  const form = defaults(calculator); const given = project.form
+  // No library fill here: a file without a valid library choice opens as manual input with the plain field defaults.
+  const form = defaults(calculator, false); const given = project.form
   if (['LRFD', 'ASD'].includes(given.method)) form.method = given.method
   for (const f of fieldsOf(calculator)) {
     const v = read(given, f.key)

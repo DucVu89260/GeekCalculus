@@ -47,7 +47,7 @@ const VARIANTS = {
   double_angle_shear: [{ atBeam: 'WELD' }, { atSupport: 'WELD' }, { 'beam.dct': 40, 'beam.c': 120 }], single_angle_shear: [{ atBeam: 'WELD', atSupport: 'WELD' }], unstiffened_seat: [{ atSupport: 'WELD' }],
   direct_welded_moment: [{ 'flange.weld': 'FILLET' }, { 'column.stiff': true }], bolted_beam_splice: [{ 'inner.on': true }, { 'web.columns': 2 }], bolted_column_splice: [{ 'inner.on': true }],
   bolt_group: [{ e: 0 }, { e: -200 }, { columns: 1 }], weld_group: [{ shape: 'LINES' }, { shape: 'L' }, { shape: 'BOX' }, { shape: 'HORIZ' }, { shape: 'LINE' }, { e: -100 }],
-  headed_anchor: [{ 'rod.plate': 80 }, { nx: 1, ny: 1 }, { nx: 3, ny: 3 }], hooked_anchor: [{ nx: 1 }],
+  headed_anchor: [{ 'rod.plate': 80 }, { nx: 1, ny: 1 }, { nx: 3, ny: 3 }], hooked_anchor: [{ nx: 1 }], expansion_anchor: [{ nx: 1, ny: 1 }, { nx: 3, sx: null }, { 'rod.type': 'DISP', 'conc.cracked': false }],
   hss_t_y: [{ shape: 'ROUND' }, { 'branch.theta': 45 }], hss_x: [{ shape: 'ROUND', 'branch.theta': 60 }], hss_k_n: [{ shape: 'ROUND' }, { layout: 'OVERLAP' }, { layout: 'OVERLAP', over: '1', shape: 'ROUND' }, { 'tens.theta': 90 }],
   hss_longitudinal_plate: [{ shape: 'ROUND' }, { through: true }], hss_transverse_plate: [{ shape: 'ROUND' }, { kind: 'X' }, { shape: 'ROUND', kind: 'X', 'plate.l': 219 }],
   brace_gusset: [{ attach: 'WELD' }, { planes: 1 }, { side: 'WEB' }, { columns: 2 }, { theta: 30 }], hss_slotted_gusset: [{ shape: 'ROUND' }, { side: 'WEB', theta: 60 }],

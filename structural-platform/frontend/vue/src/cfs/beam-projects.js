@@ -2,6 +2,7 @@
  * Saved beams: the whole form, the design method and the library sections it uses. Kept in this browser per account,
  * and as a .json file that can be moved to another computer. Opening checks every field, because files can be edited.
  */
+import { DEFAULT_EDITION, EDITIONS } from './load-combinations.js'
 import { CASES, LOAD_TYPES, buildSection, defaultForm, defaultSection, evenPositions, newLoad, resizeSpans } from './beam-form.js'
 import { addSection } from './cfs-import.js'
 
@@ -63,6 +64,7 @@ export function openProject(raw, library) {
   form.cases = CASES.filter(k => k === 'D' || (Array.isArray(f.cases) && f.cases.includes(k)))
   form.loadItems = (Array.isArray(f.loadItems) ? list(f.loadItems, 300) : oldLoads(f)).filter(l => form.cases.includes(l.case)).map(loadItem)
   form.combinations = list(f.combinations, 300).filter(c => ['LRFD', 'ASD', 'deflection'].includes(c.method)).map(c => ({ method: c.method, ...Object.fromEntries(form.cases.map(k => [k, number(c[k], 0)])) }))
+  form.combinationCode = oneOf(f.combinationCode, Object.keys(EDITIONS), DEFAULT_EDITION)
   form.deflectionLimit = number(f.deflectionLimit, null)
   // A different section under the same name in the library is kept; the project's own one gets a new name.
   let rows = library

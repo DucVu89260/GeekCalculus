@@ -48,3 +48,9 @@ test('version 1 projects open with their three load lists and brace points', () 
   assert.deepEqual(out.loadItems, [F.newLoad('D', 0.3), F.newLoad('W', -1), F.newLoad('W', -0.2, { x1: 0, x2: 2000 }), F.newLoad('D', 0.1, { angle: 90 })])
   assert.deepEqual(F.bracePositions(out), [2000, 4000, 7500]); assert.equal(F.formProblem(out, openProject(old, []).library), null)
 })
+test('a project keeps its combination standard; older ones open with ASCE 7-16', () => {
+  const form = F.defaultForm(); form.combinationCode = '7-22'
+  const project = makeProject({ name: 'a', form, library: [], method: 'ASD', savedAt: '' })
+  assert.equal(openProject(project, []).form.combinationCode, '7-22')
+  for (const value of [undefined, '7-05', '__proto__']) assert.equal(openProject({ ...project, form: { ...project.form, combinationCode: value } }, []).form.combinationCode, '7-16')
+})

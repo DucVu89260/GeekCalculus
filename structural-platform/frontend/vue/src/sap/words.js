@@ -21,4 +21,6 @@ const REASONS = [
   [/Envelope\/modal\/nonconcurrent/, 'Nội lực không đồng thời', 'The forces are not simultaneous'], [/^Fy|^Fu|Fy\/Fu/, 'Thiếu Fy hoặc Fu trong vật liệu SAP2000', 'Fy or Fu is missing in the SAP2000 material'],
   [/^tf ≠ tw/, 'Thép hộp hoặc thép góc có tf khác tw chưa được hỗ trợ', 'Boxes and angles with tf different from tw are not supported'], [/^gap > 0/, 'Khe hở giữa hai thép góc phải lớn hơn 0', 'The gap between the two angles must be greater than 0'],
 ]
-export function reasonText(value, vi) { const k = REASONS.find(([r]) => r.test(value)); return k ? k[vi ? 1 : 2] : value }
+/** SAP2000 steel design ratio types. */
+export const SAP_RATIO = { 1: ['P-M-M', 'P-M-M'], 2: ['Cắt trục mạnh', 'Major shear'], 3: ['Cắt trục yếu', 'Minor shear'] }
+export function reasonText(text, vi) { const value = text.replace(/⟦([^|⟧]*)\|([^⟧]*)⟧/g, vi ? '$1' : '$2'); const k = REASONS.find(([r]) => r.test(value)); return k ? k[vi ? 1 : 2] : value }

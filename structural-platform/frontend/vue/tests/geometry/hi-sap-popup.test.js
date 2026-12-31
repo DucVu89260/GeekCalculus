@@ -6,7 +6,7 @@ import vm from 'node:vm'
 const read=name=>readFileSync(new URL('../../public/'+name,import.meta.url),'utf8')
 const html=read('hi-doubly-symmetric-aisc360-10.html')
 const panel=read('sap2000-api/26.2.0/index.html')
-const code=html.slice(html.indexOf('const cbFinite='),html.indexOf('function sapCbDiagramEligible'))+html.slice(html.indexOf('const forceDisplay='),html.indexOf('function cbSourceText'))+html.slice(html.indexOf('const sapDialog='),html.indexOf('function initialiseSapComponent(){'))
+const code=read('ih-sap-station.js')+html.slice(html.indexOf('const cbFinite='),html.indexOf('function sapCbDiagramEligible'))+html.slice(html.indexOf('const forceDisplay='),html.indexOf('function cbSourceText'))+html.slice(html.indexOf('const sapDialog='),html.indexOf('function initialiseSapComponent(){'))
 const origin='https://ducvu89260.github.io'
 function popup(){
  const nodes={},find=id=>nodes[id]??={value:'',get valueAsNumber(){return this.value===''?NaN:Number(this.value)},add(){},setAttribute(k,v){this[k]=v}}

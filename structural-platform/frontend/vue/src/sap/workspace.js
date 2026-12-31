@@ -9,8 +9,9 @@ import { connectClient, keepToken, readForces, readSelection, readSnapshot, read
 import { blockedReason, codesOf, confirmMethod, methodOf, readConfirmed, readWind, saveWind } from './combos.js'
 import { DEFAULT_PREFIXES, ROLES, classifyFrames } from './roles.js'
 import { endContext, endNeighbours } from './joints.js'
-import { defaultModuleSettings, defaultPositions, designMember, prepareMembers, rowsAt, sectionFamily } from './design.js'
+import { defaultModuleSettings, defaultPositions, designMember, prepareMembers, rowsAt, sectionFamily, segmentLayout } from './design.js'
 import { EXTENDED, checkForm, endData, fillForm, judge, leftOver, refreshForm, sectionAt, sizeForm } from './fit.js'
+import { stationBlock } from './ih-design.js'
 import { askOpen } from './handoff.js'
 
 const DESIGNED = ROLES
@@ -98,9 +99,11 @@ const basesOf = f => ({ I: contextOf(f, 'I').kinds[0].kind === 'base', J: contex
 async function engines() {
   if (data.engines) return data.engines
   const load = name => import(/* @vite-ignore */ new URL(import.meta.env.BASE_URL + name, location.href).href)
-  if (!window.Aisc36010Resistance) await new Promise((done, fail) => { const s = document.createElement('script'); s.src = import.meta.env.BASE_URL + 'aisc360-10-resistance.js'; s.onload = done; s.onerror = () => fail(Error('aisc360-10-resistance.js')); document.head.append(s) })
-  const [report, handoff] = await Promise.all([load('sap-steel-report.mjs'), load('sap2000-api/26.2.0/design_handoff.mjs')])
-  return (data.engines = { report, handoff, factors: window.Aisc36010Resistance, calculateHss, calculateOpen, load })
+  const script = (name, ready) => ready || new Promise((done, fail) => { const s = document.createElement('script'); s.src = import.meta.env.BASE_URL + name; s.onload = done; s.onerror = () => fail(Error(name)); document.head.append(s) })
+  await Promise.all([script('aisc360-10-resistance.js', window.Aisc36010Resistance), script('ih-sap-station.js', window.IhSapStation)])
+  const block = stationBlock(window.IhSapStation)
+  const [handoff, ...parts] = await Promise.all(['sap2000-api/26.2.0/design_handoff.mjs', 'sap-steel-report.mjs', 'sap-component-bridge.mjs', 'aisc360-10-verified-hi.mjs', 'hi-section-properties-core.mjs', 'hi-design-steps.mjs'].map(load))
+  return (data.engines = { block, layout: job => segmentLayout(job, block), ih: Object.assign({}, ...parts), handoff, factors: window.Aisc36010Resistance, calculateHss, calculateOpen, load })
 }
 const numbers = o => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, Number(v)]))
 const chosenFrames = () => data.list.filter(f => state.chosen[f.frame])
@@ -137,7 +140,7 @@ export const itemOf = frame => data.items.get(frame)
 export function forcesAt(frame, marks, combo) { const item = data.items.get(frame); return item ? rowsAt({ ...item, cases: item.cases.filter(r => r.output_case === combo) }, marks) : [] }
 
 // ---- connections ----
-const layout = m => data.engines.report.nonprismaticSegmentLayout(m)
+const layout = job => data.engines.layout(job)
 export function endOf(frame, end) { const item = data.items.get(frame); return item ? endData(item, end, contextOf(item, end), data.snapshot, layout) : null }
 /** The joined member at this joint: its own end, or the point along it when the joint lies on its span. */
 function joined(o) {
@@ -199,6 +202,7 @@ export const openFile = content => task('file', async () => {
   let f; try { f = JSON.parse(content) } catch { f = null }
   if (f?.format !== FORMAT || f.version !== 1 || !f.inventory?.frames || !f.combinations?.data) throw Error('Không phải file làm việc SAP2000 · Not a SAP2000 working file')
   reset(); useModel(f.model, f.inventory, f.combinations); for (const k of KEPT) if (f.settings?.[k] !== undefined) state[k] = f.settings[k]
+  state.settings = { ...defaultModuleSettings(), ...state.settings }
   classify(); Object.assign(data, { snapshot: f.snapshot, dataset: f.dataset, combos: f.combos }); state.offline = true; data.savedLinks = f.links ?? []
 }).then(async () => {
   if (state.error || !data.dataset) return

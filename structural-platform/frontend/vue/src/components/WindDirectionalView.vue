@@ -1,8 +1,15 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import WindVietnamBasis from './WindVietnamBasis.vue'
+import { initialVietnam, keepVietnam } from '../wind/site-data.js'
 import { calculateWind710 } from '../../../../standards/asce7-10-wind.mjs'
 
-const props = defineProps({ locale: { type: String, default: 'vi' } })
+const props = defineProps({ locale: { type: String, default: 'vi' }, user: { type: Object, default: null } })
+const vietnam = reactive(initialVietnam(props.user))
+watch(vietnam, () => keepVietnam(props.user, vietnam), { deep: true })
+function applyVietnam({ V, exposure: e }) { windSpeed.value = V; if (e) exposure.value = e }
+let typed = 40
+watch(() => vietnam.on, on => { if (on) typed = windSpeed.value; else if (windSpeed.value === null) windSpeed.value = typed }, { flush: 'sync' })
 const standard = ref('asce7-10')
 const family = computed(() => standard.value.startsWith('asce') ? 'asce' : 'eurocode')
 const roof = ref('gable')
@@ -63,6 +70,7 @@ const msg = (vi, english) => en.value ? english : vi
       <button type="button" disabled>ASCE 7-16</button>
       <button type="button" disabled>ASCE 7-22</button>
     </div>
+    <WindVietnamBasis :locale="locale" :form="vietnam" @apply="applyVietnam" />
     <div class="wind-content">
       <section class="wind-panel">
         <h3>01. {{ msg('Cấu hình công trình', 'Building configuration') }}</h3>
@@ -73,8 +81,8 @@ const msg = (vi, english) => en.value ? english : vi
           <label><span>{{ msg('Phân loại độ kín', 'Enclosure classification') }}</span>
             <select v-model="enclosure"><option value="enclosed">Enclosed Building</option><option value="partially-enclosed">Partially Enclosed Building</option></select>
           </label>
-          <label><span>V (m/s)</span><input v-model.number="windSpeed" type="number" min="0.01" step="0.1" /></label>
-          <label><span>Exposure</span><select v-model="exposure"><option>B</option><option>C</option><option>D</option></select></label>
+          <label><span>V (m/s)</span><input v-model.number="windSpeed" :disabled="vietnam.on" type="number" min="0.01" step="0.1" /></label>
+          <label><span>Exposure</span><select v-model="exposure" :disabled="vietnam.on"><option>B</option><option>C</option><option>D</option></select></label>
           <label><span>h (m)</span><input v-model.number="height" type="number" min="0.01" step="0.1" /></label>
           <label><span>z (m)</span><input v-model.number="evaluationHeight" type="number" min="0" step="0.1" /></label>
           <label><span>L (m) · {{ msg('Song song gió', 'Along wind') }}</span><input v-model.number="length" type="number" min="0.01" /></label>

@@ -6,7 +6,14 @@ import WindBuildingSketch from './WindBuildingSketch.vue'
 import WindFigure3d from './WindFigure3d.vue'
 import { MODELS } from '../../../../standards/wind/index.mjs'
 import WindPressureTable from './WindPressureTable.vue'
-const props = defineProps({locale:{type:String,default:'vi'}})
+import WindVietnamBasis from './WindVietnamBasis.vue'
+import { initialVietnam, keepVietnam } from '../wind/site-data.js'
+const props = defineProps({locale:{type:String,default:'vi'},user:{type:Object,default:null}})
+const vietnam = reactive(initialVietnam(props.user))
+watch(vietnam, () => keepVietnam(props.user, vietnam), { deep: true })
+function applyVietnam({V,exposure}){ input.windSpeed=V===null?null:Number((input.speedUnit==='m/s'?V:V*3.6).toFixed(3)); if(exposure) input.exposure=exposure }
+let typed=null
+watch(()=>vietnam.on,on=>{ if(on) typed={windSpeed:input.windSpeed,speedUnit:input.speedUnit,exposure:input.exposure}; else if(input.windSpeed===null) Object.assign(input,typed??{windSpeed:196,speedUnit:'km/h'}) },{flush:'sync'})
 const en = computed(()=>props.locale === 'en')
 const t = (vi,english)=>en.value ? english : vi
 const input = reactive({project:'',windSpeed:196,speedUnit:'km/h',exposure:'B',ridgeHeight:12,eaveHeight:10,width:50,length:95,roofType:'GABLE',kzt:1,kd:.85,enclosure:'ENCLOSED',hurricane:false,conditionsConfirmed:false})
@@ -52,11 +59,12 @@ const pdf = page=>`${import.meta.env.BASE_URL}standards/asce7-10.pdf#page=${page
 
         <section id="inputs" class="report-block">
           <div class="section-heading"><span>02</span><div><h2>{{ t('Thông số đầu vào','Input data') }}</h2><p>{{ t('Hình học, vận tốc gió và phân loại công trình','Geometry, basic wind speed and building classification') }}</p></div></div>
+          <WindVietnamBasis :locale="locale" :form="vietnam" @apply="applyVietnam" />
           <label class="project-field">{{ t('Dự án','Project') }}<input v-model="input.project" maxlength="160" :placeholder="t('Tên dự án (tùy chọn)','Project name (optional)')" /></label>
           <div class="input-and-sketch">
             <div class="envelope-fields">
-              <label>{{ t('Vận tốc gió cơ bản','Basic wind speed') }} · V<div class="speed-control"><input v-model.number="input.windSpeed" name="windSpeed" type="number" min="0.01" step="0.1" /><select v-model="input.speedUnit" aria-label="Wind speed unit"><option>km/h</option><option>m/s</option></select></div><small>Fig. 26.5-1 · {{ t('Theo cấp rủi ro','Risk-category specific') }}</small></label>
-              <label>{{ t('Dạng địa hình đón gió','Exposure category') }}<select v-model="input.exposure" name="exposure"><option>B</option><option>C</option><option>D</option></select><small>§26.7</small></label>
+              <label>{{ t('Vận tốc gió cơ bản','Basic wind speed') }} · V<div class="speed-control"><input v-model.number="input.windSpeed" :disabled="vietnam.on" name="windSpeed" type="number" min="0.01" step="0.1" /><select v-model="input.speedUnit" aria-label="Wind speed unit"><option>km/h</option><option>m/s</option></select></div><small>Fig. 26.5-1 · {{ t('Theo cấp rủi ro','Risk-category specific') }}</small></label>
+              <label>{{ t('Dạng địa hình đón gió','Exposure category') }}<select v-model="input.exposure" :disabled="vietnam.on" name="exposure"><option>B</option><option>C</option><option>D</option></select><small>§26.7</small></label>
               <label>{{ t('Cao độ đỉnh mái','Ridge height') }} · hr (m)<input v-model.number="input.ridgeHeight" name="ridgeHeight" type="number" min="0.01" step="0.1" /><small>hr ≥ he</small></label>
               <label>{{ t('Cao độ diềm mái','Eave height') }} · he (m)<input v-model.number="input.eaveHeight" name="eaveHeight" type="number" min="0.01" step="0.1" /><small>he ≤ hr</small></label>
               <label>{{ t('Bề rộng ngang nhà','Building width') }} · B (m)<input v-model.number="input.width" name="width" type="number" min="0.01" step="0.1" /><small>{{ t('Vuông góc đường đỉnh mái','Normal to building ridge') }}</small></label>

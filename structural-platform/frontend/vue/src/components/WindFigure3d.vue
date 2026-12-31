@@ -15,7 +15,7 @@ onMounted(() => { observer = new ResizeObserver(([entry]) => { narrow.value = en
 onBeforeUnmount(() => observer?.disconnect())
 const figure = computed(() => props.draw(model.value.scene, camera.value, narrow.value ? { width: 400, height: 300 } : {}))
 const clean = text => text.replace(/[_^]\{([^}]*)\}/g, '$1')
-const turn = (az, el) => { props.view.az = ((az + 540) % 360) - 180; props.view.el = Math.min(89, Math.max(4, el)) }
+const turn = (az, el) => { props.view.az = ((az + 540) % 360) - 180; props.view.el = Math.min(89, Math.max(Math.min(4, camera.value.el), el)) }
 const reset = () => { delete props.view.az; delete props.view.el }
 const PRESETS = [['front', -90, 6, 'Trước', 'Front'], ['side', 0, 6, 'Bên', 'Side'], ['top', -90, 89, 'Trên', 'Top'], ['back', 125, 24, 'Sau', 'Back']]
 function down(event) { if (event.button) return; drag.value = { x: event.clientX, y: event.clientY, ...camera.value }; event.currentTarget.setPointerCapture(event.pointerId) }

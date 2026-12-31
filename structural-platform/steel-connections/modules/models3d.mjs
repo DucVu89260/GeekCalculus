@@ -112,7 +112,7 @@ function boltedFlangePlate(i, vi) {
   }
   s.dim([0, -p.b / 2, zTop + p.t], [len, -p.b / 2, zTop + p.t], [0, 0, 120], `${mm(len)}`)
   s.dim([len, -p.gauge / 2, zTop + p.t], [len, p.gauge / 2, zTop + p.t], [60, 0, 0], `g = ${mm(p.gauge)}`)
-  s.legend.push(`${vi ? 'Bản nối cánh' : 'Flange plates'} ${mm(len)} × ${mm(p.b)} × ${mm(p.t)}`, `2 × ${2 * p.rows} M${i.bolt.d} ${i.bolt.grade}, s = ${mm(p.pitch)}`)
+  s.legend.push(`${vi ? 'Bản nối cánh' : 'Flange plates'} ${mm(len)} × ${mm(p.b)} × ${mm(p.t)}`, `${vi ? 'Mỗi cánh' : 'Each flange'}: ${2 * p.rows} M${i.bolt.d} ${i.bolt.grade}, s = ${mm(p.pitch)}`, `${vi ? 'Bản bụng' : 'Web plate'} ${mm(i.web.L)} × ${mm(i.web.t)}, ${i.web.rows} M${i.bolt.d}`)
   return [{ title: vi ? 'Mô hình 3D của liên kết, mm' : '3D model of the connection, mm', scene: s }]
 }
 function weldedFlangePlate(i, vi) {
@@ -126,7 +126,7 @@ function weldedFlangePlate(i, vi) {
   }
   s.dim([p.free, -p.b / 2, zTop + p.t], [len, -p.b / 2, zTop + p.t], [0, 0, 80], `L_{w} = ${mm(p.Lw)}`)
   s.dim([len, -p.b / 2, zTop + p.t], [len, p.b / 2, zTop + p.t], [60, 0, 0], `b = ${mm(p.b)}`)
-  s.legend.push(`${vi ? 'Bản nối cánh' : 'Flange plates'} ${mm(len)} × ${mm(p.b)} × ${mm(p.t)}`, `${vi ? 'Hàn góc vào cánh dầm' : 'Fillets to the beam flange'} ${mm(p.w)}`)
+  s.legend.push(`${vi ? 'Bản nối cánh' : 'Flange plates'} ${mm(len)} × ${mm(p.b)} × ${mm(p.t)}`, `${vi ? 'Hàn góc vào cánh dầm' : 'Fillets to the beam flange'} ${mm(p.w)}`, `${vi ? 'Bản bụng' : 'Web plate'} ${mm(i.web.L)} × ${mm(i.web.t)}, ${i.web.rows} M${i.bolt.d}`)
   return [{ title: vi ? 'Mô hình 3D của liên kết, mm' : '3D model of the connection, mm', scene: s }]
 }
 
@@ -153,12 +153,15 @@ function columnBase(i, vi) {
   return [{ title: vi ? 'Mô hình 3D của chân cột, mm' : '3D model of the column base, mm', scene: s, view: { az: -55, el: 22 } }]
 }
 
-export const MODELS = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE }
+const ALL = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE }
+/** A field hidden by another choice can be empty: it counts as 0 so the figure never holds an invalid number. */
+const clean = v => (v === null || (typeof v === 'number' && !Number.isFinite(v)) ? 0 : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, clean(w)])) : v)
+export const MODELS = Object.fromEntries(Object.entries(ALL).map(([id, model]) => [id, (input, vi) => model(clean(input), vi)]))
 export const hasModel = id => Boolean(MODELS[id])
 export { VIEW, beam, beamDim, bolt, column, frame, hexagon, lengthOf, prism, section, support, weld }
 /** Draws a model in the given view. Text is larger than in the wind figures and there is no ground under a joint. */
 export function draw(model, view = {}, size = {}) {
-  const f = render(model, { ...VIEW, ...view }, { ...size, ground: false })
+  const f = render(model, { ...VIEW, ...view }, { ...size, ground: false, font: FONT })
   for (const shape of f.shapes) if (shape[0] === 'text') shape[1]['font-size'] = FONT
   return f
 }

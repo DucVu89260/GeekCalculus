@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import CfsFigure from './CfsFigure.vue'
-import { CASES, UNIT_WEIGHT, bracePositions, buildSection, caseName, combinationName, grossProperties, hasLoadAcross, newLoad, toggleCase } from '../cfs/beam-form.js'
+import CfsLoadGrid from './CfsLoadGrid.vue'
+import { UNIT_WEIGHT, bracePositions, buildSection, caseName, combinationName, grossProperties, hasLoadAcross } from '../cfs/beam-form.js'
 import { EDITIONS, asceCombinations, isPreset, unusedLoads } from '../cfs/load-combinations.js'
 import { PURLIN_LIMITS, limitName, sourceName } from '../cfs/deflection-limits.js'
 import { formGeometry, loadFigure, loadRows } from '../cfs/beam-figures.js'
@@ -9,27 +10,9 @@ import { formGeometry, loadFigure, loadRows } from '../cfs/beam-figures.js'
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, f: { type: Function, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
 const title = id => caseName(id, props.locale === 'vi')
-/** Every load case with its loads; index is the place in form.loadItems. */
-const groups = computed(() => CASES.map(id => ({ id, used: props.form.cases.includes(id), rows: props.form.loadItems.map((load, index) => ({ load, index })).filter(r => r.load.case === id) })))
 const points = computed(() => props.form.loadItems.some(l => l.type === 'POINT'))
 const unused = computed(() => unusedLoads(props.form))
 const preset = computed(() => isPreset(props.form))
-const total = computed(() => props.form.spans.reduce((a, b) => a + (Number(b) || 0), 0))
-const types = computed(() => [['UNIFORM', m('Phân bố đều', 'Uniform')], ['LINEAR', m('Phân bố tuyến tính', 'Linear')], ['POINT', m('Tập trung', 'Point')]])
-const number = event => (event.target.value === '' ? null : Number(event.target.value))
-
-function toggle(id) {
-  const n = props.form.loadItems.filter(l => l.case === id).length
-  if (props.form.cases.includes(id) && n && !window.confirm(m(`Bỏ ${title(id)} sẽ xóa ${n} tải đã nhập. Tiếp tục?`, `Removing ${title(id)} deletes its ${n} loads. Continue?`))) return false
-  toggleCase(props.form, id)
-  return true
-}
-/** The checkbox keeps its state when the user declines. */
-function check(id, event) { if (!toggle(id)) event.target.checked = true }
-function add(id, type) {
-  if (!props.form.cases.includes(id)) toggleCase(props.form, id)
-  props.form.loadItems.push(newLoad(id, type === 'POINT' ? 1 : 0.5, { type, ...(type === 'POINT' && { x1: Number(props.form.spans[0]) / 2 }) }))
-}
 /** Builds the combinations of an edition; edited ones are replaced only after a question. */
 function generate(code) {
   if (!preset.value && !window.confirm(m(`Thay toàn bộ tổ hợp hiện có bằng tổ hợp ASCE ${code}?`, `Replace all current combinations with those of ASCE ${code}?`))) return false
@@ -39,9 +22,6 @@ function generate(code) {
 }
 /** The list keeps its value when the user declines. */
 function chooseEdition(event) { if (!generate(event.target.value)) event.target.value = props.form.combinationCode }
-function changeType(load, type) { load.type = type; if (type === 'POINT' && load.x1 === null) load.x1 = Number(props.form.spans[0]) / 2; if (type === 'LINEAR' && !Number.isFinite(load.w2)) load.w2 = load.w }
-function duplicate(row) { props.form.loadItems.splice(row.index + 1, 0, { ...row.load }) }
-function changeDirection(load, value) { load.angle = value === 'OTHER' ? 30 : Number(value) }
 
 // ---- diagram ----
 /** Load patterns that hold a load; D also when only self weight acts. */
@@ -76,24 +56,9 @@ const figure = computed(() => {
 <template>
   <section id="cfs-loads" class="panel"><h3>05 · {{ m('Tải trọng', 'Loads') }}</h3>
     <h4 id="cfs-patterns">Load Pattern</h4>
-    <p class="hint">{{ m('Nhập tải cho từng Load Pattern bằng các nút bên phải tên. Để trống Từ và Đến là tác dụng trên toàn dầm; vị trí tính từ đầu trái dầm. Tải dương hướng xuống hoặc sang phải trên hình tiết diện; gió bốc nhập số âm.', 'Add loads to a load pattern with the buttons next to its name. Leave From and To empty to load the whole beam; positions are measured from the left end. Positive loads act down, or to the right in the section sketch; enter uplift as negative.') }}</p>
-    <div class="table-wrap"><table class="loads"><thead><tr><th>{{ m('Dạng', 'Type') }}</th><th>{{ m('Hướng', 'Direction') }}</th><th>{{ m('Từ (mm)', 'From (mm)') }}</th><th>{{ m('Đến (mm)', 'To (mm)') }}</th><th>{{ m('Đầu', 'Start') }}</th><th>{{ m('Cuối', 'End') }}</th><th v-if="points">{{ m('Tựa N (mm)', 'Bearing N (mm)') }}</th><th></th></tr></thead>
-      <tbody v-for="g in groups" :key="g.id">
-        <tr class="case" :class="{ off: !g.used }"><th :colspan="points ? 8 : 7" scope="rowgroup"><div>
-          <label><input type="checkbox" :checked="g.used" :disabled="g.id === 'D'" @change="check(g.id, $event)">{{ title(g.id) }}</label>
-          <span class="add"><button v-for="[id, text] in types" :key="id" type="button" :aria-label="`${m('Thêm vào', 'Add to')} ${title(g.id)}: ${text}`" @click="add(g.id, id)">+ {{ text }}</button></span></div></th></tr>
-        <tr v-if="g.id === 'D'" class="own"><td :colspan="points ? 8 : 7"><label class="check"><input v-model="form.selfWeight" type="checkbox">{{ m('Tự cộng trọng lượng bản thân', 'Add self weight') }}</label>
-          <label v-if="form.selfWeight" class="check"><input v-model="form.selfWeightAcross" type="checkbox">{{ m('Trọng lượng bản thân tác dụng ngang bản bụng (dầm tường)', 'Self weight acts across the web (wall girts)') }}</label></td></tr>
-          <tr v-for="(r, i) in g.rows" :key="r.index">
-            <td><select :value="r.load.type" :aria-label="`${m('Dạng tải', 'Load type')} ${g.id} ${i + 1}`" @change="changeType(r.load, $event.target.value)"><option v-for="[id, text] in types" :key="id" :value="id">{{ text }}</option></select></td>
-            <td><div class="direction"><select :value="[0, 90].includes(r.load.angle) ? r.load.angle : 'OTHER'" :aria-label="`${m('Hướng tải', 'Load direction')} ${g.id} ${i + 1}`" @change="changeDirection(r.load, $event.target.value)"><option :value="0">{{ m('Theo bản bụng ↓', 'Along the web ↓') }}</option><option :value="90">{{ m('Ngang bản bụng →', 'Across the web →') }}</option><option value="OTHER">{{ m('Góc khác (°)', 'Other angle (°)') }}</option></select><input v-if="![0, 90].includes(r.load.angle)" v-model.number="r.load.angle" type="number" step="any" :aria-label="`${m('Góc tải', 'Load angle')} ${g.id} ${i + 1}`"></div></td>
-            <td><input :value="r.load.x1" type="number" min="0" step="any" :placeholder="r.load.type === 'POINT' ? '' : '0'" :aria-label="`${m('Tải', 'Load')} ${g.id} ${i + 1}, ${m('từ', 'from')}`" @input="r.load.x1 = number($event)"></td>
-            <td><input v-if="r.load.type !== 'POINT'" :value="r.load.x2" type="number" min="0" step="any" :placeholder="f(total, 0)" :aria-label="`${m('Tải', 'Load')} ${g.id} ${i + 1}, ${m('đến', 'to')}`" @input="r.load.x2 = number($event)"></td>
-            <td><input v-model.number="r.load.w" type="number" step="any" :aria-label="`${m('Tải', 'Load')} ${g.id} ${i + 1}, ${m('giá trị đầu', 'start value')}`"></td>
-            <td><input v-if="r.load.type === 'LINEAR'" v-model.number="r.load.w2" type="number" step="any" :aria-label="`${m('Tải', 'Load')} ${g.id} ${i + 1}, ${m('giá trị cuối', 'end value')}`"><span v-else>{{ r.load.type === 'POINT' ? 'kN' : 'kN/m' }}</span></td>
-            <td v-if="points"><input v-if="r.load.type === 'POINT'" :value="r.load.bearing" type="number" min="19" step="any" :placeholder="m('vào bụng', 'to web')" :aria-label="`${m('Tải', 'Load')} ${g.id} ${i + 1}, ${m('bề rộng tựa', 'bearing length')}`" @input="r.load.bearing = number($event)"></td>
-            <td class="row-tools"><button type="button" :aria-label="m('Nhân đôi tải', 'Duplicate load')" :title="m('Nhân đôi', 'Duplicate')" @click="duplicate(r)">⧉</button><button type="button" class="remove" :aria-label="m('Xóa tải', 'Delete load')" @click="form.loadItems.splice(r.index, 1)">×</button></td></tr></tbody></table></div>
-    <p v-if="points" class="hint">{{ m('Tựa N là chiều dài tải tập trung ép lên cánh, dùng để kiểm tra bẹp bụng (không kể có bắt vít). Để trống nếu tải truyền qua liên kết vào bản bụng.', 'Bearing N is the length over which the point load presses on the flange, used for web crippling (taken as not fastened). Leave it empty when the load is connected to the web.') }}</p>
+    <p class="hint">{{ m('Chọn Load Pattern rồi nhập trực tiếp vào bảng; gõ vào dòng cuối để thêm tải. Vị trí tính từ đầu trái dầm. Tab sang ô bên, Enter xuống dòng.', 'Choose a load pattern and type into the table; the last row adds a load. Positions are measured from the left end of the beam. Tab moves to the next cell, Enter to the next row.') }}</p>
+    <CfsLoadGrid :locale="locale" :form="form" />
+    <p v-if="points" class="hint">{{ m('Bề rộng là chiều dài tải tập trung ép lên cánh, dùng để kiểm tra bẹp bụng (không kể có bắt vít). Để trống nếu tải truyền qua liên kết vào bản bụng.', 'Width is the length over which the point load presses on the flange, used for web crippling (taken as not fastened). Leave it empty when the load is connected to the web.') }}</p>
     <div v-if="hasLoadAcross(form)" class="fields wide-fields"><label>{{ m('Gối theo phương ngang bản bụng', 'Lateral supports across the web') }}<select v-model="form.weakSupports"><option value="BRACES">{{ m('Gối chính và các điểm giằng (ty giằng phải truyền tải vào kết cấu)', 'Main supports and brace points (sag rods must carry the load to the structure)') }}</option><option value="SUPPORTS">{{ m('Chỉ gối chính', 'Main supports only') }}</option></select></label></div>
 
     <h4 id="cfs-load-diagram">{{ m('Sơ đồ tải trọng', 'Load diagram') }}</h4>
@@ -125,10 +90,6 @@ const figure = computed(() => {
 
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
-.loads .case th{padding:8px;background:#e6edf4;color:#23395d}.loads .case.off th{background:transparent}.case th>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
-.loads td input{min-width:84px}.loads .case input,.loads .own input{min-width:0}.case label{display:flex;min-width:190px;align-items:center;gap:9px;font-size:15px}.case.off label{color:var(--muted-ink);font-weight:400}.case input{width:auto;min-width:0;flex:none}.add{display:flex;flex-wrap:wrap;gap:6px}.add button{padding:5px 10px;font-size:14px}
 .diagram{align-items:center}.diagram>select{width:auto;min-width:210px;flex:none}.diagram>select.active{border-color:#23395d;box-shadow:inset 0 0 0 1px #23395d;font-weight:700}
 .limits button{padding:5px 12px}details{margin-top:10px}summary{cursor:pointer;font-size:15px}
-.own .check{margin:3px 0}.own input{width:auto;min-width:0}
-td select{min-width:172px}.direction{display:flex;gap:6px}.direction input{width:76px}.row-tools{white-space:nowrap}.row-tools button{margin-left:4px;padding:8px 11px}
 </style>

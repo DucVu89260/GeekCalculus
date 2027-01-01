@@ -154,7 +154,7 @@ function columnBase(i, vi) {
   const s = scene(); const { column: c, plate: p, conc, rod } = i; const hss = c.shape === 'HSS'; const cage = i.cage?.on ? i.cage : null; const grid = rodGrid(i); const depth = cage ? conc.h : Math.min(conc.h, Math.max(rod.hef + 120, 300))
   const z1 = conc.grout; const z2 = z1 + p.t; const H = cage ? Math.max(0.7 * c.d, 200) : Math.max(1.4 * c.d, 380)
   // Rods first: the concrete is drawn translucent so the embedded length stays visible.
-  if (cage) drawCage(s, i, depth)
+  if (cage) drawCage(s, i, depth, grid.rods)
   for (const [x, y] of grid.rods) {
     s.line([x, y, -Math.min(rod.hef, depth - 20)], [x, y, z2], { color: BOLT, w: 3 })
     s.line([x - rod.d, y, -Math.min(rod.hef, depth - 20)], [x + rod.d, y, -Math.min(rod.hef, depth - 20)], { color: BOLT, w: 4 })

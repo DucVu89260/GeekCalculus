@@ -9,14 +9,15 @@ import { compute, defaults, fieldsOf, read, write } from '../../../../steel-conn
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
 import { applies, bandProblem, choose as fillFrom, pickersIn, ryProblem, usualChoices } from '../../../../steel-connections/modules/library.mjs'
 import { draw } from '../../../../steel-connections/modules/models3d.mjs'
-import { buildModuleReport, figureOf, formats, groupText, groupsOf, loadsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
+import { ENVELOPE_CASES, buildModuleReport, envelopeCases, figureOf, formats, groupText, groupsOf, loadsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
 import { CONNECTION_TYPES } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
-import { takesOneFrame } from '../sap/excel-forces.js'
+import { takesOneFrame } from '../sap/member-forces.js'
 import SapExcelForces from './SapExcelForces.vue'
+import SapJointForces from './SapJointForces.vue'
 
 /** One page for every calculator of steel-connections/modules: inputs, results and report follow the calculator's description. */
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true }, connection: { type: String, required: true } })
@@ -92,6 +93,8 @@ const index = i => String(i + 1).padStart(2, '0')
 const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...parts.value.map(({ s, i }) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const report = { calculator, form, view, method: 'LRFD' }
+// The import of SAP2000 forces: one member end, or every member of a joint.
+const excelPanel = takesOneFrame(calculator) ? SapExcelForces : calculator.id === 'beam_column_joint' ? SapJointForces : null; const excelOpen = ref(false)
 // Forces from a SAP2000 Excel export replace the rows of the table; they stay editable.
 function useForces({ cases, text }) { form.cases = cases; message.value = text; problem.value = '' }
 const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, form))
@@ -136,10 +139,11 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <WindFigure3d v-if="models && figureMode === '3d'" :models="models" :view="view" :locale="locale" :stale="!done" :draw="draw" />
         <figure v-else-if="figure"><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
 
-      <section id="cm-loads" class="panel"><h3>{{ index(parts.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
+      <section id="cm-loads" class="panel"><div class="heading"><h3>{{ index(parts.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
+        <button v-if="excelPanel" type="button" :aria-expanded="excelOpen" aria-controls="cm-excel" data-excel-open @click="excelOpen = !excelOpen">{{ m('Nạp từ Excel SAP2000', 'Import SAP2000 Excel') }} {{ excelOpen ? '▴' : '▾' }}</button></div>
         <p class="hint">{{ m(`Nhập nội lực của các tổ hợp ${form.method}. Lực dọc dương là kéo.`, `Enter forces of ${form.method} combinations. Positive axial force is tension.`) }}</p>
-        <SapExcelForces v-if="takesOneFrame(calculator)" :calculator="calculator" :method="form.method" :locale="locale" @use="useForces" />
-        <div class="table-wrap"><table><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in loadsOf(calculator, form)" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>
+        <component :is="excelPanel" v-if="excelPanel" v-show="excelOpen" :calculator="calculator" :method="form.method" :form="form" :locale="locale" @use="useForces" />
+        <div class="table-wrap"><table :class="{ many: loadsOf(calculator, form).length > 5 }"><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in loadsOf(calculator, form)" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>
           <tbody><tr v-for="(row, i) in form.cases" :key="i"><td><input v-model="row.name" class="case" :title="row.name" type="text" maxlength="60" :aria-label="m('Tên tổ hợp', 'Combination name')"></td><td v-for="[k] in loadsOf(calculator, form)" :key="k"><input v-model.number="row[k]" type="number" step="any" :data-load="k" :aria-label="`${k} ${row.name}`"></td><td><button type="button" class="remove" :disabled="form.cases.length < 2" :aria-label="`${m('Xóa tổ hợp', 'Delete combination')} ${row.name}`" @click="form.cases.splice(i, 1)">×</button></td></tr></tbody></table></div>
         <button type="button" @click="form.cases.push(newCase(calculator, String(form.cases.length + 1)))">+ {{ m('Thêm tổ hợp', 'Add combination') }}</button></section>
 
@@ -147,6 +151,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <p v-if="!done" class="alert" role="alert">{{ m('Còn thiếu hoặc sai số liệu', 'Missing or invalid input') }}: <RichText :value="missingText.join('; ')" />.</p>
         <template v-else>
           <p class="verdict" :class="result.verdict.toLowerCase()" role="status">{{ verdict }}</p>
+          <p v-if="envelopeCases(form.cases)" class="alert" data-envelope-note>{{ say(ENVELOPE_CASES) }}</p>
           <p v-if="badDetail.length" class="alert">{{ m('Cấu tạo không đạt', 'Detailing not met') }}: <template v-for="(d, i) in badDetail" :key="d.id">{{ i ? '; ' : '' }}<RichText :value="say(d.label)" /> ({{ show.n(d.value, d.unit ? 1 : 3) }} {{ d.kind === 'min' ? '<' : '>' }} {{ show.n(d.limit, d.unit ? 1 : 3) }})</template>.</p>
           <div class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th></th></tr></thead>
             <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(groupText(group.id)) }}</th></tr>
@@ -176,7 +181,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 .scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}
 .saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
 .library{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #c6d0db}.band{margin:0 0 12px;padding:8px 12px;border-radius:7px;background:#f6ead0;color:#6b4b07}.band button{margin-left:6px;padding:4px 10px}.sizing{margin:14px 0}.sizing>.hint{margin-left:10px}.proposal{margin-top:10px;padding:10px 14px;border-radius:8px;background:var(--soft-bg)}.proposal p{margin:0 0 6px}.proposal ul{margin:0 0 10px}
-td .case{min-width:min(400px,50vw)}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
+td .case{min-width:min(400px,50vw)}.many td .case{min-width:140px}.many th{font-size:13px;vertical-align:bottom}.many th,.many td{padding-left:4px;padding-right:4px}.many td [type=number]{appearance:textfield}.many td [type=number]::-webkit-inner-spin-button{appearance:none;margin:0}.many td input{min-width:70px;padding-left:6px;padding-right:3px;font-size:14px}.heading{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:14px}.heading h3{margin:0}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
 .modes{display:flex;gap:4px;margin-bottom:8px}.modes button{padding:6px 16px}.modes button[aria-pressed=true]{background:#23395d;color:#fff}
 /* Inputs: one column per part, each quantity on its own row with the value at the right. */
 .inputs{columns:340px;column-gap:16px}.inputs .panel{break-inside:avoid;margin:0 0 16px}.inputs .panel:last-child{margin-bottom:0}.inputs .panel h3{font-size:17px}

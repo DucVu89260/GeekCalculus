@@ -1,4 +1,4 @@
-// Loads SAP2000 Excel exports in two connection calculators. Usage: EP_BASE_URL=… EXCEL_FILES=a.xlsx,b.xlsx node tests/sap-excel-forces-smoke.cjs
+// Loads SAP2000 Excel exports in two calculators of one member and in the joint of several members. Usage: EP_BASE_URL=… EXCEL_FILES=a.xlsx,b.xlsx node tests/sap-excel-forces-smoke.cjs
 // The files are the user's own and stay outside the repository. Names with COL and CANOPY are expected.
 const assert = require('node:assert/strict')
 const path = require('node:path')
@@ -16,13 +16,22 @@ const files = (process.env.EXCEL_FILES || '').split(',').filter(Boolean); const 
     await go('moment_base'); await page.locator('[data-excel-open]').click(); await page.locator('[data-excel-file]').setInputFiles(files)
     await page.locator('[data-excel-summary] li').nth(files.length - 1).waitFor()
     assert.equal(await page.locator('[data-excel-role]').inputValue(), 'column'); assert.equal(await page.locator('[data-excel-start]').isChecked(), true)
-    await page.locator('[data-excel-all-combos]').click(); await page.locator('[data-excel-use]').click()
+    // Single combinations stand first and have their own button; an envelope is named in the table and in the results.
+    assert.equal(await page.locator('[data-excel-group]').first().getAttribute('data-excel-group'), 'single')
+    await page.locator('[data-excel-all-combos="single"]').click(); await page.locator('[data-excel-use]').click(); assert.equal(await page.locator('[data-envelope-note]').count(), 0)
+    await page.locator('[data-excel-all-combos="envelope"]').click(); await page.locator('[data-excel-use]').click(); await page.locator('[data-envelope-note]').waitFor()
     assert.ok(await page.locator('[data-load="N"]').count() > 1); await page.locator('#cm-results .verdict').waitFor()
     if (out) await page.locator('#cm-loads').screenshot({ path: path.join(out, 'chan-cot.png') })
     // The files and the ticked combinations are kept for the next calculator.
     await go('embedded_plate'); await page.locator('[data-excel-open]').click(); assert.equal(await page.locator('[data-excel-role]').inputValue(), 'canopy'); await page.locator('[data-excel-use]').click()
     await page.locator('#cm-results .verdict').waitFor(); if (out) await page.locator('#cm-loads').screenshot({ path: path.join(out, 'canopy.png') })
-    await go('bolted_flange_plate'); assert.equal(await page.locator('[data-sap-excel]').count(), 0)
+    await go('beam_column_joint'); await page.locator('[data-excel-open]').click(); if (out) await page.locator('#cm-loads').screenshot({ path: path.join(out, 'nut-1.png') })
+    const pick = async id => { const row = page.locator(`[data-joint-member="${id}"]`); if (!(await row.locator('select').first().inputValue())) await row.locator('select').first().selectOption({ index: 1 }); assert.ok(await row.locator('.station').textContent()) }
+    for (const id of ['right', 'left', 'front', 'column']) await pick(id)
+    await page.locator('[data-excel-use]').click(); await page.locator('[data-envelope-note]').waitFor(); assert.ok(await page.locator('[data-load="MR"]').count() > 20)
+    await page.locator('[data-excel-no-combos]').click(); await page.locator('[data-excel-all-combos="single"]').click(); await page.locator('[data-excel-use]').click(); assert.equal(await page.locator('[data-envelope-note]').count(), 0)
+    if (out) await page.locator('#cm-loads').screenshot({ path: path.join(out, 'nut-2.png') })
+    await go('bolted_flange_plate'); assert.equal(await page.locator('[data-excel-open]').count(), 0)
     assert.deepEqual(errors, []); console.log('SAP2000 Excel forces: OK')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exit(1) })

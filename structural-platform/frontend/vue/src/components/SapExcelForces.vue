@@ -1,25 +1,19 @@
-<script>
-import { reactive, shallowRef } from 'vue'
-// The workbooks and the choices outlive the page, so a file serves several calculators until the browser tab is closed or reloaded.
-const books = shallowRef([])
-const kept = reactive({ picked: { LRFD: [], ASD: [] } })
-</script>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import RichText from './RichText.vue'
 import { ROLES, roleText } from '../sap/roles.js'
 import { shiftPicker } from '../sap/shift-pick.js'
-import { buildCases, joinBooks, readForceBook, usualEnds, usualRole } from '../sap/excel-forces.js'
+import { buildCases, usualEnds, usualRole } from '../sap/member-forces.js'
+import { ENVELOPE_NOTE, book, pickedOf } from '../sap/force-state.js'
+import ForceCombos from './ForceCombos.vue'
+import ForceFiles from './ForceFiles.vue'
 
 /** Takes the forces of one or more frames at a chosen position from a SAP2000 Excel export. */
-const props = defineProps({ calculator: { type: Object, required: true }, method: { type: String, required: true }, locale: { type: String, required: true } })
+const props = defineProps({ calculator: { type: Object, required: true }, form: { type: Object, default: null }, method: { type: String, required: true }, locale: { type: String, required: true } })
 const emit = defineEmits(['use'])
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
 const say = pair => m(pair[0], pair[1])
-const book = computed(() => (books.value.length ? joinBooks(books.value) : null))
-const open = ref(false); const busy = ref(false); const read = ref(0); const problem = ref(null)
 const role = ref(usualRole(props.calculator.id)); const search = ref(''); const frames = ref([]); const ends = reactive({ ...usualEnds(role.value, props.calculator.id), custom: '' })
-const comboSearch = ref('')
 const SHOWN = 300
 
 const ofRole = r => (book.value?.frames ?? []).filter(f => f.role === r)
@@ -28,9 +22,7 @@ const roles = computed(() => ROLES.map(r => ({ id: r, count: ofRole(r).length })
 const typed = computed(() => roles.value.some(r => r.id !== 'other' && r.count > 0))
 const listed = computed(() => { const words = search.value.trim().toUpperCase().split(/[\s,;]+/).filter(Boolean); const all = typed.value ? ofRole(role.value) : book.value?.frames ?? []; return words.length ? all.filter(f => words.some(w => f.frame.toUpperCase() === w || f.section.toUpperCase().startsWith(w))) : all })
 const shown = computed(() => listed.value.slice(0, SHOWN))
-const combos = computed(() => { const words = comboSearch.value.trim().toUpperCase().split(/\s+/).filter(Boolean); return (book.value?.combos ?? []).filter(c => words.every(w => c.name.toUpperCase().includes(w))) })
-const usable = c => c.combination !== false
-const picked = computed({ get: () => kept.picked[props.method].filter(n => book.value?.combos.some(c => c.name === n && usable(c))), set: v => { kept.picked[props.method] = v } })
+const picked = computed(() => pickedOf(props.method))
 const chosen = computed(() => (book.value?.frames ?? []).filter(f => frames.value.includes(f.frame)))
 const result = computed(() => (chosen.value.length && picked.value.length ? buildCases(props.calculator, chosen.value, ends, picked.value) : null))
 const number = v => new Intl.NumberFormat(props.locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }).format(Math.round(v * 100) / 100 || 0)
@@ -48,7 +40,7 @@ const notes = computed(() => {
   const reversed = list.filter(f => f.direction === 'REVERSED'); if (reversed.length) out.push(m(`Thanh ${names(reversed)} vẽ ngược chiều quy ước: End I và End J bị đổi chỗ. Hãy chọn lại vị trí.`, `Frame ${names(reversed)} is drawn against the convention: End I and End J are swapped. Choose the position again.`))
   const shape = list.filter(f => f.direction === 'SHAPE'); if (shape.length) out.push(m(`Thanh ${names(shape)} có phương không giống loại cấu kiện đã nhận. Hãy kiểm tra.`, `The direction of frame ${names(shape)} does not look like its member type. Check it.`))
   const level = list.filter(f => f.direction === 'LEVEL'); if (level.length) out.push(m(`Không xác định được chiều vẽ của thanh ${names(level)}. Hãy kiểm tra End I nằm ở đâu.`, `The drawing direction of frame ${names(level)} cannot be told. Check where End I is.`))
-  if (result.value?.rows.some(r => r.envelope)) out.push(m('Có tổ hợp bao (Max/Min): SAP2000 không xuất các thành phần đồng thời. Module ghép các giá trị biên của N, V, M theo tổ hợp bất lợi, thiên về an toàn. Muốn sát hơn, hãy xuất các tổ hợp thành phần thay cho tổ hợp bao.', 'Envelope combinations (Max/Min) are included: SAP2000 does not give simultaneous components. The limits of N, V and M are combined in the unfavourable sense, which is conservative. For closer results export the component combinations instead of the envelope.'))
+  if (result.value?.rows.some(r => r.envelope)) out.push(say(ENVELOPE_NOTE))
   if (list.some(f => f.direction === 'UNKNOWN')) out.push(m('Tệp không có đủ bảng Connectivity - Frame và Joint Coordinates, nên chưa kiểm tra được chiều vẽ từ I đến J.', 'The file lacks the Connectivity - Frame and Joint Coordinates tables, so the direction from I to J was not checked.'))
   const lifted = list.filter(f => f.first > 1e-4); if (ends.start && ['column', 'parapet'].includes(role.value) && lifted.length) out.push(m(`Thanh ${names(lifted)} không có Station = 0 vì có offset ở End I. Đang lấy Station đầu tiên.`, `Frame ${names(lifted)} has no Station = 0 because of its offset at End I. The first station is used.`))
   const offset = list.filter(f => f.offsetJ > 1e-3); if (ends.end && offset.length) out.push(m(`Thanh ${names(offset)} có offset ở End J: SAP2000 chỉ xuất nội lực đến mép offset, không xuất tại nút.`, `Frame ${names(offset)} has an offset at End J: SAP2000 exports forces up to its face, not at the joint.`))
@@ -65,18 +57,10 @@ function only() { const list = typed.value ? ofRole(role.value) : book.value?.fr
 function start() { search.value = ''; if (typed.value && !ofRole(role.value).length) { role.value = roles.value.find(r => r.count)?.id ?? 'other'; Object.assign(ends, usualEnds(role.value, props.calculator.id)) } frames.value = only() }
 if (book.value) start()
 
-async function load(event) {
-  const files = [...event.target.files]; event.target.value = ''; if (!files.length) return
-  busy.value = true; problem.value = null; read.value = 0
-  for (const file of files) try { const one = await readForceBook(file, { onProgress: n => { read.value = n } }); books.value = [...books.value.filter(b => b.filename !== one.filename), one] } catch (error) { const t = error.text ?? [error.message, error.message]; problem.value = t.map(x => `${file.name}: ${x}`) }
-  busy.value = false; if (book.value) start()
-}
-function forget(name) { books.value = books.value.filter(b => b.filename !== name); frames.value = []; if (book.value) start() }
-const pickFrame = shiftPicker(); const pickCombo = shiftPicker(); let shift = false
+watch(book, () => { frames.value = []; if (book.value) start() })
+const pickFrame = shiftPicker(); let shift = false
 const toggle = (list, names, on) => (on ? [...new Set([...list, ...names])] : list.filter(n => !names.includes(n)))
 function tickFrame(event, frame) { frames.value = toggle(frames.value, pickFrame(shown.value.map(f => f.frame), frame, shift), event.target.checked) }
-function tickCombo(event, name) { const free = combos.value.filter(usable).map(c => c.name); picked.value = toggle(picked.value, pickCombo(free, name, shift), event.target.checked) }
-const allCombos = on => { picked.value = toggle(picked.value, combos.value.filter(usable).map(c => c.name), on) }
 const allFrames = on => { frames.value = toggle(frames.value, listed.value.map(f => f.frame), on) }
 function use() {
   const r = result.value; if (!r?.cases.length) return
@@ -86,16 +70,9 @@ function use() {
 </script>
 
 <template>
-  <div class="excel" data-sap-excel>
-    <button type="button" :aria-expanded="open" data-excel-open @click="open = !open">{{ m('Nạp từ Excel SAP2000', 'Load from SAP2000 Excel') }} {{ open ? '▴' : '▾' }}</button>
-    <span v-if="book && !open" class="hint name">{{ book.filename }}</span>
-    <div v-if="open" class="box">
-      <div class="line"><label class="file">{{ m('Tệp .xlsx xuất từ SAP2000 (chọn được nhiều tệp)', '.xlsx files exported from SAP2000 (several at once)') }}<input type="file" accept=".xlsx" multiple :disabled="busy" data-excel-file @change="load"></label>
-</div>
-      <ul v-if="books.length" class="files" data-excel-summary><li v-for="b in books" :key="b.filename">{{ b.filename }} · {{ number(b.frames.length) }} {{ m('thanh', 'frames') }} · {{ number(b.combos.length) }} {{ m('tổ hợp', 'combinations') }} · {{ number(b.count) }} {{ m('dòng', 'rows') }} <button type="button" class="remove" :aria-label="`${m('Bỏ tệp', 'Remove file')} ${b.filename}`" @click="forget(b.filename)">×</button></li></ul>
-      <p v-if="busy" class="hint" role="status">{{ m('Đang đọc tệp…', 'Reading the file…') }} {{ read ? number(read) : '' }}</p>
-      <p v-if="problem" class="alert" role="alert">{{ say(problem) }}</p>
-      <p v-if="!book" class="hint">{{ m('Cần bảng Element Forces - Frames. Loại cấu kiện được nhận theo tên tiết diện nếu xuất kèm Frame Section Assignments, hoặc theo tên tệp có chữ COL, RAFTER, CANOPY, PARAPET. Xuất kèm Connectivity - Frame và Joint Coordinates thì module kiểm tra thêm chiều vẽ. Tệp chỉ được đọc trong trình duyệt này, không gửi đi đâu.', 'The table Element Forces - Frames is required. The member type is read from the section names when Frame Section Assignments is exported too, or from a file name with COL, RAFTER, CANOPY or PARAPET. With Connectivity - Frame and Joint Coordinates the direction is checked as well. The file is read in this browser only and is not sent anywhere.') }}</p>
+  <div id="cm-excel" class="excel" data-sap-excel>
+    <div class="box">
+      <ForceFiles :locale="locale" />
       <template v-if="book">
         <h4>{{ m('Cấu kiện', 'Members') }}</h4>
         <p v-if="!typed" class="hint">{{ m('Không nhận được loại cấu kiện theo tên tiết diện hoặc tên tệp. Hãy chọn loại để đặt vị trí mặc định, rồi chọn thanh theo số hiệu.', 'The member types could not be told from the section or file names. Choose the type to set the usual position, then choose frames by number.') }}</p>
@@ -111,10 +88,7 @@ function use() {
         <div class="line"><label>{{ m('Vị trí khác, tính từ End I (ví dụ 0.5L; 3.2)', 'Other positions from End I (e.g. 0.5L; 3.2)') }}<input v-model="ends.custom" type="text" data-excel-custom :aria-invalid="result?.error === 'CUSTOM'"></label></div>
         <p v-if="result?.error === 'CUSTOM'" class="alert">{{ m('Vị trí tùy chọn không đọc được hoặc nằm ngoài thanh.', 'The custom position cannot be read or lies outside the frame.') }}</p>
 
-        <h4>{{ m(`Tổ hợp ${method}`, `${method} combinations`) }} ({{ picked.length }})</h4>
-        <p class="hint">{{ m(`Chỉ tích các tổ hợp ${method}: tệp Excel không cho biết tổ hợp là LRFD hay ASD. Giữ Shift để tích một dải.`, `Tick ${method} combinations only: the Excel file does not say whether a combination is LRFD or ASD. Hold Shift to tick a range.`) }}</p>
-        <div class="line"><label>{{ m('Lọc tên tổ hợp', 'Filter combination names') }}<input v-model="comboSearch" type="text" data-excel-combo-search></label><button type="button" data-excel-all-combos @click="allCombos(true)">{{ m('Chọn tất cả', 'Select all') }} ({{ combos.filter(usable).length }})</button><button type="button" :disabled="!picked.length" @click="allCombos(false)">{{ m('Bỏ chọn', 'Clear') }}</button></div>
-        <div class="list wide"><label v-for="c in combos" :key="c.name" :class="{ off: !usable(c) }" @click.capture="shift = $event.shiftKey"><input type="checkbox" :disabled="!usable(c)" :checked="picked.includes(c.name)" :data-excel-combo="c.name" @change="tickCombo($event, c.name)"><span>{{ c.name }}<small v-if="c.envelope"> · {{ m('bao Max/Min', 'envelope Max/Min') }}</small><small v-else-if="c.combination === false"> · {{ m('trường hợp tải, chưa nhân hệ số', 'load case, not factored') }}</small></span></label></div>
+        <ForceCombos :method="method" :locale="locale" />
 
         <ul v-if="notes.length" class="alert" data-excel-notes><li v-for="n in notes" :key="n">{{ n }}</li></ul>
         <template v-if="result?.cases.length">
@@ -133,7 +107,7 @@ function use() {
 
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
-.excel{margin:12px 0}.box{margin-top:10px;padding:4px 16px 16px;border:1px solid var(--surface-border);border-radius:8px;background:var(--soft-bg)}.name{margin-left:10px}.files{margin:8px 0;padding:0;list-style:none;font-size:14px;overflow-wrap:anywhere}.files .remove{margin-left:6px;padding:2px 8px}.file input{font-size:14px}.box ul.alert{padding-left:28px}
+.excel{margin:12px 0}.box{padding:4px 16px 16px;border:1px solid var(--surface-border);border-radius:8px;background:var(--soft-bg)}.name{margin-left:10px}.box ul.alert{padding-left:28px}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;max-height:210px;overflow-y:auto;padding:8px 10px;border:1px solid var(--surface-border);border-radius:7px;background:var(--workspace-bg)}.list.wide{grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
 .list label{display:flex;align-items:flex-start;gap:7px;padding:3px 0;font-size:14px;overflow-wrap:anywhere;user-select:none}.list input{width:auto;margin-top:3px;flex:none}.list .off{opacity:.55}small{color:var(--muted-ink)}
 .preview{max-height:300px;overflow-y:auto}.preview td{font-variant-numeric:tabular-nums;white-space:nowrap}.preview th{position:sticky;top:0;background:var(--soft-bg);white-space:nowrap}

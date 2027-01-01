@@ -176,8 +176,8 @@ export function checkEquations(r,input,locale){
  if(r.id==='S14'){
   add(`b_e=${f(d.beMm,0)}\\ \\text{mm};\\quad W=\\frac L2+b_3=${f(d.WMm,0)}\\ \\text{mm}\\ (\\le L);\\quad M_{wa}=\\frac{P_ub_e}{15W}=\\frac{${f(d.PuKn)}\\cdot${f(d.beMm,0)}}{15\\cdot${f(d.WMm,0)}}=${f(d.MwaKnM,3)}\\ \\text{kN·m/m}`,L('P đặt giữa nhịp, nơi be lớn nhất.','P at midspan, where be is largest.'))
   add(`a=\\frac{A_sf_y}{0.85f'_c\\cdot1000}=\\frac{${f(d.As,0)}\\cdot${f(d.fy,0)}}{0.85\\cdot${f(d.fc,1)}\\cdot1000}=${f(d.aMm)}\\ \\text{mm};\\quad\\varepsilon_t=${f(d.epsilonT,4)}\\ ${d.tensionControlled?'\\ge':'<'}\\ ${f(d.limit,4)}`,`${d.designation}`)
-  add(`\\phi M_n=0.9A_sf_y\\left(d-\\tfrac a2\\right)=0.9\\cdot${f(d.As,0)}\\cdot${f(d.fy,0)}\\,(${f(d.dMm,1)}-${f(d.aMm/2)})\\cdot10^{-6}=${f(d.phiMnKnM,3)}\\ \\text{kN·m/m}`,d.auto?L('d tính từ mặt sàn đến tâm thép phân bố, đặt ngay dưới thép lớp trên.','d is measured from the slab surface to the distribution bars, placed directly under the top bars.'):L('d do kỹ sư nhập.','d entered by the engineer.'))
-  add(`\\frac{M_{wa}}{\\phi M_n}=${f(d.items.moment,3)};\\quad\\frac{0.0018\\cdot1000\\,t_c}{A_s}=\\frac{${f(d.AsMin,0)}}{${f(d.As,0)}}=${f(d.items.area,3)};\\quad\\frac s{\\min(3t_c,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.items.spacing,3)}${d.items.strain?`;\\quad\\frac{\\varepsilon_y+0.003}{\\varepsilon_t}=${f(d.items.strain,3)}`:''}`)
+  add(`\\phi M_n=\\phi A_sf_y\\left(d-\\tfrac a2\\right)=${f(d.phi)}\\cdot${f(d.As,0)}\\cdot${f(d.fy,0)}\\,(${f(d.dMm,1)}-${f(d.aMm/2)})\\cdot10^{-6}=${f(d.phiMnKnM,3)}\\ \\text{kN·m/m}`,d.auto?L('d tính từ mặt sàn đến tâm thép phân bố, đặt ngay dưới thép lớp trên.','d is measured from the slab surface to the distribution bars, placed directly under the top bars.'):L('d do kỹ sư nhập.','d entered by the engineer.'))
+  add(`\\frac{M_{wa}}{\\phi M_n}=${f(d.items.moment,3)};\\quad\\frac{0.0018\\cdot1000\\,t_c}{A_s}=\\frac{${f(d.AsMin,0)}}{${f(d.As,0)}}=${f(d.items.area,3)};\\quad\\frac s{\\min(3t_c,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.items.spacing,3)}`)
   add(`D/C=${f(r.ratio,3)}`)
  }
  if(r.id==='S15'){
@@ -190,8 +190,7 @@ export function checkEquations(r,input,locale){
   add(`c=\\frac{a}{\\beta_1}=${f(d.cMm)}\\ \\text{mm};\\quad\\varepsilon_t=0.003\\frac{d-c}{c}=${f(d.epsilonT,5)}\\ ${d.epsilonT<d.epsY+.003?'<':'\\ge'}\\ \\varepsilon_y+0.003=${f(d.epsY+.003,5)}`)
   if(finite(r.ratio)){
    add(`\\phi M_n=\\phi A_sf_y(d-y_c)=${f(d.phi)}\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
-   if(d.strainRatio)add(`D/C=\\max\\left(\\frac{M_u}{\\phi M_n},\\ \\frac{\\varepsilon_y+0.003}{\\varepsilon_t}\\right)=\\max(${f(d.strengthRatio,3)},\\ ${f(d.strainRatio,3)})=${f(r.ratio,3)}`,L('Tỷ số thứ hai là điều kiện phá hoại dẻo: cốt thép phải chảy đủ trước khi bê tông vỡ (ACI 318-19 §7.3.3.1).','The second ratio is the ductility requirement: the bars must yield sufficiently before the concrete crushes (ACI 318-19 §7.3.3.1).'))
-   else dc('M_u','\\phi M_n')
+   dc('M_u','\\phi M_n')
    const v=d.development
    if(v)add(`\\ell_d=\\frac{f_y\\psi_t\\psi_e\\psi_g}{${v.coefficient}\\lambda\\sqrt{f'_c}}d_b\\ge300\\Rightarrow\\ell_d=${f(v.ldMm,0)}\\ \\text{mm};\\quad\\ell_{st}=1.3\\ell_d=${f(v.lapMm,0)}\\ \\text{mm}`,L(`Chiều dài neo và nối chồng lớp B của thép lớp trên, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`,`Development and Class B lap length of the top bars, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`))
   }
@@ -347,13 +346,14 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   sec(title,...blocks)
  }
  sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Nhu cầu','Demand'),L('Khả năng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
-  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand),f(r.capacity),r.unit,f(r.ratio,3),status(r)+(r.data?.strainRatio>r.data?.strengthRatio?L(' (D/C theo biến dạng thép)',' (D/C from bar strain)'):'')])))
+  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
  const o=checks.overall,assumed=[...o.conditions.map(x=>completeCondition(locale,x)),...o.basis.map(x=>completeBasis(locale,x))]
  const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))
- const failed=checks.rows.filter(r=>r.status==='NG')
+ const failed=checks.rows.filter(r=>r.status==='NG'),noted=checks.rows.filter(r=>r.status==='PROVISION')
  sec(L('Kết luận','Conclusion'),
   para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Kết quả: ${completeStatusLabel(locale,o.status)}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Result: ${completeStatusLabel(locale,o.status)}.`):completeStatusLabel(locale,o.status)),
   ...(failed.length?[para(L('Kiểm tra không đạt:','Checks not satisfied:')),list(failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}${r.reasonCode==='NOT_TENSION_CONTROLLED'?'. '+completeReason(locale,r.reasonCode):''}`))]:[]),
+  ...(noted.length?[para(L('Mục đủ cường độ nhưng chưa đúng quy chuẩn, cần điều chỉnh:','Checks with sufficient strength that do not meet a code provision and need a change:')),list(noted.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}. ${completeReason(locale,r.reasonCode)}`))]:[]),
   blocked.length?para(L('Kiểm tra chưa đủ điều kiện kết luận:','Checks that cannot be concluded yet:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
   assumed.length?para(L('Giả thiết tính toán:','Design assumptions:')):null,assumed.length?list(assumed):null,
   para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
@@ -367,7 +367,7 @@ h1{font-size:18pt;line-height:1.25;margin:0 0 5mm;text-align:center}h2{font-size
 p{margin:1.5mm 0}ul{margin:1mm 0 2mm;padding-left:6mm}table{width:100%;border-collapse:collapse;margin:2mm 0 3mm;font-size:10pt}th,td{border:1px solid #888;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{background:#eef1f4}tr{break-inside:avoid}thead{display:table-header-group}
 table.n td:not(:first-child){font-variant-numeric:tabular-nums}.meta td:first-child{width:32%;font-weight:bold}.verdict{border:1.5px solid #333;padding:2.5mm 4mm;margin:4mm 0;font-weight:bold}
 .check{margin:0 0 4mm;break-inside:avoid}.clause{font-size:9.5pt;color:#444}.eq{margin:1.2mm 0 1.2mm 5mm;overflow-x:auto}.eq math{font-size:11pt;width:fit-content;margin:0}.note{display:block;font-size:9.5pt;color:#444}
-.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
+.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
 @media screen and (max-width:760px){body{padding:4mm}}`
 /** renderMath(tex) must return trusted HTML/MathML (KaTeX in the app). */
 const sub=s=>s.replace(/\b([A-Za-z])_([A-Za-z]+)/g,'$1<sub>$2</sub>')

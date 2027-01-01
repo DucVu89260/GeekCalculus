@@ -63,7 +63,8 @@ export function toppingFlexure({AsMm2M,fyMPa,fcMPa,dMm,EsMPa=200000}){
  const aMm=AsMm2M*fyMPa/(.85*fcMPa*1000),beta1=Math.max(.65,.85-.05*Math.max(0,fcMPa-28)/7),cMm=aMm/beta1
  const epsilonT=.003*(dMm-cMm)/cMm,limit=fyMPa/EsMPa+.003
  if(dMm<=aMm/2)return null
- return {aMm,beta1,cMm,epsilonT,limit,tensionControlled:epsilonT>=limit,phi:.9,phiMnKnM:.9*AsMm2M*fyMPa*(dMm-aMm/2)/1e6}
+ const phi=Math.min(.9,.65+.25*Math.max(0,epsilonT-fyMPa/EsMPa)/.003) // ACI 318-19 Table 21.2.2
+ return {aMm,beta1,cMm,epsilonT,limit,tensionControlled:epsilonT>=limit,phi,phiMnKnM:phi*AsMm2M*fyMPa*(dMm-aMm/2)/1e6}
 }
 /** Eq. 2.4.9b with the critical section hc/2 outside the loaded area. */
 export function punchingStrength({b2Mm,b3Mm,hcMm,fcMPa,phi=.75}){

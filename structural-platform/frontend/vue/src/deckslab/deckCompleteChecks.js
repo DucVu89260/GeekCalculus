@@ -55,6 +55,8 @@ function finish(r,{demand,capacity,ratio=demand/capacity,...rest}){
  out.status=ratio>1?'NG':'OK'
  return out
 }
+/** The D/C is a valid strength ratio, but a code provision outside it is not met: never a plain OK. */
+const provision=(r,reasonCode)=>({...r,reasonCode,status:r.status==='OK'?'PROVISION':r.status})
 const stop=(r,status,reasonCode,extra={})=>({...r,...extra,status,reasonCode})
 /** Outside a code limit: keep the D/C and state the reason and the assumption. */
 const outside=(r,reasonCode,condition)=>({...r,reasonCode,conditions:[...new Set([...r.conditions,condition])],status:r.ratio>1?'NG':'OK'})
@@ -264,10 +266,8 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  else if(negatives.some(n=>finite(n.details?.epsilonT)&&n.details.epsilonT<n.details.epsY+.003))
 {
   const w=negatives.reduce((a,b)=>b.MuKnMPerM>a.MuKnMPerM?b:a),d=w.details
-  // Required over actual bar strain is a D/C of its own, so the failed limit shows as a ratio above 1.
-  const capacity=d.reducedPhi*d.reducedNominalKnMPerM,strengthRatio=w.MuKnMPerM/capacity,strainRatio=(d.epsY+.003)/Math.max(d.epsilonT,1e-5)
-  rows[2]={...finish(rows[2],{demand:w.MuKnMPerM,capacity,ratio:Math.max(strengthRatio,strainRatio),support:w.support,comboId:w.comboId,caseId:w.caseId,
-   data:{...d,phi:d.reducedPhi,strengthRatio,strainRatio,designation,fyBar:form.rebarFyMPa}}),status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}
+  rows[2]=provision(finish(rows[2],{demand:w.MuKnMPerM,capacity:d.reducedPhi*d.reducedNominalKnMPerM,support:w.support,comboId:w.comboId,caseId:w.caseId,
+   data:{...d,phi:d.reducedPhi,designation,fyBar:form.rebarFyMPa}}),'NOT_TENSION_CONTROLLED')
  }
  else if(negatives.some(n=>!pos(n.phiMnKnMPerM)))rows[2]=stop(rows[2],'REVIEW_REQUIRED','NEGATIVE_SECTION')
  else{
@@ -378,10 +378,10 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   if(!flexure)rows[12]=stop(rows[12],'INPUT_REQUIRED','WEAK_AXIS_INPUT')
   else{
    const m=weakAxisMoment({spansM,PuKn,b3Mm,...shape}),AsMin=.0018*1000*hcMm,sMax=Math.min(3*hcMm,450)
-   const items={moment:m.MwaKnM/flexure.phiMnKnM,area:AsMin/temp.AsMm2M,spacing:temp.spacingMm/sMax,...(flexure.tensionControlled?{}:{strain:flexure.limit/Math.max(flexure.epsilonT,1e-5)})}
+   const items={moment:m.MwaKnM/flexure.phiMnKnM,area:AsMin/temp.AsMm2M,spacing:temp.spacingMm/sMax}
    rows[12]=finish({...rows[12],basis:[...fcBasis,'DISTRIBUTION_LEVEL']},{demand:Math.max(...Object.values(items)),capacity:1,span:m.span,
     data:{...load,...m,...flexure,items,AsMin,sMax,auto,dMm,As:temp.AsMm2M,s:temp.spacingMm,designation:temp.normalized,fy:form.rebarFyMPa,fc:sdiStrengthFc(fc)}})
-   if(!flexure.tensionControlled)rows[12]={...rows[12],status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}
+   if(!flexure.tensionControlled)rows[12]=provision(rows[12],'NOT_TENSION_CONTROLLED')
   }
   const punch=punchingStrength({b2Mm,b3Mm,hcMm,fcMPa:sdiStrengthFc(fc)})
   rows[13]=finish({...rows[13],basis:fcBasis},{demand:PuKn,capacity:punch.VprKn,data:{...load,...punch,fc:sdiStrengthFc(fc)}})
@@ -415,6 +415,7 @@ export function deckCompleteChecks(input){
   const active=list.filter(r=>r.status!=='NOT_APPLICABLE')
   const status=active.some(r=>r.status==='NG')?'NG'
    :active.some(r=>r.status==='INPUT_REQUIRED'||r.status==='REVIEW_REQUIRED')?'INCOMPLETE'
+   :active.some(r=>r.status==='PROVISION')?'PROVISION'
    :active.length?'OK':'NOT_APPLICABLE'
   return {status,governing:governing(active),maxRatio:governing(active)?.ratio??null,
    checked:active.filter(r=>finite(r.ratio)).length,total:active.length,

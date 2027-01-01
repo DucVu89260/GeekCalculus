@@ -17,7 +17,7 @@ const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
 const stage=ref('construction')
 const t=k=>deckText(props.locale,k)
-const tone=s=>s==='NG'?'fail':s==='OK'?'pass':'unknown'
+const tone=s=>s==='NG'?'fail':s==='OK'?'pass':s==='PROVISION'?'near':'unknown'
 const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,deckPositionCapacity(props.calculation,stage.value)))
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
 const color=r=>r===null?'unknown':r>1?'fail':r>0.9?'near':'screen'

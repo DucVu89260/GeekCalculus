@@ -6,17 +6,18 @@
 import seed from '../database/seeds/materials.json' with { type: 'json' }
 
 let rows = []
+let all = []
 const refresh = []
-const usable = list => list.filter(row => row && typeof row.code === 'string' && row.properties && row.status !== 'review')
+const load = list => { all = list.filter(row => row && typeof row.code === 'string' && row.properties); rows = all.filter(row => row.status !== 'review') }
 /** Replaces the library. Lists made by `live` change in place, so modules that hold them see the new rows. */
-export function setMaterials(list) { rows = usable(list); for (const update of refresh) update() }
+export function setMaterials(list) { load(list); for (const update of refresh) update() }
 /** An array or object built from the rows and rebuilt, as the same object, whenever the library changes. */
 export function live(build) {
   const value = build()
   refresh.push(() => { const next = build(); if (Array.isArray(value)) value.splice(0, value.length, ...next); else { for (const key of Object.keys(value)) delete value[key]; Object.assign(value, next) } })
   return value
 }
-rows = usable(seed.materials)
+load(seed.materials)
 export const materialsOf = category => rows.filter(row => row.category === category)
 export const materialByCode = code => rows.find(row => row.code === code) ?? null
 const has = (row, ...keys) => keys.every(key => Number.isFinite(row.properties[key]) && row.properties[key] > 0)
@@ -53,8 +54,15 @@ export const aiscBolts = edition => {
     .map(({ grade, properties: p }) => ({ key: grade.replace(/^ASTM /, ''), fu: p.ultimate_strength, Fnt: p.nominal_bolt_tension, N: p.nominal_shear_threads_in, X: p.nominal_shear_threads_out }))
 }
 
-/** Concrete by class: cube strength for TCVN, cylinder strength for EN and ACI. */
-export const cubeClasses = live(() => materialsOf('concrete').filter(row => row.design_code === 'VN' && has(row, 'cube_strength')).map(row => ({ code: row.code, grade: row.grade, cube: row.properties.cube_strength })).sort((a, b) => a.cube - b.cube))
+/**
+ * Concrete by class: cube strength for TCVN (classes B and the former grades M, `mark` in kG/cm²), cylinder strength for
+ * EN and ACI. TCVN rows under review are listed too: the calculators take only the cube strength that the class is named
+ * after, not the table values that are to be confirmed.
+ */
+export const cubeClasses = live(() => [...new Map(all.filter(row => row.category === 'concrete' && row.design_code === 'VN' && has(row, 'cube_strength')).map(row => {
+  const grade = row.grade || `B${row.properties.cube_strength}`; const mark = /^M(\d+)$/.exec(grade)
+  return [grade, { code: row.code, grade, cube: row.properties.cube_strength, mark: mark ? Number(mark[1]) : null }]
+})).values()].sort((a, b) => Boolean(a.mark) - Boolean(b.mark) || a.cube - b.cube))
 export const cylinderClasses = live(() => materialsOf('concrete').filter(row => row.design_code !== 'VN' && has(row, 'compressive_strength')).map(row => ({ code: row.code, name: row.name_vi.replace(/^Bê tông /, ''), en: row.name_en.replace(/^Concrete /, ''), standard: row.standard ?? '', fc: row.properties.compressive_strength })))
 
 /** Reinforcing bars: { code, grade, fy, fu, design }. */

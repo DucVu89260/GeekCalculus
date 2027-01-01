@@ -6,8 +6,9 @@ import { CALCULATORS } from '../../steel-connections/modules/index.mjs'
 import { compute, defaults, fieldsOf } from '../../steel-connections/modules/base.mjs'
 import { MATERIAL_PRESETS } from '../../cold-formed/strength.mjs'
 import { gradeValues } from '../../frontend/vue/src/cfs/beam-form.js'
-import { rebarFromTcvn, studFromMaterialCode } from '../../frontend/vue/src/deckslab/serviceMaterialPresets.js'
+import { CONCRETE_TCVN_OPTIONS, concreteFromTcvn, rebarFromTcvn, studFromMaterialCode } from '../../frontend/vue/src/deckslab/serviceMaterialPresets.js'
 import { makeProject, openProject } from '../../frontend/vue/src/connections/module-projects.js'
+import { CONCRETE, concreteOf } from '../../steel-connections/modules/anchor-products.mjs'
 import * as endPlate from '../../frontend/vue/src/connections/end-plate-form.js'
 
 const seed = JSON.parse(readFileSync(new URL('../../database/seeds/materials.json', import.meta.url), 'utf8')).materials
@@ -59,4 +60,15 @@ test('cold-formed and deck grades follow the library', () => {
   const bar = seed.find(r => r.category === 'rebar' && r.grade === 'CB400-V').code
   withRows({ [bar]: { properties: { yield_strength: 390 } } }, () => assert.equal(rebarFromTcvn('CB400').fyMPa, 390))
   assert.equal(rebarFromTcvn('CB400').fyMPa, 400)
+})
+test('concrete classes and the former grades M come from the library only', () => {
+  const former = { B15: 12, B20: 16, 'B22.5': 18, B25: 20, 'B27.5': 22, B30: 24, B45: 35, M200: 12, M250: 15.3, M300: 18, M350: 20, M400: 24, M450: 27.5, M500: 30.5, M600: 35 }
+  for (const [key, fc] of Object.entries(former)) assert.equal(concreteOf(key)?.fc, fc, key)
+  assert.ok(CONCRETE_TCVN_OPTIONS.some(o => o.code === 'B22.5')); assert.ok(!CONCRETE_TCVN_OPTIONS.some(o => o.code.startsWith('M')))
+  withRows({ concrete_b22_5: null, concrete_b27_5: null, concrete_m300: null }, () => {
+    for (const key of ['B22.5', 'B27.5', 'M300']) { assert.equal(concreteOf(key), null); assert.equal(concreteFromTcvn(key).status, 'INVALID_CLASS') }
+  })
+  // An edited class keeps its name, so projects that use it still open.
+  withRows({ concrete_b30: { properties: { cube_strength: 28 } } }, () => { assert.equal(concreteOf('B30').fc, 22.4); assert.equal(concreteFromTcvn('B30').fcMPa, 22.4) })
+  withRows(Object.fromEntries(seed.filter(r => r.category === 'concrete').map(r => [r.code, null])), () => { assert.equal(CONCRETE.length, 0); assert.equal(CONCRETE_TCVN_OPTIONS.length, 0) })
 })

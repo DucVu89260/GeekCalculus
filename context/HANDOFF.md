@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Simple column base: 4, 6 or 8 bolts and the bars of the pedestal, 2027-01-01
+
+`simple_base` of an I or H column has `plate.bolts` (4, 6, 8) in two lines about the web at gauge `plate.g` and pitch `plate.p`, all between the flanges (detailing rules `insideFlange`, `insideWeb`, `insideWidth`). `rodGrid` in `modules/bases.mjs` gives the rod positions of every base; HSS columns and the other bases keep two rows (`plate.rods`, `plate.s`, `plate.edge`). Older project files are converted by the calculator's own `upgrade`, called in `openProject`.
+
+`modules/pedestal.mjs` holds the bars and ties (`cage.*`) and what ACI 318-19 lets them do: anchor reinforcement in place of breakout (17.5.2.1, whichever of the two strengths is greater, never the sum), φ 0.75 as supplementary reinforcement, ψ_c,V 1.2 with ties of 12.7 mm. Bars do not make concrete uncracked; `conc.state` decides by the tensile stress of the pedestal (`crackAnalysis`), or the designer states it. Ties are not counted as anchor reinforcement in shear. Files without `cage.on` open without bars. Next: the same section for the other bases.
+
 ## Head of the connection pages, 2027-01-01
 
 `ConnectionHeading.vue` shows the icon and the name of the catalogue card at the top of every connection page (module pages and the end-plate page); the outline uses the same name through `nameOf` in `connections/catalog.js`. To rename a connection, edit the registry. The report keeps the calculator's own, more detailed title. The smoke tests compare name and icon of each page with its card.

@@ -163,10 +163,11 @@ function rawForm(id, data, fit, method) {
     if (form.plate?.b) form.plate.b = id === 'bolted_flange_plate' ? up10(fit.beam.section.bf) : form.plate.b
   } else if (SHEAR.has(id)) { put(form, 'beam', s); if ('k' in form.beam) form.beam.k = s.tf; Object.assign(form.support, { t: isI(fit.support.section) ? fit.support.section[fit.support.item.role === 'column' ? 'tf' : 'tw'] : fit.support.section.tw, Fy: fit.support.section.Fy, Fu: fit.support.section.Fu }) } else if (SPLICE[id]) { put(form, 'beam', s); if (form.plate?.b) form.plate.b = up10(s.bf) } else if (BASE.has(id) && form.column) {
     put(form, 'column', s, ['d', 'bf', 'tf', 'tw', 'Fy']); form.column.shape = isI(s) ? 'I' : 'HSS'; if (!isI(s)) form.column.tf = s.tw
-    // Starting plate around the column; rods outside the flanges, or between them for a simple base.
-    const p = form.plate; const inside = id === 'simple_base'; if (!inside) p.edge = 60
-    p.N = up10(inside ? s.d + 60 : s.d + 2 * (p.edge + 60)); p.B = up10(Math.max(s.bf + 60, 300)); if (inside) p.edge = Math.round(p.N / 2 - s.d / 4)
-    p.s = Math.min(p.s, up10(p.B - 120)); form.conc.N = Math.max(form.conc.N, p.N + 400); form.conc.B = Math.max(form.conc.B, p.B + 400)
+    // Starting plate around the column; rods outside the flanges, or between them for a simple base of an I section.
+    const p = form.plate; const simple = id === 'simple_base'; const inside = simple && isI(s); if (!inside) p.edge = 60
+    p.N = up10(inside ? s.d + 60 : s.d + 2 * (p.edge + 60)); p.B = up10(Math.max(s.bf + 60, 300)); p.s = Math.min(p.s, up10(p.B - 120))
+    // The bars of a simple base have to stand close to the anchors, so its pedestal starts smaller.
+    const around = simple ? 180 : 400; form.conc.N = Math.max(form.conc.N, p.N + around); form.conc.B = Math.max(form.conc.B, p.B + around)
   } else if (HSS.has(id)) {
     form.shape = fit.chord.section.family === 'chs' ? 'ROUND' : 'RECT'; hollow(form, 'chord', fit.chord.section)
     if (form.branch) { hollow(form, 'branch', s); form.branch.theta = Math.max(30, Math.min(90, Math.round(fit.theta))) }

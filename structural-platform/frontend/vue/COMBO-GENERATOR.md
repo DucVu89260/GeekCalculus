@@ -45,5 +45,6 @@ gave the hand-calculated moments in all combinations. SAP2000 works out the sect
 
 - `Grade` must be written, otherwise SAP2000 assigns one of its own.
 - `Provision` in `PREFERENCES - STEEL DESIGN - …` must be written, otherwise ASD combinations are checked against LRFD strengths.
+  Read back for 360-10, -16 and -22 with LRFD and ASD. Snow factors were not part of any import.
 - SAP2000 adds its own DSTL combinations when the steel design runs. No text field turns this off; the page tells the user how.
 - The other design preferences (frame type, SDC, S_DS, R) stay SAP2000 defaults.

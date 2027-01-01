@@ -50,7 +50,7 @@ Judged from the same table's V² scaling and from the formulas. Check the publis
 - Table 27.6-1 is interpolated in V, h and L/B; below 110 mph the 110 mph column is scaled by V².
 - qi = qh for partially enclosed buildings too (permitted, conservative for positive internal pressure).
 - Overhang pressures of Part 1 combine GCp with GCpi as Eq. 30.10-1 is written; the tabulated pnet30 of Fig. 30.5-1 has no GCpi.
-- Hip roofs in the envelope method follow C28.4-1.
+- Hip roofs in the envelope method follow Fig. C28.4-2, except that load case B keeps the roof coefficients of case B.
 - A structure is rigid (G = 0.85) unless a frequency is entered; the user confirms n1 ≥ 1 Hz.
 - Kd for rooftop equipment defaults to 0.90.
 
@@ -59,9 +59,11 @@ Judged from the same table's V² scaling and from the formulas. Check the publis
 - Roof slope by angle, ridge height or percent (`slopeFields`, `deriveSlope`, `slopeLines` in `common.mjs`); θ is printed as a calculation line. Cladding also derives h from the eave and ridge heights.
 - Cladding members by span and spacing: A = l·max(s; l/3) (26.2) and line loads p·s in kN/m per zone.
 - `ctx.limit` checks a condition of use and lists it in the report; `parameterTable` in `frontend/vue/src/wind/report.js` collects the derived values.
-- `sap-loads.mjs`: rows of the SAP2000 table "Area Loads - Uniform To Frame", page `WindSapLoads.vue`, Excel file `src/wind/sap-excel.js`. Modules: low-rise envelope (flat, gable), Chapter 27 Part 1 (flat, gable, monoslope), free roofs. Areas are named prefix + zone number (L, H, CN; PA parapets, OH overhangs) for wind toward +Y and +X; pattern names (WX1+, WY1-, …) are shared, so one model can hold all parts. Low-rise has 8 patterns (1 is +GCpi, 2 is −GCpi); Chapter 27 has 16 (1 and 2 with the first roof Cp, 3 and 4 with the second). Free roofs take 8, or 16 when they share a model with Chapter 27 loads. Wind only. Plus is toward the surface along local axis 3.
+- `sap-loads.mjs`: rows of the SAP2000 table "Area Loads - Uniform To Frame", page `WindSapLoads.vue`, Excel file `src/wind/sap-excel.js`. Modules: low-rise envelope, Chapter 27 Part 1, free roofs, every roof shape. Areas are named prefix + zone number (L, H, CN; PA parapets, OH overhangs) for wind toward +Y and +X; pattern names (WX1+, WY1-, …) are shared, so one model can hold all parts. Low-rise has 8 patterns (1 is +GCpi, 2 is −GCpi); Chapter 27 has 16 (1 and 2 with the first roof Cp, 3 and 4 with the second). Free roofs take 8, or 16 when they share a model with Chapter 27 loads. Wind only. Plus is toward the surface along local axis 3.
   - A name belongs to one area for every wind direction; `sapZones` lists the zone it takes for each. The zone numbers of the calculation figures are unchanged. Letter names (A to D, M1, M2, 1E1) are an option. The diagram `sapDiagram` shows every area at fixed proportions and goes into the Excel file.
   - One value per roof face: in 1 and 2 the largest suction of the strips on it. Wall bands take qz at their top. Not in the table: torsional cases, Cases 2 to 4 of Fig. 27.4-8, minimum loads. Modules that give only net or total forces have no table.
+  - Hip end slopes are areas 7 (X = 0) and 8 (X = W), halved at Y = D/2 (7-1, 7-2), because Fig. C28.4-2 and the uplift of the report both change coefficient there. Mansard end slopes are 7 and 8, the flat top is 9.
+  - `sapTotals` (models.mjs) adds up the areas by pattern and sets the sum beside the design force of the report; the page, the Excel file and the report print it. A sum may be lower than the report (marked <) where the roof acts against the wind or the minimum load governs.
   - It has not been imported into SAP2000 yet.
 
 ## 3D figures

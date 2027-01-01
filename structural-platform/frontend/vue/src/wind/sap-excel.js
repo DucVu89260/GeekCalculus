@@ -1,5 +1,5 @@
 /** Excel workbook (.xlsx) of the SAP2000 table "Area Loads - Uniform To Frame", laid out to copy rows from line 9. Written here, without a library: plain XML parts in an uncompressed zip. */
-import { SAP_COLUMNS, SAP_TABLE, sapRows, sapZones } from '../../../../standards/wind/sap-loads.mjs'
+import { SAP_COLUMNS, SAP_TABLE, TOTALS_NOTE, sapRows, sapZones } from '../../../../standards/wind/sap-loads.mjs'
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
 const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
@@ -47,12 +47,13 @@ export function workbook(sheets) {
   })
 }
 /** First sheet: meaning of the pattern numbers on line 3, the table from line 6, data from line 9. Second sheet: where each area is, its zone for each wind direction, and the notes. */
-export function sapWorkbook(loads, { title, vi, picture }) {
+export function sapWorkbook(loads, { title, vi, picture, totals }) {
   const m = (a, b) => (vi ? a : b); const say = pair => pair[vi ? 0 : 1].replace(/[_^]\{([^}]*)\}/g, '$1'); const bold = v => ({ v, s: BOLD })
   const rows = [[bold(title)], , [say(loads.numbers)], , , [bold(`TABLE:  ${SAP_TABLE}`)], SAP_COLUMNS.map(bold), [null, null, null, null, 'KN/m2'], // eslint-disable-line no-sparse-arrays
     ...sapRows(loads).map(r => r.map((v, k) => (k === 4 ? { v, s: NUMBER } : v)))]
   const zones = sapZones(loads)
-  return workbook([{ name: SAP_TABLE, rows, picture: picture && { ...picture, column: 7 }, widths: [12, 12, 12, 10, 12, 12] }, { name: m('Tên tấm', 'Areas'), widths: [12, 60, ...zones.heads.map(() => 20)], rows: [[bold(m('Tấm', 'Area')), bold(m('Vị trí', 'Position')), ...zones.heads.map(bold)], ...zones.rows.map(r => [r.area, say(r.name), ...r.zones.map(say)]), , ...loads.notes.map(n => [say(n)])] }]) // eslint-disable-line no-sparse-arrays
+  return workbook([{ name: SAP_TABLE, rows, picture: picture && { ...picture, column: 7 }, widths: [12, 12, 12, 10, 12, 12] }, { name: m('Tên tấm', 'Areas'), widths: [12, 60, ...zones.heads.map(() => 20)], rows: [[bold(m('Tấm', 'Area')), bold(m('Vị trí', 'Position')), ...zones.heads.map(bold)], ...zones.rows.map(r => [r.area, say(r.name), ...r.zones.map(say)]), , ...loads.notes.map(n => [say(n)])] },
+    ...(totals?.length ? [{ name: m('Tổng lực', 'Totals'), widths: [14, 14, 14, 14, 20], rows: [[m('Tên tải', 'Pattern'), 'ΣFX (kN)', 'ΣFY (kN)', 'ΣFZ (kN)', ...(totals[0].report === null ? [] : [m('F thuyết minh (kN)', 'F of the report (kN)')])].map(bold), ...totals.map(t => [t.name, ...[...t.F, ...(t.report === null ? [] : [t.report])].map(v => ({ v: Number(v.toFixed(4)), s: NUMBER }))]), , [say(TOTALS_NOTE)]] }] : [])]) // eslint-disable-line no-sparse-arrays
 }
 /** PNG of a figure of scene.mjs, drawn by the browser at twice its size. */
 export async function figurePng({ width, height, shapes }) {

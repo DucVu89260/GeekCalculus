@@ -124,9 +124,14 @@ export function checkEquations(r,input,locale){
    else add(`\\phi_cf'_cb\\beta_1c\\left(d-\\tfrac{\\beta_1c}2\\right)=0.65\\cdot${f(o.concreteKnMPerM)}=${f(o.phiC*o.concreteKnMPerM)}\\ \\text{kN·m/m}`)
   }
   if(finite(r.ratio)){
-   if(o)add(`\\phi M_n=\\min(${f(o.phiC*o.concreteKnMPerM)},\\ ${d.tested?'\\phi_sM_y':'\\phi_sKM_y'}=${f(o.limitKnMPerM)})=${f(r.capacity)}\\ \\text{kN·m/m}`)
-   else add(d.tested?`\\phi_sM_n=\\phi_sM_y=0.85\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`:`\\phi_sM_n=\\phi_sKM_y=${f(d.phi)}\\cdot${f(d.K,3)}\\cdot${f(d.MyKnMPerM)}=${f(r.capacity)}\\ \\text{kN·m/m}`)
-   dc('M_u','\\phi_sM_n')
+   if(o)add(`\\phi M_n=\\min(${f(o.phiC*o.concreteKnMPerM)},\\ ${d.tested?'\\phi_sM_y':'\\phi_sKM_y'}=${f(o.limitKnMPerM)})=${f(d.sdiKnM)}\\ \\text{kN·m/m}`)
+   else add(d.tested?`\\phi_sM_n=\\phi_sM_y=0.85\\cdot${f(d.MyKnMPerM)}=${f(d.sdiKnM)}\\ \\text{kN·m/m}`:`\\phi_sM_n=\\phi_sKM_y=${f(d.phi)}\\cdot${f(d.K,3)}\\cdot${f(d.MyKnMPerM)}=${f(d.sdiKnM)}\\ \\text{kN·m/m}`)
+   if(d.elastic){
+    const m=d.elastic
+    add(`M_s=\\frac{f_{yd}I_{cr}}{h-y}=${f(m.steelKnM)}\\ \\text{kN·m/m};\\quad M_c=\\frac{0.85f'_c\\,n\\,I_{cr}}{y}=${f(m.concreteKnM)}\\ \\text{kN·m/m}`,L(`Kiểm tra theo sức bền vật liệu, σ = M·y/I trên tiết diện nứt quy đổi, y = ${f(m.y,1)} mm: đáy tôn đạt fyd, mặt trên bê tông đạt 0.85f'c.`,`Strength-of-materials check, σ = M·y/I on the cracked transformed section, y = ${f(m.y,1)} mm: deck soffit at fyd, slab surface at 0.85f'c.`))
+    add(`\\phi M_n=\\min(${f(d.sdiKnM)},\\ 0.85${d.tested?'':'K'}M_s,\\ 0.65M_c)=\\min(${f(d.sdiKnM)},\\ ${f(m.phiS*m.K*m.steelKnM)},\\ ${f(m.phiC*m.concreteKnM)})=${f(r.capacity)}\\ \\text{kN·m/m}`,L('Lấy giá trị nhỏ nhất giữa SDI C-2017 và sức bền vật liệu.','The smallest of SDI C-2017 and strength of materials governs.'))
+   }
+   dc('M_u','\\phi M_n')
   }
  }
  if(r.id==='S2'){

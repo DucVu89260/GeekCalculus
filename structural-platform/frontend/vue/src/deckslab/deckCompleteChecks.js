@@ -224,13 +224,16 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  const mech=limit?elasticCompositeMoment(geometry,profile,{fcMPa:sdiStrengthFc(fc),FyMPa:FyDesign,K:tested?1:Math.min(K??1,smallest?.K??1)}):null
  const over=!mech&&classification.classification==='OVER_REINFORCED'&&pos(K)
   ?sdiOverReinforcedMoment(geometry,profile,{fcMPa:fc,FyMPa:Fy,elongation,K,MyKnMPerM:steel.MyKnMPerM,allowOutsideLimits:true}):null
+ // Inside the SDI limits the elastic stresses of the same section are checked too; the smaller strength counts.
+ const elastic=!mech&&pos(K)?elasticCompositeMoment(geometry,profile,{fcMPa:sdiStrengthFc(fc),FyMPa:FyDesign,K}):null
+ const sdiKnM=mech?null:over?over.availableKnMPerM:steel.phi*K*steel.MyKnMPerM
  // The demand is known even when the strength still waits for data.
  rows[0]={...rows[0],demand:Math.max(0,g.Mmax.value),...at(g.Mmax)}
  if(!pos(K)||!(mech||pos(steel.MyKnMPerM)))rows[0]=stop(rows[0],'INPUT_REQUIRED','K',{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification}})
  else{
   const proof=tested?[]:minimumK?['K_MINIMUM']:emboss?need([!form.embossmentAssumed,'EMBOSSMENT_ASSUMED']):need([form.qualifiedK&&text(form.positiveSource),'K_CERT'],[form.qualifiedProfile,'PROFILE_MATCH'])
   rows[0]=finish({...rows[0],basis:[...fcBasis,...(emboss&&!minimumK?['EMBOSSMENT_DRAWING']:[])],conditions:[...steelConfirm,...proof]},
-   {demand:rows[0].demand,capacity:mech?mech.availableKnM:over?over.availableKnMPerM:steel.phi*K*steel.MyKnMPerM,data:{...steel,mech,
+   {demand:rows[0].demand,capacity:mech?mech.availableKnM:Math.min(sdiKnM,elastic?.availableKnM??Infinity),data:{...steel,mech,elastic,sdiKnM,
     interface:mech?{V:Math.abs(g.Vabs.value),tauMPa:interfaceShearStress(mech,Math.abs(g.Vabs.value),geometry,pitch)}:null,K,Fy,FyDesign,elongation,H,tested,classification,emboss,minimumK,over}})
   if(mech)rows[0]=outside(tested?rows[0]:outside(rows[0],limit,'BOND_STRESS'),limit,'MECHANICS_S1')
   else if(over?.status==='DECK_YIELDS')rows[0]=outside(rows[0],'OVER_REINFORCED_YIELDS','MECHANICS_S1')

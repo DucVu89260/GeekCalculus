@@ -139,6 +139,8 @@ Two corrections came out of it:
 - AISI G2 and G5 define h as the flat portion of the web. The page used the slanted length including the bends, which gave 1 % to 4 % too much shear strength (C3, C6 and the deck part of S4). Web crippling changes by less than 1 %. The strip model outside Table G5-5 keeps the full length, which is on the safe side.
 - S8 now includes the crack-control spacing of ACI 318-19 Table 24.3.2 with fs = 2/3 fy.
 
+Inside the SDI limits S1 is also checked with the elastic stresses of the cracked section (deck soffit at fyd, slab surface at 0.85f'c, φ 0.85 and 0.65) and the smaller strength counts. The concrete stress can govern for thin slabs with thick deck.
+
 ## Concentrated load in service
 
 `concentratedLoad.js`. Inputs in 06.2.4: P, loaded area b2 × b3, rigid topping, level of the distribution bars.

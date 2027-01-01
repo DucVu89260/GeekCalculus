@@ -102,3 +102,12 @@ test('wide-support drawing states the counted bearing length, also in the report
   assert.ok(deckReportHtml(buildDeckReport(input,c,{locale}),x=>x).includes(svg))
  }
 })
+test('S1 inside the SDI limits is never above the elastic strength of the cracked section',()=>{
+ const s=(slabTotalDepthMm,nominalThicknessMm,fcMPa)=>deckCompleteChecks(example({profile:{slabTotalDepthMm,nominalThicknessMm},service:{K:.887,fcMPa}})).rows.find(r=>r.id==='S1')
+ // 110 mm slab, 1.5 mm deck: the concrete stress governs. 160 mm, 1.15 mm: the deck does, equal to SDI K My.
+ const thin=s(110,1.5,24),e=thin.data.elastic
+ assert.equal(e.governs,'CONCRETE');assert.ok(Math.abs(thin.capacity-.65*.85*24*e.n*e.Icr/e.y/1e6)<1e-9);assert.ok(thin.capacity<thin.data.sdiKnM)
+ const usual=s(160,1.15,24);assert.ok(Math.abs(usual.capacity/usual.data.sdiKnM-1)<1e-6)
+ // No jump of the concrete limit at f'c = 21 MPa.
+ assert.ok(Math.abs(s(110,1.5,21).capacity/s(110,1.5,20.99).capacity-1)<.05)
+})

@@ -122,7 +122,7 @@ Git pull chỉ cập nhật code, không chuyển database hoặc localStorage.
 
 ## Thư viện vật liệu: seed, backup và chuyển sang máy chủ khác
 
-`database/seeds/materials.json` có 213 vật liệu: thép, bu lông, bu lông hóa chất (thanh ren và keo), que hàn,
+`database/seeds/materials.json` có 222 vật liệu: thép, bu lông, bu lông hóa chất (thanh ren và keo), que hàn,
 bê tông, cốt thép. File này do `node scripts/build-materials-seed.mjs` tạo ra; sửa giá trị trong script, không
 sửa tay file JSON. Ở mỗi dòng, `status` cho biết mức đối chiếu: `original` (đã so với bản gốc), `published`
 (lấy từ bản đăng tải), `review` (phải kiểm tra trước khi dùng).
@@ -131,7 +131,8 @@ sửa tay file JSON. Ở mỗi dòng, `status` cho biết mức đối chiếu: 
 mục đã xóa sau khi nạp không quay lại. Muốn phát hành dòng mới thì đổi `SEED_VERSION` trong script.
 
 Các bảng tính (liên kết, CFS, Deck Slab, I/H, HSS, dầm cầu trục) lấy mác từ thư viện này. Admin sửa giá trị thì lần
-tính sau dùng giá trị mới, kể cả dự án liên kết đã lưu. Mác `review` chỉ hiện trong bảng tính sau khi admin đổi trạng thái.
+tính sau dùng giá trị mới, kể cả dự án liên kết đã lưu. Mác `review` chỉ hiện trong bảng tính sau khi admin đổi trạng thái,
+trừ bê tông Việt Nam (B22.5, B27.5 và mác cũ M): bảng tính chỉ dùng cường độ mẫu lập phương của cấp.
 
 Chỉ tài khoản admin được thêm, sửa, xóa, xuất và nhập; tài khoản thường chỉ xem. Máy chủ kiểm tra quyền này.
 

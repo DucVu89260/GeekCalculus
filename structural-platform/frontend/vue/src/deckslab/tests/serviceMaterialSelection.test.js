@@ -8,8 +8,8 @@ import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,STUD_MATERIAL_OPTIONS,
 const source=name=>readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),'../../components',name),'utf8')
 
 test('Vietnam B concrete grade uses explicitly approximate cylinder conversion and minimum SDI gate',()=>{
- assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.code),['B20','B22.5','B25','B30','B35','B40','B45','B50','B55','B60','B70','B80','B90','B100'])
- assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.approxCylinderMPa),[16,18,20,24,28,32,35,40,44,48,56,64,72,80])
+ assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.code),['B20','B22.5','B25','B27.5','B30','B35','B40','B45','B50','B55','B60','B70','B80','B90','B100'])
+ assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.approxCylinderMPa),[16,18,20,22,24,28,32,35,40,44,48,56,64,72,80])
  assert.equal(concreteFromTcvn('B20').status,'BELOW_SDI_21_MPA_MINIMUM')
  assert.equal(concreteFromTcvn('B22.5').status,'BELOW_SDI_21_MPA_MINIMUM')
  assert.equal(concreteFromTcvn('B30').status,'ESTIMATED_REVIEW_REQUIRED')

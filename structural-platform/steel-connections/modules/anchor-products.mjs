@@ -74,13 +74,9 @@ export function spacingAt(p, c) { const [c1, s1, c2, s2] = p.pts; return c < c1 
  * strength. Grade M: the lower of its customary class and 0.061M (B = 0.778M with a variation of 13.5 %).
  * An approximation, not a rule of either code: a specified or tested cylinder strength takes precedence.
  */
-const GRADE_M = { 200: 15, 250: 20, 300: 22.5, 350: 25, 400: 30, 450: 35, 500: 40, 600: 45 }
-/** Classes between those of TCVN 5574:2018 that older documents still use. */
-const BETWEEN = [22.5, 27.5]
 export const ofClass = B => (B === 45 ? 35 : Math.round(8 * B) / 10)
 /** Classes of the material library: TCVN by cube strength, EN and ACI by cylinder strength, and the old grades M. */
-export const CONCRETE = live(() => [...[...new Set([...cubeClasses.map(c => c.cube), ...BETWEEN])].sort((a, b) => a - b).map(B => ({ key: `B${B}`, name: `B${String(B).replace('.', ',')}`, en: `B${B}`, fc: ofClass(B), rule: 'B' })),
-  ...Object.entries(GRADE_M).map(([M, B]) => ({ key: `M${M}`, name: `M${M}`, en: `M${M}`, fc: Math.min(ofClass(B), Math.round(0.61 * M) / 10), rule: 'M' })),
+export const CONCRETE = live(() => [...cubeClasses.map(({ grade, cube, mark }) => ({ key: grade, name: grade.replace('.', ','), en: grade, fc: mark ? Math.min(ofClass(cube), Math.round(0.61 * mark) / 10) : ofClass(cube), rule: mark ? 'M' : 'B' })),
   ...cylinderClasses.map(c => ({ key: c.code, name: c.name, en: c.en, fc: c.fc, rule: 'CYLINDER', standard: c.standard }))])
 export const concreteOf = key => CONCRETE.find(c => c.key === key) ?? null
 /** Concrete class that fills f'_c; conversion notes below. */

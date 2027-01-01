@@ -153,6 +153,9 @@ Compared with the ACI 318-19 document and Design Guide 1, 3rd edition, Example 4
 | Clause | Used for |
 | --- | --- |
 | 17.5.2.1, R17.5.2.1(a) | bars within 0.5h_ef of an anchor and developed on both sides of the breakout surface (slope 1 to 1.5) replace breakout, φ 0.75, f_y ≤ 550 MPa |
+| 17.5.2.1(b), R17.5.2.1(b), Fig. R17.5.2.1b(ii) | tie legs within 127 mm of the top and min(0.5c_a1, 0.3c_a2) of an anchor, hooked and developed over l_dh on both sides of the surface, replace breakout in shear, φ 0.75 |
+| 22.4, 22.2, 21.2.2, 6.2.5.1(a) | pedestal section under axial force and bending (strain compatibility), P_n,max = 0.80P_o, slenderness limit 22 with k = 2 |
+| 22.9.4 | shear friction on the footing, μ = 0.6 (not roughened), bars for net tension taken off (22.9.4.6) |
 | Table 17.5.3(b) | φ 0.75 for breakout with supplementary reinforcement; pullout, pryout keep 0.70; side-face blowout is kept at 0.70 (safe side) |
 | 17.6.2.5, 17.6.3.3, 17.7.2.5 | uncracked factors only after an analysis |
 | 25.4.3.4 | hooks of the corner bars count only with ties at 3d_b along l_dh where the cover is below 63.5 mm |
@@ -160,4 +163,8 @@ Compared with the ACI 318-19 document and Design Guide 1, 3rd edition, Example 4
 | 25.4.2.4, 25.4.3 | development lengths, K_tr = 0, no reduction for excess steel |
 | 10.6.1.1, 10.7.6.1.5, 16.3.4.1, 20.5.1.3, 25.2.3, 25.7.2 | amount, spacing, cover, ties |
 
-Model of this program, not a clause: the share of the bars between the anchors (for every subset of anchors the bars within 0.5h_ef of it carry its tension); the crack analysis (one state for all combinations, compression not counted; elastic section at the anchor heads: N/A_tr + bending from V + restrained shrinkage, compared with 0.62√f'_c); the straight interaction line of the pedestal bars; the strip width of a bolt beside the web next to the flange.
+Model of this program, not a clause: the share of the bars between the anchors (for every subset of anchors the bars within 0.5h_ef of it carry its tension); the crack analysis (one state for all combinations, compression not counted; elastic section at the anchor heads: N/A_tr + bending from V + restrained shrinkage, compared with 0.62√f'_c); T_r = V(1 + e_s/z) for the ties, where R17.5.2.1 only says that their force is larger than V (z = 0.85·min(2h_ef, 2c_a1) follows the usual EN 1992-4 model, not read in the original); the whole V on the ties of a side edge; the sum of the two uses of the bars at the anchor heads (`rebarBend`); the strip width of a bolt beside the web next to the flange.
+
+Bar layout: only the number of bars is entered; `spread` places them evenly around the perimeter. At least three bars on a side longer than 500 mm is Vietnamese detailing asked for by the user of the module. TCVN 5574:2018 10.3.3.3 is said to limit the distance of column bars to 400 mm across and 500 mm in the plane of bending (one secondary source, original not available), so the report names no clause for it. The ties have their own grade (`tie.fy`); ψ_r uses the smallest distance between hooked ties, between layers or within one.
+
+Also since 2027-01-01: least ties 10.6.2.2 where V_u > 0.5φV_c (V_c of Table 22.5.5.1(c)); bars developed above the base of the pedestal; anchors inside the outer tie. All bases with an HSS column now need the nuts outside the tube and clear of its weld (`outsideTube`).

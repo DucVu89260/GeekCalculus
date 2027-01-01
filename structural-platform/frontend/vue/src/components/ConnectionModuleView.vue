@@ -15,6 +15,8 @@ import { moduleHref } from '../modules.js'
 import { CONNECTION_TYPES } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
+import { takesOneFrame } from '../sap/excel-forces.js'
+import SapExcelForces from './SapExcelForces.vue'
 
 /** One page for every calculator of steel-connections/modules: inputs, results and report follow the calculator's description. */
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true }, connection: { type: String, required: true } })
@@ -88,6 +90,8 @@ const index = i => String(i + 1).padStart(2, '0')
 const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...calculator.sections.map((s, i) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const report = { calculator, form, view, method: 'LRFD' }
+// Forces from a SAP2000 Excel export replace the rows of the table; they stay editable.
+function useForces({ cases, text }) { form.cases = cases; message.value = text; problem.value = '' }
 const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, form))
 </script>
 
@@ -132,8 +136,9 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 
       <section id="cm-loads" class="panel"><h3>{{ index(calculator.sections.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
         <p class="hint">{{ m(`Nhập nội lực của các tổ hợp ${form.method}. Lực dọc dương là kéo.`, `Enter forces of ${form.method} combinations. Positive axial force is tension.`) }}</p>
+        <SapExcelForces v-if="takesOneFrame(calculator)" :calculator="calculator" :method="form.method" :locale="locale" @use="useForces" />
         <div class="table-wrap"><table><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in calculator.loads" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>
-          <tbody><tr v-for="(row, i) in form.cases" :key="i"><td><input v-model="row.name" type="text" maxlength="60" :aria-label="m('Tên tổ hợp', 'Combination name')"></td><td v-for="[k] in calculator.loads" :key="k"><input v-model.number="row[k]" type="number" step="any" :data-load="k" :aria-label="`${k} ${row.name}`"></td><td><button type="button" class="remove" :disabled="form.cases.length < 2" :aria-label="`${m('Xóa tổ hợp', 'Delete combination')} ${row.name}`" @click="form.cases.splice(i, 1)">×</button></td></tr></tbody></table></div>
+          <tbody><tr v-for="(row, i) in form.cases" :key="i"><td><input v-model="row.name" class="case" :title="row.name" type="text" maxlength="60" :aria-label="m('Tên tổ hợp', 'Combination name')"></td><td v-for="[k] in calculator.loads" :key="k"><input v-model.number="row[k]" type="number" step="any" :data-load="k" :aria-label="`${k} ${row.name}`"></td><td><button type="button" class="remove" :disabled="form.cases.length < 2" :aria-label="`${m('Xóa tổ hợp', 'Delete combination')} ${row.name}`" @click="form.cases.splice(i, 1)">×</button></td></tr></tbody></table></div>
         <button type="button" @click="form.cases.push(newCase(calculator, String(form.cases.length + 1)))">+ {{ m('Thêm tổ hợp', 'Add combination') }}</button></section>
 
       <section id="cm-results" class="panel"><h3>{{ index(calculator.sections.length + 2) }} · {{ m('Kết quả', 'Results') }}</h3>
@@ -169,7 +174,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 .scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}
 .saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
 .library{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #c6d0db}.band{margin:0 0 12px;padding:8px 12px;border-radius:7px;background:#f6ead0;color:#6b4b07}.band button{margin-left:6px;padding:4px 10px}.sizing{margin:14px 0}.sizing>.hint{margin-left:10px}.proposal{margin-top:10px;padding:10px 14px;border-radius:8px;background:var(--soft-bg)}.proposal p{margin:0 0 6px}.proposal ul{margin:0 0 10px}
-figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
+td .case{min-width:min(400px,50vw)}figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
 .modes{display:flex;gap:4px;margin-bottom:8px}.modes button{padding:6px 16px}.modes button[aria-pressed=true]{background:#23395d;color:#fff}
 /* Inputs: one column per part, each quantity on its own row with the value at the right. */
 .inputs{columns:340px;column-gap:16px}.inputs .panel{break-inside:avoid;margin:0 0 16px}.inputs .panel:last-child{margin-bottom:0}.inputs .panel h3{font-size:17px}

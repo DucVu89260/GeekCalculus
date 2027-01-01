@@ -1,10 +1,12 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
+import ConnectionHeading from './ConnectionHeading.vue'
 import MaterialSelect from './MaterialSelect.vue'
 import { BOLT_DIAMETERS, BOLT_GRADES, calculate, defaultForm, makeProject, newCase, openProject, parseProject, propose, readProjects, usualLibrary, writeProjects } from '../connections/end-plate-form.js'
 import { CHECK_TEXT, DETAIL_TEXT, GROUP_TEXT, NOTE_TEXT, REASON_TEXT, SCOPE_TEXT, buildReport, connectionFigure, formats } from '../connections/end-plate-report.js'
 import { electrodeGroups, steelGroups } from '../../../../materials/library.mjs'
+import { nameOf } from '../connections/catalog.js'
 import { markup } from '../cfs/beam-report.js'
 import { moduleHref } from '../modules.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
@@ -78,7 +80,7 @@ const report = { form, method: 'LRFD' }
 <template>
   <section class="ep-page">
     <aside class="outline" :aria-label="m('Mục lục thiết kế', 'Design outline')">
-      <h3>{{ m('Liên kết bản mã', 'End-plate connection') }}</h3>
+      <h3>{{ say(nameOf('extended_end_plate')) }}</h3>
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">0{{ i + 1 }}</span><span>{{ label }}</span></button></nav>
       <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
@@ -87,6 +89,7 @@ const report = { form, method: 'LRFD' }
     </aside>
 
     <div class="content">
+      <ConnectionHeading connection="extended_end_plate" :locale="locale" />
       <p class="scope">{{ say(SCOPE_TEXT) }} {{ m('Theo AISC Design Guide 39 (2023) và AISC 360-10.', 'After AISC Design Guide 39 (2023) and AISC 360-10.') }}</p>
       <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
 

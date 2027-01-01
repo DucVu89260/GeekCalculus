@@ -22,8 +22,13 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
       await page.goto(new URL('#/modules/steel', base).href)
       await page.getByRole('tab', { name: /Connection/ }).click()
       await page.locator(`[data-group="${entry.group}"]`).click()
-      await page.locator(`button[data-connection="${entry.id}"]`).click()
+      const card = page.locator(`button[data-connection="${entry.id}"]`); const cardName = (await card.locator('strong').innerText()).trim(); const shapes = svg => svg.evaluate(n => [...n.querySelectorAll('*')].filter(e => e.tagName !== 'title').map(e => `${e.tagName} ${e.getAttribute('d') ?? ''}`).join('|')); const cardIcon = await shapes(card.locator('svg'))
+      await card.click()
       await page.locator(`[data-connection-module="${entry.id}"]`).waitFor()
+      const head = page.locator('[data-connection-heading]')
+      assert.equal((await head.locator('h2').innerText()).trim(), cardName, `${entry.id}: name of the card`); assert.equal((await page.locator('.outline h3').innerText()).trim(), cardName, `${entry.id}: name in the outline`); assert.equal(await shapes(head.locator('svg')), cardIcon, `${entry.id}: icon of the card`)
+      await page.getByRole('button', { name: 'EN', exact: true }).click(); assert.equal((await head.locator('h2').innerText()).trim(), entry.name_en, `${entry.id}: English name`); await page.getByRole('button', { name: 'VI', exact: true }).click()
+      if (out) await page.screenshot({ path: path.join(out, `${entry.id}-top.png`) })
       if (entry === entries[0]) {
         // Back, by the browser or by the link on the page, returns to the connection list and this group, not to Component.
         const onList = async how => { await page.getByRole('tab', { name: /Connection/ }).waitFor(); assert.equal(await page.getByRole('tab', { name: /Connection/ }).getAttribute('aria-selected'), 'true', `${how}: Connection tab`); assert.equal(await page.locator(`button[data-connection="${entry.id}"]`).isVisible(), true, `${how}: connection group`) }

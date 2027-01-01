@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Head of the connection pages, 2027-01-01
+
+`ConnectionHeading.vue` shows the icon and the name of the catalogue card at the top of every connection page (module pages and the end-plate page); the outline uses the same name through `nameOf` in `connections/catalog.js`. To rename a connection, edit the registry. The report keeps the calculator's own, more detailed title. The smoke tests compare name and icon of each page with its card.
+
 ## Joint of several beams on one column, 2027-01-01
 Page `steel/connection/beam-column-joint` (`steel-connections/modules/joint.mjs`): up to two beams on the column flanges (3 moment and 4 shear connection types) and two on the web (shear types), with forces that act together. Keys: `<side>.type`, `<side>.beam.*`, `<side>.<connection id>.*`; check ids and groups start with the side (`groupText` in `module-report.js`). `columnSide` in `moment.mjs` hands its forces to `input.deliver` instead of checking the column. A load column can have a fourth entry, a function that tells whether it shows. To add a connection type: list its calculator in `MOMENT` or `SHEAR` and its size in `SIZE`. Not in it: extended and flush end plates, double tees, moments on the weak axis. Sources: CLAUSES-ENGINE.md.
 

@@ -1342,8 +1342,8 @@
    {
     "id": "load-d",
     "title": [
-     "D · Tĩnh tải bản thân và tĩnh tải mái",
-     "D · Self-weight and roof dead load"
+     "D · Trọng lượng bản thân",
+     "D · Self-weight"
     ],
     "load": "D",
     "fields": [
@@ -1354,7 +1354,17 @@
        "SAP2000 calculates the self-weight of the frame"
       ],
       "kind": "check"
-     },
+     }
+    ]
+   },
+   {
+    "id": "load-rdl",
+    "title": [
+     "RDL · Tĩnh tải cấu tạo mái",
+     "RDL · Roof dead load"
+    ],
+    "load": "RDL",
+    "fields": [
      {
       "key": "D_lines",
       "label": [
@@ -1410,8 +1420,8 @@
    {
     "id": "load-col",
     "title": [
-     "COL · Tải treo cơ điện",
-     "COL · Mechanical and electrical collateral load"
+     "COL · Tải treo cơ điện, trần",
+     "COL · Collateral load (services, ceiling)"
     ],
     "load": "COL",
     "fields": [
@@ -1438,12 +1448,12 @@
     ]
    },
    {
-    "id": "load-col-1",
+    "id": "load-col-s",
     "title": [
-     "COL-1 · Tải treo pin mặt trời",
-     "COL-1 · Solar panel load"
+     "COL-S · Tải treo pin mặt trời",
+     "COL-S · Solar panel load"
     ],
-    "load": "COL-1",
+    "load": "COL-S",
     "fields": [
      {
       "key": "COL1_lines",

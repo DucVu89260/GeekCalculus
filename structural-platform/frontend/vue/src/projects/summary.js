@@ -1,7 +1,7 @@
 /** Shared values an item takes from its project, with the item's own values in front, and the report of its gravity loads. */
 import seismicData from '../../../../standards/qcvn02-2022-locations.json' with { type: 'json' }
 import { slopeOf } from '../../../../standards/project/fields.mjs'
-import { loadCases } from '../../../../standards/project/loads.mjs'
+import { loadCases, patternCode } from '../../../../standards/project/loads.mjs'
 import { EXPOSURE_OF, vietnamBasis, vietnamDefaults } from '../../../../standards/wind/vietnam-basis.mjs'
 import { placeOf } from '../wind/vietnam-places.js'
 
@@ -24,7 +24,7 @@ export function shared(project, item = {}) {
   return { V: wind?.status === 'COMPUTED' ? wind.V : null, years: wind?.years ?? null, label: wind?.label ?? '', risk, exposure, method, seismic: seismicOf(project.seismic_place), own }
 }
 
-export const CASE_NAMES = { D: ['Tĩnh tải bản thân và tĩnh tải mái', 'Self-weight and roof dead load'], MEDL: ['Tĩnh tải sàn deck', 'Deck floor dead load'], COL: ['Tải treo cơ điện', 'Mechanical and electrical collateral load'], 'COL-1': ['Tải treo pin mặt trời', 'Solar panel load'], MELL: ['Hoạt tải sàn', 'Floor live load'], LR: ['Hoạt tải sửa chữa mái', 'Roof live load'] }
+export const CASE_NAMES = { D: ['Trọng lượng bản thân', 'Self-weight'], RDL: ['Tĩnh tải cấu tạo mái', 'Roof dead load'], MEDL: ['Tĩnh tải sàn deck', 'Deck floor dead load'], COL: ['Tải treo cơ điện, trần', 'Collateral load (services, ceiling)'], 'COL-S': ['Tải treo pin mặt trời', 'Solar panel load'], MELL: ['Hoạt tải sàn', 'Floor live load'], LR: ['Hoạt tải sửa chữa mái', 'Roof live load'] }
 const REASONS = { lines: ['một thành phần chưa có giá trị', 'a component has no value'], LR_q: ['chưa nhập hoạt tải mái', 'the roof live load is missing'], LR_At: ['chưa nhập diện tích chịu tải', 'the tributary area is missing'], slope: ['chưa có độ dốc mái ở phần Kích thước và mái', 'the roof slope is missing under Size and roof'], roof: ['mái vòm chưa áp dụng được cách này, hãy nhập giá trị', 'curved roofs are not covered, enter the value'] }
 export const reasonsOf = (result, locale) => (result.missing ?? []).map(k => REASONS[k][locale === 'vi' ? 0 : 1]).join('; ')
 
@@ -53,8 +53,8 @@ export function caseLines(result, locale) {
 }
 
 export const loadNotes = locale => [
-  ['D và tải theo mái tác dụng theo diện tích mái dốc; LR tác dụng trên hình chiếu bằng.', 'D and the roof layers act on the sloped roof area; LR acts on the horizontal projection.'],
-  ['COL và COL-1 xếp vào tĩnh tải. Trong tổ hợp gió bốc (0.9D hoặc 0.6D), phần có thể chưa lắp hoặc bị tháo không được tính là có lợi.', 'COL and COL-1 count as dead load. In uplift combinations (0.9D or 0.6D), a part that may be absent must not be counted as favourable.'],
+  ['D, RDL và tải theo mái tác dụng theo diện tích mái dốc; LR tác dụng trên hình chiếu bằng.', 'D, RDL and the roof layers act on the sloped roof area; LR acts on the horizontal projection.'],
+  ['RDL, COL và COL-S xếp vào tĩnh tải. Trong tổ hợp gió bốc (0.9D hoặc 0.6D), phần có thể chưa lắp hoặc bị tháo không được tính là có lợi.', 'RDL, COL and COL-S count as dead load. In uplift combinations (0.9D or 0.6D), a part that may be absent must not be counted as favourable.'],
   ['Hoạt tải sàn MELL chưa giảm theo diện tích chịu tải.', 'The floor live load MELL is not reduced for the tributary area.'],
 ].map(k => k[locale === 'vi' ? 0 : 1])
 
@@ -66,7 +66,7 @@ export function buildLoadReport({ project, item, locale = 'vi', title = '', auth
   const facts = [[m('Dự án', 'Project'), vi ? project.name : project.data.name_en || project.name], [m('Hạng mục', 'Item'), vi ? item.name : item.data.name_en || item.name], [m('Địa danh cũ', 'Old place name'), place], [m('Địa danh mới', 'New place name'), now], [m('Kích thước nhà', 'Building size'), item.data.D && item.data.W ? `${n(item.data.D)} × ${n(item.data.W)} m` : ''], [m('Độ dốc mái', 'Roof slope'), slope ? `${n(slope.percent)} % (${n(slope.theta)}°)` : '']].filter(r => r[1])
   const blocks = [
     { heading: m('Hạng mục', 'Item'), lines: [{ kind: 'table', head: [m('Thông tin', 'Information'), m('Giá trị', 'Value')], rows: facts }] },
-    { heading: m('Tổng hợp tải trọng', 'Summary of loads'), lines: [{ kind: 'table', head: [m('Ký hiệu', 'Case'), m('Nội dung', 'Description'), m('Khu vực', 'Zone'), 'q (kN/m²)', 'w (kN/m)', 'ASCE 7', 'SAP2000'], rows: results.flatMap(r => { const name = CASE_NAMES[r.code][vi ? 0 : 1]; const none = r.status === 'EMPTY' ? m('không có', 'none') : r.status === 'INPUT_REQUIRED' ? m('chưa đủ số liệu', 'incomplete') : m('SAP2000 tự tính', 'by SAP2000'); return r.zones.length ? r.zones.map(z => [r.code, name, z.name || '—', n(z.q), n(z.w), r.type, r.sap]) : [[r.code, name, '—', none, '—', r.type, r.sap]] }) }, ...loadNotes(locale).map(text)] },
+    { heading: m('Tổng hợp tải trọng', 'Summary of loads'), lines: [{ kind: 'table', head: [m('Ký hiệu', 'Case'), m('Nội dung', 'Description'), m('Khu vực', 'Zone'), 'q (kN/m²)', 'w (kN/m)', 'ASCE 7', 'SAP2000'], rows: results.flatMap(r => { const name = CASE_NAMES[r.code][vi ? 0 : 1]; const none = r.status === 'EMPTY' ? m('không có', 'none') : r.status === 'INPUT_REQUIRED' ? m('chưa đủ số liệu', 'incomplete') : m('SAP2000 tự tính', 'by SAP2000'); return r.zones.length ? r.zones.map((z, i) => [patternCode(r, i), name, z.name || '—', n(z.q), n(z.w), r.type, r.sap]) : [[r.code, name, '—', none, '—', r.type, r.sap]] }) }, ...loadNotes(locale).map(text)] },
     ...results.filter(r => r.status !== 'EMPTY').map(r => ({ heading: `${r.code}: ${CASE_NAMES[r.code][vi ? 0 : 1]}`, lines: [...caseLines(r, locale), ...(r.code === 'LR' && item.data.LR_by === 'value' && item.data.LR_source ? [text(`${m('Căn cứ', 'Source')}: ${item.data.LR_source}`)] : []), ...(r.status === 'INPUT_REQUIRED' ? [text(`${m('Chưa đủ số liệu', 'Incomplete')}: ${reasonsOf(r, locale)}.`)] : [])] })),
   ]
   return { title: title || m('Thuyết minh tải trọng đứng', 'Gravity load calculation'), author, date, method: 'ASCE/SEI 7-10', blocks }

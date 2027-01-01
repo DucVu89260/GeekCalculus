@@ -12,7 +12,8 @@ import { draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { ENVELOPE_CASES, buildModuleReport, envelopeCases, figureOf, formats, groupText, groupsOf, loadsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
-import { CONNECTION_TYPES } from '../connections/catalog.js'
+import ConnectionHeading from './ConnectionHeading.vue'
+import { CONNECTION_TYPES, nameOf } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
 import { takesOneFrame } from '../sap/member-forces.js'
@@ -103,7 +104,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 <template>
   <section class="cm-page" :data-connection-module="calculator.id">
     <aside class="outline" :aria-label="m('Mục lục thiết kế', 'Design outline')">
-      <h3>{{ say(calculator.title) }}</h3>
+      <h3>{{ say(nameOf(calculator.id)) }}</h3>
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">{{ index(i) }}</span><RichText :value="label" /></button></nav>
       <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
@@ -112,7 +113,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
     </aside>
 
     <div class="content">
-      <h2 class="title">{{ say(calculator.title) }}</h2>
+      <ConnectionHeading :connection="calculator.id" :locale="locale" />
       <p class="scope"><RichText :value="say(calculator.scope)" /><br><RichText :value="say(calculator.basis)" /></p>
       <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
 
@@ -175,7 +176,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
-.cm-page{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;margin-top:16px;color:#23395d}.content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.content>p{margin:0}.title{margin:0;font-size:21px}
+.cm-page{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;margin-top:16px;color:#23395d}.content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.content>p{margin:0}
 .outline{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;padding:14px 10px;border:1px solid var(--surface-border);border-radius:10px;background:var(--navigation-bg)}.outline h3{margin:0 0 10px;padding:0 8px;font-size:16px}
 .outline nav button{display:flex;gap:8px;width:100%;padding:8px;border:0;background:transparent;font-size:15px;line-height:1.4;text-align:left}.outline nav button:hover{background:#dfe9f2}.index{flex:0 0 24px;font-weight:700;font-variant-numeric:tabular-nums}.outline>.primary{width:100%;margin-top:10px}.outline a{display:block;margin-top:12px;padding:0 8px;color:#355e86;font-size:14px}
 .scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}

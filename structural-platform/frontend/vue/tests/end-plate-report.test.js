@@ -9,7 +9,7 @@ for (const type of ['4E', '4ES', '8ES']) for (const method of ['LRFD', 'ASD']) f
   const f = defaultForm(); Object.assign(f, { type, method, plateModel }); Object.assign(f.column, { continuity, top, bothSides: continuity, Mother: 50 }); if (plateModel === 'PRYING') f.plate.tp = 14
   f.cases.push({ name: 'W2', M: -300, V: 210, N: 60, Vc: 0 }); forms.push(f)
 }
-const strings = report => report.blocks.flatMap(b => [b.heading, ...b.lines.flatMap(l => [l.value, l.label, l.formula, l.numbers, l.clause, ...(l.head ?? []), ...(l.rows ?? []).flat()])]).filter(v => v !== undefined)
+const strings = report => report.blocks.flatMap(b => [b.heading, ...b.lines.flatMap(l => [l.value, l.label, l.formula, l.numbers, l.clause, ...(l.head ?? []), ...(l.rows ?? []).flat().map(c => c?.value ?? c)])]).filter(v => v !== undefined)
 
 test('the default form passes and every form gives a complete report in both languages', () => {
   assert.equal(calculate(defaultForm()).verdict, 'PASS')

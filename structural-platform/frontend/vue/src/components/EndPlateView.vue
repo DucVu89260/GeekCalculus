@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 import ConnectionHeading from './ConnectionHeading.vue'
+import RatioRing from './RatioRing.vue'
 import MaterialSelect from './MaterialSelect.vue'
 import { BOLT_DIAMETERS, BOLT_GRADES, calculate, defaultForm, makeProject, newCase, openProject, parseProject, propose, readProjects, usualLibrary, writeProjects } from '../connections/end-plate-form.js'
 import { CHECK_TEXT, DETAIL_TEXT, GROUP_TEXT, NOTE_TEXT, REASON_TEXT, SCOPE_TEXT, buildReport, connectionFigure, formats } from '../connections/end-plate-report.js'
@@ -82,7 +83,7 @@ const report = { form, method: 'LRFD' }
     <aside class="outline" :aria-label="m('Mục lục thiết kế', 'Design outline')">
       <h3>{{ say(nameOf('extended_end_plate')) }}</h3>
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">0{{ i + 1 }}</span><span>{{ label }}</span></button></nav>
-      <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
+      <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} <RatioRing :ratio="result.governing.ratio" :text="show.n(result.governing.ratio, 3)" /></small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
       <a v-if="fromSap" :href="moduleHref(WORKSPACE)" data-back-sap>← {{ m('Cửa sổ SAP2000 (lưu trước khi quay lại)', 'SAP2000 workspace (save first)') }}</a>
       <a :href="moduleHref('steel')">← {{ m('Thiết kế thép', 'Steel design') }}</a>
@@ -151,7 +152,7 @@ const report = { form, method: 'LRFD' }
           <div class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th></th></tr></thead>
             <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(GROUP_TEXT[group.id]) }}</th></tr>
               <template v-for="k in group.checks" :key="k.id"><tr :class="k.status.toLowerCase()"><td>{{ say(CHECK_TEXT[k.id]) }}<small>{{ k.clause }}</small></td><td>{{ k.case ?? '—' }}</td>
-                <template v-if="k.ratio !== null"><td>{{ show.value(k.demand, k.unit) }}</td><td>{{ show.value(k.capacity, k.unit) }}</td><td><strong>{{ show.n(k.ratio, 3) }}</strong> {{ state(k.status) }}</td><td><button type="button" :aria-expanded="opened === k.id" @click="opened = opened === k.id ? '' : k.id">{{ m('Công thức', 'Formulas') }}</button></td></template>
+                <template v-if="k.ratio !== null"><td>{{ show.value(k.demand, k.unit) }}</td><td>{{ show.value(k.capacity, k.unit) }}</td><td><RatioRing :ratio="k.ratio" :text="show.n(k.ratio, 3)" /> {{ state(k.status) }}</td><td><button type="button" :aria-expanded="opened === k.id" @click="opened = opened === k.id ? '' : k.id">{{ m('Công thức', 'Formulas') }}</button></td></template>
                 <td v-else colspan="4"><component :is="p.style || 'span'" v-for="(p, j) in rich(say(REASON_TEXT[k.reason]))" :key="j">{{ p.text }}</component></td></tr>
                 <tr v-if="opened === k.id && k.ratio !== null" class="steps"><td colspan="6"><div v-for="(s, j) in k.steps.map(show.line)" :key="j" class="step"><span v-for="key in ['label', 'formula', 'value', 'clause']" :key="key"><component :is="p.style || 'span'" v-for="(p, q) in rich(s[key])" :key="q">{{ p.text }}</component><small v-if="key === 'formula'"><component :is="p.style || 'span'" v-for="(p, q) in rich(s.numbers)" :key="q">{{ p.text }}</component></small></span></div></td></tr></template></tbody></table></div>
           <ul v-if="result.notes.length" class="hint"><li v-for="note in result.notes" :key="note"><component :is="p.style || 'span'" v-for="(p, j) in rich(say(NOTE_TEXT[note]))" :key="j">{{ p.text }}</component></li></ul>

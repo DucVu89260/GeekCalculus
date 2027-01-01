@@ -13,6 +13,7 @@ import { ENVELOPE_CASES, buildModuleReport, envelopeCases, figureOf, formats, gr
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
 import ConnectionHeading from './ConnectionHeading.vue'
+import RatioRing from './RatioRing.vue'
 import { CONNECTION_TYPES, nameOf } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
@@ -106,7 +107,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
     <aside class="outline" :aria-label="m('Mục lục thiết kế', 'Design outline')">
       <h3>{{ say(nameOf(calculator.id)) }}</h3>
       <nav><button v-for="([id, label], i) in outline" :key="id" type="button" @click="goTo(id)"><span class="index">{{ index(i) }}</span><RichText :value="label" /></button></nav>
-      <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} {{ show.n(result.governing.ratio, 3) }}</small></p>
+      <p v-if="done" class="verdict" :class="result.verdict.toLowerCase()">{{ verdict }}<small>{{ m('Tỉ số lớn nhất', 'Largest ratio') }} <RatioRing :ratio="result.governing.ratio" :text="show.n(result.governing.ratio, 3)" /></small></p>
       <button type="button" class="primary" :disabled="!done" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
       <a v-if="fromSap" :href="moduleHref(WORKSPACE)" data-back-sap>← {{ m('Cửa sổ SAP2000 (lưu trước khi quay lại)', 'SAP2000 workspace (save first)') }}</a>
       <a :href="moduleHref('steel')">← {{ m('Danh sách liên kết', 'Connection list') }}</a>
@@ -157,7 +158,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
           <div class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th></th></tr></thead>
             <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(groupText(group.id)) }}</th></tr>
               <template v-for="k in group.checks" :key="k.id"><tr :class="k.status.toLowerCase()" :data-check="k.id"><td><RichText :value="say(k.label)" /><small>{{ say(k.clause) }}</small></td><td>{{ k.case ?? '—' }}</td>
-                <template v-if="k.ratio !== null"><td>{{ show.value(k.demand, k.unit) }}</td><td>{{ show.value(k.capacity, k.unit) }}</td><td><strong>{{ show.n(k.ratio, 3) }}</strong> {{ state(k.status) }}</td><td><button type="button" :aria-expanded="opened === k.id" @click="opened = opened === k.id ? '' : k.id">{{ m('Công thức', 'Formulas') }}</button></td></template>
+                <template v-if="k.ratio !== null"><td>{{ show.value(k.demand, k.unit) }}</td><td>{{ show.value(k.capacity, k.unit) }}</td><td><RatioRing :ratio="k.ratio" :text="show.n(k.ratio, 3)" /> {{ state(k.status) }}</td><td><button type="button" :aria-expanded="opened === k.id" @click="opened = opened === k.id ? '' : k.id">{{ m('Công thức', 'Formulas') }}</button></td></template>
                 <td v-else colspan="4"><RichText :value="say(k.reason)" /></td></tr>
                 <tr v-if="opened === k.id && k.ratio !== null" class="steps"><td colspan="6"><div v-for="(s, j) in k.steps.map(show.line)" :key="j" class="step"><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></div></td></tr></template></tbody></table></div>
           <ul v-if="result.notes.length" class="hint"><li v-for="note in result.notes" :key="note[1]"><RichText :value="say(note)" /></li></ul>

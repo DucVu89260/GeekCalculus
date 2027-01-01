@@ -4,6 +4,7 @@ import catalog from '../../../database/seeds/catalog.json'
 import schema from '../../../database/seeds/engineering-schema.json'
 import seed from '../../../database/seeds/engineering-data.json'
 import materialSeed from '../../../database/seeds/materials.json'
+import earlierSeed from '../../../database/seeds/materials-superseded.json'
 import { asce710Library, asce710SourceReference, asce710Equations } from './standards-library.js'
 
 // Demo-only catalog mirrors the six seeded PostgreSQL editions.
@@ -84,16 +85,20 @@ function migrateDoubleAngleType(db) {
   db.migrations = migrations
   save(db)
 }
-// Adds the standard material library once. Edited and user-entered rows stay; the four old samples are replaced only while untouched.
+// Adds the standard material library once. Edited and user-entered rows stay; the old samples and the rows a later seed changed are replaced only while untouched.
+// A row deleted after an earlier seed is not brought back.
 function migrateMaterials(db) {
   if (db.migrations.includes(materialSeed.version)) return
   const sameValues = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => a[key] === b[key])
+  const offered = new Set(db.migrations.flatMap(version => earlierSeed.versions[version] ?? []))
+  const same = (a, b) => a === b || (a && b && typeof a === 'object' && typeof b === 'object' && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => same(a[key], b[key])))
+  const superseded = row => earlierSeed.materials.some(old => old.code === row.code && Object.keys(old).every(key => same(old[key], row[key] ?? null)))
   let id = Math.max(0, ...db.materials.map(row => Number(row.id) || 0))
   for (const data of materialSeed.materials) {
     const index = db.materials.findIndex(row => row.code === data.code), row = db.materials[index]
     const sample = seed.materials.find(item => item.code === data.code)
-    if (!row) db.materials.push(withClassification('materials', { ...structuredClone(data), id: ++id }))
-    else if (sample && sameValues(row.properties, sample.properties) && ['source', 'name_vi', 'name_en'].every(key => row[key] === sample[key])) db.materials[index] = { ...structuredClone(data), id: row.id }
+    if (!row) { if (!offered.has(data.code)) db.materials.push(withClassification('materials', { ...structuredClone(data), id: ++id })) }
+    else if (superseded(row) || (sample && sameValues(row.properties, sample.properties) && ['source', 'name_vi', 'name_en'].every(key => row[key] === sample[key]))) db.materials[index] = { ...structuredClone(data), id: row.id }
   }
   db.migrations = [...db.migrations, materialSeed.version]
   save(db)

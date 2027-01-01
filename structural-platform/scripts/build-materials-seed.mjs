@@ -7,12 +7,9 @@
  * the standard; review = outside the cited standard or not confirmed, must be checked before use.
  */
 import fs from 'node:fs'
-import { ADHESIVE_PRODUCTS, BOND_TABLE } from '../steel-connections/modules/adhesive.mjs'
 import { concreteOf } from '../steel-connections/modules/anchor-products.mjs'
-import { gradesOf } from '../steel-connections/engine/bolts.mjs'
-import { RODS } from '../steel-connections/engine/anchors.mjs'
 
-const SEED_VERSION = 'materials-2027-01'
+const SEED_VERSION = 'materials-2027-02'
 const rows = []
 const round = (v, n) => Number(v.toFixed(n))
 const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined))
@@ -36,7 +33,7 @@ foreign.push(...steel('JIS', 'jis_ss400', 'JIS SS400', 'JIS G 3101', 205000, [[0
 foreign.push(...steel('JIS', 'jis_sm490a', 'JIS SM490A', 'JIS G 3106', 205000, [[0, 16, 325, 490], [16, 40, 315, 490], [40, 100, 295, 490]]))
 foreign.push(...steel('GB', 'gb_q235b', 'GB Q235B', 'GB/T 700-2006', 206000, [[0, 16, 235, 370], [16, 40, 225, 370], [40, 100, 215, 370]]))
 foreign.push(...steel('GB', 'gb_q345b', 'GB Q345B', 'GB/T 1591-2008', 206000, [[0, 16, 345, 470], [16, 40, 335, 470], [40, 63, 325, 470], [63, 80, 315, 470], [80, 100, 305, 470]],
-  { note: ['GB/T 1591-2018 đã thay mác Q345 bằng Q355.', 'GB/T 1591-2018 replaced grade Q345 with Q355.'] }))
+  { note: ['GB/T 1591-2018 đã thay mác Q345 bằng Q355. TCVN 5575:2024 Bảng M.2 ghi f_y thấp hơn cho t > 16 mm: 325 (đến 35 mm) và 295 (đến 50 mm).', 'GB/T 1591-2018 replaced grade Q345 with Q355. TCVN 5575:2024 Table M.2 gives a lower f_y for t > 16 mm: 325 (to 35 mm) and 295 (to 50 mm).'] }))
 foreign.push(...steel('GB', 'gb_q355b', 'GB Q355B', 'GB/T 1591-2018', 206000, [[0, 16, 355, 470], [16, 40, 345, 470], [40, 63, 335, 470], [63, 80, 325, 470], [80, 100, 315, 470]]))
 // steel_s235 is the code of the first sample library; projects may refer to it.
 foreign.push(...steel('EN', 'en_s235', 'EN S235', 'EN 10025-2', 210000, [[0, 16, 235, 360], [16, 40, 225, 360], [40, 100, 215, 360]], { codes: ['steel_s235'] }))
@@ -45,44 +42,64 @@ foreign.push(...steel('EN', 'en_s355', 'EN S355', 'EN 10025-2', 210000, [[0, 16,
 const cold = { note: ['Thép tấm mạ cán nguội cho xà gồ. f_u theo số liệu dự án; G450 chỉ dùng đủ 450 MPa khi có thí nghiệm độ dẻo.', 'Coated cold-formed sheet for purlins. f_u from project data; G450 may use the full 450 MPa only with ductility tests.'] }
 steel('AS', 'as_g350', 'AS 1397 G350', 'AS 1397', 200000, [[0, 0, 350, 420]], cold)
 steel('AS', 'as_g450', 'AS 1397 G450', 'AS 1397', 200000, [[0, 0, 450, 480]], cold)
-const V12 = 'TCVN 5575:2012'
-const old12 = ['TCVN 5575:2012 đã được thay bằng TCVN 5575:2024. Đối chiếu Phụ lục B của bản 2024 trước khi dùng cho hồ sơ mới.', 'TCVN 5575:2012 was replaced by TCVN 5575:2024. Compare with Annex B of the 2024 edition before use in a new design.']
-const vnSteel = [
-  ['cct34', 'CCT34', 5, [[0, 20, 220, 340, 210], [20, 40, 210, 340, 200], [40, 100, 200, 340, 190]]],
-  ['cct38', 'CCT38', 5, [[0, 20, 240, 380, 230], [20, 40, 230, 380, 220], [40, 100, 220, 380, 210]]],
-  ['cct42', 'CCT42', 5, [[0, 20, 260, 420, 245], [20, 40, 250, 420, 240], [40, 100, 240, 420, 230]]],
-  ['09mn2', '09Mn2', 6, [[0, 20, 310, 450, 295], [20, 30, 300, 450, 285]]],
-  ['14mn2', '14Mn2', 6, [[0, 20, 340, 460, 325], [20, 30, 330, 460, 315]]],
-  ['16mnsi', '16MnSi', 6, [[0, 20, 320, 490, 305], [20, 30, 300, 480, 285], [30, 60, 290, 470, 275]]],
-  ['09mn2si', '09Mn2Si', 6, [[0, 20, 330, 480, 315], [20, 30, 310, 470, 295], [30, 60, 290, 460, 275]]],
-  ['10mn2si1', '10Mn2Si1', 6, [[0, 20, 360, 510, 345], [20, 30, 350, 500, 335], [30, 60, 340, 480, 325]]],
-].flatMap(([id, grade, table, bands]) => bands.map(([lo, hi, fy, fu, f]) => add('steel', 'VN', `vn_${id}_t${hi}`, grade, `TCVN ${grade}${band(lo, hi)}`, V12, 'published',
-  { ...metal(210000), yield_strength: fy, ultimate_strength: fu, design_yield_strength: f, thickness_min: lo, thickness_max: hi }, { source: `TCVN 5575:2012, Bảng ${table}`, note: old12 })))
+const V24 = 'TCVN 5575:2024'
+/** One row per thickness band of a table of TCVN 5575:2024 Annex B. gamma is γ_M of Table 3; E, ρ and α are of Table B.1. */
+const TO = [16, 40, 63, 80, 100]
+const vn = (id, grade, table, product, fu, yields, { to = TO, gamma = 1.05, note } = {}) => yields.map((fy, i) => add('steel', 'VN', `vn_${id}${to[i] ? `_t${to[i]}` : ''}`, grade, `TCVN ${grade}${band(to[i - 1] ?? 0, to[i])}`, product, 'original',
+  { ...metal(206000), yield_strength: fy, ultimate_strength: fu, design_yield_strength: round(fy / gamma, 1), thickness_min: to[i] ? to[i - 1] ?? 0 : null, thickness_max: to[i] ?? null },
+  { source: `TCVN 5575:2024, Bảng ${table}`, note: [`f_yd = f_y/γ_M với γ_M = ${String(gamma).replace('.', ',')}${gamma === 1.05 ? '' : '0'} (Bảng 3).${note ? ` ${note[0]}` : ''}`, `f_yd = f_y/γ_M with γ_M = ${gamma}${gamma === 1.05 ? '' : '0'} (Table 3).${note ? ` ${note[1]}` : ''}`] }))
+const ISO2 = 'TCVN 9986-2:2013', ISO3 = 'TCVN 9986-3:2014', HR = 'TCVN 6522:2018', HS = 'TCVN 6523:2018', SHAPE = 'TCVN 7571:2019', TUBE = 'TCVN 11228-1:2015'
+const plates = [vn('s235', 'S235', 'B.2', ISO2, 360, [235, 225, 215, 215, 215]), vn('s275', 'S275', 'B.2', ISO2, 410, [275, 265, 255, 245, 235]), vn('s355', 'S355', 'B.2', ISO2, 470, [355, 345, 335, 325, 315])].flat()
+vn('s450', 'S450', 'B.2', ISO2, 550, [450, 430, 410, 390, 380], { note: ['Chỉ áp dụng cho sản phẩm dài.', 'Long products only.'] })
+const normalized = { note: ['Thép thường hóa, chất lượng D, E.', 'Normalized steel, qualities D and E.'] }
+for (const [g, fu, y] of [['S275N', 370, [275, 265, 255, 245, 235]], ['S355N', 470, [355, 345, 335, 325, 315]], ['S420N', 520, [420, 400, 390, 370, 360]], ['S460N', 540, [460, 440, 430, 410, 400]]]) vn(g.toLowerCase(), g, 'B.5', ISO3, fu, y, normalized)
+const sheet = { to: [], note: ['Tấm mỏng cán nóng, dày đến 6 mm.', 'Hot-rolled sheet, up to 6 mm thick.'] }
+for (const [fy, fu] of [[235, 330], [275, 370], [355, 450]]) vn(`hr${fy}`, `HR${fy}`, 'B.6', HR, fu, [fy], sheet)
+for (const [fy, fu] of [[355, 430], [390, 460], [420, 490], [460, 530], [490, 590]]) vn(`hs${fy}`, `HS${fy}`, 'B.7', HS, fu, [fy], sheet)
+const forShape = (vi, en) => ({ note: [`Thép hình (góc A, chữ U, I, H) ${vi}.`, `Sections (angle A, channel US, IS, HS) ${en}.`] })
+const shapes = [[['GS400', 400, [245, 235]], ['GS490', 490, [285, 275]], ['GS540', 540, [400, 390]]].map(([g, fu, y]) => vn(g.toLowerCase(), g, 'B.8', SHAPE, fu, y, forShape('công dụng chung', 'for general purposes'))),
+  [['WS400', 400, [245, 235]], ['WS490', 490, [325, 315]], ['WS520', 520, [365, 355]], ['WS570', 570, [460, 450]]].map(([g, fu, y]) => vn(g.toLowerCase(), g, 'B.9', SHAPE, fu, y, forShape('cho kết cấu hàn', 'for welded structures')))].flat(2)
+vn('bs400', 'BS400', 'B.10', SHAPE, 400, [235, 235], forShape('cho kết cấu xây dựng', 'for building structures'))
+// Hot-finished hollow sections: γ_M = 1.10 by row 1 of Table 3.
+for (const [g, table, fu, y] of [['S235JRH', 'B.11', 340, [235, 225]], ['S275J0H', 'B.11', 410, [275, 265]], ['S355J0H', 'B.11', 490, [355, 345]], ['S275NH', 'B.12', 370, [275, 265]], ['S355NH', 'B.12', 470, [355, 345]], ['S460NH', 'B.12', 470, [460, 440]]]) vn(g.toLowerCase(), g, table, TUBE, fu, y,
+  { gamma: 1.1, note: ['Thép ống, thép hộp tạo hình nóng; f_u cho chiều dày từ 3 mm.', 'Hot-finished hollow section; f_u for a thickness of 3 mm and more.'] })
+const values = p => `${p.yield_strength}/${p.ultimate_strength}`
 for (const s of foreign) {
-  const p = s.properties; const t = p.thickness_max ?? 20
-  const fits = vnSteel.filter(v => v.properties.thickness_min < t && t <= v.properties.thickness_max && v.properties.yield_strength <= p.yield_strength && v.properties.ultimate_strength <= p.ultimate_strength)
-  const best = fits.sort((a, b) => b.properties.yield_strength - a.properties.yield_strength || b.properties.ultimate_strength - a.properties.ultimate_strength)[0]
-  if (!best) continue
-  const limit = p.thickness_max ? ['', ''] : [' So ở t ≤ 20 mm.', ' Compared at t ≤ 20 mm.']
-  ref(s, best, 'design', [`Mác Việt Nam cao nhất có f_y và f_u không vượt mác gốc (${best.properties.yield_strength}/${best.properties.ultimate_strength} so với ${p.yield_strength}/${p.ultimate_strength} MPa).${limit[0]} Dùng thẳng mác gốc theo TCVN 5575:2024 thì lấy γ_M = 1,10 cho thép theo tiêu chuẩn nước ngoài.`,
-    `Highest Vietnamese grade with f_y and f_u not above the source (${best.properties.yield_strength}/${best.properties.ultimate_strength} against ${p.yield_strength}/${p.ultimate_strength} MPa).${limit[1]} To use the source grade itself with TCVN 5575:2024, take γ_M = 1.10 for steel to foreign standards.`])
+  const p = s.properties; const t = p.thickness_max ?? 16
+  const fits = [...plates, ...shapes].filter(v => v.properties.thickness_min < t && t <= v.properties.thickness_max)
+  // Nearest grade on each side; a plate grade comes before a section grade of the same strength.
+  const nearest = (ok, sign) => fits.filter(v => ok(v.properties.yield_strength, p.yield_strength) && ok(v.properties.ultimate_strength, p.ultimate_strength))
+    .sort((a, b) => sign * (a.properties.yield_strength - b.properties.yield_strength) || sign * (a.properties.ultimate_strength - b.properties.ultimate_strength))[0]
+  const lo = nearest((a, b) => a <= b, -1); const hi = nearest((a, b) => a >= b, 1)
+  const tail = [` So ở t = ${t} mm. Dùng thẳng mác gốc theo TCVN 5575:2024 thì lấy γ_M = 1,10 (Bảng 3, thép theo tiêu chuẩn nước ngoài).`, ` Compared at t = ${t} mm. To use the source grade itself with TCVN 5575:2024, take γ_M = 1.10 (Table 3, steel to foreign standards).`]
+  const equal = lo && lo === hi
+  for (const [target, purpose, vi, en] of [[lo, 'design', 'Mác Việt Nam cao nhất có f_y và f_u không vượt mác gốc', 'Highest Vietnamese grade with f_y and f_u not above the source'], [hi, 'supply', 'Mác Việt Nam thấp nhất có f_y và f_u không dưới mác gốc', 'Lowest Vietnamese grade with f_y and f_u not below the source']]) {
+    if (!target) continue
+    ref(s, target, purpose, [`${equal ? 'Cùng f_y và f_u' : vi} (${values(target.properties)} so với ${values(p)} MPa).${tail[0]}`, `${equal ? 'Same f_y and f_u' : en} (${values(target.properties)} against ${values(p)} MPa).${tail[1]}`])
+  }
 }
 
 // ---- 2. Bolts ----
 const bolts = {}
-const inVN = { 4.6: [150, 170], 5.6: [190, 210], 5.8: [200, 200], 6.6: [230, 250], 8.8: [320, 400], '10.9': [400, 500] }
+// f_ub, f_yb, f_vb, f_tb of TCVN 5575:2024 Table C.4.
+const inVN = { 5.6: [500, 300, 210, 225], 5.8: [500, 400, 210, 210], 8.8: [830, 660, 332, 448], '10.9': [1040, 940, 416, 728], 12.9: [1220, 1100, 427, 854] }
 const CLASSES = ['4.6', '5.6', '5.8', '6.6', '6.8', '8.8', '10.9', '12.9']
 const strength = c => { const [a, b] = c.split('.').map(Number); return [a * b * 10, a * 100] }
-for (const c of CLASSES.filter(c => inVN[c])) { const [fy, fu] = strength(c); bolts[c] = add('bolt', 'VN', `vn_bolt_${c.replace('.', '_')}`, c, [`Bu lông ${c} (TCVN)`, `Bolt ${c} (TCVN)`], V12, 'published',
-  { yield_strength: fy, ultimate_strength: fu, design_shear_strength: inVN[c][0], design_bolt_tension: inVN[c][1] }, { source: 'TCVN 5575:2012, Bảng 10',
-    note: ['f_vb, f_tb là cường độ tính toán theo TCVN 5575:2012. Bản 2024 tính lại theo hệ số nhân f_ub (Bảng 5).', 'f_vb and f_tb are design strengths of TCVN 5575:2012. The 2024 edition uses factors on f_ub (Table 5).'] }) }
+for (const c of CLASSES.filter(c => inVN[c])) { const [fu, fy, fvb, ftb] = inVN[c]; bolts[c] = add('bolt', 'VN', `vn_bolt_${c.replace('.', '_')}`, c, [`Bu lông ${c} (TCVN)`, `Bolt ${c} (TCVN)`], V24, 'original',
+  { yield_strength: fy, ultimate_strength: fu, design_shear_strength: fvb, design_bolt_tension: ftb }, { source: 'TCVN 5575:2024, Bảng C.4 và Bảng 5',
+    note: ['f_ub, f_yb là giá trị nhỏ nhất theo TCVN 1916:1995, nên có thể cao hơn trị danh nghĩa của cấp bền. f_vb, f_tb là cường độ tính toán của liên kết một bu lông.' + (c === '5.8' ? ' Bảng C.4 in 210 MPa; công thức của Bảng 5 cho 0,41·500 = 205 MPa.' : ''), 'f_ub and f_yb are the minimum values of TCVN 1916:1995 and may exceed the nominal values of the class. f_vb and f_tb are design strengths of a single-bolt connection.' + (c === '5.8' ? ' Table C.4 prints 210 MPa; the formula of Table 5 gives 0.41·500 = 205 MPa.' : '')] }) }
+const sameClass = ['Cùng cấp bền; TCVN 5575:2024 lấy f_ub, f_yb nhỏ nhất theo TCVN 1916:1995.', 'Same property class; TCVN 5575:2024 uses the minimum f_ub and f_yb of TCVN 1916:1995.']
 const F = { 'ASTM A307': ['A307', 414, null, 'a307'], 'ASTM A325M': ['A325M', 830, 634, 'a325m'], 'ASTM A490M': ['A490M', 1040, 896, 'a490m'] }
-const toVN = { A307: '4.6', A325M: '8.8', A490M: '10.9' }
+const toVN = { A307: '5.6', A325M: '8.8', A490M: '10.9' }
+// AISC Table J3.2M: F_nt, F_nv with and without threads in the shear plane. 360-10 prints 457 MPa for 68 ksi, which 360-16 corrects to 469.
+const J32 = { '360-10': { A307: [310, 188, 188], A325M: [620, 372, 457], A490M: [780, 457, 579] }, '360-16': { A307: [310, 186, 186], A325M: [620, 372, 469], A490M: [780, 469, 579] } }
 for (const edition of ['360-10', '360-16']) for (const [name, [key, fu, fy, id]] of Object.entries(F)) {
-  const g = gradesOf(edition)[key]
+  const [Fnt, N, X] = J32[edition][key]
   const row = add('bolt', 'AISC/ACI', `aisc_${id}_${edition.slice(-2)}`, name, `${name} (AISC ${edition})`, `AISC ${edition}`, edition === '360-16' ? 'original' : 'published',
-    { yield_strength: fy, ultimate_strength: fu, nominal_bolt_tension: g.Fnt, nominal_shear_threads_in: g.N, nominal_shear_threads_out: g.X }, { source: `AISC ${edition}, Table J3.2; ${key === 'A307' ? 'ASTM A307' : 'ASTM F3125/F3125M'}` })
-  ref(row, bolts[toVN[key]], 'design', [`Cấp bền gần nhất theo f_ub (${strength(toVN[key])[1]} so với ${fu} MPa). Ren, lỗ và lực căng trước của hai hệ khác nhau.`, `Nearest class by f_ub (${strength(toVN[key])[1]} against ${fu} MPa). Threads, holes and pretension differ between the two systems.`])
+    { yield_strength: fy, ultimate_strength: fu, nominal_bolt_tension: Fnt, nominal_shear_threads_in: N, nominal_shear_threads_out: X }, { source: `AISC ${edition}, Table J3.2; ${key === 'A307' ? 'ASTM A307' : 'ASTM F3125/F3125M'}` })
+  const t = bolts[toVN[key]], own = t.properties.ultimate_strength
+  ref(row, t, own <= fu ? 'design' : 'supply', own <= fu ? [`Cấp bền gần nhất theo f_ub (${own} so với ${fu} MPa). Ren, lỗ và lực căng trước của hai hệ khác nhau.`, `Nearest class by f_ub (${own} against ${fu} MPa). Threads, holes and pretension differ between the two systems.`]
+    : [`TCVN 5575:2024 bắt đầu từ cấp 5.6 (f_ub = ${own} so với ${fu} MPa), nên chỉ thay được theo hướng mạnh hơn.`, `TCVN 5575:2024 starts at class 5.6 (f_ub = ${own} against ${fu} MPa), so only a stronger class is available.`])
 }
 const av = { 4.6: 0.6, 5.6: 0.6, 5.8: 0.5, 6.8: 0.5, 8.8: 0.6, '10.9': 0.5 }
 for (const c of CLASSES) {
@@ -90,9 +107,11 @@ for (const c of CLASSES) {
   const row = add('bolt', 'EN', `en_bolt_${c.replace('.', '_')}`, c, [`Bu lông ${c} (EN)`, `Bolt ${c} (EN)`], listed ? 'EN 1993-1-8' : c === '12.9' ? 'ISO 898-1' : 'ISO property class', listed ? 'published' : 'review', { yield_strength: fy, ultimate_strength: fu, shear_factor: listed }, {
     source: listed ? 'EN 1993-1-8, Table 3.1 and Table 3.4; ISO 898-1' : c === '12.9' ? 'ISO 898-1' : 'f_yb and f_ub from the class designation',
     note: listed ? null : c === '12.9' ? ['EN 1993-1-8 Bảng 3.1 không có cấp 12.9, nên không có hệ số α_v. Cần căn cứ riêng khi dùng cho liên kết.', 'EN 1993-1-8 Table 3.1 does not list class 12.9, so no α_v is given. A separate basis is needed for use in a connection.']
-      : ['EN 1993-1-8 Bảng 3.1 và ISO 898-1 hiện hành không có cấp 6.6; TCVN 5575:2012 thì có. Giá trị suy từ ký hiệu cấp bền.', 'EN 1993-1-8 Table 3.1 and the current ISO 898-1 do not list class 6.6; TCVN 5575:2012 does. Values follow from the class designation.'] })
-  const target = bolts[c] ?? bolts[{ 6.8: '6.6', 12.9: '10.9' }[c]]
-  ref(row, target, 'design', bolts[c] ? ['Cùng cấp bền.', 'Same property class.'] : [`TCVN 5575:2012 không có cấp ${c}; lấy cấp thấp hơn liền kề.`, `TCVN 5575:2012 does not list class ${c}; the next lower class is taken.`])
+      : ['EN 1993-1-8 Bảng 3.1, ISO 898-1 hiện hành và TCVN 5575:2024 đều không có cấp 6.6. Giá trị suy từ ký hiệu cấp bền.', 'EN 1993-1-8 Table 3.1, the current ISO 898-1 and TCVN 5575:2024 do not list class 6.6. Values follow from the class designation.'] })
+  if (bolts[c]) { ref(row, bolts[c], 'design', sameClass); ref(row, bolts[c], 'supply', sameClass); continue }
+  const lower = { 6.6: '5.6', 6.8: '5.8' }[c]; const higher = c === '4.6' ? '5.6' : '8.8'
+  if (lower) ref(row, bolts[lower], 'design', [`TCVN 5575:2024 không có cấp ${c}; lấy cấp thấp hơn liền kề.`, `TCVN 5575:2024 does not list class ${c}; the next lower class is taken.`])
+  ref(row, bolts[higher], 'supply', [`TCVN 5575:2024 không có cấp ${c}${lower ? '' : ' và không có cấp thấp hơn'}; lấy cấp cao hơn liền kề.`, `TCVN 5575:2024 does not list class ${c}${lower ? '' : ' or any lower one'}; the next higher class is taken.`])
 }
 
 // ---- 3. Chemical anchors: threaded rods and adhesives ----
@@ -100,27 +119,52 @@ const rodNote = ['Cấp bền ISO, không có mác thanh ren riêng trong TCVN; 
 const rod = (design, code, grade, standard, status, fy, fu, d, target, source) => {
   const row = add('anchor_rod', design, code, grade, [`Thanh ren ${grade}`, `Threaded rod ${grade}`], standard, status, { yield_strength: fy, ultimate_strength: fu, diameter_min: d?.[0], diameter_max: d?.[1] }, { source })
   if (target) ref(row, bolts[target], 'design', rodNote)
+  return row
 }
 rod('EN', 'rod_hasu_5_8', 'HAS-U 5.8', 'ETA-20/0541', 'published', 400, 500, [8, 39], '5.8', 'Hilti HAS-U, ETA-20/0541 (Hilti data sheet)')
 rod('EN', 'rod_hasu_8_8', 'HAS-U 8.8', 'ETA-20/0541', 'published', 640, 800, [8, 39], '8.8', 'Hilti HAS-U, ETA-20/0541 (Hilti data sheet)')
-rod('EN', 'rod_hasu_a4_24', 'HAS-U A4 (M8–M24)', 'ETA-20/0541', 'published', 450, 700, [8, 24], '6.6', 'Hilti HAS-U A4, ETA-20/0541 (Hilti data sheet)')
+rod('EN', 'rod_hasu_a4_24', 'HAS-U A4 (M8–M24)', 'ETA-20/0541', 'published', 450, 700, [8, 24], '5.8', 'Hilti HAS-U A4, ETA-20/0541 (Hilti data sheet)')
 rod('EN', 'rod_hasu_a4_39', 'HAS-U A4 (M27–M39)', 'ETA-20/0541', 'published', 210, 500, [27, 39], null, 'Hilti HAS-U A4, ETA-20/0541 (Hilti data sheet)')
-for (const [g, target] of [['36', '4.6'], ['55', '5.6'], ['105', '8.8']]) { const [fy, fu] = RODS[`F1554_${g}`]; rod('AISC/ACI', `rod_f1554_${g}`, `ASTM F1554 Gr.${g}`, 'ASTM F1554', 'published', fy, fu, null, target, 'ASTM F1554') }
+for (const [g, fy, fu, target] of [['36', 248, 400, null], ['55', 379, 517, '5.6'], ['105', 724, 862, '8.8']]) {
+  const row = rod('AISC/ACI', `rod_f1554_${g}`, `ASTM F1554 Gr.${g}`, 'ASTM F1554', 'published', fy, fu, null, target, 'ASTM F1554')
+  if (!target) ref(row, plates[0], 'design', ['Bu lông móng theo TCVN 5575:2024 Bảng C.3 làm bằng thép S235B; f_y và f_u lấy theo thép này (235/360 so với 248/400 MPa), f_ba = 0,8f_y.', 'TCVN 5575:2024 Table C.3 makes anchor bolts of steel S235B; f_y and f_u follow that steel (235/360 against 248/400 MPa), f_ba = 0.8f_y.'])
+}
+add('anchor_rod', 'AISC/ACI', 'stud_aws_type_b', 'AWS D1.1 Type B', ['Đinh hàn có mũ AWS D1.1 loại B', 'Headed stud AWS D1.1 Type B'], 'AWS D1.1', 'published', { yield_strength: 350, ultimate_strength: 450 }, { source: 'AWS D1.1, Type B stud', note: ['Đinh chống cắt của sàn liên hợp, hàn vào dầm; không phải thanh ren.', 'Shear stud of composite slabs, welded to the beam; not a threaded rod.'] })
 const perProduct = ['Chỉ dùng cho đúng sản phẩm, kiểu khoan và nhiệt độ của báo cáo (khoan búa, khô hoặc bão hòa nước, dải nhiệt A). Không quy đổi sang TCVN.', 'Valid only for the product, drilling method and temperature of the report (hammer-drilled, dry or water-saturated, range A). Not converted to TCVN.']
+const ESR3814 = 'ICC-ES ESR-3814'; const ESR4868 = 'ICC-ES ESR-4868'
+// d: [h_ef,min, h_ef,max, τ_k,cr, τ_k,uncr] in mm and MPa at f'c = 17.2 MPa, temperature range A, dry and water-saturated concrete.
+// ESR-3814 (01/2025) Table 19. psi printed beside: cracked 1525 1535 1550 1520 1465 1380 1350 1320, uncracked 2420 2370 2320 2210 2100 2000 1920 1840.
+const RE500V3 = { 8: [60, 160, 10.5, 16.7], 10: [60, 200, 10.6, 16.3], 12: [70, 240, 10.7, 16.0], 16: [80, 320, 10.5, 15.2], 20: [90, 400, 10.1, 14.5], 24: [100, 480, 9.5, 13.8], 27: [110, 540, 9.3, 13.2], 30: [120, 600, 9.1, 12.7] }
+// ESR-4868 Table 21. psi printed beside: cracked 1055 1105 1170 1270 1305 1340 1365, uncracked 2220 for every size.
+const HY200V3 = { 10: [60, 200, 7.3, 15.3], 12: [70, 240, 7.6, 15.3], 16: [80, 320, 8.1, 15.3], 20: [90, 400, 8.8, 15.3], 24: [96, 480, 9.0, 15.3], 27: [108, 540, 9.2, 15.3], 30: [120, 600, 9.4, 15.3] }
+/**
+ * Common to both reports (ESR-3814 Tables 15 and 19, ESR-4868 Tables 18 and 21): k_c,cr = 7.1 and k_c,uncr = 10 (SI),
+ * s_min = 5d (40 to 150 mm for M8 to M30), c_min = 5d, h_min = h_ef + 30 mm or h_ef + 2d_0, anchor category 1 with
+ * φ = 0.65 in dry and in water-saturated concrete, bond stress raised by (f'c/17.2)^n up to 55 MPa:
+ * n = 0.15 cracked and 0.25 uncracked for HIT-RE 500 V3, n = 0.1 for HIT-HY 200 V3.
+ * `cap`: τ_k,uncr in the critical edge distance need not exceed k_uncr√(h_ef f'c)/(π d_a); read in ESR-4868 4.1.10.2 and
+ * in ESR-3814 4.1.10, so it applies to both families.
+ */
+const family = (code, name, source, rows, ncr, nun, cap) => Object.entries(rows).map(([d, [hefmin, hefmax, tcr, tun]]) => ({
+  key: `${code}-M${d}`, name: `${name} + M${d}`, source, d: Number(d), hefmin, hefmax, tcr, tun, smin: 5 * d, cmin: 5 * d, kc: 7.1, kuncr: 10, category: '1', categoryWet: '1', fcp: 17.2, ncr, nun, cap }))
+const ADHESIVE_PRODUCTS = [...family('RE500V3', 'Hilti HIT-RE 500 V3', ESR3814, RE500V3, 0.15, 0.25, true), ...family('HY200V3', 'Hilti HIT-HY 200 V3', ESR4868, HY200V3, 0.1, 0.1, true)]
+/** ACI 318-19 Table 17.6.5.2.5: minimum characteristic bond stresses, MPa (200, 650, 300 and 1000 psi). */
+const BOND_TABLE = { OUT: { cr: 1.4, un: 4.5 }, IN: { cr: 2.1, un: 7.0 } }
 for (const p of ADHESIVE_PRODUCTS) add('adhesive', 'AISC/ACI', `adh_${p.key.toLowerCase().replaceAll('-', '_')}`, p.name.split(' + ')[0], p.name, p.source, 'published',
   { bond_strength_cracked: p.tcr, bond_strength_uncracked: p.tun, diameter_min: p.d, diameter_max: p.d, embedment_min: p.hefmin, embedment_max: p.hefmax, spacing_min: p.smin, edge_min: p.cmin, reference_concrete_strength: p.fcp, bond_exponent_cracked: p.ncr, bond_exponent_uncracked: p.nun, breakout_factor_cracked: p.kc, breakout_factor_uncracked: p.kuncr }, { note: perProduct })
 for (const [k, vi, en] of [['OUT', 'ngoài trời', 'outdoor'], ['IN', 'trong nhà', 'indoor']]) add('adhesive', 'AISC/ACI', `adh_aci_${k.toLowerCase()}`, 'ACI 318-19', [`Keo tối thiểu ACI 318-19, ${vi}`, `ACI 318-19 minimum adhesive, ${en}`], 'ACI 318-19', 'original',
   { bond_strength_cracked: BOND_TABLE[k].cr, bond_strength_uncracked: BOND_TABLE[k].un }, { source: 'ACI 318-19, Table 17.6.5.2.5', note: ['Giá trị tối thiểu khi chưa chọn sản phẩm. Nhân 0,4 khi có lực kéo lâu dài.', 'Lower bound where no product is chosen. Multiply by 0.4 for sustained tension.'] })
 
 // ---- 4. Welding electrodes ----
-const welds = [['N42', 410, 180], ['N46', 450, 200], ['N50', 490, 215]].map(([g, fwun, fwf]) => add('weld', 'VN', `vn_weld_${g.toLowerCase()}`, g, [`Que hàn ${g}`, `Electrode ${g}`], V12, 'published', { weld_strength: fwun, design_weld_strength: fwf }, { source: 'TCVN 5575:2012, Bảng 8' }))
-for (const [g, ksi, vn] of [['E60XX', 60, 0], ['E70XX', 70, 2], ['E80XX', 80, 2]]) {
+const welds = [['E43', 430, 180], ['E51', 510, 225]].map(([g, fwun, fwf]) => add('weld', 'VN', `vn_weld_${g.toLowerCase()}`, g, [`Que hàn ${g} (TCVN)`, `Electrode ${g} (TCVN)`], V24, 'original', { weld_strength: fwun, design_weld_strength: fwf }, { source: 'TCVN 5575:2024, Bảng C.1; TCVN 3223:2000' }))
+for (const [g, ksi] of [['E60XX', 60], ['E70XX', 70], ['E80XX', 80]]) {
   // 482 MPa for E70XX is the value used by the connection modules.
   const Fexx = Math.floor(ksi * 6.894757)
   const row = add('weld', 'AISC/ACI', `aws_${g.toLowerCase()}`, g, [`Que hàn ${g}`, `Electrode ${g}`], ksi === 80 ? 'AWS A5.5' : 'AWS A5.1', 'published', { weld_strength: Fexx }, { source: `${ksi === 80 ? 'AWS A5.5' : 'AWS A5.1'}: F_EXX = ${ksi} ksi` })
-  const t = welds[vn]
-  ref(row, t, 'design', g === 'E80XX' ? [`TCVN 5575:2012 không có loại cao hơn N50; ${t.properties.weld_strength} so với ${Fexx} MPa.`, `TCVN 5575:2012 lists no class above N50; ${t.properties.weld_strength} against ${Fexx} MPa.`]
-    : [`Loại gần nhất theo cường độ kim loại hàn (${t.properties.weld_strength} so với ${Fexx} MPa).`, `Nearest class by weld metal strength (${t.properties.weld_strength} against ${Fexx} MPa).`])
+  const lo = welds.findLast(w => w.properties.weld_strength <= Fexx); const hi = welds.find(w => w.properties.weld_strength >= Fexx)
+  const compare = w => `${w.properties.weld_strength} so với ${Fexx} MPa`; const against = w => `${w.properties.weld_strength} against ${Fexx} MPa`
+  if (lo) ref(row, lo, 'design', [`Loại cao nhất có f_wun không vượt que hàn gốc (${compare(lo)}).`, `Highest class with f_wun not above the source electrode (${against(lo)}).`])
+  if (hi) ref(row, hi, 'supply', [`Loại thấp nhất có f_wun không dưới que hàn gốc (${compare(hi)}).`, `Lowest class with f_wun not below the source electrode (${against(hi)}).`])
 }
 
 // ---- 5. Concrete ----
@@ -184,4 +228,4 @@ const order = ['steel', 'bolt', 'anchor_rod', 'adhesive', 'weld', 'concrete', 'r
 rows.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
 const text = `{"version":"${SEED_VERSION}","materials":[\n${rows.map(r => JSON.stringify(r)).join(',\n')}\n]}\n`
 const file = new URL('../database/seeds/materials.json', import.meta.url)
-if (process.argv.includes('--check')) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) { console.error('materials.json is out of date: run node scripts/build-materials-seed.mjs'); process.exit(1) } } else { fs.writeFileSync(file, text); console.log(`${rows.length} materials`) }
+if (process.argv.includes('--check')) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== text) { console.error('materials.json is out of date: run node scripts/build-materials-seed.mjs'); process.exit(1) } } else { fs.writeFileSync(file, text); console.log(`${rows.length} materials`) }

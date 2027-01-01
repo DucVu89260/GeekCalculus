@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Adds the standard material library of database/seeds/materials.json once per seed version.
- * Records an administrator entered or edited are kept, and a record deleted after this seed is not brought back.
+ * Records an administrator entered or edited are kept, and a record deleted after an earlier seed is not brought back.
+ * Rows that a later seed changed are updated only while they equal the row of the earlier seed (materials-superseded.json).
  */
 class MaterialsSeeder extends Seeder
 {
@@ -20,8 +21,12 @@ class MaterialsSeeder extends Seeder
             return;
         }
         $samples = array_column($read('engineering-data.json')['materials'], null, 'code');
-        $kept = DB::transaction(function () use ($seed, $samples) {
+        $earlier = $read('materials-superseded.json');
+        $superseded = collect($earlier['materials'])->groupBy('code');
+        $kept = DB::transaction(function () use ($seed, $samples, $earlier, $superseded) {
             $kept = [];
+            $installed = DB::table('library_seed_state')->pluck('version')->all();
+            $offered = array_merge([], ...array_values(array_intersect_key($earlier['versions'], array_flip($installed))));
             $reserved = DB::table('catalog_options')->where('kind', '!=', 'materials')->pluck('code')->all();
             foreach ($seed['materials'] as $data) {
                 $row = Material::where('code', $data['code'])->first();
@@ -29,6 +34,13 @@ class MaterialsSeeder extends Seeder
                 // The first release shipped four illustrative samples. They are replaced only while untouched.
                 $untouched = $row && $sample && $row->properties == $sample['properties'] && $row->source === $sample['source']
                     && $row->name_vi === $sample['name_vi'] && $row->name_en === $sample['name_en'];
+                $untouched = $untouched || ($row && ($superseded[$data['code']] ?? collect())->contains(fn ($old) => $row->only(array_keys($old)) == $old));
+                if (! $row && in_array($data['code'], $offered, true)) {
+                    continue; // deleted by an administrator
+                }
+                if ($row && $row->only(array_keys($data)) == $data) {
+                    continue;
+                }
                 if (($row && ! $untouched) || in_array($data['code'], $reserved, true)) {
                     $kept[] = $data['code'];
 

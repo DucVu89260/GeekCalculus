@@ -75,6 +75,21 @@ class MaterialLibraryTest extends TestCase
         $this->assertDatabaseMissing('materials', ['code' => 'steel_s235']);
     }
 
+    public function test_a_later_seed_updates_only_rows_that_were_not_edited(): void
+    {
+        $earlier = json_decode(file_get_contents(base_path('../../database/seeds/materials-superseded.json')), true, 512, JSON_THROW_ON_ERROR);
+        $old = collect($earlier['materials'])->keyBy('code');
+        Material::create($old['vn_bolt_8_8']);
+        Material::create(array_replace($old['vn_bolt_10_9'], ['note_vi' => 'Ghi chú của admin']));
+        DB::table('library_seed_state')->insert(['version' => 'materials-2027-01']);
+        $this->seed(DatabaseSeeder::class);
+        $this->assertSame(332, Material::where('code', 'vn_bolt_8_8')->first()->properties['design_shear_strength']);
+        $this->assertSame(400, Material::where('code', 'vn_bolt_10_9')->first()->properties['design_shear_strength']);
+        $this->assertDatabaseHas('materials', ['code' => 'vn_s355_t16']);
+        // Offered by the earlier seed and missing now: an administrator deleted it.
+        $this->assertDatabaseMissing('materials', ['code' => 'rebar_cb500_v']);
+    }
+
     public function test_only_an_administrator_changes_materials(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -106,7 +121,7 @@ class MaterialLibraryTest extends TestCase
         $this->deleteJson('/api/materials/'.$target->id)->assertStatus(409);
         $this->patchJson('/api/materials/'.$target->id, ['code' => 'renamed'] + $target->only(['name_vi', 'name_en', 'category', 'properties']))->assertStatus(409);
         // An older client that does not know the new fields keeps them.
-        $this->patchJson('/api/materials/'.$target->id, $target->only(['code', 'name_vi', 'name_en', 'category', 'properties']))->assertOk()->assertJsonPath('data.standard', 'TCVN 5575:2012');
+        $this->patchJson('/api/materials/'.$target->id, $target->only(['code', 'name_vi', 'name_en', 'category', 'properties']))->assertOk()->assertJsonPath('data.standard', 'TCVN 5575:2024');
         $archive = $this->getJson('/api/library/export')->json('data');
         $archive['materials'] = [$this->bolt(['equivalents' => [['code' => 'missing', 'purpose' => 'design']]])];
         $archive['section_types'] = [];

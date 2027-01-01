@@ -1,6 +1,6 @@
 /** Loopback SAP2000-API V2 client. The token stays in this tab's session storage and only goes to 127.0.0.1. */
 export const CONNECTOR = 'http://127.0.0.1:8010'
-const PREFIX = '/API_IF_SAP26.2.0_V2'; const TOKEN = 'sap2000-v2-connector-token'
+export const PREFIX = '/API_IF_SAP26.2.0_V2'; const TOKEN = 'sap2000-v2-connector-token'
 export const GROUPS = ['sections', 'materials', 'geometry', 'assignments', 'design_overwrites', 'design_results']
 const SNAPSHOT_FRAMES = 200; const FORCE_FRAMES = 1000; const MAX_ROWS = 100000
 

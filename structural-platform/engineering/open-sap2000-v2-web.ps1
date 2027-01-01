@@ -1,4 +1,4 @@
-param([string]$Uri, [switch]$Elevated, [switch]$Embedded, [switch]$Design, [ValidateSet('vi','en')][string]$Language='vi')
+param([string]$Uri, [switch]$Elevated, [switch]$Embedded, [switch]$Design, [ValidatePattern('^([0-9a-f]{32})?$')][string]$Pair='', [ValidateSet('vi','en')][string]$Language='vi')
 function Read-ConnectorToken([string]$Path) {
     # Set-Content in older kits appended CR/LF to the serialized DPAPI value.
     # ConvertTo-SecureString expects hex without trailing whitespace.
@@ -14,10 +14,11 @@ $stage = 'validate launcher address'
 $root = 'C:\geek_calculus\SAP2000-API'
 try {
     if ($Uri) {
-        if ($Uri -cnotmatch '^geekcalculus-sap2000://launch/26\.2\.0/\?lang=(vi|en)(&view=(?:embedded|design))?$') { throw 'Unsupported SAP2000 launcher address.' }
+        if ($Uri -cnotmatch '^geekcalculus-sap2000://launch/26\.2\.0/\?lang=(vi|en)(&view=(?:embedded|design))?(?:&pair=([0-9a-f]{32}))?$') { throw 'Unsupported SAP2000 launcher address.' }
         $Language = $Matches[1]
         $Embedded = ($Matches[2] -eq '&view=embedded')
         $Design = ($Matches[2] -eq '&view=design')
+        $Pair = [string]$Matches[3]
     } elseif (-not $Elevated) { throw 'Use the SAP2000-API button on GeekCalculus.' }
     if ($PSScriptRoot -ine $root) { throw "Extract the full kit to $root first." }
     if (-not $Elevated) {
@@ -25,6 +26,7 @@ try {
         $launchArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$root\open-sap2000-v2-web.ps1`"",'-Elevated','-Language',$Language)
         if ($Embedded) { $launchArgs += '-Embedded' }
         if ($Design) { $launchArgs += '-Design' }
+        if ($Pair) { $launchArgs += @('-Pair',$Pair) }
         Start-Process powershell.exe -Verb RunAs -ArgumentList $launchArgs
         exit
     }
@@ -88,6 +90,18 @@ try {
             & "$root\start-sap2000-v2.cmd" --no-browser
             if ($LASTEXITCODE -ne 0) { throw 'Connector failed to start. See the message above.' }
         }
+    } elseif ($Pair -and $ready -and $response.pairing -eq $true) {
+        # The waiting page collects the connection itself; no browser tab is opened.
+        $stage = 'hand the connection to the open page'
+        $body = '{"code":"' + $Pair + '"}'
+        Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8010/API_IF_SAP26.2.0_V2/pair' -Headers @{Authorization="Bearer $token"} -ContentType 'application/json' -Body $body -TimeoutSec 5 | Out-Null
+    } elseif ($Pair -and -not $ready) {
+        $stage = 'start local connector'
+        $env:SAP2000_V2_TOKEN = $token
+        $env:SAP2000_V2_PAIR = $Pair
+        Set-Location $root
+        & "$root\start-sap2000-v2.cmd" --no-browser
+        if ($LASTEXITCODE -ne 0) { throw 'Connector failed to start. See the message above.' }
     } elseif ($ready) {
         $stage = 'open authenticated web panel'
         Start-Process ($web + '#token=' + [Uri]::EscapeDataString($token))

@@ -11,6 +11,7 @@ import { DEFAULT_PREFIXES, ROLES, classifyFrames } from './roles.js'
 import { endContext, endNeighbours } from './joints.js'
 import { defaultModuleSettings, defaultPositions, designMember, prepareMembers, rowsAt, sectionFamily, segmentLayout } from './design.js'
 import { EXTENDED, checkForm, endData, fillForm, judge, leftOver, refreshForm, sectionAt, sizeForm } from './fit.js'
+import { keepPairing } from './pairing.js'
 import { stationBlock } from './ih-design.js'
 import { askOpen } from './handoff.js'
 
@@ -45,7 +46,7 @@ export const scan = () => task('scan', async () => {
   if (!state.instances.some(i => i.pid === state.pid)) state.pid = state.instances[0].pid
 })
 export const readModel = () => task('model', async progress => {
-  const api = client(); const chosen = state.instances.find(i => i.pid === state.pid); const now = await api('/connection')
+  const api = client(); const chosen = state.instances.find(i => i.pid === state.pid); const now = await api('/connection'); keepPairing(now.pairing === true)
   await api('/connection', { pid: chosen.pid, dll_path: now.dll_path, expected_model: chosen.model }, 'PUT')
   const model = await api('/model'); const inventory = await api('/frames'); progress(0.5); const combos = await api('/load-combinations')
   reset(); state.offline = false; useModel(model, inventory, combos)

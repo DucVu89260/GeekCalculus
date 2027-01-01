@@ -1,7 +1,8 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import SapMemberDetail from './SapMemberDetail.vue'
 import { sap2000DesignHref } from '../modules.js'
+import { knowsPairing, newCode, waitForToken } from '../sap/pairing.js'
 import { FAMILIES, parsePositions } from '../sap/design.js'
 import { ROLES, directionText, roleText } from '../sap/roles.js'
 import { CODES, WIND_PERIODS, factorText, hasWind } from '../sap/combos.js'
@@ -38,6 +39,16 @@ const linkTone = (frame, end) => { const l = state.links[`${frame}:${end}`]; ret
 const stage = computed(() => ({ scan: m('Đang tìm SAP2000…', 'Looking for SAP2000…'), model: m('Đang đọc model…', 'Reading the model…'), selection: m('Đang đọc lựa chọn trong SAP2000…', 'Reading the SAP2000 selection…'), file: m('Đang mở file…', 'Opening the file…'), run: { snapshot: m('Đang đọc tiết diện…', 'Reading the sections…'), forces: m('Đang đọc nội lực…', 'Reading the forces…'), design: m('Đang tính…', 'Calculating…') }[state.stage] })[state.busy] ?? '')
 async function calculate(fresh) { await run({ fresh }); if (!state.error) { await nextTick(); document.getElementById('sap-results')?.scrollIntoView({ block: 'start' }) } }
 async function useCode() { if (typed.value.trim()) setToken(typed.value); await scan(); if (!state.error && state.instances.length === 1) await readModel() }
+/** The launcher starts outside the browser; this page stays open and takes the connection when it is ready. */
+const waiting = ref(false); const late = ref(false); const code = ref(newCode()); let stopWaiting = () => {}
+const launchHref = computed(() => sap2000DesignHref(props.locale, (void waiting.value, void state.model, knowsPairing()) ? code.value : ''))
+function launch() {
+  stopWaiting(); waiting.value = true; late.value = false; state.error = null
+  const paired = knowsPairing() ? code.value : ''
+  stopWaiting = waitForToken({ code: paired, onToken: async token => { waiting.value = false; code.value = newCode(); setToken(token); await useCode() }, onTimeout: () => { waiting.value = false; late.value = true } })
+}
+function cancelLaunch() { stopWaiting(); waiting.value = false; code.value = newCode() }
+onBeforeUnmount(() => stopWaiting())
 /** The member type and name filters are cleared so that every taken frame is visible. */
 async function takeSelection(add) { await pickFromSap(add); if (!state.error) { role.value = 'all'; query.value = '' } }
 function save(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
@@ -66,12 +77,14 @@ onMounted(() => { collectLinks(props.user); if (state.token && !state.model && !
       <p v-if="state.model" data-model><strong>{{ state.model.filename }}</strong> · {{ list.length }} {{ m('thanh', 'frames') }} · {{ state.combos.data.length }} {{ m('tổ hợp', 'combinations') }}<template v-if="state.offline"> · {{ m('mở từ file, không cần SAP2000', 'opened from a file, SAP2000 not needed') }}</template></p>
       <p v-if="state.model && noSection" class="hint" data-skipped>{{ m(`Bỏ qua ${noSection} thanh không gán tiết diện (None).`, `${noSection} frames without a section (None) are left out.`) }}</p>
       <p v-if="state.model && unreadable.length" class="alert" data-unreadable>{{ m('Bỏ qua các thanh có tiết diện SAP2000 không đọc được', 'Frames left out because SAP2000 could not read their section') }}: {{ unreadable.join(', ') }}</p>
-      <ol v-if="!state.model" class="hint"><li>{{ m('Mở SAP2000 v26.2.0 và model đã chạy phân tích.', 'Open SAP2000 v26.2.0 with an analysed model.') }}</li><li>{{ m('Bấm "Mở kết nối SAP2000". Trang này tự mở lại khi đã kết nối.', 'Press "Open SAP2000 connection". This page opens again once connected.') }}</li><li>{{ m('Lần đầu trên máy này:', 'First time on this PC:') }} <a href="./sap2000-api/26.2.0/API_IF_SAP26.2.0_V2.zip" download>{{ m('tải bộ kết nối', 'download the connector') }}</a>, {{ m('giải nén vào C:\\geek_calculus\\SAP2000-API và chạy install-web-launcher.cmd. Nếu đã cài bản cũ, tải lại và giải nén đè lên.', 'extract it to C:\\geek_calculus\\SAP2000-API and run install-web-launcher.cmd. If an older version is installed, download it again and extract over it.') }}</li></ol>
-      <div class="line"><a class="button" :class="{ primary: !state.token }" :href="sap2000DesignHref(locale)" data-action="launch">{{ m('Mở kết nối SAP2000', 'Open SAP2000 connection') }}</a>
+      <ol v-if="!state.model" class="hint"><li>{{ m('Mở SAP2000 v26.2.0 và model đã chạy phân tích.', 'Open SAP2000 v26.2.0 with an analysed model.') }}</li><li>{{ m('Bấm "Mở kết nối SAP2000". Windows hỏi quyền Administrator: chọn Yes. Trang này tự đọc model khi đã kết nối.', 'Press "Open SAP2000 connection". Windows asks for Administrator permission: choose Yes. This page reads the model once connected.') }}</li><li>{{ m('Lần đầu trên máy này:', 'First time on this PC:') }} <a href="./sap2000-api/26.2.0/API_IF_SAP26.2.0_V2.zip" download>{{ m('tải bộ kết nối', 'download the connector') }}</a>, {{ m('giải nén vào C:\\geek_calculus\\SAP2000-API và chạy install-web-launcher.cmd. Nếu đã cài bản cũ, tải lại và giải nén đè lên.', 'extract it to C:\\geek_calculus\\SAP2000-API and run install-web-launcher.cmd. If an older version is installed, download it again and extract over it.') }}</li></ol>
+      <div class="line"><a class="button" :class="{ primary: !state.token }" :href="launchHref" data-action="launch" @click="launch">{{ m('Mở kết nối SAP2000', 'Open SAP2000 connection') }}</a>
         <label v-if="state.instances.length > 1">SAP2000<select v-model="state.pid"><option v-for="i in state.instances" :key="i.pid" :value="i.pid">{{ i.filename ?? i.model }} (PID {{ i.pid }})</option></select></label>
         <button v-if="state.token" type="button" :class="{ primary: !state.model }" :disabled="!!state.busy" data-action="read" @click="state.instances.length ? readModel() : useCode()">{{ state.model ? m('Đọc lại model', 'Read the model again') : m('Đọc model', 'Read the model') }}</button>
         <button type="button" :disabled="!!state.busy" @click="file.click()">{{ m('Mở file làm việc', 'Open a working file') }}</button><input ref="file" type="file" accept=".json,application/json" hidden data-open-file @change="load">
         <button v-if="state.model" type="button" data-action="save" @click="save(`${stem()}-geekcalculus.json`, workingFile(), 'application/json')">{{ m('Lưu file làm việc', 'Save a working file') }}</button></div>
+      <p v-if="waiting" class="notice" role="status" data-waiting>{{ m('Đang chờ SAP2000 kết nối. Giữ trang này mở; lần đầu có thể mất vài phút.', 'Waiting for the SAP2000 connection. Keep this page open; the first time can take a few minutes.') }} <button type="button" @click="cancelLaunch">{{ m('Hủy', 'Cancel') }}</button></p>
+      <p v-if="late" class="alert" role="alert">{{ m('Chưa nhận được kết nối. Xem cửa sổ connector có báo lỗi không rồi bấm lại.', 'No connection arrived. Check the connector window for an error and press again.') }}</p>
       <details v-if="!state.token"><summary>{{ m('Nhập mã kết nối bằng tay', 'Enter the connection code by hand') }}</summary><div class="line"><label>{{ m('Mã kết nối', 'Connection code') }}<input v-model="typed" type="password" autocomplete="off"></label><button type="button" :disabled="!typed.trim() || !!state.busy" @click="useCode">{{ m('Kết nối', 'Connect') }}</button></div></details>
     </section>
 

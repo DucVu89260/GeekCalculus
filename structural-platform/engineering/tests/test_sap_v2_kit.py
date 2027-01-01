@@ -46,3 +46,30 @@ def test_launcher_and_panel_open_the_design_workspace():
     launch=(root/'open-sap2000-v2-web.ps1').read_text(); panel=(root/'structural_engine/sap2000_v2/panel.html').read_text()
     assert '&view=design' in launch and "'design='" in launch
     assert "#/modules/steel/sap2000-design" in panel and 'id="open-design"' in panel
+
+
+def test_open_page_collects_the_connection_once_with_its_own_code():
+    from fastapi.testclient import TestClient
+    from structural_engine.sap2000_v2.connector import create_app
+    token='t'*64;code='a'*32;base='/API_IF_SAP26.2.0_V2/pair';page={'Origin':'https://ducvu89260.github.io'}
+    client=TestClient(create_app(token,pair=code))
+    assert client.get(f'{base}/{code}').status_code==403
+    assert client.get(f'{base}/{code}',headers={'Origin':'https://attacker.example'}).status_code==403
+    assert client.get(f"{base}/{'b'*32}",headers=page).status_code==404
+    reply=client.get(f'{base}/{code}',headers=page)
+    assert reply.json()=={'token':token} and reply.headers['cache-control']=='no-store'
+    assert client.get(f'{base}/{code}',headers=page).status_code==404
+    assert client.post(base,json={'code':code}).status_code==401
+    auth={'Authorization':'Bearer '+token}
+    assert client.post(base,json={'code':'x'},headers=auth).status_code==422
+    assert client.post(base,json={'code':code},headers=auth).status_code==200
+    assert client.get(f'{base}/{code}',headers=page).json()=={'token':token}
+    assert client.get('/API_IF_SAP26.2.0_V2/connection',headers=auth).json()['pairing'] is True
+
+
+def test_launcher_address_accepts_only_a_plain_pairing_code():
+    launch=(Path(__file__).resolve().parents[1]/'open-sap2000-v2-web.ps1').read_text()
+    rule=re.compile(re.search(r"-cnotmatch '(\^geekcalculus[^']+)'",launch).group(1))
+    good='geekcalculus-sap2000://launch/26.2.0/?lang=vi&view=design'
+    assert rule.search(good).group(2)=='&view=design' and rule.search(good+'&pair='+'0f'*16).group(3)=='0f'*16
+    for bad in ('&pair=','&pair='+'0'*31,'&pair='+'0'*32+';calc','&pair='+'G'*32):assert not rule.search(good+bad)

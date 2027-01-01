@@ -65,6 +65,6 @@ export function moduleFromHash() {
   return match && resolveModuleRoute(match[1]) ? match[1] : null
 }
 
-/** The launcher hands its private code to the design workspace in a new tab. */
-export const sap2000DesignHref = locale => `${sap2000ApiHref(locale)}&view=design`
+/** The launcher hands its private code to the design workspace. With a pairing code the page collects it itself and no tab opens. */
+export const sap2000DesignHref = (locale, pair = '') => `${sap2000ApiHref(locale)}&view=design${pair && `&pair=${pair}`}`
 export const sap2000ApiHref = locale => `geekcalculus-sap2000://launch/26.2.0/?lang=${locale === 'en' ? 'en' : 'vi'}`

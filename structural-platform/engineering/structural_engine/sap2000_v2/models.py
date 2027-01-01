@@ -5,6 +5,10 @@ from ..member_forces.sap2000 import OutputCase
 from .contract import DEFAULT_GROUPS, GROUPS
 
 
+class PairRequest(Model):
+    code: Annotated[str, Field(pattern=r'^[0-9a-f]{32}$')]
+
+
 class SnapshotRequest(Model):
     frames: Annotated[list[Name] | None, Field(min_length=1, max_length=200)] = None
     expected_model: Name

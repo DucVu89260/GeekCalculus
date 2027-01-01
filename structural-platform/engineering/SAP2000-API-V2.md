@@ -1,6 +1,6 @@
 # SAP2000-API V2 — Web / Local
 
-Build `2027.01.01-v2-design-workspace.3` · Compatible with SAP2000 v26.2.0 · Windows64-bit, Python3.11–3.13 x64.
+Build `2027.01.01-v2-design-workspace.4` · Compatible with SAP2000 v26.2.0 · Windows64-bit, Python3.11–3.13 x64.
 
 ## Cửa sổ thiết kế SAP2000 Design — Design workspace
 
@@ -39,6 +39,12 @@ Choose LRFD or ASD in section 2 to preselect matching combinations; confirm ambi
 Trong **Quick check from Summary** hoặc kiểm tra đầy đủ, bấm **In / Lưu PDF** ở đầu cửa sổ, rồi chọn **Save as PDF / Lưu dưới dạng PDF** trong hộp thoại trình duyệt. Có thể in cả khi chưa tính được: báo cáo giữ lựa chọn hiện tại, thông số thiếu, lý do D/C trống, build và nguồn station. Không cần nhập giá trị giả để in; dấu — không phải zero. Token không nằm trong báo cáo. Các dòng station giới hạn5000 với thông báo số lượng rõ ràng; chọn ít Frame/Combo hơn nếu cần in hết.
 
 Print is available before/after calculation. It snapshots current values without changing the live form, expands diagnostic sections and removes scroll clipping. The browser creates the PDF; no connector/server PDF dependency. Connection tokens are excluded. Matching SAP numerical parity is not asserted.
+
+## Nối với trang SAP2000 Design / Connecting the SAP2000 Design page
+
+Trang đang mở tự nhận kết nối bằng mã một lần do chính nó tạo (`GET /pair/{code}`, chỉ nhận từ GeekCalculus, hết hạn sau 10 phút); không mở tab mới. Bản launcher cũ vẫn mở một tab, tab đó chuyển kết nối về trang đang chờ rồi tự đóng.
+
+The open page collects the connection with a one-time code it made itself (`GET /pair/{code}`, GeekCalculus origins only, expires after 10 minutes); no tab opens. An older launcher still opens a tab, which hands the connection to the waiting page and closes.
 
 ## Kiểm tra theo station / Per-station design
 

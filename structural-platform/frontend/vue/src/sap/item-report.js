@@ -1,6 +1,9 @@
 /** Report of the SAP2000 read kept with a project item: model, combinations, members and end connections, and the worked check of the governing member of each section. */
 import { buildAiscReport, num } from '../../public/hi-aisc-report.mjs'
+import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import { nameOf } from '../connections/catalog.js'
+import { buildReport as endPlateReport } from '../connections/end-plate-report.js'
+import { buildModuleReport } from '../connections/module-report.js'
 import { factorText } from './combos.js'
 import { linear } from './linear-math.js'
 import { ROLES, roleText } from './roles.js'
@@ -12,6 +15,9 @@ const withoutAdvice = t => t.replace(/\. (Hãy điền|Enter it) .*$/s, '')
 const ratioOf = r => r.governing?.ratio ?? -1
 /** Governing I/H member of every type and section, the largest ratio first. */
 export const workedMembers = members => [...Map.groupBy(members.filter(k => k.result.detail?.kind === 'i'), k => `${k.role}|${k.section}`).values()].map(list => list.reduce((a, b) => (ratioOf(b.result) > ratioOf(a.result) ? b : a))).sort((a, b) => ratioOf(b.result) - ratioOf(a.result))
+
+/** The connection with the largest ratio for every calculator, member type and section. */
+export const workedLinks = (links, members) => { const at = new Map(members.map(k => [k.frame, k])); return [...Map.groupBy(links.filter(k => k.result.status === 'COMPUTED'), k => `${k.id}|${at.get(k.frame)?.role}|${at.get(k.frame)?.section}`).values()].map(list => list.reduce((a, b) => ((b.result.ratio ?? 0) > (a.result.ratio ?? 0) ? b : a))) }
 
 /** Rows of the I/H report as lines of the shared report. `input` needs { method }, `geometry` is the canonical section. */
 export function workedLines({ input, result, geometry, lang }) {
@@ -53,7 +59,9 @@ export function buildSapReport({ model, readAt, method, code, wind, combos, memb
   const worked = workedMembers(members)
   for (const k of worked.slice(0, MOST)) { const { packet: { input }, result } = k.result.detail; const g = k.result.governing
     add(`${m('Thanh', 'Frame')} ${k.frame} · ${say(roleText[k.role])} · ${k.section}`, text(m(`Thanh có tỉ số lớn nhất của tiết diện này, tổ hợp ${g.row.output_case}, x = ${n(g.row.station_m)} m.`, `Largest ratio of this section, combination ${g.row.output_case}, x = ${n(g.row.station_m)} m.`)), workedLines({ input: { ...input, method }, result, geometry: geometry.get(k.frame), lang: locale })) }
+  const joints = workedLinks(links, members)
+  for (const k of joints.slice(0, MOST)) { const d = CALCULATORS[k.id] ? buildModuleReport({ calculator: CALCULATORS[k.id], form: k.form, locale }) : endPlateReport({ form: k.form, locale }); if (d) add(`${m('Liên kết', 'Connection')} ${k.frame}-${k.end} · ${say(nameOf(k.id))}`, d.blocks.flatMap(b => [{ kind: 'heading', value: b.heading }, ...b.lines])) }
   const other = members.filter(k => k.result.detail && k.result.detail.kind !== 'i')
-  if (worked.length > MOST || other.length) add(m('Phạm vi diễn giải', 'Extent of the worked checks'), worked.length > MOST && text(m(`Diễn giải ${MOST} tiết diện có tỉ số lớn nhất; các tiết diện còn lại xem bảng kết quả.`, `The ${MOST} sections with the largest ratios are worked out; see the table for the others.`)), other.length > 0 && text(m(`Các thanh ${other.map(k => k.frame).join(', ')} không phải I/H: diễn giải xem trong module SAP2000 Design.`, `Frames ${other.map(k => k.frame).join(', ')} are not I/H sections: see the SAP2000 Design page for their worked checks.`)))
+  if (worked.length > MOST || joints.length > MOST || other.length) add(m('Phạm vi diễn giải', 'Extent of the worked checks'), worked.length > MOST && text(m(`Diễn giải ${MOST} tiết diện có tỉ số lớn nhất; các tiết diện còn lại xem bảng kết quả.`, `The ${MOST} sections with the largest ratios are worked out; see the table for the others.`)), joints.length > MOST && text(m(`Diễn giải ${MOST} loại liên kết đầu tiên; các loại còn lại xem bảng liên kết.`, `The first ${MOST} kinds of connection are worked out; see the table for the others.`)), other.length > 0 && text(m(`Các thanh ${other.map(k => k.frame).join(', ')} không phải I/H: diễn giải xem trong module SAP2000 Design.`, `Frames ${other.map(k => k.frame).join(', ')} are not I/H sections: see the SAP2000 Design page for their worked checks.`)))
   return { title: title || `${m('Cấu kiện thép theo SAP2000', 'Steel members from SAP2000')}: ${model}`, author, date, method, blocks }
 }

@@ -1,7 +1,8 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 import ConnectionHeading from './ConnectionHeading.vue'
+import ItemBar from './ItemBar.vue'
 import RatioRing from './RatioRing.vue'
 import MaterialSelect from './MaterialSelect.vue'
 import { BOLT_DIAMETERS, BOLT_GRADES, calculate, defaultForm, makeProject, newCase, openProject, parseProject, propose, readProjects, usualLibrary, writeProjects } from '../connections/end-plate-form.js'
@@ -10,6 +11,8 @@ import { electrodeGroups, steelGroups } from '../../../../materials/library.mjs'
 import { nameOf } from '../connections/catalog.js'
 import { markup } from '../cfs/beam-report.js'
 import { moduleHref } from '../modules.js'
+import { calcRecord } from '../projects/calc-record.js'
+import { latest } from '../projects/records.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
@@ -69,6 +72,13 @@ function download() {
   link.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }))
   link.download = `${(p.name || 'end-plate').replace(/[\\/:*?"<>|]+/g, '-')}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
+// Work for a project item: the calculation is stored under its name, with the SAP2000 read its forces come from.
+const context = shallowRef(null); let sapRead = null
+function openRecord(record) { const p = openProject(record.payload.project); use(p); if (p) sapRead = record.meta.basis?.sap ?? null }
+function snapshot() {
+  const sap = sapRead ?? (fromSap ? latest(context.value.records, 'sap', 'model')?.revision : null)
+  return calcRecord({ name: projectName.value, titles: nameOf('extended_end_plate'), ratio: result.value.governing.ratio, verdict: result.value.verdict, basis: sap ? { sap } : {}, project: current(), build: buildReport, source: { form } })
+}
 async function pickFile(event) { const [file] = event.target.files; event.target.value = ''; if (file) use(file.size > 2e6 ? null : parseProject(await file.text())) }
 
 watch(() => form.type, type => { if (type !== '4E' && form.stiffener.L < 1) form.stiffener.L = 200 })
@@ -92,6 +102,7 @@ const report = { form, method: 'LRFD' }
     <div class="content">
       <ConnectionHeading connection="extended_end_plate" :locale="locale" />
       <p class="scope">{{ say(SCOPE_TEXT) }} {{ m('Theo AISC Design Guide 39 (2023) và AISC 360-10.', 'After AISC Design Guide 39 (2023) and AISC 360-10.') }}</p>
+      <ItemBar :locale="locale" kind="calc" module="steel/end-plate" :name="projectName" :ready="done" :snapshot="snapshot" @context="context = $event" @open="openRecord" />
       <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
 
       <section id="ep-project" class="panel"><h3>01 · {{ m('Dự án', 'Project') }}</h3>

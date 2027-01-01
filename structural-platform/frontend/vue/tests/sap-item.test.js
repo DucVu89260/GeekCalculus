@@ -11,6 +11,7 @@ import { designActions } from '../public/hi-design-steps.mjs'
 import { buildAiscReport } from '../public/hi-aisc-report.mjs'
 import * as handoff from '../../../engineering/structural_engine/sap2000_v2/design_handoff.mjs'
 import { CALCULATORS } from '../../../steel-connections/modules/index.mjs'
+import { defaults } from '../../../steel-connections/modules/base.mjs'
 import { classifyFrames } from '../src/sap/roles.js'
 import { stationBlock } from '../src/sap/ih-design.js'
 import { defaultPositions, designMember, prepareMembers, segmentLayout } from '../src/sap/design.js'
@@ -56,10 +57,11 @@ test('the report lists every member and works out the governing one of each sect
   const all = classifyFrames(portal.inventory); const items = prepareMembers({ snapshot: portal.snapshot, dataset: { ...portal.forces, rows: portal.forces.rows.filter(r => r.output_case.startsWith('LRFD')) }, list: { all, selected: ['1', '2', '3'] }, handoff, method: 'LRFD' })
   const members = []; for (const i of items) members.push({ frame: i.frame, role: i.role, section: i.section, length_m: i.length_m, result: await designMember(i, { engines, method: 'LRFD', positions: defaultPositions(), bases: {}, snapshot: portal.snapshot }) })
   const worked = workedMembers(members); assert.equal(worked.length, 2); const geometry = new Map(); for (const k of worked) geometry.set(k.frame, (await sectionIH.calculateHISectionProperties(k.result.detail.packet.input.section, {})).canonical)
-  const source = { model: 'Portal.sdb', readAt: '2026-12-31T17:34:17Z', method: 'LRFD', code: '7-10', wind: '700', combos: portal.combinations.data.filter(c => c.name.startsWith('LRFD')), members, links: [{ id: 'moment_base', frame: '1', end: 'I', result: { status: 'COMPUTED', ratio: 0.5, verdict: 'PASS', check: ['Uốn', 'Bending'], clause: 'J8' } }], geometry }
+  const source = { model: 'Portal.sdb', readAt: '2026-12-31T17:34:17Z', method: 'LRFD', code: '7-10', wind: '700', combos: portal.combinations.data.filter(c => c.name.startsWith('LRFD')), members, links: [{ id: 'moment_base', frame: '1', end: 'I', form: defaults(CALCULATORS.moment_base), result: { status: 'COMPUTED', ratio: 0.5, verdict: 'PASS', check: ['Uốn', 'Bending'], clause: 'J8' } }], geometry }
   const d = documentsOf(buildSapReport, source); for (const k of ['vi', 'en']) { const safe = safeDocument(d[k]); assert.equal(safe.blocks.length, d[k].blocks.length); assert.ok(!/undefined|NaN|\\[a-z]|⟦/.test(JSON.stringify(safe).replaceAll('\\"', ''))) }
   assert.ok(!/[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(JSON.stringify(d.en)))
-  if (process.env.SHOW) for (const l of d.vi.blocks.at(-1).lines) console.log(l.kind === 'calc' ? [l.label, l.formula, l.numbers, l.value, l.clause].join(' | ') : l.kind === 'table' ? JSON.stringify(l.rows) : l.value)
+  if (process.env.SHOW) for (const l of d.vi.blocks.find(b => b.heading.startsWith('Thanh ')).lines) console.log(l.kind === 'calc' ? [l.label, l.formula, l.numbers, l.value, l.clause].join(' | ') : l.kind === 'table' ? JSON.stringify(l.rows) : l.value)
+  const joint = d.en.blocks.find(b => b.heading.startsWith('Connection 1-I')); assert.ok(joint.lines.filter(l => l.kind === 'calc').length > 10)
   // Every value and ratio of the I/H report is in the stored one.
   const one = worked[0]; const own = buildAiscReport({ input: { ...one.result.detail.packet.input, method: 'LRFD' }, result: one.result.detail.result, section: geometry.get(one.frame), lang: 'en' }); const rows = own.sections.flatMap(s => s.rows ?? []).filter(r => ['calc', 'dc'].includes(r.kind)); const printed = d.en.blocks.find(b => b.heading.startsWith(`Frame ${one.frame} `)).lines.filter(l => l.kind === 'calc')
   assert.deepEqual(printed.map(l => [l.label, l.clause]), rows.map(r => [r.name, r.clause === '—' ? '' : r.clause ?? ''])); assert.ok(rows.length > 20); assert.equal(Math.max(...printed.map(l => l.ratio ?? 0)).toFixed(6), one.result.governing.ratio.toFixed(6))

@@ -3,11 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { buildReport } from '../cfs/beam-report.js'
 import ReportLines from './ReportLines.vue'
 
-const props = defineProps({ source: { type: Object, required: true }, locale: { type: String, required: true }, name: { type: String, default: '' }, build: { type: Function, default: buildReport } })
+const props = defineProps({ source: { type: Object, required: true }, locale: { type: String, required: true }, name: { type: String, default: '' }, by: { type: String, default: '' }, build: { type: Function, default: buildReport } })
 const emit = defineEmits(['close'])
 const language = ref(props.locale)
 const title = ref(props.name)
-const author = ref('')
+const author = ref(props.by)
 const sheet = ref(null)
 const m = (vi, en) => (language.value === 'vi' ? vi : en)
 const today = new Date()
@@ -30,7 +30,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       </div>
       <article class="cfs-report-page">
         <header><h1>{{ report.title }}</h1><p>GeekCalculus · {{ report.method }} · {{ report.date }}<template v-if="report.author"> · {{ m('Người tính', 'Prepared by') }}: {{ report.author }}</template></p></header>
-        <section v-for="(block, i) in report.blocks" :key="i"><h2>{{ i + 1 }}. {{ block.heading }}</h2>
+        <section v-for="(block, i) in report.blocks" :key="i" :class="{ chapter: block.chapter }"><h2>{{ block.number === undefined ? `${i + 1}. ` : block.number && `${block.number}. ` }}{{ block.heading }}</h2>
           <ReportLines :lines="block.lines" /></section>
         <footer>{{ m('Phần mềm đang phát triển. Kỹ sư chịu trách nhiệm phải tự kiểm tra kết quả trước khi dùng.', 'Software in development. The responsible engineer must verify the results before use.') }}</footer>
       </article>
@@ -42,10 +42,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .cfs-report{position:fixed;inset:0;z-index:1000;overflow:auto;background:#e6e2da;color:#1f2f45;outline:none}
 .cfs-report-bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:12px 18px;background:#23395d;color:#fff}.cfs-report-bar label{display:flex;flex-direction:column;gap:4px;flex:1 1 180px;max-width:320px;font-size:14px}.cfs-report-bar input{padding:7px 10px;font-size:15px}.cfs-report-bar span{display:flex;gap:4px}
 .cfs-report-bar button{padding:8px 14px;border:1px solid #9cb0c6;border-radius:7px;background:transparent;color:#fff;font-size:15px;cursor:pointer}.cfs-report-bar button.active{background:#fffefb;color:#23395d}.cfs-report-bar button:focus-visible{outline:3px solid #8bb6df;outline-offset:2px}
-.cfs-report-page{max-width:820px;margin:20px auto;padding:36px 40px;background:#fff;font-size:14px;line-height:1.5}.cfs-report-page h1{margin:0;font-size:23px;line-height:1.3}.cfs-report-page header p{margin:4px 0 0;color:#50627a}.cfs-report-page h2{margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #b9c5d3;font-size:17px}.cfs-report-page h3{margin:14px 0 4px;font-size:14px}.cfs-report-page p{margin:6px 0}
+.cfs-report-page{max-width:820px;margin:20px auto;padding:36px 40px;background:#fff;font-size:14px;line-height:1.5}.cfs-report-page h1{margin:0;font-size:23px;line-height:1.3}.cfs-report-page header p{margin:4px 0 0;color:#50627a}.cfs-report-page h2{margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #b9c5d3;font-size:17px}.cfs-report-page .chapter h2{margin-top:40px;border-bottom:2px solid #23395d;font-size:20px}.cfs-report-page h3{margin:14px 0 4px;font-size:14px}.cfs-report-page p{margin:6px 0}
 .cfs-report-page sub,.cfs-report-page sup{font-size:.72em;line-height:0}.cfs-report-scroll{overflow-x:auto}.cfs-report-page table{width:100%;margin:8px 0;border-collapse:collapse;font-size:13px}.cfs-report-page th,.cfs-report-page td{padding:4px 8px;border:1px solid #c6d0db;text-align:left;font-variant-numeric:tabular-nums}.cfs-report-page th{background:#eef2f6}
 .cfs-report-page figure{margin:10px 0 14px}.cfs-report-page figure svg{display:block;width:100%;height:auto}.cfs-report-page figcaption{margin-top:2px;color:#50627a;font-size:12px;text-align:center}.cfs-report-calc small{display:block;color:#50627a;font-size:12px}
 .cfs-report-calc{display:grid;grid-template-columns:120px minmax(0,1fr) 175px 130px;gap:10px;padding:3px 0;border-bottom:1px dotted #d5dce4}.cfs-report-calc .value{font-weight:600;font-variant-numeric:tabular-nums}.cfs-report-calc .clause{color:#50627a;font-size:12px}.cfs-report-page .after{margin-left:.5em}.cfs-report-page footer{margin-top:26px;color:#50627a;font-size:12px}
 @media(max-width:640px){.cfs-report-page{margin:0;padding:18px 14px}.cfs-report-calc{grid-template-columns:90px minmax(0,1fr)}.cfs-report-bar{position:static}}
-@media print{@page{size:A4;margin:14mm}html:has(.cfs-report),body:has(> .cfs-report){background:#fff!important}body:has(> .cfs-report)>*:not(.cfs-report){display:none!important}.cfs-report{position:static;overflow:visible;background:#fff}.cfs-report-bar{display:none}.cfs-report-page{max-width:none;margin:0;padding:0;font-size:10.5pt}.cfs-report-page h2,.cfs-report-page h3{break-after:avoid}.cfs-report-calc,.cfs-report-page tr,.cfs-report-page figure{break-inside:avoid}.cfs-report-page figure{print-color-adjust:exact;-webkit-print-color-adjust:exact}.cfs-report-calc{grid-template-columns:28mm minmax(0,1fr) 42mm 30mm}.cfs-report-page th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{@page{size:A4;margin:14mm}html:has(.cfs-report),body:has(> .cfs-report){background:#fff!important}body:has(> .cfs-report)>*:not(.cfs-report){display:none!important}.cfs-report{position:static;overflow:visible;background:#fff}.cfs-report-bar{display:none}.cfs-report-page{max-width:none;margin:0;padding:0;font-size:10.5pt}.cfs-report-page h2,.cfs-report-page h3{break-after:avoid}.cfs-report-page .chapter{break-before:page;break-after:avoid}.cfs-report-page .chapter h2{margin-top:0}.cfs-report-calc,.cfs-report-page tr,.cfs-report-page figure{break-inside:avoid}.cfs-report-page figure{print-color-adjust:exact;-webkit-print-color-adjust:exact}.cfs-report-calc{grid-template-columns:28mm minmax(0,1fr) 42mm 30mm}.cfs-report-page th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>

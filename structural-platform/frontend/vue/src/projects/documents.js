@@ -13,7 +13,7 @@ const ratio = value => (Number.isFinite(value) ? { ratio: value } : {})
 const cell = value => (value && typeof value === 'object' ? { ...ratio(value.ratio), value: text(value.value), note: text(value.note) } : text(value))
 const attributes = value => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9-]*$/.test(k) && !/^(on|href|xlink|style$|inner|outer|textContent)/i.test(k) && ['string', 'number'].includes(typeof v) && !/url\(|javascript:/i.test(String(v))))
 
-/** A stored document may come from a file of someone else: only the line kinds and drawing tags of the reports pass. */
+/** A stored document may come from a file of someone else: only the line kinds and drawing tags of the reports pass. A block may bring its own number, '' for none, and be the title of a chapter. */
 export function safeDocument(value) {
   if (!value || typeof value !== 'object') return null
   const line = l => {
@@ -22,5 +22,5 @@ export function safeDocument(value) {
     if (l.kind === 'calc') return { kind: 'calc', label: text(l.label), formula: text(l.formula), numbers: text(l.numbers), value: text(l.value), clause: text(l.clause), ...ratio(l.ratio) }
     return { kind: l.kind, value: text(l.value), ...ratio(l.ratio) }
   }
-  return { title: text(value.title), method: text(value.method), blocks: list(value.blocks).map(b => ({ heading: text(b?.heading), lines: list(b?.lines).filter(l => KINDS.has(l?.kind)).map(line) })) }
+  return { title: text(value.title), method: text(value.method), blocks: list(value.blocks).map(b => ({ heading: text(b?.heading), ...(typeof b?.number === 'string' && /^[\d.]{0,12}$/.test(b.number) ? { number: b.number } : {}), ...(b?.chapter === true ? { chapter: true } : {}), lines: list(b?.lines).filter(l => KINDS.has(l?.kind)).map(line) })) }
 }

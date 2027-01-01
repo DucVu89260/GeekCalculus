@@ -2,7 +2,7 @@
 import RatioRing from './RatioRing.vue'
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { reasonText } from '../cfs/reasons.js'
-import { applyArrangement, buildSection, defaultSearch, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText, overhangLengths } from '../cfs/beam-form.js'
+import { applyArrangement, buildSection, defaultSearch, enteredState, grossProperties, searchArguments, sectionFamilies, sectionTypes, uncheckedItems, uncheckedText, overhangLengths } from '../cfs/beam-form.js'
 
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, sections: { type: Array, required: true }, method: { type: String, required: true }, problem: { type: String, default: '' }, checkNames: { type: Object, required: true }, f: { type: Function, required: true } })
 const emit = defineEmits(['applied'])
@@ -14,6 +14,7 @@ const progress = shallowRef(null)
 const result = shallowRef(null)
 const running = ref(false)
 let worker = null
+let before = null
 
 const lapped = computed(() => props.form.scheme === 'CONTINUOUS_LAPPED')
 const families = computed(() => sectionFamilies(props.sections, options.type))
@@ -35,6 +36,7 @@ function start() {
     stop()
   }
   worker.onerror = event => { result.value = { status: 'ERROR', reason: event.message || 'worker' }; stop() }
+  before = enteredState(props.form)
   worker.postMessage(searchArguments(props.form, props.sections, props.method, options))
 }
 /** Stopping keeps the best arrangement found so far. */
@@ -43,7 +45,7 @@ function halt() {
   stop()
   result.value = best ? { status: 'COMPUTED', selected: best, options: [best], stopped: true } : null
 }
-function use(option) { applyArrangement(props.form, option, props.sections); emit('applied') }
+function use(option) { applyArrangement(props.form, option, props.sections, before); emit('applied') }
 
 /** What searchBeam in cold-formed/optimise.mjs does, for the options in view. Keep in step with it. */
 const principle = computed(() => {
@@ -54,7 +56,7 @@ const principle = computed(() => {
     m(`Khi đã đạt, thử bớt thép: giảm chiều dày từng nhịp, đổi chiều dày giữa hai nhịp cạnh nhau${search ? ', rút ngắn đoạn nối (bước 50 mm), hoặc giảm chiều dày kèm kéo dài đoạn nối' : ''}. Chỉ giữ thay đổi vừa nhẹ hơn vừa đạt mọi kiểm tra. Dừng khi không còn thay đổi nào như vậy.`, `Once it passes, steel is removed: a thinner section in a span, thickness traded between neighbouring spans${search ? ', shorter laps (50 mm steps), or a thinner section with longer laps' : ''}. A change is kept only if it is lighter and passes every check. The search stops when no such change is left.`),
     m(`Mỗi lần thử đều tính lại nội lực cả dầm, vì chiều dày${lapped.value ? ' và đoạn nối' : ''} làm thay đổi độ cứng và sự phân phối mô men, rồi kiểm tra theo AISI S100 với mọi tổ hợp ${props.method} và độ võng.`, `Every trial analyses the whole beam again, since thickness${lapped.value ? ' and laps change' : ' changes'} the stiffness and the moment distribution, then checks it to AISI S100 for all ${props.method} combinations and deflection.`),
     m('Bảng kết quả liệt kê phương án nhẹ nhất tìm được của từng loại, xếp theo khối lượng. Loại đang thử nặng hơn phương án tốt nhất từ 15 % trở lên thì được bỏ qua.', 'The result table lists the lightest arrangement found for each shape, by mass. A shape is dropped once its trial is 15 % or more heavier than the best arrangement.'),
-    m(`Phương án đang nhập ở mục 04 cũng được kiểm tra nếu tiết diện của nó nằm trong phạm vi tìm; nó có trong bảng khi đạt và nhẹ hơn các phương án tìm được.${search ? ' Nếu không có phương án nào đạt với đoạn nối trong giới hạn ở trên, đoạn nối đang nhập được thử với mọi loại.' : ''}`, `The arrangement entered in part 04 is checked too when its sections are among those searched; it is listed when it passes and is lighter than what was found.${search ? ' If nothing passes with laps within the limits above, the entered laps are tried with every shape.' : ''}`),
+    m(`Phương án đang nhập ở mục 04 cũng luôn được kiểm tra, kể cả khi tiết diện chưa lưu vào thư viện hoặc nằm ngoài các loại đã chọn; nó có trong bảng khi đạt và nhẹ hơn các phương án tìm được.${search ? ' Nếu không có phương án nào đạt với đoạn nối trong giới hạn ở trên, đoạn nối đang nhập được thử với mọi loại.' : ''}`, `The arrangement entered in part 04 is always checked too, even when its section is not saved to the library or is outside the chosen shapes; it is listed when it passes and is lighter than what was found.${search ? ' If nothing passes with laps within the limits above, the entered laps are tried with every shape.' : ''}`),
   ]
 })
 
@@ -98,7 +100,7 @@ const toggleFamily = id => { options.families = options.families.includes(id) ? 
     <p v-if="running" role="status">{{ progress ? m(`Đang thử loại ${progress.family}/${progress.families}, đã tính ${progress.runs} phương án`, `Trying shape ${progress.family} of ${progress.families}, ${progress.runs} arrangements checked`) : m('Đang chuẩn bị', 'Preparing') }}<template v-if="progress?.best"> · {{ m('tốt nhất', 'best') }} {{ f(mass(progress.best), 1) }} kg</template></p>
     <template v-if="result">
       <p v-if="result.status !== 'COMPUTED'" class="alert">{{ result.status === 'NO_SOLUTION' ? m('Không có phương án nào trong thư viện đạt mọi kiểm tra.', 'No library arrangement passes every check.') : m('Chưa tìm được.', 'The search did not finish.') }} <small v-if="result.reason && !result.reason.startsWith('no arrangement')">{{ reasonText(result.reason, locale === 'vi') }}</small>
-        <template v-if="result.closest"><br>{{ m('Gần đạt nhất:', 'Closest:') }} <template v-for="(g, i) in sectionsOf(result.closest)" :key="g.value">{{ i ? '; ' : '' }}{{ m('nhịp', 'span') }} {{ g.at }} {{ g.value }}</template><template v-if="lapped">; {{ m('nối mỗi bên (mm)', 'lap each side (mm)') }} <template v-for="(g, i) in lapsOf(result.closest)" :key="g.value">{{ i ? '; ' : '' }}{{ m('gối', 'support') }} {{ g.at }}: {{ g.value }}</template></template>. {{ m('Tỉ số lớn nhất', 'Largest ratio') }} <RatioRing :ratio="result.closest.maxRatio" :text="f(result.closest.maxRatio, 3)" /> ({{ checkNames[result.closest.governing.check] }}).</template></p>
+        <template v-if="result.closest"><br>{{ result.closest.source === 'ENTERED' ? m('Gần đạt nhất là phương án đang nhập:', 'Closest is the entered arrangement:') : m('Gần đạt nhất:', 'Closest:') }} <template v-for="(g, i) in sectionsOf(result.closest)" :key="g.value">{{ i ? '; ' : '' }}{{ m('nhịp', 'span') }} {{ g.at }} {{ g.value }}</template><template v-if="lapped">; {{ m('nối mỗi bên (mm)', 'lap each side (mm)') }} <template v-for="(g, i) in lapsOf(result.closest)" :key="g.value">{{ i ? '; ' : '' }}{{ m('gối', 'support') }} {{ g.at }}: {{ g.value }}</template></template>. {{ m('Tỉ số lớn nhất', 'Largest ratio') }} <RatioRing :ratio="result.closest.maxRatio" :text="f(result.closest.maxRatio, 3)" /> ({{ checkNames[result.closest.governing.check] }}).</template></p>
       <template v-else>
         <div class="table-wrap"><table><thead><tr><th>{{ m('Tiết diện theo nhịp', 'Sections by span') }}</th><th v-if="lapped">{{ m('Nối mỗi bên (mm)', 'Lap each side (mm)') }}</th><th>{{ m('Khối lượng (kg)', 'Mass (kg)') }}</th><th>{{ m('Tỉ số lớn nhất', 'Largest ratio') }}</th><th></th></tr></thead><tbody>
           <tr v-for="(o, i) in result.options" :key="o.family" :class="{ best: i === 0 }"><td><div v-for="g in sectionsOf(o)" :key="g.value">{{ m('Nhịp', 'Span') }} {{ g.at }}: <strong>{{ g.value }}</strong></div><small v-if="o.source === 'ENTERED'">{{ m('Phương án đang nhập', 'Entered arrangement') }}</small><small v-if="o.source === 'ENTERED_LAPS'">{{ m('Dùng đoạn nối đang nhập, ngoài giới hạn ở trên', 'With the entered laps, outside the limits above') }}</small></td>

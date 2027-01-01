@@ -241,3 +241,22 @@ test('optimiser: beams whose entered section passes always get an answer', () =>
   assert.equal(run(beam([5000, 5000, 9500, 6000], [800, 800, 1500], 0.3, -0.5, [1, 2, 0, 2]), 'Z200x72x78x2.4').status, 'COMPUTED')
   assert.equal(run(beam([8500, 8500, 7500, 6000], [1500, 500, 800], 0.6, -1.5, [0, 1, 3, 0]), 'Z300x72x78x3').status, 'COMPUTED')
 })
+
+test('optimiser: the entered arrangement is checked when its section is unsaved or outside the chosen shapes', () => {
+  const rows = standardSections()
+  const find = (form, more) => { const s = F.searchLightest(structuredClone(F.searchArguments(form, rows, 'ASD', { ...F.defaultSearch(), ...more }))); let step = s.next(); while (!step.done) step = s.next(); return step.value }
+  const beam = (section, load) => { const f = F.defaultForm(); f.section = section; f.spans = [8000, 8000, 8000]; f.laps = [1000, 1000].map(v => ({ left: v, right: v })); f.loadItems[1].w = load; return f }
+  const thick = { ...F.defaultSection('Z'), depth: 300, flangeTop: 72, flangeBottom: 78, lipTop: 25, lipBottom: 25, thickness: 3.5 }
+  const shapes = [F.sectionFamilies(rows, 'Z')[0].id]
+  const unsaved = beam(thick, 5); assert.equal(F.calculate(unsaved, rows).ASD.verdict, 'PASS')
+  const own = find(unsaved, { families: shapes }); assert.equal(own.status, 'COMPUTED', own.reason)
+  assert.equal(own.selected.source, 'ENTERED'); assert.deepEqual(own.selected.sections, Array(3).fill(F.suggestedName(thick)))
+  // Another option can be used first; the entered one then comes back with its own dimensions and laps.
+  const before = F.enteredState(unsaved); const page = structuredClone(unsaved)
+  F.applyArrangement(page, { sections: Array(3).fill('Z200x62x68x3'), laps: [300, 300].map(v => ({ left: v, right: v })) }, rows)
+  F.applyArrangement(page, own.selected, rows, before); assert.deepEqual(page, unsaved)
+  const ready = find(beam({ ...rows.find(r => r.name === 'Z300x72x78x3').section }, 3), { families: shapes })
+  assert.deepEqual([ready.selected.source, ready.selected.sections[0]], ['ENTERED', 'Z300x72x78x3'])
+  const over = find(beam(thick, 6), { families: shapes }); assert.equal(over.status, 'NO_SOLUTION')
+  assert.equal(over.closest.source, 'ENTERED'); assert.ok(over.closest.maxRatio > 1 && over.closest.maxRatio < 1.2)
+})

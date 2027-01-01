@@ -29,6 +29,7 @@ export const cageFields = [
   num('cage.nt', 'Số đai bên dưới', 'Number of ties below', 5, { integer: true, rule: 'zero', min: 0, max: 60, show: on }),
   num('cage.st', 'Bước đai bên dưới', 'Spacing of the ties below', 150, { show: on }),
   tick('cage.cross', 'Đai móc giữ các thanh giữa cạnh', 'Crossties at the bars between the corners', true, { show: on }),
+  num('cage.agg', 'Cỡ hạt cốt liệu lớn nhất', 'Largest aggregate size', 20, { show: on, max: 75 }),
   num('cage.cover', 'Lớp bê tông bảo vệ đến mặt đai', 'Clear cover to the ties', 40, { show: on }),
   zero('cage.esh', 'Biến dạng co ngót bị thép dọc cản (×10^{−6})', 'Shrinkage strain restrained by the bars (×10^{−6})', 300, { max: 1500, show: on }),
 ]
@@ -82,24 +83,28 @@ function hookTied({ cage: c }, ties, ldh) {
 export function anchorBars(i, rods) {
   const { cage: c, conc } = i; const g = cageLayout(i); const hef = i.rod.hef; const fy = Math.min(c.fy, 550); const clear = c.cover + c.dt; const spacing = Math.min(g.sx, g.sy)
   const d = development({ db: c.db, fy: c.fy, fc: conc.fc, cb: Math.min(clear + c.db / 2, spacing / 2), spacing, cover: clear }); const hooked = c.end === 'HOOK'; const need = hooked ? d.ldh : d.ld
-  const rows = g.bars.map(([x, y]) => { const r = Math.min(...rods.map(([a, b]) => Math.hypot(x - a, y - b))); const depth = hef - r / 1.5; return { x, y, r, depth, near: r <= 0.5 * hef + 1e-9, top: depth - c.cover, bottom: conc.h - depth + c.down } })
+  // Each anchor has its own breakout surface, so reach and development are judged for every pair of bar and anchor.
+  const pairs = g.bars.map(([x, y]) => rods.map(([a, b]) => { const r = Math.hypot(x - a, y - b); const depth = hef - r / 1.5; const top = depth - c.cover; const bottom = conc.h - depth + c.down; return { x, y, r, depth, top, bottom, ok: r <= 0.5 * hef + 1e-9 && top >= need - 1e-9 && bottom >= d.ld - 1e-9 } }))
+  const rows = pairs.map(k => k.reduce((a, b) => (b.r < a.r ? b : a)))
   // Corner hooks lie along a face; the other hooks turn into the pedestal and have concrete on both sides.
   const tied = !hooked || hookTied(i, g.ties, d.ldh); const corner = k => Math.abs(Math.abs(k.x) - g.X) < 1e-6 && Math.abs(Math.abs(k.y) - g.Y) < 1e-6
-  const good = rows.filter(k => (tied || !corner(k)) && k.near && k.top >= need - 1e-9 && k.bottom >= d.ld - 1e-9); const far = good.reduce((a, b) => (!a || b.r > a.r ? b : a), null); const Ab = Math.PI * c.db ** 2 / 4; const share = shareBars(good.map(k => rods.reduce((m, [a, b], j) => (Math.hypot(k.x - a, k.y - b) <= 0.5 * hef + 1e-9 ? m | (1 << j) : m), 0)), rods.length); const As = share.n * Ab
+  const usable = pairs.filter(k => tied || !corner(k[0])).filter(k => k.some(q => q.ok)); const far = usable.flat().filter(q => q.ok).reduce((a, b) => (!a || b.r > a.r ? b : a), null)
+  const Ab = Math.PI * c.db ** 2 / 4; const share = shareBars(usable.map(k => k.reduce((m, q, n) => (q.ok ? m | (1 << n) : m), 0)), rods.length); const As = share.n * Ab
   // Every anchor has a bar near it that crosses the breakout surface: enough for supplementary reinforcement, which needs no full development beyond it.
   const supplementary = rods.every(([a, b]) => rows.some(k => k.top > 0 && Math.hypot(k.x - a, k.y - b) <= 0.5 * hef))
-  const served = good.length > 0 && share.n > 0
-  const steps = far ? [step('r', '', '[r]', { r: far.r }, far.r, 'mm', 'ACI 318-19 R17.5.2.1(a)'), step('0.5h_{ef}', '', '0.5 · [h]', { h: hef }, 0.5 * hef, 'mm', 'ACI 318-19 R17.5.2.1(a)'),
+  const served = usable.length > 0 && share.n > 0; const byCorner = !served && !tied && pairs.some(k => corner(k[0]) && k.some(q => q.ok))
+  const steps = far ? [given('r', far.r, 'mm', 'ACI 318-19 R17.5.2.1(a)', ['khoảng cách lớn nhất từ neo đến thép dọc được tính', 'largest distance from an anchor to a bar counted for it']), step('0.5h_{ef}', '', '0.5 · [h]', { h: hef }, 0.5 * hef, 'mm', 'ACI 318-19 R17.5.2.1(a)'),
     step('l_{top}', 'h_{ef} − r/1.5 − c_{c}', '[h] − [r] / 1.5 − [c]', { h: hef, r: far.r, c: c.cover }, far.top, 'mm', 'DG1 Example 4.7-15'), hooked ? d.hook : d.straight,
     step('l_{bot}', 'h_{a} − h_{ef} + r/1.5 + l_{f}', '[a] − [h] + [r] / 1.5 + [f]', { a: conc.h, h: hef, r: far.r, f: c.down }, far.bottom, 'mm', 'DG1 Example 4.7-15'), ...(hooked ? [d.straight] : []),
-    given('n', good.length, '', 'ACI 318-19 R17.5.2.1(a)', ['số thép dọc trong 0,5h_{ef} và neo đủ chiều dài', 'bars within 0.5h_{ef} and fully developed']),
+    given('n', usable.length, '', 'ACI 318-19 R17.5.2.1(a)', ['số thép dọc trong 0,5h_{ef} và neo đủ chiều dài', 'bars within 0.5h_{ef} and fully developed']),
     step('n_{s}', 'n_{a}·n_{i}/a_{i}', '[a] · [b] / [c]', { a: rods.length, b: share.bars, c: share.anchors }, share.n, '', 'ACI 318-19 R17.5.2.1(a)'), step('A_{s}', 'n_{s}·πd_{bar}^{2}/4', '[n] · π · [d]^{2} / 4', { n: share.n, d: c.db }, As, 'mm²', 'ACI 318-19 17.5.2.1')] : []
-  return { n: share.n, As, tied, fy, supplementary, served, rows, d, need, steps, state: limit(['Thép dọc quanh neo chịu kéo thay chóp bê tông', 'Bars around the anchors in place of concrete breakout'], As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [...steps, step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: As, f: c.fy }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]) }
+  return { n: share.n, As, tied, byCorner, fy, supplementary, served, rows, d, need, steps, state: limit(['Thép dọc quanh neo chịu kéo thay chóp bê tông', 'Bars around the anchors in place of concrete breakout'], As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [...steps, step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: As, f: c.fy }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]) }
 }
 /** A tie leg along V and one across it cross the breakout bodies in shear of the anchors, as in Fig. R17.5.2.1(b). */
 export function tiesCross(i, rods) {
   const g = cageLayout(i); const inner = i.cage.cross; const fx = Math.max(...rods.map(r => r[0])); const fy = Math.max(...rods.map(r => r[1]))
-  const reaches = (outer, lines, half, edge) => [outer, ...(inner ? lines.slice(1, -1).map(Math.abs) : [])].some(v => v < half + 1.5 * edge)
+  const lost = i.cage.cover + i.cage.dt / 2 // the leg ends at the front leg, not at the face of the concrete
+  const reaches = (outer, lines, half, edge) => [outer, ...(inner ? lines.slice(1, -1).map(Math.abs) : [])].some(v => v < half + 1.5 * (edge - lost))
   return reaches(g.lateral, g.ys, fy, i.conc.N / 2 - fx) && reaches(g.along, g.xs, fx, i.conc.B / 2 - fy)
 }
 /** A crosstie drawn in line with an anchor: it has to be moved aside on site. */
@@ -116,8 +121,8 @@ export function crackAnalysis(i, axial, V) {
   const { conc } = i; const cage = i.cage?.on ? cageLayout(i) : null; const As = cage?.As ?? 0; const Ec = 4700 * root(conc.fc); const n = E / Ec; const Ag = conc.N * conc.B; const At = Ag + (n - 1) * As
   const S = conc.B * conc.N ** 2 / 6; const z = i.rod.hef + conc.grout; const fn = N / At; const fm = Math.abs(V) * z / S; const e = (i.cage?.esh ?? 0) * 1e-6; const fs = As ? e * E * As / At : 0
   const ft = fn + fm + fs; const fr = 0.62 * root(conc.fc); const cracked = ft > fr
-  const steps = [step('A_{tr}', 'NB + (n − 1)A_{s}', '[N] · [B] + ([n] − 1) · [As]', { N: conc.N, B: conc.B, n, As }, At, 'mm²', 'ACI 318-19 20.2.2.2, 19.2.2.1'),
-    step('f_{t}', 'N/A_{tr} + 6V(h_{ef} + t_{g})/(BN^{2}) + ε_{sh}E_{s}A_{s}/A_{tr}', '[P] / [A] + 6 · [V] · [z] / ([B] · [N]^{2}) + [e] · [E] · [As] / [A]', { P: N, A: At, V: Math.abs(V), z, B: conc.B, N: conc.N, e: As ? e : 0, E, As }, ft, 'MPa', 'ACI 318-19 R17.6.2.5.1'),
+  const steps = [step('n_{E}', 'E_{s}/(4700√f\'_{c})', '[E] / (4700 · min(√([fc]) ; 8.3))', { E, fc: conc.fc }, n, '', 'ACI 318-19 19.2.2.1'), step('A_{tr}', 'b_{x}b_{y} + (n_{E} − 1)A_{s}', '[N] · [B] + ([n] − 1) · [As]', { N: conc.N, B: conc.B, n, As }, At, 'mm²', 'ACI 318-19 20.2.2.2, 19.2.2.1'),
+    step('f_{t}', 'T/A_{tr} + 6V(h_{ef} + t_{g})/(b_{y}b_{x}^{2}) + ε_{sh}E_{s}A_{s}/A_{tr}', '[P] / [A] + 6 · [V] · [z] / ([B] · [N]^{2}) + [e] · [E] · [As] / [A]', { P: N, A: At, V: Math.abs(V), z, B: conc.B, N: conc.N, e: As ? e : 0, E, As }, ft, 'MPa', 'ACI 318-19 R17.6.2.5.1'),
     step('f_{r}', "0.62√f'_{c}", '0.62 · min(√([fc]) ; 8.3)', { fc: conc.fc }, fr, 'MPa', 'ACI 318-19 19.2.3.1')]
   return { ft, fr, cracked, steps }
 }
@@ -135,6 +140,8 @@ export function concreteState(ctx, i) {
   return { cracked: a.cracked, steps: a.steps }
 }
 
+/** ASD force raised to strength level. */
+const raised = (sym, v, k) => (k === 1 ? [] : [step(`${sym}_{u}`, `k·${sym}`, '[k] · [v]', { k, v }, k * v, 'kN')])
 /** Largest tie spacing; 0 with a single tie. */
 const tieStep = c => Math.max(c.nt > 0 ? c.st : 0, c.top > 1 ? c.st0 : 0)
 /**
@@ -145,11 +152,11 @@ export function cageStrength(ctx, i, load, k, { d }) {
   const { cage: c, conc } = i; const g = cageLayout(i); const fy = Math.min(c.fy, 550); const Ab = Math.PI * c.db ** 2 / 4; const Nu = k * Math.max(0, load.N); const Vu = k * Math.abs(load.V); const H = conc.h + conc.grout; const Mu = Vu * H
   const Nn = 0.9 * g.As * fy; const Mn = 0.9 * c.ny * Ab * fy * 2 * g.X
   // Straight line between pure tension and pure bending: below the real curve of a symmetric section. The bending term uses the bars of one face only.
-  if (Nu > 0 || Mu > 0) { const u = Nu / Nn + Mu / Mn; ctx.interaction('cageTension', 'pedestal', ['Thép dọc cổ cột chịu kéo và uốn tại chân bệ', 'Pedestal bars in tension and bending at its base'], u, [step('φP_{nt}', '0.90A_{st}f_{y}', '0.90 · [A] · [f]', { A: g.As, f: fy }, Nn, 'kN', 'ACI 318-19 22.4.3.1, 21.2.2'), step('M_{u}', 'V_{u}(h_{a} + t_{g})', '[V] · [h]', { V: Vu, h: H }, Mu, 'kN·m'), step('φM_{n}', '0.90n_{y}A_{bar}f_{y}·2x_{s}', '0.90 · [n] · [A] · [f] · 2 · [x]', { n: c.ny, A: Ab, f: fy, x: g.X }, Mn, 'kN·m', 'ACI 318-19 22.3, 21.2.2'), step(['Tỉ số', 'Ratio'], 'N_{u}/φP_{nt} + M_{u}/φM_{n}', '[N] / [P] + [M] / [R]', { N: Nu, P: Nn, M: Mu, R: Mn }, u)], 'ACI 318-19 22.4') }
+  if (Nu > 0 || Mu > 0) { const u = Nu / Nn + Mu / Mn; const lead = [...raised('N', Math.max(0, load.N), k), ...raised('V', Math.abs(load.V), k)]; ctx.interaction('cageTension', 'pedestal', ['Thép dọc bệ móng chịu kéo và uốn tại chân bệ', 'Pedestal bars in tension and bending at its base'], u, [...lead, step('φP_{nt}', '0.90A_{st}f_{y}', '0.90 · [A] · [f]', { A: g.As, f: fy }, Nn, 'kN', 'ACI 318-19 22.4.3.1, 21.2.2'), step('M_{u}', 'V_{u}(h_{a} + t_{g})', '[V] · [h]', { V: Vu, h: H }, Mu, 'kN·m'), step('φM_{n}', '0.90n_{y}A_{bar}f_{y}·2x_{s}', '0.90 · [n] · [A] · [f] · 2 · [x]', { n: c.ny, A: Ab, f: fy, x: g.X }, Mn, 'kN·m', 'ACI 318-19 22.3, 21.2.2'), step(['Tỉ số', 'Ratio'], 'N_{u}/φP_{nt} + M_{u}/φM_{n}', '[N] / [P] + [M] / [R]', { N: Nu, P: Nn, M: Mu, R: Mn }, u)], 'ACI 318-19 22.4') }
   const s = tieStep(c)
   if (Vu > 0 && s > 0) {
     const legs = 2 + (c.cross ? c.ny - 2 : 0); const Av = legs * Math.PI * c.dt ** 2 / 4; const dd = conc.N / 2 + g.X; const f = Math.min(c.fy, 420); const most = 0.66 * root(conc.fc) * conc.B * dd; const Vs = Math.min(Av * f * dd / s, most); const cap = 0.75 * Vs
-    ctx.checks.push({ id: 'cageShear', group: 'pedestal', label: ['Đai cổ cột chịu cắt', 'Pedestal ties in shear'], demand: Vu, capacity: cap, unit: 'kN', ratio: Vu / cap, status: Vu <= cap ? 'PASS' : 'FAIL', clause: 'ACI 318-19 22.5.8.5.3', steps: [step('A_{v}', 'n·πd_{t}^{2}/4', '[n] · π · [d]^{2} / 4', { n: legs, d: c.dt }, Av, 'mm²'), given('d', dd, 'mm'), step('V_{s}', "A_{v}f_{yt}d/s ≤ 0.66√f'_{c}·Bd", 'min([A] · [f] · [d] / [s] ; 0.66 · min(√([fc]) ; 8.3) · [B] · [d])', { A: Av, f, d: dd, s, fc: conc.fc, B: conc.B }, Vs, 'kN', 'ACI 318-19 Eq. 22.5.8.5.3, 22.5.1.2'), step('φV_{n}', '', '0.75 · [V]', { V: Vs }, cap, 'kN', 'ACI 318-19 21.2.1')] })
+    ctx.checks.push({ id: 'cageShear', group: 'pedestal', label: ['Đai bệ móng chịu cắt', 'Pedestal ties in shear'], demand: Vu, capacity: cap, unit: 'kN', ratio: Vu / cap, status: Vu <= cap ? 'PASS' : 'FAIL', clause: 'ACI 318-19 22.5.8.5.3', steps: [...raised('V', Math.abs(load.V), k), step('A_{v}', 'n·πd_{t}^{2}/4', '[n] · π · [d]^{2} / 4', { n: legs, d: c.dt }, Av, 'mm²'), given('d', dd, 'mm'), step('V_{s}', "A_{v}f_{yt}d/s ≤ 0.66√f'_{c}·Bd", 'min([A] · [f] · [d] / [s] ; 0.66 · min(√([fc]) ; 8.3) · [B] · [d])', { A: Av, f, d: dd, s, fc: conc.fc, B: conc.B }, Vs, 'kN', 'ACI 318-19 Eq. 22.5.8.5.3, 22.5.1.2'), step('φV_{n}', '', '0.75 · [V]', { V: Vs }, cap, 'kN', 'ACI 318-19 21.2.1')] })
     const high = Vu / 0.75 > 0.33 * root(conc.fc) * conc.B * dd
     ctx.rule('tieShear', high ? ['Bước đai ≤ d/4, 300 mm khi đai chịu cắt lớn', 'Tie spacing ≤ d/4, 300 mm where the ties carry a high shear'] : ['Bước đai ≤ d/2, 600 mm khi đai chịu cắt', 'Tie spacing ≤ d/2, 600 mm where the ties carry shear'], s, high ? Math.min(dd / 4, 300) : Math.min(dd / 2, 600), 'max', 'ACI 318-19 10.7.6.5.2')
   }
@@ -160,10 +167,12 @@ export function cageRules(ctx, i, rods, headWidth) {
   const { cage: c, conc } = i; const g = cageLayout(i); const Ag = conc.N * conc.B; const least = Math.min(conc.N, conc.B); const tall = conc.h > 3 * least; const t = topTies(i)
   ctx.rule('cageArea', [`Thép dọc ≥ ${tall ? '1' : '0,5'} % tiết diện bệ`, `Bars ≥ ${tall ? '1' : '0.5'} % of the pedestal section`], g.As, (tall ? 0.01 : 0.005) * Ag, 'min', `ACI 318-19 ${tall ? '10.6.1.1' : '16.3.4.1'}`, 'mm²')
   ctx.rule('cageMost', ['Thép dọc ≤ 8 % tiết diện bệ', 'Bars ≤ 8 % of the pedestal section'], g.As, 0.08 * Ag, 'max', 'ACI 318-19 10.6.1.1', 'mm²')
-  ctx.rule('cageClear', ['Khoảng hở giữa các thép dọc (cốt liệu đến 28 mm)', 'Clear spacing of the longitudinal bars (aggregate up to 28 mm)'], Math.min(g.sx, g.sy) - c.db, Math.max(38, 1.5 * c.db), 'min', 'ACI 318-19 25.2.3')
+  ctx.rule('cageClear', ['Khoảng hở giữa các thép dọc ', 'Clear spacing of the longitudinal bars'], Math.min(g.sx, g.sy) - c.db, Math.max(38, 1.5 * c.db, 4 / 3 * c.agg), 'min', 'ACI 318-19 25.2.3')
   ctx.rule('cageCover', ['Lớp bảo vệ ≥ 38 mm', 'Cover ≥ 38 mm'], c.cover, 38, 'min', 'ACI 318-19 Table 20.5.1.3.1')
   ctx.rule('tieSize', ['Đường kính đai (No. 3)', 'Tie diameter (No. 3)'], c.dt, 9.5, 'min', 'ACI 318-19 25.7.2.2')
   if (tieStep(c) > 0) ctx.rule('tieSpacing', ['Bước đai ≤ 16d_{bar}, 48d_{t}, cạnh nhỏ của bệ', 'Tie spacing ≤ 16d_{bar}, 48d_{t}, least pedestal side'], tieStep(c), Math.min(16 * c.db, 48 * c.dt, least), 'max', 'ACI 318-19 25.7.2.1')
+  const close = Math.min(c.nt > 0 ? c.st : Infinity, c.top > 1 ? c.st0 : Infinity); if (Number.isFinite(close)) ctx.rule('tieClear', ['Khoảng hở giữa các đai ≥ 4/3 cỡ cốt liệu', 'Clear spacing of the ties ≥ 4/3 of the aggregate size'], close - c.dt, 4 / 3 * c.agg, 'min', 'ACI 318-19 25.7.2.1(a)')
+  if (c.fy >= 550 && tieStep(c) > 0) ctx.rule('tieKtr', ['K_{tr} ≥ 0,5d_{bar} với cốt thép f_{y} ≥ 550 MPa', 'K_{tr} ≥ 0.5d_{bar} for bars of f_{y} ≥ 550 MPa'], 40 * Math.PI * c.dt ** 2 / 4 * (c.cross ? 1 : 2 / Math.max(c.nx, c.ny)) / tieStep(c), 0.5 * c.db, 'min', 'ACI 318-19 10.7.1.3')
   ctx.rule('topTies', ['Số đai trong 125 mm từ đỉnh bệ', 'Ties within 125 mm of the pedestal top'], t.n, t.need, 'min', 'ACI 318-19 10.7.6.1.5', '')
   ctx.rule('tieDepth', ['Đai cuối nằm dưới đầu neo', 'Last tie below the anchor heads'], g.ties.at(-1), i.rod.hef, 'min', '')
   ctx.rule('tieFit', ['Đai cuối nằm trong bệ', 'Last tie within the pedestal'], g.ties.at(-1), conc.h, 'max', '')

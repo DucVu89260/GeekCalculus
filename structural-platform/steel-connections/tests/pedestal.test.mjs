@@ -129,3 +129,14 @@ test('older files: spacing and edge become gauge and pitch, the tick becomes a s
   assert.deepEqual([up.plate.bolts, up.plate.g, up.plate.p, up.conc.state], [4, 130, 120, 'UNCRACKED']); assert.equal(simpleBase.upgrade({ conc: { cracked: true } }).conc.state, 'CRACKED')
   assert.equal(simpleBase.upgrade({ plate: { ...old.plate, rods: 1 } }).plate.bolts, null); assert.equal(momentBase.upgrade, undefined)
 })
+
+test('faults of the second review', () => {
+  // Development is judged for every pair of bar and anchor: the middle bolts reach no developed bar.
+  const change = { 'plate.bolts': 6, 'plate.p': 190, 'plate.g': 200, 'rod.d': 30, 'rod.hef': 615, 'column.d': 550, 'plate.N': 600, 'plate.t': 60, 'conc.N': 1445, 'conc.B': 450, 'conc.h': 847, 'conc.fc': 55, 'cage.db': 25, 'cage.nx': 6, 'cage.ny': 3, 'cage.end': 'STRAIGHT', 'cage.down': 900, 'cage.top': 8, 'cage.st0': 35, 'cage.nt': 2, 'cage.st': 230, 'cage.cover': 45 }
+  near(at(run(change, { N: 345, V: 45 }), 'breakout').ratio, 1.618, 0.01)
+  // An area entered while the cage was off does not act once it is on.
+  near(at(run({ 'conc.As': 20000 }, up), 'rebar').capacity, at(run({}, up), 'rebar').capacity)
+  // A leg that meets the breakout surface only in the cover gives no 0.75.
+  const c = at(run({ 'conc.B': 900, 'conc.h': 975, 'rod.d': 30, 'plate.p': 120, 'cage.ny': 2, 'cage.db': 25, 'cage.down': 700, 'cage.nt': 7, 'cage.st': 120, 'conc.state': 'CRACKED' }, { N: 0, V: 58 }), 'shearBreakout'); near(c.ratio, 1.03, 0.01)
+  assert.equal(rule(run({ 'cage.st0': 25 }, up), 'tieClear').status, 'FAIL'); assert.equal(rule(run({ 'cage.fy': 550, 'cage.db': 28, 'cage.st': 260, 'cage.nt': 3 }, up), 'tieKtr').status, 'FAIL')
+})

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PersonalPdfNoteController;
+use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\MemberForceController;
 use App\Http\Controllers\StandardsController;
 use App\Http\Controllers\StandardsReviewController;
@@ -72,6 +73,21 @@ Route::middleware('web')->group(function () {
         Route::get('/catalog', [EngineeringController::class, 'catalog']);
         Route::get('/projects', [EngineeringController::class, 'index']);
         Route::post('/projects', [EngineeringController::class, 'store'])->middleware('throttle:60,1,projects');
+        Route::prefix('v1/projects')->controller(ProjectController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show')->whereNumber('id');
+            Route::get('/{id}/changes', 'changes')->whereNumber('id');
+            Route::get('/{id}/export', 'export')->whereNumber('id');
+            Route::middleware('throttle:60,1,project-write')->group(function () {
+                Route::post('/', 'store');
+                Route::post('/import', 'import');
+                Route::patch('/{id}', 'update')->whereNumber('id');
+                Route::delete('/{id}', 'destroy')->whereNumber('id');
+                Route::post('/{id}/items', 'storeItem')->whereNumber('id');
+                Route::patch('/{id}/items/{item}', 'updateItem')->whereNumber(['id', 'item']);
+                Route::delete('/{id}/items/{item}', 'destroyItem')->whereNumber(['id', 'item']);
+            });
+        });
         Route::get('/library/schema', [LibraryController::class, 'schema']);
         Route::middleware('admin')->group(function () {
             Route::get('/library/export', [LibraryTransferController::class, 'export']);

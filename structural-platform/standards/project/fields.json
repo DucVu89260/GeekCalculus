@@ -1,0 +1,1627 @@
+{
+ "version": 1,
+ "statuses": [
+  [
+   "draft",
+   "Đang lập",
+   "Draft"
+  ],
+  [
+   "design",
+   "Đang tính",
+   "In design"
+  ],
+  [
+   "issued",
+   "Đã phát hành",
+   "Issued"
+  ]
+ ],
+ "types": [
+  [
+   "steel",
+   "Kết cấu thép",
+   "Steel structure"
+  ],
+  [
+   "rc",
+   "Kết cấu bê tông cốt thép",
+   "Reinforced concrete structure"
+  ]
+ ],
+ "project": [
+  {
+   "id": "identity",
+   "title": [
+    "Thông tin dự án",
+    "Project"
+   ],
+   "fields": [
+    {
+     "key": "code",
+     "label": [
+      "Mã dự án",
+      "Project code"
+     ],
+     "kind": "text",
+     "max": 40
+    },
+    {
+     "key": "name_en",
+     "label": [
+      "Tên tiếng Anh",
+      "English name"
+     ],
+     "kind": "text",
+     "max": 160
+    },
+    {
+     "key": "client",
+     "label": [
+      "Chủ đầu tư",
+      "Client"
+     ],
+     "kind": "text",
+     "max": 200
+    },
+    {
+     "key": "designer",
+     "label": [
+      "Đơn vị thiết kế",
+      "Design company"
+     ],
+     "kind": "text",
+     "max": 200
+    },
+    {
+     "key": "reviewer",
+     "label": [
+      "Đơn vị thẩm tra",
+      "Reviewing company"
+     ],
+     "kind": "text",
+     "max": 200
+    },
+    {
+     "key": "prepared_by",
+     "label": [
+      "Người lập",
+      "Prepared by"
+     ],
+     "kind": "text",
+     "max": 120
+    },
+    {
+     "key": "checked_by",
+     "label": [
+      "Người kiểm",
+      "Checked by"
+     ],
+     "kind": "text",
+     "max": 120
+    }
+   ]
+  },
+  {
+   "id": "site",
+   "title": [
+    "Vị trí",
+    "Location"
+   ],
+   "fields": [
+    {
+     "key": "map_url",
+     "label": [
+      "Link Google Maps",
+      "Google Maps link"
+     ],
+     "kind": "map",
+     "max": 2000
+    },
+    {
+     "key": "lat",
+     "label": [
+      "Vĩ độ",
+      "Latitude"
+     ],
+     "kind": "num",
+     "unit": "°",
+     "min": -90,
+     "max": 90
+    },
+    {
+     "key": "lng",
+     "label": [
+      "Kinh độ",
+      "Longitude"
+     ],
+     "kind": "num",
+     "unit": "°",
+     "min": -180,
+     "max": 180
+    },
+    {
+     "key": "elevation",
+     "label": [
+      "Cao độ nền",
+      "Ground elevation"
+     ],
+     "kind": "num",
+     "unit": "m",
+     "min": -500,
+     "max": 9000
+    },
+    {
+     "key": "old_province",
+     "label": [
+      "Tỉnh, thành phố (địa danh cũ)",
+      "Province or city (old name)"
+     ],
+     "kind": "text",
+     "max": 120
+    },
+    {
+     "key": "old_district",
+     "label": [
+      "Quận, huyện (địa danh cũ)",
+      "District (old name)"
+     ],
+     "kind": "text",
+     "max": 120
+    },
+    {
+     "key": "old_commune",
+     "label": [
+      "Xã, phường (địa danh cũ)",
+      "Commune or ward (old name)"
+     ],
+     "kind": "text",
+     "max": 120
+    },
+    {
+     "key": "new_province",
+     "label": [
+      "Tỉnh, thành phố (địa danh mới)",
+      "Province or city (new name)"
+     ],
+     "kind": "text",
+     "max": 120
+    },
+    {
+     "key": "new_commune",
+     "label": [
+      "Xã, phường, đặc khu (địa danh mới)",
+      "Commune, ward or special zone (new name)"
+     ],
+     "kind": "text",
+     "max": 120
+    },
+    {
+     "key": "new_code",
+     "label": [
+      "Mã đơn vị hành chính cấp xã mới",
+      "Code of the new commune"
+     ],
+     "kind": "text",
+     "max": 10
+    }
+   ]
+  },
+  {
+   "id": "wind",
+   "title": [
+    "Gió theo QCVN 02:2022 và exposure",
+    "Wind from QCVN 02:2022 and exposure"
+   ],
+   "fields": [
+    {
+     "key": "wind_place",
+     "label": [
+      "Khu vực theo Bảng 5.1",
+      "Area in Table 5.1"
+     ],
+     "kind": "wind_place",
+     "max": 60
+    },
+    {
+     "key": "wind_edition",
+     "label": [
+      "Tiêu chuẩn gió",
+      "Wind standard"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "7-10",
+       "ASCE 7-10",
+       "ASCE 7-10"
+      ],
+      [
+       "7-16",
+       "ASCE 7-16",
+       "ASCE 7-16"
+      ],
+      [
+       "7-22",
+       "ASCE 7-22",
+       "ASCE 7-22"
+      ]
+     ]
+    },
+    {
+     "key": "wind_risk",
+     "label": [
+      "Cấp rủi ro",
+      "Risk Category"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "I",
+       "I",
+       "I"
+      ],
+      [
+       "II",
+       "II",
+       "II"
+      ],
+      [
+       "III",
+       "III",
+       "III"
+      ],
+      [
+       "IV",
+       "IV",
+       "IV"
+      ]
+     ]
+    },
+    {
+     "key": "wind_life",
+     "label": [
+      "Thời gian sử dụng",
+      "Service life"
+     ],
+     "kind": "num",
+     "unit": "year",
+     "min": 5,
+     "max": 50
+    },
+    {
+     "key": "wind_method",
+     "label": [
+      "Cách quy đổi",
+      "Conversion"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "w0",
+       "Từ W0, công thức C26.5-2",
+       "From W0, Eq. C26.5-2"
+      ],
+      [
+       "v50",
+       "Từ V50, công thức C26.5-2",
+       "From V50, Eq. C26.5-2"
+      ],
+      [
+       "factor",
+       "Từ W0, nhập hệ số",
+       "From W0, entered factor"
+      ]
+     ]
+    },
+    {
+     "key": "wind_factor",
+     "label": [
+      "Hệ số V",
+      "Factor V"
+     ],
+     "kind": "num",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "key": "wind_terrain",
+     "label": [
+      "Dạng địa hình TCVN 2737:2023",
+      "Terrain, TCVN 2737:2023"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "A",
+       "A",
+       "A"
+      ],
+      [
+       "B",
+       "B",
+       "B"
+      ],
+      [
+       "C",
+       "C",
+       "C"
+      ]
+     ]
+    },
+    {
+     "key": "exposure_reason",
+     "label": [
+      "Căn cứ chọn dạng địa hình",
+      "Reason for the terrain"
+     ],
+     "kind": "long",
+     "max": 1000
+    },
+    {
+     "key": "topography",
+     "label": [
+      "Địa hình đồi dốc",
+      "Topography"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "none",
+       "Không có, Kzt = 1",
+       "None, Kzt = 1"
+      ],
+      [
+       "value",
+       "Nhập Kzt",
+       "Enter Kzt"
+      ],
+      [
+       "ridge",
+       "Sống đồi",
+       "2D ridge"
+      ],
+      [
+       "escarpment",
+       "Vách dốc",
+       "2D escarpment"
+      ],
+      [
+       "hill",
+       "Đồi",
+       "3D hill"
+      ]
+     ]
+    },
+    {
+     "key": "Kzt",
+     "label": [
+      "Kzt",
+      "Kzt"
+     ],
+     "kind": "num",
+     "min": 0,
+     "show": {
+      "topography": [
+       "value"
+      ]
+     }
+    },
+    {
+     "key": "hillH",
+     "label": [
+      "Chiều cao đồi H",
+      "Hill height H"
+     ],
+     "kind": "num",
+     "unit": "m",
+     "min": 0,
+     "show": {
+      "topography": [
+       "ridge",
+       "escarpment",
+       "hill"
+      ]
+     }
+    },
+    {
+     "key": "hillL",
+     "label": [
+      "Chiều dài Lh",
+      "Length Lh"
+     ],
+     "kind": "num",
+     "unit": "m",
+     "min": 0,
+     "show": {
+      "topography": [
+       "ridge",
+       "escarpment",
+       "hill"
+      ]
+     }
+    },
+    {
+     "key": "hillX",
+     "label": [
+      "Khoảng cách x tới đỉnh",
+      "Distance x to the crest"
+     ],
+     "kind": "num",
+     "unit": "m",
+     "min": 0,
+     "show": {
+      "topography": [
+       "ridge",
+       "escarpment",
+       "hill"
+      ]
+     }
+    },
+    {
+     "key": "hillSide",
+     "label": [
+      "Phía so với đỉnh",
+      "Side of the crest"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "up",
+       "Đón gió",
+       "Upwind"
+      ],
+      [
+       "down",
+       "Khuất gió",
+       "Downwind"
+      ]
+     ],
+     "show": {
+      "topography": [
+       "ridge",
+       "escarpment",
+       "hill"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "seismic",
+   "title": [
+    "Động đất theo QCVN 02:2022",
+    "Seismic from QCVN 02:2022"
+   ],
+   "fields": [
+    {
+     "key": "seismic_place",
+     "label": [
+      "Địa điểm theo Bảng 6.1 và 6.2",
+      "Place in Tables 6.1 and 6.2"
+     ],
+     "kind": "seismic_place",
+     "max": 60
+    }
+   ]
+  },
+  {
+   "id": "basis",
+   "title": [
+    "Cơ sở thiết kế",
+    "Design basis"
+   ],
+   "fields": [
+    {
+     "key": "steel_standard",
+     "label": [
+      "Tiêu chuẩn thép và tải trọng",
+      "Steel and load standards"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "360-10",
+       "AISC 360-10 và ASCE 7-10",
+       "AISC 360-10 and ASCE 7-10"
+      ]
+     ]
+    },
+    {
+     "key": "method",
+     "label": [
+      "Phương pháp thiết kế",
+      "Design method"
+     ],
+     "kind": "select",
+     "options": [
+      [
+       "LRFD",
+       "LRFD",
+       "LRFD"
+      ],
+      [
+       "ASD",
+       "ASD",
+       "ASD"
+      ]
+     ]
+    },
+    {
+     "key": "ec3",
+     "label": [
+      "Có phần dùng Eurocode 3",
+      "Eurocode 3 is used for some parts"
+     ],
+     "kind": "check"
+    },
+    {
+     "key": "ec3_scope",
+     "label": [
+      "Phần dùng Eurocode 3",
+      "Parts to Eurocode 3"
+     ],
+     "kind": "long",
+     "max": 1000,
+     "show": {
+      "ec3": [
+       true
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "materials",
+   "title": [
+    "Vật liệu mặc định",
+    "Default materials"
+   ],
+   "fields": [
+    {
+     "key": "mat_section",
+     "label": [
+      "Thép cấu kiện",
+      "Member steel"
+     ],
+     "kind": "material",
+     "category": "steel"
+    },
+    {
+     "key": "mat_plate",
+     "label": [
+      "Thép tấm liên kết",
+      "Connection plate steel"
+     ],
+     "kind": "material",
+     "category": "steel"
+    },
+    {
+     "key": "mat_bolt",
+     "label": [
+      "Bu lông",
+      "Bolts"
+     ],
+     "kind": "material",
+     "category": "bolt"
+    },
+    {
+     "key": "mat_anchor",
+     "label": [
+      "Bu lông neo",
+      "Anchor rods"
+     ],
+     "kind": "material",
+     "category": "anchor_rod"
+    },
+    {
+     "key": "mat_adhesive",
+     "label": [
+      "Keo neo hóa chất",
+      "Anchor adhesive"
+     ],
+     "kind": "material",
+     "category": "adhesive"
+    },
+    {
+     "key": "mat_electrode",
+     "label": [
+      "Que hàn",
+      "Electrodes"
+     ],
+     "kind": "material",
+     "category": "weld"
+    },
+    {
+     "key": "mat_concrete",
+     "label": [
+      "Bê tông",
+      "Concrete"
+     ],
+     "kind": "material",
+     "category": "concrete"
+    },
+    {
+     "key": "mat_rebar",
+     "label": [
+      "Cốt thép",
+      "Reinforcement"
+     ],
+     "kind": "material",
+     "category": "rebar"
+    }
+   ]
+  }
+ ],
+ "item": {
+  "steel": [
+   {
+    "id": "general",
+    "title": [
+     "Thông tin hạng mục",
+     "Item"
+    ],
+    "fields": [
+     {
+      "key": "code",
+      "label": [
+       "Mã hạng mục",
+       "Item code"
+      ],
+      "kind": "text",
+      "max": 40
+     },
+     {
+      "key": "name_en",
+      "label": [
+       "Tên tiếng Anh",
+       "English name"
+      ],
+      "kind": "text",
+      "max": 160
+     },
+     {
+      "key": "function",
+      "label": [
+       "Công năng",
+       "Function"
+      ],
+      "kind": "text",
+      "max": 200
+     },
+     {
+      "key": "note",
+      "label": [
+       "Ghi chú",
+       "Notes"
+      ],
+      "kind": "long",
+      "max": 2000
+     }
+    ]
+   },
+   {
+    "id": "own",
+    "title": [
+     "Giá trị riêng của hạng mục",
+     "Values of this item"
+    ],
+    "hint": [
+     "Để trống thì lấy theo dự án.",
+     "Blank fields follow the project."
+    ],
+    "fields": [
+     {
+      "key": "risk",
+      "label": [
+       "Cấp rủi ro",
+       "Risk Category"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "I",
+        "I",
+        "I"
+       ],
+       [
+        "II",
+        "II",
+        "II"
+       ],
+       [
+        "III",
+        "III",
+        "III"
+       ],
+       [
+        "IV",
+        "IV",
+        "IV"
+       ]
+      ]
+     },
+     {
+      "key": "exposure",
+      "label": [
+       "Exposure",
+       "Exposure"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "B",
+        "B",
+        "B"
+       ],
+       [
+        "C",
+        "C",
+        "C"
+       ],
+       [
+        "D",
+        "D",
+        "D"
+       ]
+      ]
+     },
+     {
+      "key": "method",
+      "label": [
+       "Phương pháp thiết kế",
+       "Design method"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "LRFD",
+        "LRFD",
+        "LRFD"
+       ],
+       [
+        "ASD",
+        "ASD",
+        "ASD"
+       ]
+      ]
+     },
+     {
+      "key": "own_reason",
+      "label": [
+       "Lý do khác dự án",
+       "Reason for the difference"
+      ],
+      "kind": "long",
+      "max": 1000
+     }
+    ]
+   },
+   {
+    "id": "soil",
+    "title": [
+     "Nền đất và động đất",
+     "Soil and seismic"
+    ],
+    "fields": [
+     {
+      "key": "site_class",
+      "label": [
+       "Loại nền",
+       "Site class"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "A",
+        "A",
+        "A"
+       ],
+       [
+        "B",
+        "B",
+        "B"
+       ],
+       [
+        "C",
+        "C",
+        "C"
+       ],
+       [
+        "D",
+        "D",
+        "D"
+       ],
+       [
+        "E",
+        "E",
+        "E"
+       ],
+       [
+        "F",
+        "F",
+        "F"
+       ]
+      ]
+     },
+     {
+      "key": "soil_source",
+      "label": [
+       "Nguồn số liệu địa chất",
+       "Source of the soil data"
+      ],
+      "kind": "text",
+      "max": 300
+     },
+     {
+      "key": "TL",
+      "label": [
+       "Chu kỳ dài TL",
+       "Long period TL"
+      ],
+      "kind": "num",
+      "unit": "s",
+      "min": 0,
+      "max": 20
+     },
+     {
+      "key": "Ie",
+      "label": [
+       "Hệ số tầm quan trọng Ie",
+       "Importance factor Ie"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 2
+     }
+    ]
+   },
+   {
+    "id": "geometry",
+    "title": [
+     "Kích thước và mái",
+     "Size and roof"
+    ],
+    "fields": [
+     {
+      "key": "D",
+      "label": [
+       "Chiều dài nhà",
+       "Building length"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "W",
+      "label": [
+       "Chiều rộng nhà",
+       "Building width"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "bays",
+      "label": [
+       "Số bước khung",
+       "Number of bays"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 500,
+      "integer": true
+     },
+     {
+      "key": "bay",
+      "label": [
+       "Bước khung",
+       "Bay spacing"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 200
+     },
+     {
+      "key": "spans",
+      "label": [
+       "Số nhịp",
+       "Number of spans"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 100,
+      "integer": true
+     },
+     {
+      "key": "he",
+      "label": [
+       "Chiều cao mép mái",
+       "Eave height"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     },
+     {
+      "key": "roof",
+      "label": [
+       "Loại mái",
+       "Roof type"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "gable",
+        "Hai dốc",
+        "Gable"
+       ],
+       [
+        "mono",
+        "Một dốc",
+        "Monoslope"
+       ],
+       [
+        "hip",
+        "Bốn dốc",
+        "Hip"
+       ],
+       [
+        "flat",
+        "Phẳng",
+        "Flat"
+       ],
+       [
+        "mansard",
+        "Mansard",
+        "Mansard"
+       ],
+       [
+        "multispan",
+        "Nhiều nhịp hai dốc",
+        "Multispan gable"
+       ],
+       [
+        "sawtooth",
+        "Răng cưa",
+        "Sawtooth"
+       ],
+       [
+        "stepped",
+        "Giật cấp",
+        "Stepped"
+       ],
+       [
+        "dome",
+        "Vòm cầu",
+        "Dome"
+       ],
+       [
+        "arched",
+        "Vòm trụ",
+        "Arched"
+       ],
+       [
+        "free-mono",
+        "Mái hở một dốc",
+        "Open, monoslope"
+       ],
+       [
+        "free-pitched",
+        "Mái hở hai dốc",
+        "Open, pitched"
+       ],
+       [
+        "free-trough",
+        "Mái hở hình máng",
+        "Open, trough"
+       ]
+      ]
+     },
+     {
+      "key": "slopeBy",
+      "label": [
+       "Cách nhập độ dốc",
+       "Slope given by"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "angle",
+        "Góc",
+        "Angle"
+       ],
+       [
+        "percent",
+        "Phần trăm",
+        "Percent"
+       ],
+       [
+        "ridge",
+        "Chiều cao đỉnh mái",
+        "Ridge height"
+       ]
+      ]
+     },
+     {
+      "key": "theta",
+      "label": [
+       "Góc dốc mái",
+       "Roof angle"
+      ],
+      "kind": "num",
+      "unit": "°",
+      "min": 0,
+      "max": 89,
+      "show": {
+       "slopeBy": [
+        "angle"
+       ]
+      }
+     },
+     {
+      "key": "percent",
+      "label": [
+       "Độ dốc mái",
+       "Roof slope"
+      ],
+      "kind": "num",
+      "unit": "%",
+      "min": 0,
+      "max": 5000,
+      "show": {
+       "slopeBy": [
+        "percent"
+       ]
+      }
+     },
+     {
+      "key": "hr",
+      "label": [
+       "Chiều cao đỉnh mái",
+       "Ridge height"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000,
+      "show": {
+       "slopeBy": [
+        "ridge"
+       ]
+      }
+     },
+     {
+      "key": "hasParapet",
+      "label": [
+       "Có tường chắn mái",
+       "Parapet"
+      ],
+      "kind": "check"
+     },
+     {
+      "key": "hp",
+      "label": [
+       "Chiều cao đỉnh tường chắn mái",
+       "Height of the top of the parapet"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000,
+      "show": {
+       "hasParapet": [
+        true
+       ]
+      }
+     },
+     {
+      "key": "overhang",
+      "label": [
+       "Mái đua",
+       "Roof overhang"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "key": "canopy",
+      "label": [
+       "Có canopy",
+       "Canopy"
+      ],
+      "kind": "check"
+     },
+     {
+      "key": "skylight",
+      "label": [
+       "Có cửa trời",
+       "Roof monitor"
+      ],
+      "kind": "check"
+     }
+    ]
+   },
+   {
+    "id": "enclosure",
+    "title": [
+     "Độ kín và vách bao che",
+     "Enclosure and wall cladding"
+    ],
+    "fields": [
+     {
+      "key": "enclosure",
+      "label": [
+       "Độ kín",
+       "Enclosure"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "enclosed",
+        "Kín",
+        "Enclosed"
+       ],
+       [
+        "partial",
+        "Kín một phần",
+        "Partially enclosed"
+       ],
+       [
+        "open",
+        "Hở",
+        "Open"
+       ]
+      ]
+     },
+     {
+      "key": "hasWalls",
+      "label": [
+       "Có vách, cần tính gió cladding cho tường",
+       "Wall cladding is present"
+      ],
+      "kind": "check"
+     },
+     {
+      "key": "Ao",
+      "label": [
+       "Ao",
+       "Ao"
+      ],
+      "kind": "num",
+      "unit": "m²",
+      "min": 0,
+      "show": {
+       "enclosure": [
+        "partial"
+       ]
+      }
+     },
+     {
+      "key": "Ag",
+      "label": [
+       "Ag",
+       "Ag"
+      ],
+      "kind": "num",
+      "unit": "m²",
+      "min": 0,
+      "show": {
+       "enclosure": [
+        "partial"
+       ]
+      }
+     },
+     {
+      "key": "Aoi",
+      "label": [
+       "Aoi",
+       "Aoi"
+      ],
+      "kind": "num",
+      "unit": "m²",
+      "min": 0,
+      "show": {
+       "enclosure": [
+        "partial"
+       ]
+      }
+     },
+     {
+      "key": "Agi",
+      "label": [
+       "Agi",
+       "Agi"
+      ],
+      "kind": "num",
+      "unit": "m²",
+      "min": 0,
+      "show": {
+       "enclosure": [
+        "partial"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "limits",
+    "title": [
+     "Giới hạn chuyển vị",
+     "Deflection limits"
+    ],
+    "fields": [
+     {
+      "key": "drift",
+      "label": [
+       "Chuyển vị ngang đầu cột: H /",
+       "Column top drift: H /"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "rafter",
+      "label": [
+       "Độ võng kèo: L /",
+       "Rafter deflection: L /"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "beam_total",
+      "label": [
+       "Độ võng dầm sàn, tổng tải: L /",
+       "Floor beam, total load: L /"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "beam_live",
+      "label": [
+       "Độ võng dầm sàn, hoạt tải: L /",
+       "Floor beam, live load: L /"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "purlin",
+      "label": [
+       "Độ võng xà gồ: L /",
+       "Purlin deflection: L /"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "girt",
+      "label": [
+       "Độ võng dầm tường: L /",
+       "Girt deflection: L /"
+      ],
+      "kind": "num",
+      "min": 0,
+      "max": 5000
+     },
+     {
+      "key": "limit_source",
+      "label": [
+       "Căn cứ giới hạn",
+       "Source of the limits"
+      ],
+      "kind": "text",
+      "max": 300
+     }
+    ]
+   },
+   {
+    "id": "load-d",
+    "title": [
+     "D · Tĩnh tải bản thân và tĩnh tải mái",
+     "D · Self-weight and roof dead load"
+    ],
+    "load": "D",
+    "fields": [
+     {
+      "key": "D_self",
+      "label": [
+       "Trọng lượng bản thân kết cấu do SAP2000 tự tính",
+       "SAP2000 calculates the self-weight of the frame"
+      ],
+      "kind": "check"
+     },
+     {
+      "key": "D_lines",
+      "label": [
+       "Thành phần tải",
+       "Load components"
+      ],
+      "kind": "lines",
+      "max": 40
+     },
+     {
+      "key": "D_b",
+      "label": [
+       "Bề rộng chịu tải (nếu cần kN/m)",
+       "Tributary width (for kN/m)"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     }
+    ]
+   },
+   {
+    "id": "load-medl",
+    "title": [
+     "MEDL · Tĩnh tải sàn deck",
+     "MEDL · Deck floor dead load"
+    ],
+    "load": "MEDL",
+    "fields": [
+     {
+      "key": "MEDL_lines",
+      "label": [
+       "Thành phần tải",
+       "Load components"
+      ],
+      "kind": "lines",
+      "max": 40
+     },
+     {
+      "key": "MEDL_b",
+      "label": [
+       "Bề rộng chịu tải (nếu cần kN/m)",
+       "Tributary width (for kN/m)"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     }
+    ]
+   },
+   {
+    "id": "load-col",
+    "title": [
+     "COL · Tải treo cơ điện",
+     "COL · Mechanical and electrical collateral load"
+    ],
+    "load": "COL",
+    "fields": [
+     {
+      "key": "COL_lines",
+      "label": [
+       "Thành phần tải",
+       "Load components"
+      ],
+      "kind": "lines",
+      "max": 40
+     },
+     {
+      "key": "COL_b",
+      "label": [
+       "Bề rộng chịu tải (nếu cần kN/m)",
+       "Tributary width (for kN/m)"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     }
+    ]
+   },
+   {
+    "id": "load-col-1",
+    "title": [
+     "COL-1 · Tải treo pin mặt trời",
+     "COL-1 · Solar panel load"
+    ],
+    "load": "COL-1",
+    "fields": [
+     {
+      "key": "COL1_lines",
+      "label": [
+       "Thành phần tải",
+       "Load components"
+      ],
+      "kind": "lines",
+      "max": 40
+     },
+     {
+      "key": "COL1_b",
+      "label": [
+       "Bề rộng chịu tải (nếu cần kN/m)",
+       "Tributary width (for kN/m)"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     }
+    ]
+   },
+   {
+    "id": "load-mell",
+    "title": [
+     "MELL · Hoạt tải sàn",
+     "MELL · Floor live load"
+    ],
+    "load": "MELL",
+    "fields": [
+     {
+      "key": "MELL_lines",
+      "label": [
+       "Thành phần tải",
+       "Load components"
+      ],
+      "kind": "lines",
+      "max": 40
+     },
+     {
+      "key": "MELL_b",
+      "label": [
+       "Bề rộng chịu tải (nếu cần kN/m)",
+       "Tributary width (for kN/m)"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     }
+    ]
+   },
+   {
+    "id": "load-lr",
+    "title": [
+     "LR · Hoạt tải sửa chữa mái",
+     "LR · Roof live load"
+    ],
+    "load": "LR",
+    "fields": [
+     {
+      "key": "LR_by",
+      "label": [
+       "Cách xác định",
+       "Given by"
+      ],
+      "kind": "select",
+      "options": [
+       [
+        "value",
+        "Nhập giá trị",
+        "Entered value"
+       ],
+       [
+        "asce",
+        "ASCE 7-10, 4.8.2",
+        "ASCE 7-10, 4.8.2"
+       ]
+      ]
+     },
+     {
+      "key": "LR_q",
+      "label": [
+       "Hoạt tải mái",
+       "Roof live load"
+      ],
+      "kind": "num",
+      "unit": "kN/m²",
+      "min": 0,
+      "max": 100,
+      "show": {
+       "LR_by": [
+        "value"
+       ]
+      }
+     },
+     {
+      "key": "LR_source",
+      "label": [
+       "Căn cứ",
+       "Source"
+      ],
+      "kind": "text",
+      "max": 300,
+      "show": {
+       "LR_by": [
+        "value"
+       ]
+      }
+     },
+     {
+      "key": "LR_At",
+      "label": [
+       "Diện tích chịu tải của cấu kiện",
+       "Tributary area of the member"
+      ],
+      "kind": "num",
+      "unit": "m²",
+      "min": 0,
+      "max": 100000,
+      "show": {
+       "LR_by": [
+        "asce"
+       ]
+      }
+     },
+     {
+      "key": "LR_b",
+      "label": [
+       "Bề rộng chịu tải (nếu cần kN/m)",
+       "Tributary width (for kN/m)"
+      ],
+      "kind": "num",
+      "unit": "m",
+      "min": 0,
+      "max": 1000
+     }
+    ]
+   }
+  ],
+  "rc": [
+   {
+    "id": "general",
+    "title": [
+     "Thông tin hạng mục",
+     "Item"
+    ],
+    "fields": [
+     {
+      "key": "code",
+      "label": [
+       "Mã hạng mục",
+       "Item code"
+      ],
+      "kind": "text",
+      "max": 40
+     },
+     {
+      "key": "name_en",
+      "label": [
+       "Tên tiếng Anh",
+       "English name"
+      ],
+      "kind": "text",
+      "max": 160
+     },
+     {
+      "key": "function",
+      "label": [
+       "Công năng",
+       "Function"
+      ],
+      "kind": "text",
+      "max": 200
+     },
+     {
+      "key": "note",
+      "label": [
+       "Ghi chú",
+       "Notes"
+      ],
+      "kind": "long",
+      "max": 2000
+     }
+    ]
+   }
+  ]
+ }
+}

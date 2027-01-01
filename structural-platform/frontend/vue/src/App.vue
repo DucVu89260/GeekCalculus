@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request, demoMode, clearSessionToken } from './api'
 import { copy } from './i18n'
 import LoginView from './components/LoginView.vue'
@@ -8,13 +8,15 @@ import WorkspaceView from './components/WorkspaceView.vue'
 import AdminConsole from './components/AdminConsole.vue'
 import ModuleHub from './components/ModuleHub.vue'
 import CraneBeamWorkspace from './components/CraneBeamWorkspace.vue'
-import { moduleFromHash } from './modules'
+import { moduleFromHash, projectFromHash } from './modules'
 import { setMaterials, setSections, steels } from '../../../materials/library.mjs'
 
+const ProjectWorkspace = defineAsyncComponent(() => import('./components/ProjectWorkspace.vue'))
 const locale = ref(localStorage.getItem('geekcalculus-locale') === 'en' ? 'en' : 'vi')
 const user = ref(null)
 const surface = ref('chooser')
 const moduleCode = ref(moduleFromHash())
+const projectRoute = ref(projectFromHash())
 const craneWorkspace = computed(() => moduleCode.value === 'steel/crane-beam' || (
   moduleCode.value === 'steel'
   && new URLSearchParams(window.location.search).get('component') === 'crane-beam'
@@ -23,7 +25,7 @@ const craneWorkspace = computed(() => moduleCode.value === 'steel/crane-beam' ||
 const authLoading = ref(true)
 // Set the variable on the root so dialogs mounted outside #app inherit it too.
 watch([surface, user, authLoading], ([view, account, loading]) => {
-  const active = account && !loading && (view === 'usage' || view === 'module')
+  const active = account && !loading && ['usage', 'module', 'project'].includes(view)
   document.documentElement.style.setProperty('--user-font-increase', active ? '1px' : '0px')
 })
 onUnmounted(() => document.documentElement.style.removeProperty('--user-font-increase'))
@@ -64,6 +66,7 @@ function setSession(sessionUser) {
   signInOpen.value = false
   authErrorKey.value = ''
   if (moduleCode.value) surface.value = 'module'
+  else if (projectRoute.value) surface.value = 'project'
   else if (!sameAccount || (surface.value === 'admin' && sessionUser.role !== 'admin')) surface.value = sessionUser.role === 'admin' ? 'chooser' : 'usage'
 }
 
@@ -142,10 +145,11 @@ function continueAsGuest() {
 }
 
 function syncModuleRoute() {
-  moduleCode.value = moduleFromHash()
+  moduleCode.value = moduleFromHash(); projectRoute.value = projectFromHash()
   if (user.value) {
     if (moduleCode.value) surface.value = 'module'
-    else if (surface.value === 'module') surface.value = 'usage'
+    else if (projectRoute.value) surface.value = 'project'
+    else if (['module', 'project'].includes(surface.value)) surface.value = 'usage'
   }
 }
 
@@ -157,7 +161,7 @@ function handleStorage(event) {
 function selectInterface(selected) {
   if (selected === 'admin' && !isAdmin.value) return
   window.location.hash = ''
-  moduleCode.value = null
+  moduleCode.value = null; projectRoute.value = null
   surface.value = selected
 }
 
@@ -240,6 +244,15 @@ onUnmounted(() => {
     :is-admin="isAdmin"
     @home="selectInterface('usage')"
     @open-admin="selectInterface('admin')"
+    @sign-out="signOut"
+  />
+  <ProjectWorkspace
+    v-else-if="surface === 'project' && projectRoute"
+    :key="`project-${user.id}`"
+    v-model:locale="locale"
+    :route="projectRoute"
+    :user="user"
+    @home="selectInterface('usage')"
     @sign-out="signOut"
   />
   <WorkspaceView

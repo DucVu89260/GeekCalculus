@@ -1,22 +1,12 @@
 <script setup>
-import { nextTick, ref } from 'vue'
 import { useWorkspace } from '../composables/useWorkspace'
-import { moduleGroups as groups, moduleHref } from '../modules'
+import { moduleGroups as groups, moduleHref, projectHref } from '../modules'
 import StructureIllustration from './StructureIllustration.vue'
 
 defineProps({ user: { type: Object, required: true }, isAdmin: { type: Boolean, default: false } })
 const emit = defineEmits(['sign-out', 'open-admin'])
 const locale = defineModel('locale', { type: String, required: true })
-const { demoMode, t, apiStatus, catalogError, projectError, createError, projectLoading, creating, projectName, projects, totalProjects, currentPage, lastPage, formErrorKey, selections, refresh, loadCatalog, loadProjects, selectOptions, optionName, statusName, formatDate, createProject, changePage } = useWorkspace(locale)
-
-const projectOpen = ref(false)
-
-async function showProjects() {
-  projectOpen.value = true
-  await loadCatalog()
-  await nextTick()
-  document.getElementById('project-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
+const { demoMode, t, apiStatus } = useWorkspace(locale)
 
 </script>
 
@@ -25,7 +15,7 @@ async function showProjects() {
     <header class="topbar">
       <a class="wordmark" href="#home"><span class="beam-mark" aria-hidden="true"></span>Geek<span class="brand-accent">Calculus</span></a>
       <div class="topbar-actions">
-        <button class="quiet-button" type="button" @click="showProjects">{{ t('projects') }}</button>
+        <a class="quiet-button project-link" :href="projectHref()">{{ t('projects') }}</a>
         <button v-if="isAdmin" class="quiet-button admin-switch-button" type="button" @click="emit('open-admin')">{{ t('openAdmin') }}</button>
         <div class="language-switch" role="group" :aria-label="t('language')">
           <button type="button" :aria-pressed="locale === 'vi'" @click="locale = 'vi'">VI</button>
@@ -54,31 +44,10 @@ async function showProjects() {
 
     <div class="platform-footer">
       <p>{{ t('selectGroup') }}</p>
-      <button type="button" class="primary-button" @click="showProjects">{{ t('newProject') }}</button>
+      <a class="primary-button project-link" :href="projectHref()">{{ t('newProject') }}</a>
     </div>
     <p v-if="!demoMode" class="service-status" :class="apiStatus" role="status"><span class="status-dot"></span>{{ t(apiStatus === 'online' ? 'apiOnline' : apiStatus === 'offline' ? 'apiOffline' : 'apiChecking') }}</p>
 
-    <section v-if="projectOpen" id="project-workspace" class="project-workspace">
-      <div class="section-heading"><div><h2>{{ t('projectSetup') }}</h2><p>{{ t('setupText') }}</p><p v-if="demoMode">{{ t('localProjectStorage') }}</p></div><button type="button" class="quiet-button" @click="projectOpen = false">{{ t('close') }}</button></div>
-      <form class="project-form" @submit.prevent="createProject">
-        <label class="field full-field"><span>{{ t('projectName') }}</span><input v-model="projectName" name="name" type="text" maxlength="160" :placeholder="t('projectNamePlaceholder')" /></label>
-        <label class="field"><span>{{ t('projectType') }}</span><select v-model="selections.project_type"><option v-for="option in selectOptions('project_types')" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
-        <label class="field"><span>{{ t('module') }}</span><select v-model="selections.module"><option v-for="option in selectOptions('modules')" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
-        <label class="field"><span>{{ t('standard') }}</span><select v-model="selections.standard"><option v-for="option in selectOptions('standards')" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
-        <label class="field"><span>{{ t('material') }}</span><select v-model="selections.material"><option v-for="option in selectOptions('materials')" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
-        <label class="field"><span>{{ t('units') }}</span><select v-model="selections.unit"><option v-for="option in selectOptions('units')" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
-        <div class="form-actions full-field"><p>{{ t('projectHint') }}</p><button type="submit" class="primary-button" :disabled="creating || !selectOptions('materials').length">{{ creating ? t('creating') : t('create') }}</button></div>
-        <p v-if="!selectOptions('materials').length" class="error-message full-field" role="status">{{ t('emptyMaterialCatalog') }}</p>
-        <p v-if="formErrorKey" class="error-message full-field" role="alert">{{ t(formErrorKey) }}</p><p v-else-if="createError" class="error-message full-field" role="alert">{{ t('errorCreate') }}</p>
-      </form>
-      <div class="projects-heading section-heading"><h2>{{ t('recentProjects') }} <span class="count">{{ totalProjects }}</span></h2><button type="button" class="quiet-button" @click="refresh">{{ t('viewAll') }}</button></div>
-      <p v-if="projectLoading" class="empty-state">{{ t('loading') }}</p>
-      <div v-else-if="projectError" class="empty-state"><p class="error-message">{{ t('errorProjects') }}</p><button type="button" class="quiet-button" @click="loadProjects()">{{ t('retry') }}</button></div>
-      <div v-else-if="!projects.length" class="empty-state"><strong>{{ t('emptyProjects') }}</strong><p>{{ t('emptyProjectsHint') }}</p></div>
-      <div v-else class="project-list"><article v-for="project in projects" :key="project.id" class="project-row"><div><h3>{{ project.name }}</h3><p>{{ optionName('module', project.module) }} · {{ optionName('standard', project.standard) }}</p></div><div class="project-meta"><span>{{ statusName(project.status) }}</span><time>{{ formatDate(project.created_at) }}</time></div></article></div>
-      <div v-if="lastPage > 1" class="pagination"><button type="button" class="quiet-button" :disabled="currentPage <= 1 || projectLoading" @click="changePage(currentPage - 1)">{{ t('previousPage') }}</button><span>{{ t('page') }} {{ currentPage }} / {{ lastPage }}</span><button type="button" class="quiet-button" :disabled="currentPage >= lastPage || projectLoading" @click="changePage(currentPage + 1)">{{ t('nextPage') }}</button></div>
-      <p v-if="catalogError" class="error-message" role="alert">{{ t('errorCatalog') }}</p>
-    </section>
     <footer class="page-footer">{{ t('footerBrand') }}</footer>
   </main>
 </template>
@@ -104,6 +73,7 @@ async function showProjects() {
   clip-path: polygon(0 0,100% 0,100% 21%,63% 21%,63% 79%,100% 79%,100% 100%,0 100%,0 79%,37% 79%,37% 21%,0 21%);
 }
 .brand-accent { color: #12679a; }
+.project-link { text-decoration: none; }
 .platform-heading h1 {
   margin: 0;
   font-size: clamp(2rem, 4vw, 3.25rem);

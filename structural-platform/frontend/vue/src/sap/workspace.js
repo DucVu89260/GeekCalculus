@@ -126,7 +126,7 @@ export const run = ({ fresh = false } = {}) => task('run', async progress => {
     Object.assign(data, { snapshot, dataset, combos })
   }
   state.stage = 'design'; const use = new Set(combos); const dataset = { ...data.dataset, rows: data.dataset.rows.filter(r => use.has(r.output_case)) }
-  const items = prepareMembers({ snapshot: data.snapshot, dataset, list: { all: data.list, selected: wanted }, handoff: e.handoff, method: state.method, lengths: Object.fromEntries(DESIGNED.map(r => [r, numbers(state.lengths[r])])), own: Object.fromEntries(Object.entries(state.own).map(([k, v]) => [k, numbers(v)])) })
+  const items = prepareMembers({ snapshot: data.snapshot, dataset, list: { all: data.list, selected: wanted }, handoff: e.handoff, method: state.method, lengthBase: state.settings.lengthBase, lengths: Object.fromEntries(DESIGNED.map(r => [r, numbers(state.lengths[r])])), own: Object.fromEntries(Object.entries(state.own).map(([k, v]) => [k, numbers(v)])) })
   data.items = new Map(items.map(i => [i.frame, i])); const results = {}
   for (const [n, f] of targets.entries()) {
     const item = data.items.get(f.frame)
@@ -186,11 +186,18 @@ export function collectLinks(user) {
 }
 
 // ---- report of the governing case ----
-export async function showReport(frame, locale) {
-  const detail = state.results[frame]?.detail; if (detail?.kind !== 'i') return
+/** Frames whose governing case is reported in the I/H document; the other section types have a report in their own calculator. */
+export const reportable = names => names.filter(k => state.results[k]?.detail?.kind === 'i')
+/** One frame, or a list of frames in one report window. */
+export async function showReport(frames, locale) {
+  const names = reportable([frames].flat()); if (!names.length) return
   const e = await engines(); const [{ showAiscReport }, core] = await Promise.all([e.load('hi-aisc-report-view.mjs'), e.load('hi-section-properties-core.mjs')])
-  const { input, source } = detail.packet; const geometry = await core.calculateHISectionProperties(input.section, {})
-  await showAiscReport({ input: { ...structuredClone(input), method: state.method }, result: detail.result, section: geometry.canonical, changes: [], source: { frame: source.frame, section: source.section, case: source.case, station_m: source.station_m, edited: false } }, locale)
+  const sheets = []
+  for (const name of names) {
+    const { packet: { input, source }, result } = state.results[name].detail; const geometry = await core.calculateHISectionProperties(input.section, {})
+    sheets.push({ label: `${source.frame} · ${source.section} · D/C ${state.results[name].governing.ratio.toFixed(3)}`, input: { ...structuredClone(input), method: state.method }, result, section: geometry.canonical, changes: [], source: { frame: source.frame, section: source.section, case: source.case, station_m: source.station_m, edited: false } })
+  }
+  await showAiscReport(sheets.length > 1 ? sheets : sheets[0], locale)
 }
 
 // ---- working file ----

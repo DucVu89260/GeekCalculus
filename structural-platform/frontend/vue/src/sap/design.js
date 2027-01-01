@@ -27,12 +27,12 @@ export function sectionFamily(sections, name) {
  * Lengths in metres. Order: member value, type value, SAP2000 overwrite × frame length, the ratio SAP2000 determined itself
  * (only once its steel design has run), straight run of the same member type. The last one is an assumption.
  */
-export function memberLengths(member, list, overwrites, typeLengths = {}, own = {}, { designed = false, family = 'i' } = {}) {
+export function memberLengths(member, list, overwrites, typeLengths = {}, own = {}, { designed = false, family = 'i', clear = null } = {}) {
   const run = runLength(member, list).L; const out = {}
   for (const [key, index] of [['Lx', 18], ['Ly', 19], ['Lb', 20]]) {
     const o = Array.isArray(overwrites) ? overwrites.find(k => k.item === index) : null; const ratio = field(o, 'Value'); const program = field(o, 'ProgDet')
     out[key] = positive(own[key]) ? { value: own[key], source: 'member' } : positive(typeLengths[key]) ? { value: typeLengths[key], source: 'type' }
-      : positive(ratio) && (program === false || (program === true && designed)) ? { value: ratio * member.length_m, source: program ? 'sap_auto' : 'sap', ratio } : { value: run, source: 'run' }
+      : positive(ratio) && (program === false || (program === true && designed)) ? { value: ratio * (clear ?? member.length_m), source: program ? 'sap_auto' : 'sap', ratio, of: clear ?? member.length_m } : { value: run, source: 'run' }
   }
   // The I/H Symmetric page takes Lz = Ly. Channels keep the longer of the two.
   const auto = family === 'channel' ? { value: Math.max(out.Ly.value, out.Lb.value), source: 'max' } : { value: out.Ly.value, source: 'minor' }
@@ -101,14 +101,14 @@ export function segmentLayout(job, { sapAssignment, sapAbsoluteGap }) {
 
 // ---- preparation ----
 /** One item per member with its section, material, lengths, end data and force rows. Nothing is calculated here. */
-export function prepareMembers({ snapshot, dataset, list, handoff, method, lengths = {}, own = {} }) {
+export function prepareMembers({ snapshot, dataset, list, handoff, method, lengths = {}, own = {}, lengthBase = 'frame' }) {
   const job = handoff.prepareDesignJob({ snapshot, dataset, method, frames: list.selected, referenceLengthConfirmed: true })
   const code = field(snapshot.model_data?.steel_design?.code, 'CodeName') ?? null
   const cases = Map.groupBy(job.cases, r => r.frame); const rows = Map.groupBy(dataset.rows, r => r.frame)
   return job.members.map(m => {
     const base = list.all.find(f => f.frame === m.frame); const raw = snapshot.members.find(x => x.frame === m.frame)
     const ends = sapEndData(raw?.data?.assignments, base.length_m); const shape = sectionFamily(snapshot.sections, m.section); const sap = sapDesign(raw?.data?.design_results, code)
-    return { ...base, job: { ...m, ends }, shape, sap, lengths: memberLengths(base, list.all, raw?.data?.design_overwrites, lengths[base.role], own[m.frame], { designed: sap !== null, family: shape.family }), ends, cases: cases.get(m.frame) ?? [], rows: rows.get(m.frame) ?? [], header: { ...job, members: null, cases: null } }
+    return { ...base, job: { ...m, ends }, shape, sap, lengths: memberLengths(base, list.all, raw?.data?.design_overwrites, lengths[base.role], own[m.frame], { designed: sap !== null, family: shape.family, clear: lengthBase === 'clear' ? ends.faces?.clear ?? null : null }), ends, cases: cases.get(m.frame) ?? [], rows: rows.get(m.frame) ?? [], header: { ...job, members: null, cases: null } }
   })
 }
 const singlePart = item => { const s = item.job.nonprismatic_segments ?? []; const names = new Set(s.flatMap(k => [k.start_section, k.end_section])); return names.size === 1 ? [...names][0] : null }
@@ -120,7 +120,7 @@ function steps(member, layoutOf) {
 }
 const bothSides = (rows, xs, L) => rows.flatMap(r => { const x = xs.find(v => Math.abs(v - r.station_m) <= 1e-3); return x === undefined ? [r] : [Math.max(0, x - 1e-4), Math.min(L, x + 1e-4)].map(v => ({ ...r, station_m: v })) })
 
-export const defaultModuleSettings = () => ({ fabrication: 'ERW', connector: 'welded', spacing: 500, angleMode: 'centroid', braced: false, reverse: true, cb: 'F11' })
+export const defaultModuleSettings = () => ({ fabrication: 'ERW', connector: 'welded', spacing: 500, angleMode: 'centroid', braced: false, reverse: true, cb: 'F11', lengthBase: 'frame' })
 /** Dimensions at a station. Between two different sections the values vary linearly; the result is then only a reference. */
 export function dimensionsAt(item, snapshot, at, layoutOf) {
   const dims = name => snapshot.sections[name]?.dimensions_mm ?? {}

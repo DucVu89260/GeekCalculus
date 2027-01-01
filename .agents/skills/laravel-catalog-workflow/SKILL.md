@@ -11,7 +11,7 @@ Use for Materials/Section types/Sections, auth/admin roles, projects, imports or
 
 1. Read root and Laravel `AGENTS.md`, then `context/ARCHITECTURE.md`.
 2. Inspect `structural-platform/backend/laravel/routes/api.php` and the relevant controller/model/migration. Routes mix `/api/library`, `/api/projects`, `/api/sections` and `/api/v1/...`; do not invent a second resource API.
-3. Trace the consumer in `frontend/vue/src/api.js`, `LibraryBrowser.vue` or `ComboGeneratorView.vue`. Record request/response/error shape and native/demo differences.
+3. Trace the consumer in `frontend/vue/src/api.js`, `LibraryBrowser.vue` or `S2kGeneratorView.vue`. Record request/response/error shape and native/demo differences.
 4. Classify ownership: catalog is global/admin-write; projects are user-owned/admin-readable; combo workspace is one per user. Section definitions are not project-owned entities on main.
 
 ## Implement in the existing path

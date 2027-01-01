@@ -14,7 +14,7 @@
 - AISC member-strength and ASCE wind rules live in `structural-platform/standards`; material/code-dependent design is separate from geometric properties. Preserve `REVIEW_REQUIRED`, missing-input and unsupported-branch barriers.
 - Main's default database is SQLite, not a deployed shared PostgreSQL instance. PostgreSQL/source-review additions in PR #18 are pending integration. Verify the actual branch/config before prescribing migrations.
 - Vue native mode uses Laravel sessions/API; GitHub Pages demo mode uses localStorage. A successful demo is not proof of backend persistence or authorization.
-- `csi-agent` is a scaffold. Combo Generator's S2K export is a file export, not a live SAP2000 adapter.
+- `csi-agent` is a scaffold. The s2k generator (`structural-platform/s2k`) is a file export, not a live SAP2000 adapter.
 
 ## Protect data and engineering meaning
 

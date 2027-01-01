@@ -14,7 +14,7 @@ import LibraryBrowser from './LibraryBrowser.vue'
 import SteelLibrary from './SteelLibrary.vue'
 import LoadingLibrary from './LoadingLibrary.vue'
 import StructureIllustration from './StructureIllustration.vue'
-import ComboGeneratorView from './ComboGeneratorView.vue'
+import S2kGeneratorView from './S2kGeneratorView.vue'
 import WindLoadView from './WindLoadView.vue'
 
 // Keep the PDF reader and math fonts out of the ordinary design workspace load.
@@ -103,11 +103,11 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
     </section>
     <WindLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'wind'" :locale="locale" :user="user" :workspace="windWorkspace" />
     <SeismicLoadView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'seismic'" :locale="locale" />
-    <ComboGeneratorView v-else-if="currentGroup.code === 'loads' && currentTool.code === 'combo'" :locale="locale" :demo-mode="demoMode" :user="user" />
+    <S2kGeneratorView v-else-if="currentGroup.code === 'loads' && currentTool.code === 's2k'" :locale="locale" :user="user" />
     <section v-else-if="currentGroup.code === 'loads'" class="module-panel loading-pending-panel" :data-loading-tool="currentTool.code">
       <StructureIllustration group="loads" :label="t(currentTool.title)" />
       <div class="loading-pending-copy">
-        <span class="tool-pending-badge">{{ t(currentTool.code === 'combo' ? 'integrationPending' : 'toolPending') }}</span>
+        <span class="tool-pending-badge">{{ t('toolPending') }}</span>
         <h2>{{ t(currentTool.title) }}</h2>
         <p>{{ t(currentTool.description) }}</p>
         <p class="pending-note" role="status">{{ t('loadingPending') }}</p>

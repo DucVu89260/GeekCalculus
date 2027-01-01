@@ -19,7 +19,7 @@ const connections = require('../connection-catalog/connection-registry.json').co
     assert.equal(await page.locator('.login-form').count(), 0, 'Guests must not see the sign-in page')
 
     const routes = ['steel', 'steel/cfs', 'steel/cfs/beam', 'steel/cfs/lapping-node', 'steel/deckslab', 'steel/end-plate', 'steel/crane-beam', 'steel/section-properties', 'steel/library', 'steel/library/standards',
-      'concrete', 'concrete/section-properties', 'concrete/library', 'loads/combo', 'loads/wind', 'loads/dead', 'loads/seismic', 'loads/snow', 'loads/temperature', 'loads/library', 'loads/library/vietnam-location', 'loads/library/notes',
+      'concrete', 'concrete/section-properties', 'concrete/library', 'loads/s2k', 'loads/combo', 'loads/wind', 'loads/dead', 'loads/seismic', 'loads/snow', 'loads/temperature', 'loads/library', 'loads/library/vietnam-location', 'loads/library/notes',
       ...connections.filter(c => c.status === 'calculation_available' && c.id !== 'extended_end_plate').map(c => `steel/connection/${c.id.replaceAll('_', '-')}`),
       ...windCalculators.map(id => `loads/wind/${id}`)]
     for (const route of routes) {

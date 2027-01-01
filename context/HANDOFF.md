@@ -1100,3 +1100,7 @@ Anchor engine and the modules for column bases, cast-in, post-installed and adhe
 ## Connection catalog illustrations (base 4a344ea)
 
 Updated the steel and anchorage SVG symbols in ConnectionThumbnail and SteelJointIcon. SteelConnectionMenu uses the eccentric bracket for the fastener family. Bolt and weld groups now have their own illustrations despite shared registry thumbnails. No calculation or registry changes. Isolated Vue SSR + resvg produced 56 distinct images from the 56 catalog entries. Thumbnail Vite library build passed.
+
+## s2k generator replaces the Combo generator page (base 8a3991c)
+
+`loads/combo` is now `loads/s2k` (the old route still opens it) and native Vue instead of an iframe. Logic is pure modules in `structural-platform/s2k` (`patterns`, `combos`, `properties`, `writer`), state in `src/s2k/model.js`. The workspace endpoint and table are unchanged, but `ComboGeneratorWorkspaceController` needed rules for `materials`, `sections`, `settings` and `schemaVersion`, because `validate()` drops keys without a rule. Files of the earlier page open in the new one; the earlier page stays at `public/combo-generator-v5.html`. All 1,646 combinations of the earlier table are reproduced by the 7-10 generator. SAP2000 findings and limits: `frontend/vue/COMBO-GENERATOR.md`.

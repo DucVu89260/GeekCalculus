@@ -1,11 +1,11 @@
 ---
 name: csi-excel-interoperability
-description: Audit Excel references or extend GeekCalculus Combo Generator S2K and future SAP2000/ETABS interchange without assuming a live CSI adapter or silently converting axes, units and design editions.
+description: Audit Excel references or extend the GeekCalculus s2k generator and future SAP2000/ETABS interchange without assuming a live CSI adapter or silently converting axes, units and design editions.
 ---
 
 # Excel / CSI interchange workflow
 
-Current implemented surface: `frontend/vue/public/combo-generator-v5.html`, its `ComboGeneratorView.vue` wrapper, Laravel `ComboGeneratorWorkspaceController`, and [the Combo contract](../../../structural-platform/frontend/vue/COMBO-GENERATOR.md). `csi-agent/main.py` only prints a scaffold message; SAP2000/ETABS adapter directories contain placeholders.
+Current implemented surface: `structural-platform/s2k`, `frontend/vue/src/s2k/model.js` and `S2k*.vue`, the earlier standalone `frontend/vue/public/combo-generator-v5.html`, Laravel `ComboGeneratorWorkspaceController`, and [the Combo contract](../../../structural-platform/frontend/vue/COMBO-GENERATOR.md). `csi-agent/main.py` only prints a scaffold message; SAP2000/ETABS adapter directories contain placeholders.
 
 ## Audit before implementation
 
@@ -16,7 +16,7 @@ Current implemented surface: `frontend/vue/public/combo-generator-v5.html`, its 
 
 ## Preserve the current product
 
-- Keep the combo iframe's existing save/restore/postMessage contract, matrix schema, template management and JSON/S2K exports. The Laravel workspace is explicit save, per authenticated user, not project autosave.
+- Keep the JSON schema of the earlier Combo generator readable, and its template management and JSON/S2K exports. The Laravel workspace is explicit save, per authenticated user, not project autosave.
 - Current S2K targets a new model's Load Patterns, Linear Static Load Cases and Load Combinations. It does not merge an existing model, apply object loads, resolve every naming conflict or connect to a running SAP2000 process.
 - Do not infer CSI local 1–2–3 axes from canonical XY names. Map forces/moments/stations, unit exponents and signs explicitly. Preserve source-defined/overridden properties separately from geometry-computed values.
 - Cb moment stations must share a combination and braced segment. Do not infer K factors, bracing or torsional lengths from workbook fields with similar names.

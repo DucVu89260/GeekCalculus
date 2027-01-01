@@ -72,7 +72,7 @@ AISC [rule audit](../structural-platform/standards/AISC360-10-IH-PHASE-A-B-AUDIT
 
 [App](../structural-platform/frontend/vue/src/App.vue), [modules](../structural-platform/frontend/vue/src/modules.js), ModuleHub and LibraryBrowser define the existing UI. [api.js](../structural-platform/frontend/vue/src/api.js) owns native session requests; [demo-api.js](../structural-platform/frontend/vue/src/demo-api.js) is localStorage-only. Standalone tools in `frontend/vue/public` are real source files; root `docs/` contains generated deployed copies.
 
-Combo Generator embeds `combo-generator-v5.html` through `ComboGeneratorView.vue`, with explicit postMessage/JSON save and [per-user workspace](../structural-platform/frontend/vue/COMBO-GENERATOR.md). Its S2K exporter creates new-model load patterns/cases/combos. It does not modify object loads or read a running CSI model. [CSI agent](../structural-platform/csi-agent/main.py) and adapter directories are scaffold only. No workbook binary is tracked at this baseline; workbook parity requires the actual authorized artifact.
+The [s2k generator](../structural-platform/frontend/vue/COMBO-GENERATOR.md) (`structural-platform/s2k`, `S2kGeneratorView.vue`) writes the text file of a new SAP2000 model: load patterns, cases, ASCE 7 combinations, materials and prismatic sections; it keeps its state in the browser and, on request, in the per-user workspace. The earlier `combo-generator-v5.html` remains a standalone page. It does not modify object loads or read a running CSI model. [CSI agent](../structural-platform/csi-agent/main.py) and adapter directories are scaffold only. No workbook binary is tracked at this baseline; workbook parity requires the actual authorized artifact.
 
 ## Pending integration, not baseline facts
 

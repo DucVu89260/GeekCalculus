@@ -25,6 +25,7 @@ Chapter 31 (wind tunnel) is a test procedure and has no calculator.
 ## Verification
 
 - `wind-reference.py` is a second program written from the standard. It shares no code with the modules. Directional gable forces and uplift, envelope forces, cladding, signs, chimney, tower, rooftop unit, free roof and hill Kzt agree to about 1e-6; the dome uplift integral to 1e-3 and Gf to 2e-3.
+- `wind-surfaces.py` is a third program: walls, roofs and parapets as polygons in space with typed pressures. It covers hip, monoslope, mansard, flat and gable roofs with parapets: F and uplift of the reports, and the resultant in X, Y and Z of 96 SAP2000 patterns. All agree within 0.1 %. Base moments of hip and mansard roofs are not covered; the module puts the roof force at mid-rise, above its centroid.
 - The published pages were read back in a browser (19 calculators, 44 inputs, about 1300 values) against a third program. It found one error, now corrected: the base moment of gable end walls took the load above the eave at mid height of each strip, not at its centroid (0.5 to 1.6 % high).
 - Dome: Cp is interpolated by the angle θ at the centre of the base, as drawn in Fig. 27.4-2 (default), or by arc length (note 1). Arc length gives an equal or larger uplift for f/D of 0.2 or more. For flatter domes it can give less; the module compares both and warns.
 - Commentary Table C26.9-2: Gf 1.061 against the printed 1.062.

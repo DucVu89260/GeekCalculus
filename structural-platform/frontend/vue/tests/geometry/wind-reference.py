@@ -59,7 +59,7 @@ D, W, he, V = 24, 48, 8, 45; q = q_psf(he, V, 'C'); a = 2.4; rise = 12 * math.ta
 g = lambda x, y: x + (y - x) / 3
 z1, z2, z3, z4 = g(.40, .53), -.69, g(-.37, -.48), g(-.29, -.43); e1, e2, e3, e4 = g(.61, .80), -1.07, g(-.53, -.69), g(-.43, -.64)
 wall = q * ((z1 - z4) * (W - 2 * a) + (e1 - e4) * 2 * a) * he; roof = q * ((z2 - z3) * (W - 2 * a) + (e2 - e3) * 2 * a) * rise
-end_area = D * he + D * rise / 2; end_edge = 2 * a * (he + a * math.tan(math.radians(10)))
+end_area = D * he + D * rise / 2; end_edge = a * (he + a / 2 * math.tan(math.radians(10)))   # zone 5E is a wide (Fig. 28.6-1 draws the same corner)
 end = q * ((.40 + .29) * (end_area - end_edge) + (.61 + .43) * end_edge)
 out['envelope'] = {'normal': max(wall + max(roof, 0), .77 * W * he + .38 * W * rise), 'parallel': max(end, .77 * end_area), 'maxPressure': q * (e1 + .18), 'maxSuction': q * (-1.07 - .18)}
 

@@ -1005,3 +1005,7 @@ WindLoadView adds five directional procedure illustrations to the existing catal
 ## Wind Load Chapters 26, 29 and 30 artwork (main, base f646a2c)
 
 WindLoadView adds 12 WebP images by calculator ID for site, other structures and cladding. Existing cards and calculator logic unchanged. Matched source IDs, reviewed thumbnail montage and verified Git blob hashes. Verify asset mapping and Pages run after push.
+
+## Anchors compared with ACI 318-19 Chapter 17
+
+Anchor engine and the modules for column bases, cast-in, post-installed and adhesive anchors and embedded plates were compared with the original standard. Results of these modules change: the near row takes the whole shear when the row spacing is below its edge distance, the steel shear check uses one row, and hooked bolts, wide spacing, corner blowout, high strength concrete, grade 8.8 and shear lugs under uplift were corrected. Saved projects recalculate on opening; printed reports have to be made again. Table of changes and remaining limits: `structural-platform/steel-connections/CLAUSES-ENGINE.md`, hand values: `tests/aci318.test.mjs`. Next: AISC Manual, AWS D1.1 and product reports when the documents are available.

@@ -78,3 +78,11 @@ test('report and calculation agree: ratios, results, conclusion and both languag
   assert.equal(c.overall.decidedBy.length===0,c.overall.status==='OK')
  }
 })
+test('C4 carries the end bearing notes, with a warning below 19 mm',()=>{
+ const run=(w,endBearingMm,locale='vi')=>html({...example({construction:{endBearingMm}}),supportWidthMm:w},locale)
+ const half=run(150,null),entered=run(150,150),narrow=run(30,null),en=run(150,null,'en')
+ for(const s of ['không ấn định nửa bề rộng cánh','Giả thiết thiết kế','Bản vẽ phải ghi','hẹp hơn 38 mm','thiên về an toàn'])assert.ok(half.includes(s),s)
+ assert.ok(!half.includes('đang dùng nhỏ hơn 19 mm')&&narrow.includes('đang dùng nhỏ hơn 19 mm'))
+ assert.ok(entered.includes('do kỹ sư nhập theo cấu tạo')&&!entered.includes('hẹp hơn 38 mm'))
+ assert.ok(en.includes('Neither standard sets half'));assert.equal(half.match(/class="notes"/g).length,1)
+})

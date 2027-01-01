@@ -7,6 +7,7 @@ import DeckEmbossmentPicker from './DeckEmbossmentPicker.vue'
 import DeckBearingIllustration from './DeckBearingIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {SERVICE_DEFAULTS,endBearing} from '../deckslab/deckCompleteChecks.js'
+import {endBearingNotes} from '../deckslab/deckReportText.js'
 import {completeCheckLabel,completeStatusLabel,completeReason} from '../deckslab/deckReportText.js'
 import {sdiEmbossmentFactor,embossmentPreset} from '../deckslab/sdiEmbossmentFactor.js'
 import {deckText} from '../deckslab/deckI18n.js'
@@ -35,6 +36,7 @@ const form=reactive({
  // SDI C-2017 Appendix 2 calculates K from the embossment dimensions.
  kMethod:'embossment',...embossmentPreset(Number(props.profile?.deckDepthMm)||50),
 })
+const endNotes=computed(()=>endBearingNotes(props.locale,{lengthMm:endBearing(props.bearingWidthMm,form),entered:form.endBearingMm>0}))
 function useEmbossmentPreset(){Object.assign(form,embossmentPreset(Number(props.profile.deckDepthMm)))}
 // Another deck means other embossments: an earlier confirmation no longer applies.
 watch(()=>[props.profile?.libraryId,props.profile?.deckDepthMm],useEmbossmentPreset)
@@ -179,7 +181,9 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
     <div class="inputs bearing-width"><label>{{L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')}}<DeckDecimalInput :model-value="bearingWidthMm" :field-label="L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')" :min="1" :required="true" @update:model-value="emit('update:bearingWidthMm',$event)" />
       <small>{{L('Cùng một giá trị với ô ở mục 03, sửa ở đâu cũng được. Dùng cho ép bụng C5, C7 và nhịp thông thủy C8.','The same value as in Section 03; either field changes it. Used for web crippling C5, C7 and the clear span in C8.')}}</small></label>
       <label>{{L('Chiều dài tựa tại gối biên (mm), để trống = nửa cánh dầm','Bearing length at end supports (mm), blank = half the flange')}}<DeckDecimalInput :model-value="form.endBearingMm" :field-label="L('Chiều dài tựa tại gối biên','Bearing length at end supports')" :placeholder="fmt(bearingWidthMm/2)" :min="1e-9" @update:model-value="form.endBearingMm=$event" />
-      <small>{{L(`Dùng cho C4. Đang tính ${fmt(endBearing(bearingWidthMm,form))} mm. Khi hai tấm tôn nối đầu trên một dầm, mỗi tấm chỉ tựa khoảng nửa cánh. Nếu tôn phủ hết cánh, nhập bằng bề rộng cánh.`,`Used for C4. Now ${fmt(endBearing(bearingWidthMm,form))} mm. Where two sheets butt on one beam, each bears on about half the flange. If the deck covers the whole flange, enter the flange width.`)}}</small></label></div>
+      <small>{{L(`Dùng cho C4. Đang tính ${fmt(endBearing(bearingWidthMm,form))} mm. Xem lưu ý bên dưới.`,`Used for C4. Now ${fmt(endBearing(bearingWidthMm,form))} mm. See the notes below.`)}}</small></label></div>
+    <div class="bearing-notes" role="note"><strong>{{L('Lưu ý về chiều dài tựa tại gối biên (C4)','Notes on the bearing length at end supports (C4)')}}</strong>
+      <ul><li v-for="n in endNotes" :key="n.id" :class="{short:n.id==='SHORT'}">{{n.text}}</li></ul></div>
     <DeckBearingIllustration v-if="bearing" :data="bearing" :locale="locale" />
   </template>
   <template v-else>
@@ -294,6 +298,7 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
 .result-scroll{overflow-x:auto}.auto-strength .check-results td:last-child,.auto-strength .check-results th:last-child{text-align:left}.check-results td small{display:block;font-size:11px;line-height:1.5;color:#5c7285}
 .preset-note{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.preset-note button{padding:7px 12px;border:1px solid #b5cedf;border-radius:7px;background:#f0f5f9;color:#224461;cursor:pointer}.preset-note small{font-size:12px;line-height:1.6;color:#5c7285}
 .embossment-type{display:flex;flex-direction:column;gap:5px;color:#45647b;font-size:13px}
+.bearing-notes{margin:12px 0;padding:10px 14px;border-left:4px solid #c98a1b;border-radius:6px;background:#fff8ea;color:#4d3a14;font-size:13px;line-height:1.6}.bearing-notes ul{margin:4px 0 0;padding-left:20px}.bearing-notes .short{color:#b4232c;font-weight:600}
 .caution{font-size:12px;color:#875f27;line-height:1.6;margin:10px 0}
 .profile-source{grid-column:1/-1;font-size:13px;line-height:1.65;padding:12px;background:#eaf3fa;color:#315b7c;border-radius:7px}
 .resistance-readout{display:flex;flex-direction:column;gap:5px;border:1px solid #dae7f0;background:#eef5fa;border-radius:7px;padding:11px;min-width:0}

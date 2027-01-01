@@ -124,4 +124,16 @@ export const completeBasis=lookup(BASIS)
 export const sectionNote=(locale,id)=>SECTION_NOTES[id]?pick(SECTION_NOTES[id],locale):''
 export const completeExclusion=lookup(EXCLUSIONS)
 export const completeWarning=lookup(WARNINGS)
-export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,SECTION_NOTES,BASIS,EXCLUSIONS,WARNINGS}
+/** Notes on the bearing length of C4, used by the input panel and the report. */
+const END_BEARING_NOTES={
+ STANDARD:['Tiêu chuẩn yêu cầu: chiều dài tựa xác định theo AISI S100 (SDI C-2017 §2.4.A.6) và N ≥ 19 mm (AISI §G5). Hai tiêu chuẩn này không ấn định nửa bề rộng cánh.','Required by the standards: bearing length per AISI S100 (SDI C-2017 §2.4.A.6) and N ≥ 19 mm (AISI §G5). Neither standard sets half the flange width.'],
+ ASSUMED:['Giả thiết thiết kế: hai tấm tôn nối đầu nhau trên một dầm, mỗi tấm tựa nửa bề rộng cánh.','Design assumption: two deck sheets butt over one beam, each bearing on half the flange width.'],
+ ENTERED:['Chiều dài tựa do kỹ sư nhập theo cấu tạo thực tế.','The engineer entered the bearing length from the actual detail.'],
+ DRAWING:['Bản vẽ phải ghi chiều dài tựa tối thiểu của mỗi tấm tôn tại gối biên, không nhỏ hơn giá trị dùng trong tính toán.','The drawings must state the minimum bearing of each deck sheet at end supports, not less than the value used in the calculation.'],
+ FULL:['Nếu một tấm tôn phủ hết bề rộng cánh ở dầm biên, chiều dài tựa thực tế lớn hơn và kết quả C4 thiên về an toàn. Khi đó có thể nhập bằng bề rộng cánh.','If one sheet covers the full flange of an edge beam, the actual bearing is longer and the C4 result is conservative. The flange width can then be entered.'],
+ NARROW:['Cánh dầm hẹp hơn 38 mm thì nửa cánh nhỏ hơn 19 mm. Khi đó C4 tính theo sức bền vật liệu và D/C tăng rất mạnh.','With a beam flange narrower than 38 mm, half the flange is less than 19 mm. C4 then follows from strength of materials and the D/C rises sharply.'],
+ SHORT:['Chiều dài tựa đang dùng nhỏ hơn 19 mm, không đạt mức tối thiểu của AISI §G5. Cần tăng chiều dài tựa hoặc dùng dầm có cánh rộng hơn.','The bearing length in use is less than 19 mm, below the minimum of AISI §G5. Increase the bearing or use a beam with a wider flange.'],
+}
+export const endBearingNotes=(locale,{lengthMm,entered})=>(entered?['STANDARD','ENTERED','DRAWING']:['STANDARD','ASSUMED','DRAWING','FULL','NARROW']).concat(lengthMm<19?['SHORT']:[])
+ .map(id=>({id,text:pick(END_BEARING_NOTES[id],locale)}))
+export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,SECTION_NOTES,BASIS,EXCLUSIONS,WARNINGS,END_BEARING_NOTES}

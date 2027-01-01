@@ -8,7 +8,7 @@ import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS,endBearing} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
 import {bearingIllustrationSvg} from './bearingIllustration.js'
-import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote} from './deckReportText.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote,endBearingNotes} from './deckReportText.js'
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const f=(x,d=2)=>finite(x)?x.toFixed(d):'—'
@@ -67,8 +67,7 @@ export function checkEquations(r,input,locale){
  if(r.id==='C4'){
   const half=r.basis.includes('END_BEARING_HALF')
   add(`N_{end}=${half?`\\frac{${f(d.bearingFullMm*2,0)}}{2}=`:''}${f(d.bearingFullMm,1)}\\ \\text{mm}`,
-   L('Tiêu chuẩn yêu cầu: chiều dài tựa xác định theo AISI S100 (SDI C-2017 §2.4.A.6), N ≥ 19 mm, và phản lực gần đầu tấm tính theo trường hợp gối biên (AISI §G5). ','Required by the standards: bearing length per AISI S100 (SDI C-2017 §2.4.A.6), N ≥ 19 mm, and a reaction near the sheet end is an end reaction (AISI §G5). ')
-   +(half?L('Giả thiết thiết kế: hai tấm tôn nối đầu nhau trên một dầm, mỗi tấm tựa nửa bề rộng cánh.','Design assumption: two deck sheets butt over one beam, each bearing on half the flange width.'):L('Giá trị N do kỹ sư nhập theo cấu tạo thực tế.','N is entered by the engineer from the actual detail.')))
+   L('Chiều dài tựa tại gối biên, xem lưu ý bên dưới.','Bearing length at the end support, see the notes below.'))
  }
  if((r.id==='C4'||r.id==='C5')&&d.strip){
   const s=d.strip
@@ -349,7 +348,8 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   for(const r of checks[stage].rows){
    blocks.push({type:'check',id:r.id,title:`${r.id}. ${completeCheckLabel(locale,r.id)}`,clause:r.clause,
     where:finite(r.ratio)?[locationText(r,locale),r.caseId].filter(x=>x&&x!=='—').join('; '):'',
-    equations:checkEquations(r,input,locale),reason:r.reasonCode?completeReason(locale,r.reasonCode):'',status:r.status,statusText:status(r)})
+    equations:checkEquations(r,input,locale),reason:r.reasonCode?completeReason(locale,r.reasonCode):'',status:r.status,statusText:status(r),
+    notes:r.id==='C4'&&finite(r.ratio)?endBearingNotes(locale,{lengthMm:r.data.bearingFullMm,entered:!r.basis.includes('END_BEARING_HALF')}).map(n=>n.text):[]})
    if(r.id==='C5'||r.id==='C4'&&input.spansM.length===1&&!input.shoring){const d=checks.construction.data?.bearing;if(d)blocks.push({type:'svg',svg:bearingIllustrationSvg(d,locale)})}
   }
   sec(title,...blocks)
@@ -377,7 +377,7 @@ h1{font-size:18pt;line-height:1.25;margin:0 0 5mm;text-align:center}h2{font-size
 p{margin:1.5mm 0}ul{margin:1mm 0 2mm;padding-left:6mm}table{width:100%;border-collapse:collapse;margin:2mm 0 3mm;font-size:10pt}th,td{border:1px solid #888;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{background:#eef1f4}tr{break-inside:avoid}thead{display:table-header-group}
 table.n td:not(:first-child){font-variant-numeric:tabular-nums}.meta td:first-child{width:32%;font-weight:bold}.verdict{border:1.5px solid #333;padding:2.5mm 4mm;margin:4mm 0;font-weight:bold}
 .check{margin:0 0 4mm;break-inside:avoid}.clause{font-size:9.5pt;color:#444}.eq{margin:1.2mm 0 1.2mm 5mm;overflow-x:auto}.eq math{font-size:11pt;width:fit-content;margin:0}.note{display:block;font-size:9.5pt;color:#444}
-.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
+.notes{border-left:3px solid #8a5a00;padding:1mm 0 1mm 4mm;margin:2mm 0;font-size:10pt}.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
 @media screen and (max-width:760px){body{padding:4mm}}`
 /** renderMath(tex) must return trusted HTML/MathML (KaTeX in the app). */
 const sub=s=>s.replace(/\b([A-Za-z])_([A-Za-z]+)/g,'$1<sub>$2</sub>')
@@ -390,7 +390,8 @@ export function deckReportHtml(doc,renderMath){
   if(b.type==='table')return `<table class="${b.numeric?'n':''}"><thead><tr>${b.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   return `<div class="check"><h3>${esc(b.title)}</h3><div class="clause">${esc(b.clause)}${b.where?' · '+esc(b.where):''}</div>`+
    b.equations.map(e=>`<div class="eq">${renderMath(e.tex)}${e.note?`<span class="note">${sub(esc(e.note))}</span>`:''}</div>`).join('')+
-   (b.reason?`<p>${esc(b.reason)}</p>`:'')+`<p class="result ${esc(b.status)}">${esc(b.statusText)}</p></div>`
+   (b.reason?`<p>${esc(b.reason)}</p>`:'')+`<p class="result ${esc(b.status)}">${esc(b.statusText)}</p>`+
+   (b.notes?.length?`<div class="notes"><strong>${doc.locale==='vi'?'Lưu ý về chiều dài tựa tại gối biên':'Notes on the bearing length at end supports'}</strong><ul>${b.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'')+'</div>'
  }
  return `<!DOCTYPE html><html lang="${doc.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(doc.title)}</title><style>${CSS}</style></head><body><h1>${esc(doc.title)}</h1>`+
   `<table class="meta"><tbody>${doc.meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`+

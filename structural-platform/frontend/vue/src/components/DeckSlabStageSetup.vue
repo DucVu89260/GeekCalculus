@@ -55,7 +55,7 @@ const stages = reactive({
 const labels = {
  vi: {
    title: '03 · Sơ đồ nhịp', loadTitle: '04 · Tải trọng theo giai đoạn',
-   count: 'Số nhịp', width: 'Bề rộng gối (mm)', shores: 'Chống tạm khi thi công',
+   count: 'Số nhịp', shores: 'Chống tạm khi thi công',
    construction: 'Thi công', service: 'Sử dụng',
    dead: 'D — Tĩnh tải tự tính (chỉ đọc)', steel: 'Tôn',
    concrete: 'Bê tông', reinforcement: 'Lưới thép / phụ tải theo %',
@@ -81,7 +81,7 @@ const labels = {
  },
  en: {
    title: '03 · Structural span model', loadTitle: '04 · Stage-specific loads',
-   count: 'Span count', width: 'Support bearing width (mm)', shores: 'Temporary construction shoring',
+   count: 'Span count', shores: 'Temporary construction shoring',
    construction: 'Construction', service: 'Service',
    dead: 'D — Calculated dead load (read only)', steel: 'Steel deck',
    concrete: 'Concrete', reinforcement: 'Mesh / percentage allowance',
@@ -293,7 +293,7 @@ async function copyInput() {
         <label>{{ t('count') }}
           <select v-model.number="count"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select>
         </label>
-        <label>{{ t('width') }} <input v-model.number="supportWidth" type="number" min="0" step="1" /></label>
+        <label>{{L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')}} <input v-model.number="supportWidth" type="number" min="0" step="1" /></label>
         <label class="shores"><input v-model="constructionShored" type="checkbox" /> {{ t('shores') }}</label>
         <template v-if="constructionShored">
           <label>{{L('Số hàng chống mỗi nhịp','Shore lines per span')}}
@@ -618,7 +618,7 @@ async function copyInput() {
           <p class="design-demand-source">{{L('Nội lực lấy từ mục','Envelope from')}} 05.{{key==='construction'?'1':'2'}} · {{stageResults[key].envelope.caseCount}} {{L('trường hợp tải có hệ số.','factored loading cases.')}}</p>
           <DeckAutomaticResistancePanel :stage="key" :envelope="stageResults[key].envelope"
             :locale="locale" @report-update="captureResistance"
-            :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)"
+            :profile="profile" :geometry="geometry" :bearing-width-mm="Number(supportWidth)" @update:bearing-width-mm="supportWidth=$event"
             :calculation="calculation" />
         </template>
         <div v-else class="design-unavailable" role="status">

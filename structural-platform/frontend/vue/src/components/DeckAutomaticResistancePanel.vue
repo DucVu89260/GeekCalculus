@@ -20,7 +20,7 @@ const props=defineProps({
  calculation:{type:Object,default:null},
  locale:{type:String,default:'en'}
 })
-const emit=defineEmits(['report-update'])
+const emit=defineEmits(['report-update','update:bearingWidthMm'])
 const t=key=>deckText(props.locale,key)
 const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
@@ -176,6 +176,8 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
         </div>
       </details>
     </div>
+    <div class="inputs bearing-width"><label>{{L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')}}<DeckDecimalInput :model-value="bearingWidthMm" :field-label="L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')" :min="1" :required="true" @update:model-value="emit('update:bearingWidthMm',$event)" />
+      <small>{{L('Cùng một giá trị với ô ở mục 03, sửa ở đâu cũng được. Dùng cho ép bụng C4, C5, C7 và nhịp thông thủy C8.','The same value as in Section 03; either field changes it. Used for web crippling C4, C5, C7 and the clear span in C8.')}}</small></label></div>
     <DeckBearingIllustration v-if="bearing" :data="bearing" :locale="locale" />
   </template>
   <template v-else>

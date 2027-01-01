@@ -58,7 +58,7 @@ function groupLabel(group) {
 }
 const familyIcons = {
   anchor_fasteners: 'headed_anchor', column_bases: 'base', embedded_interfaces: 'embedded_plate',
-  fastener_groups: 'support_bracket', simple_shear: 'shear_tab', moment: 'extended_end_plate', splices: 'bolted_beam_splice',
+  fastener_groups: 'bolt_group', simple_shear: 'shear_tab', moment: 'extended_end_plate', splices: 'bolted_beam_splice',
   bracing_trusses: 'truss_node', hss: 'hss_k_n', seismic: 'rbs', secondary: 'crane_rail_attachment',
 }
 function familyThumbnail(family) {

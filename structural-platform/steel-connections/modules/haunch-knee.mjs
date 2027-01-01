@@ -94,7 +94,6 @@ export function boltForces(i, L, load) {
 const outside = f => f.plate?.out === '1'
 const stiffC = f => !!f.column?.stiff
 const stiffH = f => !!f.haunch?.stiff
-const GRADES = B.GRADES.filter(k => k !== 'A307')
 const sections = [
   { title: ['Xà (thép nách xà cùng mác với xà)', 'Rafter (the haunch has the same steel grade)'], fields: [...F.beamFields({ d: 500, bf: 220, tf: 14, tw: 9 }, false, 'rafter'),
     num('rafter.k', 'k = t_{f} + chân hàn bụng hoặc góc lượn', 'k = t_{f} + web fillet or root radius', 22), zero('rafter.slope', 'Độ dốc mái θ (độ)', 'Roof slope θ (degrees)', 6, { max: 30 })] },
@@ -124,7 +123,7 @@ const sections = [
     pick('flangeW.type', 'Hàn cánh xà và cánh nách', 'Rafter and haunch flange welds', 'FILLET', [['FILLET', 'Hàn góc hai phía', 'Fillets on both sides'], ['CJP', 'Đối đầu ngấu hoàn toàn', 'Complete penetration']]),
     F.weldField('flangeW.w', 'Chân hàn cánh', 'Flange fillet leg', 10, { show: f => f.flangeW?.type === 'FILLET' }), F.weldField('webW.w', 'Chân hàn bụng, hai phía', 'Web fillet leg, both sides', 6), F.fexx()] },
   { title: ['Bu lông', 'Bolts'], fields: [
-    pick('bolt.d', 'Đường kính', 'Diameter', 24, B.DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), pick('bolt.grade', 'Cấp bu lông', 'Bolt grade', '10.9', GRADES.map(k => [k, k, k])),
+    pick('bolt.d', 'Đường kính', 'Diameter', 24, B.DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), F.gradeField('bolt.grade', '10.9', {}, true),
     pick('bolt.threads', 'Ren trong mặt cắt', 'Threads in the shear plane', 'N', [['N', 'Có (N)', 'Yes (N)'], ['X', 'Không (X)', 'No (X)']])] },
   { title: ['Mô hình tính', 'Design model'], fields: [
     pick('model.dist', 'Phân bố lực kéo bu lông', 'Distribution of the bolt tension', 'ELASTIC', [['ELASTIC', 'Tuyến tính (đàn hồi), mọi hàng', 'Linear (elastic), all rows'], ['PLASTIC', 'Đều (dẻo), chỉ các hàng sát cánh kéo', 'Equal (plastic), rows next to the tension flange only']]),

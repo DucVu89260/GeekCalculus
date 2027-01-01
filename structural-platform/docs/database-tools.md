@@ -130,6 +130,9 @@ sửa tay file JSON. Ở mỗi dòng, `status` cho biết mức đối chiếu: 
 `php artisan migrate --seed` nạp bộ này một lần cho mỗi phiên bản seed. Mục đã sửa hoặc tự nhập được giữ nguyên;
 mục đã xóa sau khi nạp không quay lại. Muốn phát hành dòng mới thì đổi `SEED_VERSION` trong script.
 
+Các bảng tính (liên kết, CFS, Deck Slab, I/H, HSS, dầm cầu trục) lấy mác từ thư viện này. Admin sửa giá trị thì lần
+tính sau dùng giá trị mới, kể cả dự án liên kết đã lưu. Mác `review` chỉ hiện trong bảng tính sau khi admin đổi trạng thái.
+
 Chỉ tài khoản admin được thêm, sửa, xóa, xuất và nhập; tài khoản thường chỉ xem. Máy chủ kiểm tra quyền này.
 
 Backup và khôi phục thư viện (vật liệu, loại tiết diện, tiết diện; không có tài khoản và dự án):

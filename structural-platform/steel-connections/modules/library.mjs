@@ -1,7 +1,8 @@
 /**
- * Rolled H sections (JIS G 3192 sizes) and steel grades that fill the input fields.
+ * Rolled H sections (JIS G 3192 sizes) and grades of the material library that fill the input fields.
  * Area, Z and k follow from the size and the fillet radius; every filled value stays editable.
  */
+import { electrodeGroups, rodGroups, rods, steelGroups, steels } from '../../materials/library.mjs'
 import { fieldsOf, write } from './base.mjs'
 
 // d x bf x tw x tf, r (mm)
@@ -13,16 +14,16 @@ export const SECTIONS = H.split('|').map(row => {
   const arm = h / 2 - R * (10 - 3 * Math.PI) / (12 - 3 * Math.PI)
   return { name: `H${size}`, d, bf, tw, tf, k: tf + R, A: Math.round(2 * bf * tf + h * tw + fillets), Zx: Math.round(bf * tf * (d - tf) + tw * h ** 2 / 4 + 4 * quarter * arm) }
 })
-/** Minimum F_y and F_u for thickness up to 16 mm. */
-export const STEELS = [
-  ['ASTM A36', 250, 400], ['ASTM A572 Gr.50', 345, 450], ['ASTM A992', 345, 450], ['JIS SS400 (t ≤ 16)', 245, 400], ['JIS SM490A (t ≤ 16)', 325, 490],
-  ['GB Q235B (t ≤ 16)', 235, 370], ['GB Q345B (t ≤ 16)', 345, 470], ['GB Q355B (t ≤ 16)', 355, 470], ['EN S275 (t ≤ 16)', 275, 410], ['EN S355 (t ≤ 16)', 355, 470],
-].map(([name, Fy, Fu]) => ({ name, Fy, Fu }))
-
 const keysOf = section => new Set(section.fields.map(f => f.key))
 /** Field prefixes of a form section that a rolled shape can fill, and those that a steel grade can fill. */
 export function shapesIn(section) { const k = keysOf(section); return [...k].filter(x => x.endsWith('.d') && k.has(`${x.slice(0, -2)}.tw`)).map(x => x.slice(0, -2)) }
 export function steelsIn(section) { const k = keysOf(section); return [...k].filter(x => x.endsWith('.Fy') && k.has(`${x.slice(0, -3)}.Fu`)).map(x => x.slice(0, -3)) }
 const fill = (calculator, form, prefix, values) => { const keys = new Set(fieldsOf(calculator).map(f => f.key)); for (const [k, v] of Object.entries(values)) if (keys.has(`${prefix}.${k}`)) write(form, `${prefix}.${k}`, v) }
 export const fillShape = (calculator, form, prefix, name) => { const s = SECTIONS.find(r => r.name === name); if (s) { const { name: _, ...v } = s; fill(calculator, form, prefix, v) } }
-export const fillSteel = (calculator, form, prefix, name) => { const s = STEELS.find(r => r.name === name); if (s) fill(calculator, form, prefix, { Fy: s.Fy, Fu: s.Fu }) }
+/** Electrodes fill F_EXX; threaded rods fill f_ya and f_uta of bonded anchors. Steel, electrodes and rods come from the material library. */
+export function electrodesIn(section) { return [...keysOf(section)].filter(x => x.endsWith('.Fexx')).map(x => x.slice(0, -5)) }
+export function rodsIn(section) { const k = keysOf(section); return [...k].filter(x => x.endsWith('.tcr') && k.has(`${x.slice(0, -4)}.fy`)).map(x => x.slice(0, -4)) }
+export const fillSteel = (calculator, form, prefix, code) => { const s = steels.find(r => r.code === code); if (s) fill(calculator, form, prefix, { Fy: s.Fy, Fu: s.Fu }) }
+export const fillElectrode = (calculator, form, prefix, code) => { const w = electrodeGroups.flatMap(g => g.items).find(r => r.code === code); if (w) fill(calculator, form, prefix, { Fexx: w.Fexx }) }
+export const fillRod = (calculator, form, prefix, code) => { const r = rods.find(q => q.code === code); if (r) fill(calculator, form, prefix, { fy: r.fy, fu: r.fu }) }
+export { electrodeGroups, rodGroups, steelGroups }

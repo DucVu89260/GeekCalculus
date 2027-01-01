@@ -1,8 +1,10 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
+import MaterialSelect from './MaterialSelect.vue'
 import { BOLT_DIAMETERS, BOLT_GRADES, calculate, defaultForm, makeProject, newCase, openProject, parseProject, propose, readProjects, writeProjects } from '../connections/end-plate-form.js'
 import { CHECK_TEXT, DETAIL_TEXT, GROUP_TEXT, NOTE_TEXT, REASON_TEXT, SCOPE_TEXT, buildReport, connectionFigure, formats } from '../connections/end-plate-report.js'
+import { electrodeGroups, steelGroups } from '../../../../materials/library.mjs'
 import { markup } from '../cfs/beam-report.js'
 import { moduleHref } from '../modules.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
@@ -31,6 +33,8 @@ const beamFields = computed(() => [['d', m('Chiều cao d', 'Depth d')], ['bf', 
 const columnFields = computed(() => [['d', m('Chiều cao d_{c}', 'Depth d_{c}')], ['bf', m('Rộng cánh b_{cf}', 'Flange width b_{cf}')], ['tf', m('Dày cánh t_{cf}', 'Flange thickness t_{cf}')], ['tw', m('Dày bụng t_{cw}', 'Web thickness t_{cw}')], ['k', m('k_{c} = t_{cf} + góc bo hoặc hàn', 'k_{c} = t_{cf} + fillet or weld')], ['Fy', 'F_{y} (MPa)'], ['Fu', 'F_{u} (MPa)']])
 const plateFields = computed(() => [['bp', m('Rộng b_{p}', 'Width b_{p}')], ['tp', m('Dày t_{p}', 'Thickness t_{p}')], ['g', m('Khoảng cách ngang g', 'Gage g')], ['pfi', m('p_{fi}: mặt trong cánh đến bu lông', 'p_{fi}: inner flange face to bolts')], ['pfo', m('p_{fo}: mặt ngoài cánh đến bu lông', 'p_{fo}: outer flange face to bolts')], ['de', m('d_{e}: bu lông ngoài đến mép', 'd_{e}: outer bolts to edge')], ...(form.type === '8ES' ? [['pb', m('p_{b}: bước bu lông', 'p_{b}: bolt pitch')]] : []), ['Fy', 'F_{y} (MPa)'], ['Fu', 'F_{u} (MPa)']])
 const types = computed(() => [['4E', m('4E · 4 bu lông kéo, không sườn', '4E · 4 tension bolts, unstiffened')], ['4ES', m('4ES · 4 bu lông kéo, có sườn', '4ES · 4 tension bolts, stiffened')], ['8ES', m('8ES · 8 bu lông kéo, có sườn', '8ES · 8 tension bolts, stiffened')]])
+
+function takeSteel(part, steel) { part.Fy = steel.Fy; part.Fu = steel.Fu }
 
 function suggest() {
   const next = propose(form)
@@ -99,9 +103,9 @@ const report = { form, method: 'LRFD' }
 
       <section id="ep-members" class="panel"><h3>03 · {{ m('Dầm và cột', 'Beam and column') }} (mm)</h3>
         <h4>{{ m('Dầm', 'Beam') }}</h4>
-        <div class="fields"><label v-for="[k, label] in beamFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.beam[k]" type="number" min="0" step="any" :aria-invalid="missing(`beam.${k}`)"></label></div>
+        <div class="fields"><label>{{ m('Lấy từ mác thép', 'Fill from steel grade') }}<MaterialSelect data-library="beam" :groups="steelGroups" :locale="locale" @pick="takeSteel(form.beam, $event)" /></label><label v-for="[k, label] in beamFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.beam[k]" type="number" min="0" step="any" :aria-invalid="missing(`beam.${k}`)"></label></div>
         <h4>{{ m('Cột', 'Column') }}</h4>
-        <div class="fields"><label v-for="[k, label] in columnFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.column[k]" type="number" min="0" step="any" :aria-invalid="missing(`column.${k}`)"></label>
+        <div class="fields"><label>{{ m('Lấy từ mác thép', 'Fill from steel grade') }}<MaterialSelect data-library="column" :groups="steelGroups" :locale="locale" @pick="takeSteel(form.column, $event)" /></label><label v-for="[k, label] in columnFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.column[k]" type="number" min="0" step="any" :aria-invalid="missing(`column.${k}`)"></label>
           <label>{{ m('Đỉnh cột cao hơn mép cánh kéo (trống: cột liên tục)', 'Column end beyond the tension flange (empty: continuous)') }}<input v-model.number="form.column.top" type="number" min="0" step="any"></label>
           <label><span>P<sub>r</sub> {{ m('của cột (kN)', 'of the column (kN)') }}</span><input v-model.number="form.column.P" type="number" step="any"></label>
           <label>{{ m('Dày bản ốp bụng cột (trống: không có)', 'Web doubler plate thickness (empty: none)') }}<input v-model.number="form.column.tdp" type="number" min="0" step="any"></label></div>
@@ -115,14 +119,14 @@ const report = { form, method: 'LRFD' }
         <div v-if="form.column.bothSides" class="fields"><label>{{ m('Mô men dầm phía đối diện, cộng dồn (kN·m)', 'Moment of the other beam, added (kN·m)') }}<input v-model.number="form.column.Mother" type="number" min="0" step="any"></label></div></section>
 
       <section id="ep-plate" class="panel"><h3>04 · {{ m('Bản mã, bu lông, đường hàn', 'End plate, bolts, welds') }} (mm)</h3>
-        <div class="fields"><label v-for="[k, label] in plateFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.plate[k]" type="number" min="0" step="any" :aria-invalid="missing(`plate.${k}`)"></label></div>
+        <div class="fields"><label>{{ m('Lấy từ mác thép', 'Fill from steel grade') }}<MaterialSelect data-library="plate" :groups="steelGroups" :locale="locale" @pick="takeSteel(form.plate, $event)" /></label><label v-for="[k, label] in plateFields" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.plate[k]" type="number" min="0" step="any" :aria-invalid="missing(`plate.${k}`)"></label></div>
         <template v-if="form.type !== '4E'"><h4>{{ m('Sườn bản mã', 'End-plate stiffener') }}</h4><div class="fields"><label v-for="[k, label] in [['ts', 't_{s}'], ['L', 'L_{st}'], ['Fy', 'F_{ys} (MPa)']]" :key="k"><span><component :is="p.style || 'span'" v-for="(p, i) in rich(label)" :key="i">{{ p.text }}</component></span><input v-model.number="form.stiffener[k]" type="number" min="0" step="any" :aria-invalid="missing(`stiffener.${k}`)"></label><label>{{ m('Chân hàn sườn, hai phía', 'Stiffener weld leg, both sides') }}<input v-model.number="form.weld.stiffenerLeg" type="number" min="0" step="any" :aria-invalid="missing('weld.stiffenerLeg')"></label></div></template>
         <h4>{{ m('Bu lông', 'Bolts') }}</h4>
-        <div class="fields"><label>{{ m('Đường kính', 'Diameter') }}<select v-model.number="form.bolt.d"><option v-for="d in BOLT_DIAMETERS" :key="d" :value="d">M{{ d }}</option></select></label><label>{{ m('Cấp', 'Grade') }}<select v-model="form.bolt.grade"><option v-for="(_, g) in BOLT_GRADES" :key="g">{{ g }}</option></select></label>
+        <div class="fields"><label>{{ m('Đường kính', 'Diameter') }}<select v-model.number="form.bolt.d"><option v-for="d in BOLT_DIAMETERS" :key="d" :value="d">M{{ d }}</option></select></label><label>{{ m('Cấp', 'Grade') }}<select v-model="form.bolt.grade"><option v-for="(_, g) in BOLT_GRADES" :key="g" :value="g">{{ g }}</option></select></label>
           <label>{{ m('Ren trong mặt cắt', 'Threads in the shear plane') }}<select v-model="form.bolt.threads"><option value="N">{{ m('Có (N)', 'Yes (N)') }}</option><option value="X">{{ m('Không (X)', 'No (X)') }}</option></select></label>
           <label>{{ m('Cách xiết', 'Tightening') }}<select v-model="form.bolt.tightening"><option value="PRETENSIONED">{{ m('Đủ lực căng trước', 'Pretensioned') }}</option><option value="SNUG">{{ m('Vừa chặt (chỉ A325)', 'Snug-tight (A325 only)') }}</option></select></label></div>
         <h4>{{ m('Đường hàn dầm vào bản mã', 'Beam to end-plate welds') }}</h4>
-        <div class="fields"><label><span>F<sub>EXX</sub> (MPa)</span><input v-model.number="form.weld.Fexx" type="number" min="0" step="any"></label><label>{{ m('Hàn cánh', 'Flange weld') }}<select v-model="form.weld.flange"><option value="FILLET">{{ m('Hàn góc hai phía', 'Fillets on both sides') }}</option><option value="CJP">{{ m('Đối đầu ngấu hoàn toàn', 'Complete penetration') }}</option></select></label>
+        <div class="fields"><label>{{ m('Lấy từ loại que hàn', 'Fill from electrode') }}<MaterialSelect data-library="weld" :groups="electrodeGroups" :locale="locale" @pick="form.weld.Fexx = $event.Fexx" /></label><label><span>F<sub>EXX</sub> (MPa)</span><input v-model.number="form.weld.Fexx" type="number" min="0" step="any"></label><label>{{ m('Hàn cánh', 'Flange weld') }}<select v-model="form.weld.flange"><option value="FILLET">{{ m('Hàn góc hai phía', 'Fillets on both sides') }}</option><option value="CJP">{{ m('Đối đầu ngấu hoàn toàn', 'Complete penetration') }}</option></select></label>
           <label v-if="form.weld.flange === 'FILLET'">{{ m('Chân hàn cánh', 'Flange leg') }}<input v-model.number="form.weld.flangeLeg" type="number" min="0" step="any"></label><label>{{ m('Chân hàn bụng, hai phía', 'Web leg, both sides') }}<input v-model.number="form.weld.webLeg" type="number" min="0" step="any"></label></div>
         <button type="button" class="primary" :disabled="!done" @click="suggest">{{ m('Đề xuất bu lông và bản mã', 'Suggest bolts and plate') }}</button>
         <p class="hint">{{ m('Chọn bu lông nhỏ nhất rồi bản mã mỏng nhất đạt yêu cầu, đặt lại các khoảng cách và sườn bản mã. Giữ nguyên g, bề rộng và cấp vật liệu.', 'Takes the smallest bolt and then the thinnest plate that work, and resets the distances and the end-plate stiffener. Gage, width and grades are kept.') }}</p>

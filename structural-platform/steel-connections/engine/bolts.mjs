@@ -1,24 +1,28 @@
 /** Bolts and bolt groups: AISC 360 J3. Units: N, mm, MPa. */
 import { limit, step } from './core.mjs'
+import { aiscBolts, isoClasses, live } from '../../materials/library.mjs'
 
 const AREA = { 16: 157, 20: 245, 22: 303, 24: 353, 27: 459, 30: 561, 36: 817 } // tensile stress area
-const iso = Fub => ({ Fnt: 0.75 * Fub, N: 0.45 * Fub, X: 0.563 * Fub, pretension: Object.fromEntries(Object.entries(AREA).map(([d, a]) => [d, Math.round(0.7 * Fub * a / 1000)])) })
+const byFub = Fub => Object.fromEntries(Object.entries(AREA).map(([d, a]) => [d, Math.round(0.7 * Fub * a / 1000)]))
 const T325 = { 16: 91, 20: 142, 22: 176, 24: 205, 27: 267, 30: 326, 36: 475 } // Table J3.1M, kN
 const T490 = { 16: 114, 20: 179, 22: 221, 24: 257, 27: 334, 30: 408, 36: 595 }
+const PRETENSION = { A325M: T325, A490M: T490 }
 /**
- * Table J3.2M. AISC 360-10 prints 457 MPa for 68 ksi, which 360-16 corrects to 469; each edition uses its own value.
- * The 360-22 rows repeat 360-16: the text of 360-22 was not available. See CLAUSES-ENGINE.md.
+ * Bolts of the material library. ASTM rows hold the stresses of Table J3.2M: AISC 360-10 prints 457 MPa for 68 ksi, which
+ * 360-16 corrects to 469; 360-22 repeats 360-16, because its text was not available (CLAUSES-ENGINE.md).
+ * ISO classes follow the general row of Table J3.2. Pretension: Table J3.1M, or its 0.70F_ub A_s from class 8.8 up.
  */
-export const gradesOf = edition => {
-  const f68 = edition === '360-10' ? 457 : 469
-  return {
-    A307: { Fnt: 310, N: edition === '360-10' ? 188 : 186, X: edition === '360-10' ? 188 : 186, pretension: null },
-    A325M: { Fnt: 620, N: 372, X: f68, pretension: T325 },
-    A490M: { Fnt: 780, N: f68, X: 579, pretension: T490 },
-    8.8: iso(800), '10.9': iso(1000),
-  }
-}
-export const GRADES = Object.keys(gradesOf('360-10')).sort((a, b) => ['8.8', '10.9', 'A325M', 'A490M', 'A307'].indexOf(a) - ['8.8', '10.9', 'A325M', 'A490M', 'A307'].indexOf(b))
+const TABLES = live(() => Object.fromEntries(['360-10', '360-16', '360-22'].map(edition => [edition, Object.fromEntries([
+  ...aiscBolts(edition).map(b => [b.key, { Fnt: b.Fnt, N: b.N, X: b.X, pretension: PRETENSION[b.key] ?? (b.fu >= 800 ? byFub(b.fu) : null) }]),
+  ...isoClasses.map(c => [c.key, { Fnt: 0.75 * c.fu, N: 0.45 * c.fu, X: 0.563 * c.fu, pretension: c.fu >= 800 ? byFub(c.fu) : null }]),
+])])))
+export const gradesOf = edition => TABLES[edition] ?? TABLES['360-16']
+export const isIso = grade => /^\d+\.\d+$/.test(grade)
+const FIRST = ['8.8', '10.9', 'A325M', 'A490M', 'A307']
+const order = k => (FIRST.includes(k) ? FIRST.indexOf(k) : FIRST.length)
+export const GRADES = live(() => Object.keys(gradesOf('360-10')).sort((a, b) => order(a) - order(b)))
+/** Grades with a pretension, for joints that need one. */
+export const PRETENSIONED = live(() => { const g = gradesOf('360-10'); return GRADES.filter(k => g[k]?.pretension) })
 export const DIAMETERS = [16, 20, 22, 24, 27, 30, 36]
 const MIN_EDGE = { 16: 22, 20: 26, 22: 28, 24: 30, 27: 34, 30: 38, 36: 46 } // Table J3.4M
 export const minEdge = d => MIN_EDGE[d] ?? 1.25 * d

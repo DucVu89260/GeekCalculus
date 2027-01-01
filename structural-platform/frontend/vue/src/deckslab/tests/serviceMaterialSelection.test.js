@@ -8,8 +8,8 @@ import {CONCRETE_TCVN_OPTIONS,REBAR_TCVN_OPTIONS,STUD_MATERIAL_OPTIONS,
 const source=name=>readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),'../../components',name),'utf8')
 
 test('Vietnam B concrete grade uses explicitly approximate cylinder conversion and minimum SDI gate',()=>{
- assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.code),['B20','B22.5','B30','B35','B40'])
- assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.approxCylinderMPa),[16,18,24,28,32])
+ assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.code),['B20','B22.5','B25','B30','B35','B40','B45','B50','B55','B60','B70','B80','B90','B100'])
+ assert.deepEqual(CONCRETE_TCVN_OPTIONS.map(x=>x.approxCylinderMPa),[16,18,20,24,28,32,35,40,44,48,56,64,72,80])
  assert.equal(concreteFromTcvn('B20').status,'BELOW_SDI_21_MPA_MINIMUM')
  assert.equal(concreteFromTcvn('B22.5').status,'BELOW_SDI_21_MPA_MINIMUM')
  assert.equal(concreteFromTcvn('B30').status,'ESTIMATED_REVIEW_REQUIRED')
@@ -20,8 +20,8 @@ test('Vietnam B concrete grade uses explicitly approximate cylinder conversion a
  assert.equal(concreteFromTcvn('B40',{confirmedFcMPa:-4}).status,'INVALID_CONFIRMED_STRENGTH')
 })
 test('TCVN CB grades and common primary top steel diameter/spacing produce a single As',()=>{
- assert.deepEqual(REBAR_TCVN_OPTIONS.map(x=>x.code),['CB300','CB400','CB500'])
- assert.deepEqual(REBAR_TCVN_OPTIONS.map(x=>x.fyMPa),[300,400,500])
+ assert.deepEqual(REBAR_TCVN_OPTIONS.map(x=>x.code),['CB300','CB400','CB500','B500A','B500B','B500C','ASTM A615 Gr.40','ASTM A615 Gr.60'])
+ assert.deepEqual(REBAR_TCVN_OPTIONS.map(x=>x.fyMPa),[300,400,500,500,500,500,280,420])
  const main=mainTopRebar({grade:'CB400',diameterMm:10,spacingMm:200})
  assert.equal(main.designation,'D10A200')
  assert.equal(main.fyMPa,400)

@@ -1,12 +1,13 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
+import MaterialSelect from './MaterialSelect.vue'
 import RichText from './RichText.vue'
 import WindFigure3d from './WindFigure3d.vue'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import { compute, defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
-import { SECTIONS, STEELS, fillShape, fillSteel, shapesIn, steelsIn } from '../../../../steel-connections/modules/library.mjs'
+import { SECTIONS, electrodeGroups, electrodesIn, fillElectrode, fillRod, fillShape, fillSteel, rodGroups, rodsIn, shapesIn, steelGroups, steelsIn } from '../../../../steel-connections/modules/library.mjs'
 import { draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
@@ -49,10 +50,14 @@ function choose(field, raw) { const v = chosen(field, raw); write(form, field.ke
 // ---- library and automatic sizing ----
 const proposal = ref(null)
 const canSize = sizable(calculator).length > 0
-const libraryOf = calculator.sections.map(s => ({ shapes: shapesIn(s), steels: steelsIn(s) }))
+const libraryOf = calculator.sections.map(s => ({ shapes: shapesIn(s), materials: [
+  ...steelsIn(s).map((g, _, all) => ({ g, all, kind: 'steel', label: ['Lấy từ mác thép', 'Fill from steel grade'], groups: steelGroups, fill: fillSteel })),
+  ...rodsIn(s).map((g, _, all) => ({ g, all, kind: 'rod', label: ['Lấy từ mác thanh ren', 'Fill from rod grade'], groups: rodGroups, fill: fillRod })),
+  ...electrodesIn(s).map((g, _, all) => ({ g, all, kind: 'electrode', label: ['Lấy từ loại que hàn', 'Fill from electrode'], groups: electrodeGroups, fill: fillElectrode })),
+] }))
 const PARTS = { beam: ['dầm', 'beam'], column: ['cột', 'column'], plate: ['bản', 'plate'], web: ['bản bụng', 'web plate'], support: ['cấu kiện đỡ', 'support'], angle: ['thép góc', 'angle'], gusset: ['bản mã', 'gusset'], brace: ['thanh giằng', 'brace'], chord: ['thanh cánh', 'chord'], branch: ['thanh nhánh', 'branch'] }
 const forPart = (prefix, list) => (list.length > 1 && PARTS[prefix] ? ` (${say(PARTS[prefix])})` : '')
-function fromLibrary(fill, prefix, event) { fill(calculator, form, prefix, event.target.value); event.target.value = '' }
+function fromShapes(prefix, event) { fillShape(calculator, form, prefix, event.target.value); event.target.value = '' }
 const size = () => { proposal.value = autosize(calculator, JSON.parse(JSON.stringify(form))) }
 const cell = (key, v) => { const f = fieldsOf(calculator).find(k => k.key === key); const o = f.options?.find(k => k[0] === v); return o ? o[vi.value ? 1 : 2] : show.value.free(v) }
 function applySize() { for (const c of proposal.value.changes) write(form, c.key, c.to); proposal.value = null; message.value = m('Đã áp dụng kích thước đề xuất.', 'The proposed sizes were applied.') }
@@ -113,9 +118,9 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
 
       <div class="inputs"><section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
-        <div v-if="libraryOf[i].shapes.length || libraryOf[i].steels.length" class="line library">
-          <label v-for="g in libraryOf[i].shapes" :key="g">{{ m('Lấy từ thư viện thép H', 'Fill from H sections') }}{{ forPart(g, libraryOf[i].shapes) }}<select :data-library="`${g}.shape`" @change="fromLibrary(fillShape, g, $event)"><option value="">—</option><option v-for="r in SECTIONS" :key="r.name">{{ r.name }}</option></select></label>
-          <label v-for="g in libraryOf[i].steels" :key="g">{{ m('Lấy từ mác thép', 'Fill from steel grade') }}{{ forPart(g, libraryOf[i].steels) }}<select :data-library="`${g}.steel`" @change="fromLibrary(fillSteel, g, $event)"><option value="">—</option><option v-for="r in STEELS" :key="r.name">{{ r.name }}</option></select></label></div>
+        <div v-if="libraryOf[i].shapes.length || libraryOf[i].materials.length" class="line library">
+          <label v-for="g in libraryOf[i].shapes" :key="g">{{ m('Lấy từ thư viện thép H', 'Fill from H sections') }}{{ forPart(g, libraryOf[i].shapes) }}<select :data-library="`${g}.shape`" @change="fromShapes(g, $event)"><option value="">—</option><option v-for="r in SECTIONS" :key="r.name">{{ r.name }}</option></select></label>
+          <label v-for="l in libraryOf[i].materials" :key="`${l.g}.${l.kind}`">{{ say(l.label) }}{{ forPart(l.g, l.all) }}<MaterialSelect :data-library="`${l.g}.${l.kind}`" :groups="l.groups" :locale="locale" @pick="l.fill(calculator, form, l.g, $event.code)" /></label></div>
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
           <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="choose(f, $event.target.value)"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
           <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>

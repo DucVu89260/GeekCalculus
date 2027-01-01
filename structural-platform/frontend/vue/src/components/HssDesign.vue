@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref, reactive, watch, onMounted, nextTick } from 'vue'
+import MaterialSelect from './MaterialSelect.vue'
 import MemberSap from './MemberSap.vue'
+import { steelGroups } from '../../../../materials/library.mjs'
 import { shapes } from './memberSap'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
@@ -158,6 +160,10 @@ watch(
   },
   { flush: 'sync' },
 )
+function takeSteel({ Fy, Fu }) {
+  form.fy = Fy
+  form.fu = Fu
+}
 async function calculate() {
   if (source.value && source.value.method !== form.method) {
     error.value = tr('Confirm a new force record for this method', 'Xác nhận lại nội lực cho phương pháp mới')
@@ -407,6 +413,10 @@ function download() {
         <div v-for="g in groups" :key="g.title">
           <h4>{{ g.title }}</h4>
           <div class="fields">
+            <label v-if="g.items.some(([key]) => key === 'fy')"
+              ><span>{{ tr('Fill from steel grade', 'Lấy từ mác thép') }}</span>
+              <MaterialSelect data-library="member" :groups="steelGroups" :locale="locale" @pick="takeSteel"
+            /></label>
             <label v-for="[key, s, u, title] in g.items" :key="key"
               ><span
                 >{{ title }} · <b>{{ s }}</b> ({{ u }})</span

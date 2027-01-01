@@ -7,7 +7,6 @@
  * the standard; review = outside the cited standard or not confirmed, must be checked before use.
  */
 import fs from 'node:fs'
-import { concreteOf } from '../steel-connections/modules/anchor-products.mjs'
 
 const SEED_VERSION = 'materials-2027-02'
 const rows = []
@@ -191,8 +190,8 @@ for (const [fck, cube] of EN) {
 }
 /** Cube strength that EN 1992-1-1 pairs with a 150 × 300 cylinder strength, straight line between classes. */
 const cubeOf = fc => { const i = EN.findIndex(([f]) => f >= fc); const [f1, c1] = EN[i - 1]; const [f2, c2] = EN[i]; return c1 + (c2 - c1) * (fc - f1) / (f2 - f1) }
-/** Cylinder strength of class B used by the connection modules: 0.8B, and 35 at B45. */
-const cylinderOf = b => concreteOf(`B${b}`)?.fc ?? 0.8 * b
+/** Cylinder strength of class B used by the connection modules (steel-connections/modules/anchor-products.mjs): 0.8B, and 35 at B45. */
+const cylinderOf = b => (b === 45 ? 35 : Math.round(8 * b) / 10)
 for (const [psi, fc] of [[2500, 17], [3000, 21], [3500, 24], [4000, 28], [4500, 31], [5000, 35], [6000, 41], [7000, 48], [8000, 55]]) {
   const row = add('concrete', 'AISC/ACI', `aci_fc${fc}`, `f'c ${fc}`, [`Bê tông f'c ${fc} MPa (${psi} psi)`, `Concrete f'c ${fc} MPa (${psi} psi)`], 'ACI 318-19', 'original',
     { elastic_modulus: Math.round(4700 * Math.sqrt(fc) / 10) * 10, poisson_ratio: 0.2, density: 2400, thermal_expansion: 1e-5, compressive_strength: fc, tensile_strength: round(0.62 * Math.sqrt(fc), 2), ultimate_strain: 0.003 },

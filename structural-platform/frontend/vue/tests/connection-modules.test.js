@@ -27,7 +27,7 @@ test('projects: round trip, foreign and edited files', () => {
   const calculator = CALCULATORS.shear_tab; const form = defaults(calculator); form.method = 'ASD'; form.cases.push({ name: 'x', ...Object.fromEntries(calculator.loads.map(([k]) => [k, 7])) })
   const file = JSON.stringify(makeProject({ calculator, name: ' A ', form, savedAt: '' }))
   assert.deepEqual(parseProject(calculator, file), { name: 'A', form }); assert.equal(parseProject(CALCULATORS.double_angle_shear, file), null); assert.equal(parseProject(calculator, '{'), null)
-  const p = JSON.parse(file); p.form.bolt.grade = '<b>'; p.form.edition = '360-22'; p.form.cases[0].V = 'x'
+  const p = JSON.parse(file); p.form.bolt.grade = 7; p.form.edition = '360-22'; p.form.cases[0].V = 'x'
   const q = openProject(calculator, p); assert.equal(q.form.bolt.grade, form.bolt.grade); assert.equal(q.form.edition, '360-10'); assert.equal(q.form.cases[0].V, 0)
 })
 

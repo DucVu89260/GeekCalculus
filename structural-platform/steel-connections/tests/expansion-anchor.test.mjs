@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { compute, defaults, toInput, write } from '../modules/base.mjs'
 import { expansionAnchor } from '../modules/bases.mjs'
-import { ANCHOR_PRODUCTS, CONCRETE_TCVN, productValues, spacingAt } from '../modules/anchor-products.mjs'
+import { ANCHOR_PRODUCTS, CONCRETE, productValues, spacingAt } from '../modules/anchor-products.mjs'
 
 const near = (value, expected, what, tolerance = 1e-3) => assert.ok(Math.abs(value / expected - 1) <= tolerance, `${what}: ${value} against ${expected}`)
 // Manual input without product data: M16 8.8, h_ef 100, pullout stated as not governing.
@@ -138,7 +138,7 @@ test('product library: fills the form, installation limits and pullout normalisa
 })
 
 test('TCVN 5574:2018 concrete classes to f\'c', () => {
-  const fc = Object.fromEntries(CONCRETE_TCVN.map(c => [c.key, c.fc]))
+  const fc = Object.fromEntries(CONCRETE.map(c => [c.key, c.fc]))
   assert.deepEqual([fc.B15, fc.B20, fc['B22.5'], fc.B25, fc.B30, fc.B35, fc.B40, fc.B45, fc.B50, fc.B60], [12, 16, 18, 20, 24, 28, 32, 35, 40, 48])
   assert.deepEqual([fc.M200, fc.M250, fc.M300, fc.M350, fc.M400, fc.M450, fc.M500, fc.M600], [12, 15.3, 18, 20, 24, 27.5, 30.5, 35])
   const field = expansionAnchor.sections[1].fields.find(f => f.key === 'conc.class'); assert.deepEqual(field.fill('B30'), { 'conc.fc': 24 }); assert.equal(field.fill(''), null)

@@ -47,7 +47,7 @@ export function openProject(raw, library) {
   const f = raw.form
   const form = defaultForm()
   form.section = section(f.section)
-  form.material = { grade: oneOf(f.material?.grade, ['G350', 'G450'], 'G350'), Fy: number(f.material?.Fy, null), Fu: number(f.material?.Fu, null), ductilityTests: f.material?.ductilityTests === true }
+  form.material = { grade: /^[\w .-]{1,40}$/.test(f.material?.grade ?? '') ? f.material.grade : 'G350', Fy: number(f.material?.Fy, null), Fu: number(f.material?.Fu, null), ductilityTests: f.material?.ductilityTests === true }
   form.scheme = oneOf(f.scheme, ['SIMPLE', 'CONTINUOUS', 'CONTINUOUS_LAPPED'], form.scheme)
   resizeSpans(form, f.spans.length)
   form.spans = form.spans.map((_, i) => number(f.spans[i], null))

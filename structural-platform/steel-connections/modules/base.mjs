@@ -4,7 +4,8 @@
  * Field values are in mm and MPa; loads in kN and kN·m in the form, N and N·mm in `run`.
  */
 import { envelope } from '../engine/core.mjs'
-import { DIAMETERS, GRADES } from '../engine/bolts.mjs'
+import { DIAMETERS, GRADES, PRETENSIONED } from '../engine/bolts.mjs'
+import { live } from '../../materials/library.mjs'
 
 export const num = (key, vi, en, value, more = {}) => ({ key, label: [vi, en ?? vi], value, kind: 'num', rule: 'pos', ...more })
 export const zero = (key, vi, en, value = 0, more = {}) => num(key, vi, en, value, { rule: 'zero', ...more })
@@ -21,8 +22,12 @@ export const columnFields = (v = {}, g = 'column') => [
   num(`${g}.d`, 'Chiều cao d_{c}', 'Depth d_{c}', v.d ?? 400), num(`${g}.bf`, 'Rộng cánh b_{cf}', 'Flange width b_{cf}', v.bf ?? 300), num(`${g}.tf`, 'Dày cánh t_{cf}', 'Flange thickness t_{cf}', v.tf ?? 20), num(`${g}.tw`, 'Dày bụng t_{cw}', 'Web thickness t_{cw}', v.tw ?? 12),
   num(`${g}.k`, 'k_{c} = t_{cf} + góc bo hoặc hàn', 'k_{c} = t_{cf} + fillet or weld', v.k ?? 30), num(`${g}.Fy`, 'F_{y} (MPa)', 'F_{y} (MPa)', v.Fy ?? 345), num(`${g}.Fu`, 'F_{u} (MPa)', 'F_{u} (MPa)', v.Fu ?? 450)]
 export const steelFields = (g, v = {}) => [num(`${g}.Fy`, 'F_{y} (MPa)', 'F_{y} (MPa)', v.Fy ?? 345), num(`${g}.Fu`, 'F_{u} (MPa)', 'F_{u} (MPa)', v.Fu ?? 450)]
+/** A choice from the material library. `library` keeps a stored grade that is no longer in it, so that the page asks for a new one. */
+export const libraryPick = (key, vi, en, value, build, more = {}) => pick(key, vi, en, value, live(build), { library: true, ...more })
+/** pretensioned: only grades with a pretension. */
+export const gradeField = (key, value, more = {}, pretensioned = false) => libraryPick(key, 'Cấp bu lông', 'Bolt grade', value, () => (pretensioned ? PRETENSIONED : GRADES).map(k => [k, k, k]), more)
 export const boltFields = (v = {}, { slip = true, slots = true, g = 'bolt' } = {}) => [
-  pick(`${g}.d`, 'Đường kính', 'Diameter', v.d ?? 20, DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), pick(`${g}.grade`, 'Cấp bu lông', 'Bolt grade', v.grade ?? '8.8', GRADES.map(k => [k, k, k])),
+  pick(`${g}.d`, 'Đường kính', 'Diameter', v.d ?? 20, DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), gradeField(`${g}.grade`, v.grade ?? '8.8'),
   pick(`${g}.threads`, 'Ren trong mặt cắt', 'Threads in the shear plane', 'N', [['N', 'Có (N)', 'Yes (N)'], ['X', 'Không (X)', 'No (X)']]),
   ...(slots ? [pick(`${g}.hole`, 'Lỗ', 'Holes', 'STD', [['STD', 'Tiêu chuẩn', 'Standard'], ['SSL', 'Ô van ngắn, vuông góc lực', 'Short slots across the force']])] : []),
   ...(slip ? [pick(`${g}.type`, 'Kiểu liên kết bu lông', 'Joint type', 'BEARING', [['BEARING', 'Ép mặt', 'Bearing'], ['SLIP', 'Chống trượt (slip-critical)', 'Slip-critical']]), pick(`${g}.surface`, 'Bề mặt', 'Surface class', 'A', [['A', 'Class A, μ = 0,30', 'Class A, μ = 0.30'], ['B', 'Class B, μ = 0,50', 'Class B, μ = 0.50']], { show: f => read(f, `${g}.type`) === 'SLIP' })] : [])]

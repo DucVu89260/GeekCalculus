@@ -57,7 +57,8 @@ export function slipCheck(ctx, b, id, group, R, n, planes = 1, C = n) {
   if (!s) { ctx.review(id, group, ['Trượt', 'Slip'], ['Cấp bu lông này không có lực siết trước theo Table J3.1M.', 'This bolt grade has no pretension in Table J3.1M.']); return }
   ctx.check(id, group, limit(['Trượt của nhóm bu lông', 'Slip of the bolt group'], s.Rn * C, s.phi, 'kN', 'J3.8', [...s.steps, step('R_{n}', 'C·r_{n}', '[C] · [r]', { C, r: s.Rn }, s.Rn * C, 'kN', 'J3.8')]), R)
 }
-export const pretensionNote = (ctx, b) => { if (['8.8', '10.9'].includes(b.grade)) ctx.note('Bu lông 8.8 và 10.9: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). Cần được bên thẩm tra chấp nhận.', '8.8 and 10.9 bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). The reviewer has to accept this.') }
+export const pretensionNote = (ctx, b) => { if (B.isIso(b.grade) && !['8.8', '10.9'].includes(b.grade)) ctx.note(`Bu lông cấp ${b.grade}: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). AISC 360 không liệt kê cấp này; cần được bên thẩm tra chấp nhận.`, `Class ${b.grade} bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). AISC 360 does not list this class; the reviewer has to accept it.`)
+  if (['8.8', '10.9'].includes(b.grade)) ctx.note('Bu lông 8.8 và 10.9: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). Cần được bên thẩm tra chấp nhận.', '8.8 and 10.9 bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). The reviewer has to accept this.') }
 
 function shearFigure(i, { depth, kind, vi }) {
   const f = F.canvas(760, 370)

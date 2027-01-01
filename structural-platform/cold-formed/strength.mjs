@@ -10,6 +10,7 @@
  * Bending about y is in weak-axis.mjs. Not covered: axial force, torsion, holes,
  * inelastic reserve, cold work of forming, stiffened webs, bearing stiffeners.
  */
+import { live, steels } from '../materials/library.mjs';
 import { grossProperties } from './geometry.mjs';
 import { signatureCurve, criticalLocalDistortional } from './finite-strip.mjs';
 
@@ -19,11 +20,10 @@ export const FACTORS = Object.freeze({
   shear: Object.freeze({ phi: 0.95, omega: 1.6 }),
   bendingCrippling: Object.freeze({ phi: 0.9, omega: 1.7 }),
 });
-/** Editable nominal values, AS 1397 (CLAUSES.md section 2). */
-export const MATERIAL_PRESETS = Object.freeze({
-  G350: Object.freeze({ id: 'G350', Fy: 350, Fu: 420, sourceStatus: 'PROJECT_CONFIRMED' }),
-  G450: Object.freeze({ id: 'G450', Fy: 450, Fu: 480, sourceStatus: 'CONFIRMED' }),
-});
+/** Nominal values of the AS 1397 sheet grades of the material library (CLAUSES.md section 2), by short name: G350, G450. */
+export const MATERIAL_PRESETS = live(() => Object.fromEntries(steels.filter((s) => /^AS 1397 /.test(s.grade ?? '')).map((s) => {
+  const id = s.grade.slice(8); return [id, { id, Fy: s.Fy, Fu: s.Fu }];
+})));
 
 const PI2 = Math.PI ** 2;
 const positive = (v) => Number.isFinite(v) && v > 0;

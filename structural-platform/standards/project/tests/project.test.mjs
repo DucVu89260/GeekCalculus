@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { changesOf, checkData, coordinatesOf, fieldsOf, itemSections, projectSections, slopeOf } from '../fields.mjs'
-import { loadCases, roofLive } from '../loads.mjs'
+import { loadCases, loadPatterns, roofLive } from '../loads.mjs'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
 const caseOf = (data, code) => loadCases(data).find(c => c.code === code)
@@ -39,10 +39,15 @@ test('slope is the same from angle, percent or ridge height', () => {
 test('each load case adds its own lines by zone', () => {
   const data = { D_self: true, D_lines: [{ by: 'q', q: 0.05, name: 'tôn' }, { by: 'q', q: 0.07 }], D_b: 8,
     MEDL_lines: [{ by: 't', t: 120, gamma: 25, zone: 'A' }, { by: 'q', q: 0.1, zone: 'A' }, { by: 'q', q: 1, zone: 'B' }], COL_lines: [{ by: 'q', q: null }] }
-  near(caseOf(data, 'D').zones[0].q, 0.12); near(caseOf(data, 'D').zones[0].w, 0.96)
+  near(caseOf(data, 'RDL').zones[0].q, 0.12); near(caseOf(data, 'RDL').zones[0].w, 0.96)
   const floor = caseOf(data, 'MEDL'); near(floor.zones[0].q, 3.1); assert.equal(floor.zones[1].q, 1); assert.equal(floor.zones[0].w, null)
-  assert.equal(caseOf(data, 'COL').status, 'INPUT_REQUIRED'); assert.equal(caseOf(data, 'COL-1').status, 'EMPTY')
-  assert.equal(caseOf({ D_self: true }, 'D').status, 'COMPUTED')
+  assert.equal(caseOf(data, 'COL').status, 'INPUT_REQUIRED'); assert.equal(caseOf(data, 'COL-S').status, 'EMPTY')
+  assert.equal(caseOf({ D_self: true }, 'D').status, 'COMPUTED'); assert.deepEqual(caseOf(data, 'D').zones, [])
+})
+test('the load patterns carry the SAP2000 names; fields stored under the older names still count', () => {
+  const data = { D_self: true, D_lines: [{ by: 'q', q: 0.1 }], COL1_lines: [{ by: 'q', q: 0.15 }], COL_lines: [{ by: 'q', q: 0.1, zone: 'A' }, { by: 'q', q: 0.3, zone: 'B' }] }
+  const list = loadPatterns(data); assert.deepEqual(list.map(p => [p.code, p.sap, p.selfWeight, p.zones[0]?.q ?? null]), [['D', 'DEAD', 1, null], ['RDL', 'SUPER DEAD', 0, 0.1], ['COL-1', 'SUPER DEAD', 0, 0.1], ['COL-2', 'SUPER DEAD', 0, 0.3], ['COL-S', 'SUPER DEAD', 0, 0.15]])
+  assert.deepEqual(loadPatterns({ COL_lines: [{ by: 'q', q: 0.1 }] }).map(p => p.code), ['COL']); assert.deepEqual(loadPatterns({}), [])
 })
 test('roof live load to ASCE 7-10 Eq. 4.8-1', () => {
   near(roofLive(10, 10).q, 0.96)

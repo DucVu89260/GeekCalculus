@@ -30,7 +30,7 @@ const tell = error => {
       : error?.status === 422 ? `${m('Chưa lưu. Giá trị không hợp lệ', 'Not saved. Invalid value')}: ${places.slice(0, 6).map(fieldName).join('; ') || m('tệp không đúng định dạng', 'wrong file format')}.` : m('Máy chủ chưa phản hồi. Thử lại sau.', 'The server did not answer. Try again.')
 }
 const allFields = [...fieldsOf(projectSections), ...TYPES.flatMap(k => fieldsOf(itemSections(k[0])))]
-const fieldName = path => { const key = path.split('.').pop().replace(/^\$/, ''); const f = allFields.find(k => k.key === key); if (/_lines$/.test(key)) return key.replace('_lines', '').replace('COL1', 'COL-1'); return f ? m(...f.label) : { name: m('Tên', 'Name'), status: m('Trạng thái', 'Status') }[key] ?? key }
+const fieldName = path => { const key = path.split('.').pop().replace(/^\$/, ''); const f = allFields.find(k => k.key === key); if (/_lines$/.test(key)) return { D: 'RDL', COL1: 'COL-S' }[key.replace('_lines', '')] ?? key.replace('_lines', ''); return f ? m(...f.label) : { name: m('Tên', 'Name'), status: m('Trạng thái', 'Status') }[key] ?? key }
 async function run(work, done = '') {
   if (busy.value) return false
   busy.value = true; problem.value = ''; message.value = ''; errors.value = {}; conflict.value = false

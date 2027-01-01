@@ -41,7 +41,7 @@ test('the load report holds every case in both languages', () => {
   const item = { name: 'A', data: { D_self: true, MEDL_lines: [{ by: 't', t: 120, gamma: 25, name: 'BT', zone: 'Sàn' }], COL_lines: [{ by: 'q', q: null }], LR_by: 'asce', LR_At: 48, roof: 'flat' } }
   for (const locale of ['vi', 'en']) {
     const report = buildLoadReport({ project: { name: 'P', data: {} }, item, locale }); const text = JSON.stringify(report)
-    assert.deepEqual(report.blocks[1].lines[0].rows.map(r => r[0]), ['D', 'MEDL', 'COL', 'COL-1', 'MELL', 'LR'])
+    assert.deepEqual(report.blocks[1].lines[0].rows.map(r => r[0]), ['D', 'RDL', 'MEDL', 'COL', 'COL-S', 'MELL', 'LR'])
     assert.ok(text.includes('4.8-1') && !text.includes('undefined') && !text.includes('NaN'))
   }
 })

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import ProjectFields from './ProjectFields.vue'
 import ReportLines from './ReportLines.vue'
 import { newLine } from '../../../../standards/project/fields.mjs'
-import { LOAD_CASES, loadCase } from '../../../../standards/project/loads.mjs'
+import { LOAD_CASES, loadCase, patternCode } from '../../../../standards/project/loads.mjs'
 import { caseLines, numbers, reasonsOf } from '../projects/summary.js'
 
 /** One gravity load case of an item, with its own components, zones and total. */
@@ -32,7 +32,7 @@ const value = l => (l.by === 't' ? (Number.isFinite(l.t) && Number.isFinite(l.ga
   <ProjectFields :locale="locale" :fields="plain" :data="data" :errors="errors" />
   <p v-if="result.status === 'INPUT_REQUIRED'" class="alert" role="alert">{{ m('Chưa tính được', 'Not calculated') }}: {{ reasonsOf(result, locale) }}.</p>
   <ReportLines v-if="worked.length" :lines="worked" />
-  <p v-if="result.zones.length" class="answer" :data-load-result="section.load"><span v-for="z in result.zones" :key="z.name"><template v-if="z.name">{{ z.name }}: </template><strong>{{ n(z.q) }} kN/m²</strong><template v-if="z.w !== null"> → {{ n(z.w) }} kN/m</template></span><span class="muted">ASCE 7: {{ result.type }} · SAP2000: {{ result.sap }}</span></p>
+  <p v-if="result.zones.length" class="answer" :data-load-result="section.load"><span v-for="(z, i) in result.zones" :key="z.name"><template v-if="result.code === 'COL' && result.zones.length > 1">{{ patternCode(result, i) }} · </template><template v-if="z.name">{{ z.name }}: </template><strong>{{ n(z.q) }} kN/m²</strong><template v-if="z.w !== null"> → {{ n(z.w) }} kN/m</template></span><span class="muted">ASCE 7: {{ result.type }} · SAP2000: {{ result.sap }}</span></p>
 </template>
 
 <style scoped src="../cfs/panel.css"></style>

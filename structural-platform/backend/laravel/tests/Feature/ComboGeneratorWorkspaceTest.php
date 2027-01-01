@@ -39,6 +39,25 @@ class ComboGeneratorWorkspaceTest extends TestCase
         $this->assertDatabaseCount('combo_generator_workspaces', 1);
     }
 
+    public function test_materials_sections_and_settings_are_kept(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $data = ['schemaVersion' => '2.0.0',
+            'materials' => [['name' => 'Q355B-t16', 'type' => 'Steel', 'Fy' => 355, 'Fu' => 470]],
+            'sections' => [['name' => 'I400x200x8x12', 'shape' => 'I', 'material' => 'Q355B-t16', 'dims' => ['h' => 400, 'b' => 200, 'tw' => 8, 'tf' => 12]]],
+            'settings' => ['combos' => ['edition' => '7-16', 'methods' => ['LRFD']], 'setup' => ['cranes' => 2]]] + $this->workspace();
+        $this->putJson('/api/v1/combo-generator/workspace', ['payload' => $data])->assertOk();
+        $this->getJson('/api/v1/combo-generator/workspace')->assertOk()
+            ->assertJsonPath('data.schemaVersion', '2.0.0')
+            ->assertJsonPath('data.materials.0.Fy', 355)
+            ->assertJsonPath('data.sections.0.dims.tf', 12)
+            ->assertJsonPath('data.settings.combos.methods.0', 'LRFD')
+            ->assertJsonPath('data.settings.setup.cranes', 2);
+        $data['sections'] = ['not a section'];
+        $this->putJson('/api/v1/combo-generator/workspace', ['payload' => $data])
+            ->assertUnprocessable()->assertJsonValidationErrors('payload.sections.0');
+    }
+
     public function test_workspace_is_scoped_to_authenticated_user(): void
     {
         $userA = User::factory()->create();

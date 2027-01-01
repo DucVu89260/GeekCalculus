@@ -416,9 +416,9 @@ các liên kết bên trong chuyển trang trong cùng tab.
 | Steel Structure | Section Properties / Steel Library / Future Lab | `#/modules/steel/section-properties`, `steel/library`, `steel/future` |
 | RC Structure | RC design | `#/modules/concrete` |
 | RC Structure | Section Properties / RC Library / Future Lab | `#/modules/concrete/section-properties`, `concrete/library`, `concrete/future` |
-| Loading | Combo Generator / Wind load / Dead load / Seismic load / Snow load / Temperature load | `#/modules/loads/combo`, `loads/wind`, `loads/dead`, `loads/seismic`, `loads/snow`, `loads/temperature` |
+| Loading | s2k generator / Wind load / Dead load / Seismic load / Snow load / Temperature load | `#/modules/loads/s2k`, `loads/wind`, `loads/dead`, `loads/seismic`, `loads/snow`, `loads/temperature` |
 
-`#/modules/loads` mở Combo Generator. Sáu trang Loading hiện chờ tích hợp,
+`#/modules/loads` mở s2k generator (`loads/combo` vẫn dùng được). Sáu trang Loading hiện chờ tích hợp,
 chưa tính tải trọng. Dead load dành cho tải theo lớp cấu tạo và sàn Deck.
 Steel/RC Library tái sử dụng thư viện chỉ đọc hiện tại, chưa tách dữ liệu catalog.
 Các bookmark cũ `#/modules/analysis`, `library`, `future` vẫn hoạt động.

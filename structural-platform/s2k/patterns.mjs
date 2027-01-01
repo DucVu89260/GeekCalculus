@@ -2,9 +2,9 @@
  * Load patterns of the s2k generator, with the names used by the office: D, RDL, MEDL, COL, COL-S, MELL, LR, WX1+, EQX+,
  * CRV-A-L (crane, vertical), CRH-A-L (horizontal, transverse), CRLG-A-L (longitudinal).
  * A pattern is { name, csiPatternType, loadCaseName, selfWtMult, symbol }, the shape of the earlier Combo generator plus
- * `symbol`, the ASCE 7 load it stands for: D, L, Lr, S, R, W, E, C (crane) or '' (left out of generated combinations).
+ * `symbol`, the ASCE 7 load it stands for: D, L, Lr, S, R, W, E, C (crane) or none (left out of generated combinations).
  */
-export const SYMBOLS = ['D', 'L', 'Lr', 'S', 'R', 'W', 'E', 'C', '']
+export const SYMBOLS = ['D', 'L', 'Lr', 'S', 'R', 'W', 'E', 'C', 'none']
 /** SAP2000 design types by the key stored in a pattern. */
 export const SAP_TYPES = Object.freeze({ Dead: 'Dead', SuperDead: 'Super Dead', Live: 'Live', Rooflive: 'Roof Live', Wind: 'Wind', Quake: 'Quake', Snow: 'Snow', Notional: 'Notional', Other: 'Other' })
 const TYPE_OF = { D: 'SuperDead', L: 'Live', Lr: 'Rooflive', S: 'Snow', R: 'Other', W: 'Wind', E: 'Quake', C: 'Live' }
@@ -24,7 +24,7 @@ export function symbolOf({ name, csiPatternType, symbol }) {
   const n = String(name ?? '').trim().toUpperCase()
   if (craneOf(n)) return 'C'
   if (/^LR(-?\d+)?$/.test(n)) return 'Lr'
-  return SYMBOL_OF[csiPatternType] ?? ''
+  return SYMBOL_OF[csiPatternType] ?? 'none'
 }
 export const pattern = (name, symbol, type = TYPE_OF[symbol] ?? 'Other', selfWtMult = 0) => ({ name, csiPatternType: type, loadCaseName: name, selfWtMult, symbol })
 export const normalisePattern = p => ({ ...p, loadCaseName: p.loadCaseName || p.name, csiPatternType: SAP_TYPES[p.csiPatternType] ? p.csiPatternType : 'Other', selfWtMult: Number.isFinite(Number(p.selfWtMult)) && p.selfWtMult !== undefined && p.selfWtMult !== '' ? Number(p.selfWtMult) : p.name === 'D' ? 1 : 0, symbol: symbolOf(p) })

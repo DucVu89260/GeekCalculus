@@ -22,7 +22,7 @@ export const groupTools = {
     { code: 'future', title: 'toolFutureLab', description: 'futureDescription', route: 'concrete/future' },
   ],
   loads: [
-    { code: 'combo', title: 'toolCombo', description: 'comboDescription', route: 'loads/combo' },
+    { code: 's2k', title: 'toolS2k', description: 's2kDescription', route: 'loads/s2k' },
     { code: 'wind', title: 'toolWind', description: 'windDescription', route: 'loads/wind' },
     { code: 'dead', title: 'toolDead', description: 'deadDescription', route: 'loads/dead' },
     { code: 'seismic', title: 'toolSeismic', description: 'seismicDescription', route: 'loads/seismic' },
@@ -37,6 +37,7 @@ const legacyRoutes = {
   analysis: 'steel/section-properties',
   library: 'steel/library',
   future: 'steel/future',
+  'loads/combo': 'loads/s2k',
   'steel/library/vietnam-location': 'loads/library/vietnam-location',
 }
 export function resolveModuleRoute(code) {

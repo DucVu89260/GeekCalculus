@@ -49,9 +49,11 @@ export function writeS2k(model, { version = VERSION, edition = '7-10', design = 
   const { patterns, combos, materials, sections } = model; const tables = []
   const table = (name, rows) => { if (rows.length) tables.push([`TABLE:  "${name}"`, ...rows].join('\r\n')) }
   table('PROGRAM CONTROL', [row({ ProgramName: 'SAP2000', Version: version, CurrUnits: 'KN, m, C', SteelCode: STEEL_CODES[edition] }).replace(`Version="${version}"`, `Version=${version}`)])
+  // Without this SAP2000 checks ASD combinations against LRFD strengths.
+  if (design) table(`PREFERENCES - STEEL DESIGN - ${STEEL_CODES[edition]}`, [row({ Provision: design })])
   table('ACTIVE DEGREES OF FREEDOM', [row({ UX: 'Yes', UY: 'Yes', UZ: 'Yes', RX: 'Yes', RY: 'Yes', RZ: 'Yes' })])
   const steel = materials.filter(m => m.type !== 'Concrete'); const concrete = materials.filter(m => m.type === 'Concrete')
-  table('MATERIAL PROPERTIES 01 - GENERAL', materials.map((m, i) => row({ Material: m.name, Type: m.type === 'Concrete' ? 'Concrete' : 'Steel', Grade: m.grade || m.name, SymType: 'Isotropic', TempDepend: 'No', Color: COLORS[i % COLORS.length] })))
+  table('MATERIAL PROPERTIES 01 - GENERAL', materials.map((m, i) => row({ Material: m.name, Type: m.type === 'Concrete' ? 'Concrete' : 'Steel', Grade: m.grade || m.name, SymType: 'Isotropic', TempDepend: 'No', Color: COLORS[i % COLORS.length], Notes: 'GeekCalculus s2k generator' })))
   table('MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES', materials.map(m => row({ Material: m.name, UnitWeight: m.density * G / 1000, UnitMass: m.density / 1000, E1: m.E * 1000, G12: m.E * 1000 / (2 * (1 + m.nu)), U12: m.nu, A1: m.alpha })))
   table('MATERIAL PROPERTIES 03A - STEEL DATA', steel.map(m => row({ Material: m.name, Fy: m.Fy * 1000, Fu: m.Fu * 1000, EffFy: m.Fy * m.Ry * 1000, EffFu: m.Fu * m.Rt * 1000, SSCurveOpt: 'Simple', SSHysType: 'Kinematic', SHard: 0.015, SMax: 0.11, SRup: 0.17, FinalSlope: -0.1, CoupModType: 'Von Mises' })))
   table('MATERIAL PROPERTIES 03B - CONCRETE DATA', concrete.map(m => row({ Material: m.name, Fc: m.Fc * 1000, eFc: m.Fc * 1000, LtWtConc: 'No', SSCurveOpt: 'Mander', SSHysType: 'Takeda', SFc: 0.0022, SCap: 0.005, FinalSlope: -0.1, FAngle: 0, DAngle: 0 })))

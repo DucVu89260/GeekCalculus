@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   seismic: true, SDS: null, rho: 1, overstrength: false, omega0: null, orthogonal: false,
   envelope: false,
 })
-export const LIMIT = 25000
+export const LIMIT = 15000
 const round = v => Number(v.toFixed(5))
 const scale = (set, f) => Object.fromEntries(Object.entries(set).map(([k, v]) => [k, v * f]))
 const merge = (...sets) => { const out = {}; for (const s of sets) for (const [k, v] of Object.entries(s)) out[k] = (out[k] ?? 0) + v; return out }

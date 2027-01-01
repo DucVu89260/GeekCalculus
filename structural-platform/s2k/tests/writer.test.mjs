@@ -17,6 +17,7 @@ test('values against the file SAP2000 26.2.0 wrote for the same sections and mat
   has('CHS168.3x6', { Shape: 'Pipe', t3: '0.1683', tw: '0.006' }); has('D20', { Shape: 'Circle', t3: '0.02' }); has('L75x75x6', { Shape: 'Angle', t3: '0.075', t2: '0.075' }); has('2L75x75x6x10', { Shape: 'Double Angle', t3: '0.075', t2: '0.16', SngAngWid: '0.075', dis: '0.01' })
   assert.equal(t['MATERIAL PROPERTIES 03A - STEEL DATA'][0].Fy, '355000'); assert.equal(t['MATERIAL PROPERTIES 03A - STEEL DATA'][0].EffFy, '390500'); assert.equal(t['MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES'][0].UnitMass, '7.85'); assert.equal(t['MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES'][0].E1, '200000000')
   assert.equal(t['PROGRAM CONTROL'][0].SteelCode, 'AISC 360-10'); assert.equal(read(writeS2k(model, { edition: '7-22' }))['PROGRAM CONTROL'][0].SteelCode, 'AISC 360-22')
+  const provision = (edition, design) => read(writeS2k(model, { edition, design }))[`PREFERENCES - STEEL DESIGN - AISC 360-${edition.slice(2)}`]; assert.equal(provision('7-10', 'LRFD')[0].Provision, 'LRFD'); assert.equal(provision('7-22', 'ASD')[0].Provision, 'ASD'); assert.equal(provision('7-16', ''), undefined)
   assert.deepEqual(t['LOAD PATTERN DEFINITIONS'].filter(r => r.SelfWtMult !== '0').map(r => r.LoadPat), ['D']); assert.equal(t['LOAD PATTERN DEFINITIONS'].find(r => r.LoadPat === 'WX1+').AutoLoad, 'None')
 })
 test('combinations: every term refers to a case, only one method goes to the steel design', () => {

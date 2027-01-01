@@ -144,7 +144,7 @@ const base = process.env.MODULE_BASE_URL || 'http://127.0.0.1:5173'
     await moduleTab.getByRole('status').filter({ hasText: 'awaiting implementation' }).waitFor()
     assert.equal(await moduleTab.locator('.module-navigation a').count(), 4)
     await moduleTab.locator('.workspace-group-navigation a[href$="/modules/loads"]').click()
-    await moduleTab.locator('.module-navigation a[href$="/modules/loads/combo"]').waitFor()
+    await moduleTab.locator('.module-navigation a[href$="/modules/loads/s2k"]').waitFor()
     await moduleTab.getByRole('status').filter({ hasText: 'in development' }).waitFor()
     assert.equal(await moduleTab.locator('.module-navigation a').count(), 6)
     await moduleTab.locator('.workspace-group-navigation a[href$="/modules/steel"]').click()

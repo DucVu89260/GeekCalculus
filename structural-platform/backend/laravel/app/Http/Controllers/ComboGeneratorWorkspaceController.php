@@ -26,6 +26,13 @@ class ComboGeneratorWorkspaceController extends Controller
             'payload.combinations' => ['required', 'array', 'max:25000'],
             'payload.comboTemplates' => ['sometimes', 'array', 'max:200'],
             'payload.seismicParameters' => ['sometimes', 'array', 'max:30'],
+            // s2k generator: without a rule here a key is dropped by validate().
+            'payload.schemaVersion' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'payload.materials' => ['sometimes', 'array', 'max:200'],
+            'payload.materials.*' => ['array'],
+            'payload.sections' => ['sometimes', 'array', 'max:2000'],
+            'payload.sections.*' => ['array'],
+            'payload.settings' => ['sometimes', 'array', 'max:20'],
         ]);
         $payload = $validated['payload'];
         $patternNames = [];
@@ -66,6 +73,6 @@ class ComboGeneratorWorkspaceController extends Controller
             ['payload' => $json, 'updated_at' => $now]
         );
 
-        return response()->json(['message' => 'Combo Generator workspace saved.', 'data' => ['combinations' => count($payload['combinations'])]]);
+        return response()->json(['message' => 's2k generator workspace saved.', 'data' => ['combinations' => count($payload['combinations'])]]);
     }
 }

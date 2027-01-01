@@ -8,7 +8,7 @@ import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
 import {bearingIllustrationSvg} from './bearingIllustration.js'
-import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning} from './deckReportText.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote} from './deckReportText.js'
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const f=(x,d=2)=>finite(x)?x.toFixed(d):'—'
@@ -334,6 +334,9 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   ...(checks.construction.data?.shores?[{type:'h',text:L('Phản lực lên hàng chống','Shore line reactions')},table([L('Hàng chống','Shore line'),'X (m)',L('Ru tính toán (kN/m)','Factored Ru (kN/m)'),L('Do trọng lượng sàn, không hệ số (kN/m)','From slab weight, unfactored (kN/m)'),L('Tổ hợp','Combination')],checks.construction.data.shores.map(s=>[s.name,f(s.xM),f(s.RuKn),f(s.slabKn),s.caseId]))]:[]))
  for(const [stage,title] of [['construction',L('Kiểm tra giai đoạn thi công','Construction stage checks')],['service',L('Kiểm tra giai đoạn sử dụng','Service stage checks')]]){
   const blocks=[]
+  if(stage==='construction')blocks.push({type:'h',text:L('Trạng thái giới hạn của tấm tôn','Limit states of the deck sheet')},list([
+   [L('Mất ổn định biến dạng (AISI S100 Chương F4)','Distortional buckling (AISI S100 Chapter F4)'),'distortional'],[L('Ép bụng tại gối (AISI S100 §G5)','Web crippling at supports (AISI S100 §G5)'),'webCrippling'],
+   [L('Liên kết trượt tôn và bê tông (SDI C-2017 Phụ lục 2, 3)','Deck-to-concrete shear bond (SDI C-2017 Appendices 2, 3)'),'bond']].map(([name,id])=>`${name}: ${sectionNote(locale,id)}`)))
   for(const r of checks[stage].rows){
    blocks.push({type:'check',id:r.id,title:`${r.id}. ${completeCheckLabel(locale,r.id)}`,clause:r.clause,
     where:finite(r.ratio)?[locationText(r,locale),r.caseId].filter(x=>x&&x!=='—').join('; '):'',

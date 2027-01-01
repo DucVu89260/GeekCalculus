@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {example} from './deckCompleteChecks.test.js'
 import {deckCompleteChecks} from '../deckCompleteChecks.js'
 import {buildDeckReport,deckReportHtml,DECK_STANDARDS} from '../deckCalculationReport.js'
-import {REPORT_TEXT_TABLES} from '../deckReportText.js'
+import {REPORT_TEXT_TABLES,sectionNote} from '../deckReportText.js'
+import {deckDesignSectionInventory} from '../deckDesignSectionInventory.js'
 
 const accents=/[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i
 const html=(input,locale,meta)=>{const c=deckCompleteChecks(input);return deckReportHtml(buildDeckReport(input,c,{locale,meta}),tex=>`<i>${tex.replace(/</g,'&lt;')}</i>`)}
@@ -55,4 +56,9 @@ test('M and V diagrams carry the extreme values at every span and support',()=>{
    for(const key of ['Mmin','Vmax','Vmin'])if(n>1)assert.ok(values.includes(e.governing[key].value.toFixed(2)),`${stage} ${key}`)
   })
  }
+})
+test('the report explains why distortional buckling does not apply to deck and where web crippling and bond are',()=>{
+ assert.match(html(full(),'vi'),/Không áp dụng cho tôn sàn/);assert.match(html(full(),'en'),/Not applicable to floor deck/)
+ const input=full(),ids=deckDesignSectionInventory(input.geometry,input.profile).rows.filter(r=>r.value===null).map(r=>r.id)
+ for(const id of ids)for(const locale of ['vi','en'])assert.ok(sectionNote(locale,id).length>40,id)
 })

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import {deckText} from '../deckslab/deckI18n.js'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
+import {sectionNote} from '../deckslab/deckReportText.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
@@ -214,7 +215,8 @@ function set(key,value,type){
           <tr v-for="item in designInventory?.rows||[]" :key="item.id">
             <th scope="row"><strong>{{deckMessage(locale,item.label)}}</strong><small>{{item.reference}}</small></th>
             <td class="inventory-value">{{item.value===null?'—':fmt(item.value)}} <span v-if="item.value!==null">{{item.unit}}</span></td>
-            <td><span class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED'||item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{deckStatus(locale,item.status)}}</span><small class="inventory-explanation">{{deckMessage(locale,item.detail)}}</small></td>
+            <td><span v-if="sectionNote(locale,item.id)" class="inventory-note" tabindex="0" :aria-describedby="'deck-note-'+item.id"><span class="inventory-status">{{deckStatus(locale,item.status)}} <span aria-hidden="true">ⓘ</span></span><span :id="'deck-note-'+item.id" class="inventory-tip" role="tooltip">{{sectionNote(locale,item.id)}}</span></span>
+            <span v-else class="inventory-status" :class="{'inventory-calculated':item.status==='CALCULATED'||item.status==='CALCULATED_PLATE'||item.status==='PRELIMINARY_EWM'||item.status==='PRELIMINARY_G2'}">{{deckStatus(locale,item.status)}}</span><small class="inventory-explanation">{{deckMessage(locale,item.detail)}}</small></td>
           </tr>
         </tbody>
       </table>
@@ -333,6 +335,9 @@ function set(key,value,type){
 .engineering-inventory td:nth-child(3){width:34%;text-align:left}
 .engineering-inventory th small,.engineering-inventory .inventory-explanation{display:block;font-size:12px;font-weight:400;color:#3e4550;line-height:1.5;margin-top:5px}
 .engineering-inventory .inventory-status{font-size:12px;font-weight:700;color:#855d18;overflow-wrap:anywhere}
+.inventory-note{position:relative;display:inline-block;cursor:help}
+.inventory-tip{display:none;position:absolute;z-index:20;right:0;bottom:calc(100% + 6px);width:min(360px,75vw);padding:11px 13px;border-radius:8px;background:#163751;color:#fff;font-size:13px;font-weight:400;line-height:1.55;text-align:left;box-shadow:0 6px 20px #0003}
+.inventory-note:hover .inventory-tip,.inventory-note:focus .inventory-tip{display:block}
 .engineering-inventory .inventory-status.inventory-calculated{color:#1a644f}
 @media(max-width:700px){.engineering-inventory th,.engineering-inventory td{font-size:12px!important;padding:8px 4px!important}}
 </style>

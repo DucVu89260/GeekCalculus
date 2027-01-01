@@ -55,6 +55,12 @@ const REASONS={
  WEAK_AXIS_INPUT:['Kiểm tra thép phân bố và vị trí của nó. Thép phải nằm trong lớp bê tông trên đỉnh sóng.','Check the distribution bars and their level. The bars must lie in the concrete above the deck.'],
  COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
 }
+/** Why a limit state has no strength among the properties of the deck sheet (Section 02.2, report). Keys are inventory row ids. */
+const SECTION_NOTES={
+ distortional:['Không áp dụng cho tôn sàn (tole deck). AISI S100 Chương F4 xét cánh chịu nén có một mép tự do với gân mép, như xà gồ C hoặc Z: cánh và gân mép cùng xoay quanh góc nối với bụng. Cánh tôn sàn được bụng giữ ở cả hai bên, không có mép tự do để xoay. Mất ổn định cục bộ của cánh vẫn được tính bằng bề rộng hữu hiệu trong C1 và C2.','Not applicable to floor deck. AISI S100 Chapter F4 covers compression flanges with one free edge and an edge stiffener, such as C and Z purlins: flange and stiffener rotate together about the corner with the web. A deck flange is held by a web on both sides and has no free edge to rotate. Local buckling of the flange is still included through the effective width in C1 and C2.'],
+ webCrippling:['Có áp dụng, được tính theo từng gối ở C4 (gối biên) và C5 (gối giữa). Sức kháng ép bụng phụ thuộc bề rộng gối, loại gối và liên kết tôn vào gối, nên không có một giá trị chung cho tiết diện tôn.','Applicable, calculated per support in C4 (end) and C5 (interior). The web crippling strength depends on the bearing width, the support type and the fastening, so the deck section has no single value.'],
+ bond:['Có áp dụng cho sàn liên hợp, được tính ở S1 và S2. Liên kết trượt là tính chất của tôn và bê tông làm việc cùng nhau, không phải của riêng tấm tôn. Khi thi công, tôn chịu lực một mình nên chưa có liên kết này.','Applicable to the composite slab, calculated in S1 and S2. Shear bond belongs to deck and concrete acting together, not to the deck sheet alone. During construction the deck carries the load by itself, so this bond does not exist yet.'],
+}
 /** Assumptions about data that is not confirmed. */
 const CONDITIONS={
  STUD_MATERIAL:['Đinh là loại hàn có mũ AWS D1.1 Type B, có Fu không nhỏ hơn cấp đã chọn.','Studs are AWS D1.1 Type B headed studs with Fu not below the selected grade.'],
@@ -110,6 +116,7 @@ export const completeStatusLabel=lookup(STATUS)
 export const completeReason=lookup(REASONS)
 export const completeCondition=lookup(CONDITIONS)
 export const completeBasis=lookup(BASIS)
+export const sectionNote=(locale,id)=>SECTION_NOTES[id]?pick(SECTION_NOTES[id],locale):''
 export const completeExclusion=lookup(EXCLUSIONS)
 export const completeWarning=lookup(WARNINGS)
-export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,BASIS,EXCLUSIONS,WARNINGS}
+export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,SECTION_NOTES,BASIS,EXCLUSIONS,WARNINGS}

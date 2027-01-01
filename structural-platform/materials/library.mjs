@@ -13,8 +13,7 @@ const load = list => { all = list.filter(row => row && typeof row.code === 'stri
 /** Replaces the library. Lists made by `live` change in place, so modules that hold them see the new rows. */
 export function setMaterials(list) { load(list); for (const update of refresh) update() }
 /**
- * Symmetric I sections of the section database, as { code, name, en, d, bf, tw, tf } in mm. They reach the lists with the next
- * `setMaterials`, which rebuilds them, so call this first.
+ * Symmetric I sections of the section database, as { code, name, en, d, bf, tw, tf } in mm.
  */
 export function setSections(list, types) {
   const shapes = new Map(types.map(t => [t.id, t.shape])); const even = (p, a, b, both) => (p[a] ?? p[both]) === (p[b] ?? p[both])
@@ -22,6 +21,7 @@ export function setSections(list, types) {
     .filter(({ p }) => even(p, 'top_flange_width', 'bottom_flange_width', 'width') && even(p, 'top_flange_thickness', 'bottom_flange_thickness', 'flange_thickness'))
     .map(({ s, p }) => ({ code: s.code, name: s.name_vi, en: s.name_en, d: p.depth, bf: p.top_flange_width ?? p.width, tw: p.web_thickness, tf: p.top_flange_thickness ?? p.flange_thickness }))
     .filter(s => [s.d, s.bf, s.tw, s.tf].every(v => Number.isFinite(v) && v > 0) && s.d > 2 * s.tf && s.bf > s.tw)
+  for (const update of refresh) update()
 }
 export const catalogSections = () => sections
 /** An array or object built from the rows and rebuilt, as the same object, whenever the library changes. */

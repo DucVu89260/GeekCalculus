@@ -6,7 +6,7 @@ const props = defineProps({ groups: { type: Array, required: true }, locale: { t
 const emit = defineEmits(['pick'])
 const picked = ref('')
 const find = code => props.groups.flatMap(g => g.items).find(i => i.code === code) ?? null
-const shown = computed(() => { const item = find(props.code ?? picked.value); return item && Object.entries(props.current).every(([k, v]) => item[k] === v) ? item.code : '' })
+const shown = computed(() => { const item = find(props.code ?? picked.value); return item && Object.entries(props.current).every(([k, v]) => item[k] === undefined || item[k] === v) ? item.code : '' })
 function choose(event) { picked.value = event.target.value; const item = find(picked.value); if (item || props.code !== undefined) emit('pick', item) }
 </script>
 

@@ -44,7 +44,7 @@ test('a chosen grade is saved, opened and named in the report until one of its v
 
 test('a converted concrete class is explained in the report', () => {
   const calculator = CALCULATORS.simple_base; const report = code => { const form = defaults(calculator); form.library = {}; choose(calculator, form, pickersOf(calculator).find(p => p.id === 'conc.concrete'), code); return ['vi', 'en'].map(locale => JSON.stringify(buildModuleReport({ calculator, form, locale }))) }
-  const [vi, en] = report('B25'); assert.match(vi, /quy đổi gần đúng từ cấp B25/); assert.match(en, /approximate conversion from class B25/); assert.doesNotMatch(report('en_c25_30')[1], /approximate conversion/)
+  const [vi, en] = report('class:B25'); assert.match(vi, /quy đổi gần đúng từ cấp B25/); assert.match(en, /approximate conversion from class B25/); assert.doesNotMatch(report('en_c25_30')[1], /approximate conversion/)
 })
 
 test('the report shows the 3D model in the view chosen on the page, for every type', () => {

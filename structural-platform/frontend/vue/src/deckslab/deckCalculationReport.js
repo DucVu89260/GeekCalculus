@@ -234,16 +234,35 @@ function sectionSvg(p,g,locale){
   `<path d="M${X(0)} 180H${X(p.pitchMm)} M${X(0)} 175v10 M${X(p.pitchMm)} 175v10" stroke="#333" fill="none"/><text x="${X(p.pitchMm/2)}" y="200" text-anchor="middle">s = ${f(p.pitchMm,1)}</text>`+
   `<text x="${X(1.5*p.pitchMm)}" y="${Y(p.slabTotalDepthMm)-6}" text-anchor="middle">h = ${f(p.slabTotalDepthMm,0)}; h<tspan dy="3" font-size="9">r</tspan><tspan dy="-3"> = ${f(p.deckDepthMm,0)}</tspan>; t = ${f(p.nominalThicknessMm-p.coatingDeductionMm)}</text></svg>`
 }
+/** M and V envelopes with the extreme values written at every support and at the section of the largest M of every span. */
 function envelopeSvg(envelope,locale){
- const W=700,x0=40,x1=690,total=envelope.spansM.reduce((a,b)=>a+b,0),X=x=>x0+(x1-x0)*x/total
- const spans=[];let o=0
- for(const s of envelope.spansM){spans.push(Array.from({length:33},(_,j)=>({x:o+s*j/32,v:inspectEnvelopeAtX(envelope,o+s*j/32,j?'left':'right')})));o+=s}
+ const W=700,x0=40,x1=690,mBase=108,vBase=290,total=envelope.spansM.reduce((a,b)=>a+b,0),X=x=>x0+(x1-x0)*x/total
+ const spans=[],peaks=[];let o=0
+ envelope.spansM.forEach((s,i)=>{
+  const at=(x,side)=>({x:o+x,v:inspectEnvelopeAtX(envelope,o+x,side)}),top=envelope.perSpan?.[i]?.Mmax?.localXM
+  // A span without an interior maximum is labelled at midspan.
+  const peak=at(top>s*.02&&top<s*.98?top:s/2,'left')
+  peaks.push(peak)
+  spans.push([...Array.from({length:33},(_,j)=>at(s*j/32,j?'left':'right')),peak].sort((a,b)=>a.x-b.x));o+=s
+ })
  const flat=spans.flat(),mMax=Math.max(1e-9,...flat.flatMap(q=>[Math.abs(q.v.Mmax.M),Math.abs(q.v.Mmin.M)])),vMax=Math.max(1e-9,...flat.flatMap(q=>[Math.abs(q.v.Vmax.V),Math.abs(q.v.Vmin.V)]))
- const curve=(get,base,scale,color)=>spans.map(s=>`<path d="${s.map((q,i)=>(i?'L':'M')+X(q.x).toFixed(1)+' '+(base+scale*get(q.v)).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="1.8"/>`).join('')
- let sx=0;const supports=[0,...envelope.spansM.map(s=>sx+=s)].map((x,i)=>`<path d="M${X(x)} 10V275" stroke="#bbb" stroke-dasharray="3 4"/><text x="${X(x)}" y="290" text-anchor="middle">${envelope.supportNames?.[i]??'S'+(i+1)}</text>`).join('')
- return `<svg viewBox="0 0 ${W} 298" role="img" aria-label="${locale==='vi'?'Biểu đồ bao M và V':'M and V envelope'}">${supports}<path d="M${x0} 75H${x1} M${x0} 210H${x1}" stroke="#555"/>`+
-  `<text x="2" y="14">M (kN·m/m)</text><text x="2" y="149">V (kN/m)</text>`+
-  curve(v=>v.Mmax.M,75,52/mMax,'#17659b')+curve(v=>v.Mmin.M,75,52/mMax,'#9b5686')+curve(v=>v.Vmax.V,210,-52/vMax,'#b36b27')+curve(v=>v.Vmin.V,210,-52/vMax,'#4c7a62')+'</svg>'
+ const mY=m=>mBase+66*m/mMax,vY=v=>vBase-62*v/vMax,C={Mmax:'#17659b',Mmin:'#9b5686',Vmax:'#b36b27',Vmin:'#4c7a62'}
+ const curve=(get,Y,color)=>spans.map(s=>`<path d="${s.map((q,i)=>(i?'L':'M')+X(q.x).toFixed(1)+' '+Y(get(q.v)).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="1.8"/>`).join('')
+ const size=(x1-x0)*Math.min(...envelope.spansM)/total<50?7.5:9.5
+ const label=(x,y,value,key,anchor='middle')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" style="font-size:${size}px;fill:${C[key]};stroke:#fff;stroke-width:2.5px;paint-order:stroke">${f(value)}</text>`
+ const above=-4,below=size+2,labels=[],wide=size*2.9
+ // Curve heights of one span under a label, so the number stays clear of the line.
+ const under=(i,from,to,y)=>spans[i].filter(q=>X(q.x)>=from-1&&X(q.x)<=to+1).map(q=>y(q.v))
+ peaks.forEach(({x,v},i)=>labels.push(label(X(x),mY(v.Mmax.M)+below,v.Mmax.M,'Mmax'),label(X(x),Math.min(mBase,mY(v.Mmin.M),...under(i,X(x)-wide/2,X(x)+wide/2,q=>mY(q.Mmin.M)))+above,v.Mmin.M,'Mmin')))
+ spans.forEach((s,i)=>{
+  const a=s[0],b=s.at(-1)
+  if(i)labels.push(label(X(a.x),mY(a.v.Mmin.M)+above,a.v.Mmin.M,'Mmin'),label(X(a.x),Math.max(mBase,mY(a.v.Mmax.M))+below,a.v.Mmax.M,'Mmax'))
+  for(const [q,dx,anchor] of [[a,3,'start'],[b,-3,'end']]){const from=X(q.x)+(dx<0?dx-wide:0),to=X(q.x)+(dx<0?0:dx+wide);labels.push(label(X(q.x)+dx,Math.min(vBase,...under(i,from,to,v=>vY(v.Vmax.V)))+above,q.v.Vmax.V,'Vmax',anchor),label(X(q.x)+dx,Math.max(vBase,...under(i,from,to,v=>vY(v.Vmin.V)))+below,q.v.Vmin.V,'Vmin',anchor))}
+ })
+ let sx=0;const supports=[0,...envelope.spansM.map(s=>sx+=s)].map((x,i)=>`<path d="M${X(x)} 22V372" stroke="#bbb" stroke-dasharray="3 4"/><text x="${X(x)}" y="387" text-anchor="middle">${envelope.supportNames?.[i]??'S'+(i+1)}</text>`).join('')
+ return `<svg viewBox="0 0 ${W} 395" role="img" aria-label="${locale==='vi'?'Biểu đồ bao M và V':'M and V envelope'}">${supports}<path d="M${x0} ${mBase}H${x1} M${x0} ${vBase}H${x1}" stroke="#555"/>`+
+  `<text x="2" y="14">M (kN·m/m)</text><text x="2" y="210">V (kN/m)</text>`+
+  curve(v=>v.Mmax.M,mY,C.Mmax)+curve(v=>v.Mmin.M,mY,C.Mmin)+curve(v=>v.Vmax.V,vY,C.Vmax)+curve(v=>v.Vmin.V,vY,C.Vmin)+labels.join('')+'</svg>'
 }
 export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
  const L=(vi,en)=>locale==='vi'?vi:en,p=input.profile,g=input.geometry,sections=[]
@@ -305,7 +324,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    [['M+ (kN·m/m)','Mmax'],['M− (kN·m/m)','Mmin'],['|V| (kN/m)','Vabs']].map(([label,k])=>[label,f(k==='Vabs'?Math.abs(q(k).value):q(k).value),locationText({span:q(k).span,spanName:e.spanNames?.[q(k).span-1],xM:q(k).globalXM},locale),q(k).caseId])),
    {type:'svg',svg:envelopeSvg(e,locale)})
  }
- sec(L('Nội lực','Internal forces'),para(L('Dầm liên tục EI không đổi, tải phân bố đều và một tải tập trung khi thi công. Hoạt tải và bê tông ướt được đặt bất lợi theo từng nhịp. M dương vẽ xuống dưới.','Continuous beam with constant EI, uniform loads and one concentrated construction load. Live load and wet concrete are patterned span by span. Positive M is drawn downward.')),
+ sec(L('Nội lực','Internal forces'),para(L('Dầm liên tục EI không đổi, tải phân bố đều và một tải tập trung khi thi công. Hoạt tải và bê tông ướt được đặt bất lợi theo từng nhịp. M dương vẽ xuống dưới. Số trên biểu đồ là giá trị bao lớn nhất và nhỏ nhất: M tại gối và tại tiết diện có M dương lớn nhất của mỗi nhịp, V tại mép trái và mép phải mỗi gối.','Continuous beam with constant EI, uniform loads and one concentrated construction load. Live load and wet concrete are patterned span by span. Positive M is drawn downward. The numbers on the diagrams are the largest and smallest envelope values: M at the supports and at the section of the largest positive M of each span, V on the left and right side of each support.')),
   input.shoring?para(L('Khi thi công, tôn là dầm liên tục trên các gối S và hàng chống T, coi là gối cứng. Nhịp L1.2 là đoạn thứ hai của nhịp 1.','In construction the deck is a continuous beam over the supports S and the shore lines T, all rigid. Span L1.2 is the second segment of span 1.')):null,...forces,
   ...(checks.construction.data?.shores?[{type:'h',text:L('Phản lực lên hàng chống','Shore line reactions')},table([L('Hàng chống','Shore line'),'X (m)',L('Ru tính toán (kN/m)','Factored Ru (kN/m)'),L('Do trọng lượng sàn, không hệ số (kN/m)','From slab weight, unfactored (kN/m)'),L('Tổ hợp','Combination')],checks.construction.data.shores.map(s=>[s.name,f(s.xM),f(s.RuKn),f(s.slabKn),s.caseId]))]:[]))
  for(const [stage,title] of [['construction',L('Kiểm tra giai đoạn thi công','Construction stage checks')],['service',L('Kiểm tra giai đoạn sử dụng','Service stage checks')]]){

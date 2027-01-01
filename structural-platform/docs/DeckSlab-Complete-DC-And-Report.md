@@ -166,6 +166,6 @@ Line loads, moving loads and groups of concentrated loads with overlapping effec
 ## Code
 
 - `deckslab/deckCompleteChecks.js`: all rows. `deckslab/deckServiceStiffness.js`: stiffness and deflection.
-- `deckslab/deckCalculationReport.js`: report blocks and standalone A4 HTML. It reads results and does not recalculate them.
+- `deckslab/deckCalculationReport.js`: report blocks and standalone A4 HTML. It reads results and does not recalculate them. The M and V diagrams carry the envelope extremes at every support and span.
 - `deckslab/deckReportText.js` and `deckslab/deckMessages.js`: Vietnamese and English wording. Engine codes and engine messages stay in English.
 - `components/DeckCalculationReport.vue`: preview, print or save as PDF, HTML download.

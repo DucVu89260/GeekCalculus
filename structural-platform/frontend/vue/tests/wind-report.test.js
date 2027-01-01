@@ -41,7 +41,7 @@ test('derived parameters, conditions of use and SAP2000 loads are in the report'
   const vi = buildWindReport({ calculator, form, sap, locale: 'vi' }); const en = buildWindReport({ calculator, form, sap, locale: 'en' })
   const block = (r, heading) => r.blocks.find(b => b.heading === heading)
   assert.ok(block(vi, 'Thông số tính được').lines[0].rows.some(r => r[0] === 'q_{h}' && /kPa$/.test(r[2]))); assert.ok(block(en, 'Derived parameters').lines[0].rows.some(r => r[0] === 'GC_{pi}' && r[2] === '±0.180'))
-  assert.ok(block(vi, 'Kiểm tra điều kiện áp dụng').lines[0].rows.every(r => r[4] === 'Đạt')); assert.equal(block(en, 'SAP2000 area loads').lines.filter(k => k.kind === 'table').length, 3)
+  assert.ok(block(vi, 'Kiểm tra điều kiện áp dụng').lines[0].rows.every(r => r[4] === 'Đạt')); assert.equal(block(en, 'SAP2000 area loads').lines.filter(k => k.kind === 'table').length, 4)
   assert.doesNotMatch(JSON.stringify(en), /[ăđơưạảấầẩậắếềểệỉịọỏốồổộớờởợụủứừửựỳỵỷ]/i)
 })
 test('input is kept per user while the page is open, and a converted speed reaches the calculators', () => {

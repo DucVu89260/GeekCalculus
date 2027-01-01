@@ -1,7 +1,7 @@
 /** Display and VI/EN report of the wind calculators. Report lines have the shape used by CfsBeamReport.vue. */
-import { SAP_TABLE, hasSapLoads, sapLoads, sapZones } from '../../../../standards/wind/sap-loads.mjs'
+import { SAP_TABLE, TOTALS_NOTE, hasSapLoads, sapLoads, sapShort, sapZones } from '../../../../standards/wind/sap-loads.mjs'
 import { vietnamBasis } from '../../../../standards/wind/vietnam-basis.mjs'
-import { sapModels } from '../../../../standards/wind/models.mjs'
+import { sapModels, sapTotals } from '../../../../standards/wind/models.mjs'
 import { MODELS } from '../../../../standards/wind/models.mjs'
 import { VIEW, render } from '../../../../standards/wind/scene.mjs'
 import { EDITIONS, compute, toInput, visible } from '../../../../standards/wind/core.mjs'
@@ -75,6 +75,7 @@ export function vietnamLines(basis, locale) {
   return [{ kind: 'table', head: [m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], rows: [[m('Địa điểm (tên năm 2022)', 'Place (2022 names)'), `${p.location}, ${p.province}`], [m('Vùng gió', 'Wind zone'), p.zone], [m('Nguồn', 'Source'), m(`QCVN 02:2022/BXD, Bảng 5.1, trang ${p.source.printed_page}`, `QCVN 02:2022/BXD, Table 5.1, page ${p.source.printed_page}`)], [m('Chu kỳ lặp, cấp rủi ro', 'Return period, Risk Category'), `${basis.years} ${m('năm', 'years')}, ${basis.risk} (${basis.label})`], [m('Dạng địa hình', 'Terrain'), `${basis.terrain} (TCVN 2737:2023) = Exposure ${basis.exposure} (ASCE 7)`], [m('V dùng để tính', 'V used'), f.value(basis.V, 'm/s')]] }, ...basis.items.map(f.line), ...basis.notes.map(k => text(say(k, vi)))]
 }
 
+const totalTable = (totals, f, m) => ({ kind: 'table', head: [m('Tên tải', 'Pattern'), 'ΣF_{X}', 'ΣF_{Y}', 'ΣF_{Z}', ...(totals[0].report === null ? [] : [m('F thuyết minh', 'F of the report')])], rows: totals.map(t => [t.name.replace('-', '−'), ...t.F.map(v => f.n(v, 1)), ...(t.report === null ? [] : [`${sapShort(t) ? '< ' : ''}${f.n(t.report, 1)}`])]) })
 /** Area names, loads and notes of the SAP2000 step, or nothing when it is not used. */
 export function sapLines(calculator, form, result, sap, locale) {
   if (!sap?.on || !hasSapLoads(calculator.id)) return []
@@ -82,7 +83,8 @@ export function sapLines(calculator, form, result, sap, locale) {
   return [{ kind: 'text', value: m(`Bảng ${SAP_TABLE}, kN/m².`, `Table ${SAP_TABLE}, kN/m².`) }, ...loads.notes.map(k => ({ kind: 'text', value: say(k, vi) })),
     ...sapModels(calculator.id, input, result.geometry, loads, vi).slice(0, 1).map(k => ({ kind: 'figure', ...render(k.scene, { ...VIEW, ...k.view }, k.size), title: k.title })),
     { kind: 'text', value: m('Vùng gió của từng tấm theo hướng gió:', 'Wind zone of each area by wind direction:') }, { kind: 'table', head: [m('Tấm', 'Area'), ...zones.heads], rows: zones.rows.map(r => [r.area, ...r.zones.map(z => say(z, vi))]) },
-    ...Array.from({ length: Math.ceil(loads.patterns.length / 8) }, (_, k) => ({ kind: 'table', head: [m('Tấm', 'Area'), m('Vị trí', 'Position'), ...loads.patterns.slice(8 * k, 8 * k + 8).map(p => p.replace('-', '−'))], rows: loads.rows.map(r => [r.area, say(r.name, vi), ...r.values.slice(8 * k, 8 * k + 8).map(v => (v === null ? '' : f.n(v)))]) }))]
+    ...Array.from({ length: Math.ceil(loads.patterns.length / 8) }, (_, k) => ({ kind: 'table', head: [m('Tấm', 'Area'), m('Vị trí', 'Position'), ...loads.patterns.slice(8 * k, 8 * k + 8).map(p => p.replace('-', '−'))], rows: loads.rows.map(r => [r.area, say(r.name, vi), ...r.values.slice(8 * k, 8 * k + 8).map(v => (v === null ? '' : f.n(v)))]) })),
+    { kind: 'heading', value: m('Kiểm tra tổng lực (kN)', 'Check of the total force (kN)') }, totalTable(sapTotals(calculator.id, input, result.geometry, loads), f, m), { kind: 'text', value: say(TOTALS_NOTE, vi) }]
 }
 
 export function buildWindReport({ calculator, form, view, vietnam = null, place = null, sap = null, locale = 'vi', title = '', author = '', date = '' }) {

@@ -74,3 +74,10 @@ test('rows use only fields and lists of the library schema', () => {
     for (const field of fields) if (field.required) assert.notEqual(row.properties[field.key], undefined, `${row.code}: ${field.key}`)
   }
 })
+
+test('B22.5 lies halfway between B20 and B25 and is marked for review', () => {
+  const [low, mid, high] = ['concrete_b20', 'concrete_b22_5', 'concrete_b25'].map(code => byCode.get(code))
+  assert.equal(mid.status, 'review'); assert.equal(mid.properties.cube_strength, 22.5)
+  for (const key of ['elastic_modulus', 'compressive_strength', 'tensile_strength', 'design_compressive_strength', 'design_tensile_strength']) assert.ok(Math.abs(mid.properties[key] - (low.properties[key] + high.properties[key]) / 2) < 1e-9, key)
+  assert.deepEqual(byCode.get('aci_fc17').equivalents.map(e => e.code), ['concrete_b20', 'concrete_b22_5'])
+})

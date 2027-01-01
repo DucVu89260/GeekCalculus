@@ -122,7 +122,7 @@ Git pull chỉ cập nhật code, không chuyển database hoặc localStorage.
 
 ## Thư viện vật liệu: seed, backup và chuyển sang máy chủ khác
 
-`database/seeds/materials.json` có 212 vật liệu: thép, bu lông, bu lông hóa chất (thanh ren và keo), que hàn,
+`database/seeds/materials.json` có 213 vật liệu: thép, bu lông, bu lông hóa chất (thanh ren và keo), que hàn,
 bê tông, cốt thép. File này do `node scripts/build-materials-seed.mjs` tạo ra; sửa giá trị trong script, không
 sửa tay file JSON. Ở mỗi dòng, `status` cho biết mức đối chiếu: `original` (đã so với bản gốc), `published`
 (lấy từ bản đăng tải), `review` (phải kiểm tra trước khi dùng).

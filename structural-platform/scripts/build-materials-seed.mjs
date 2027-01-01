@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs'
 
-const SEED_VERSION = 'materials-2027-02'
+const SEED_VERSION = 'materials-2027-03'
 const rows = []
 const round = (v, n) => Number(v.toFixed(n))
 const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined))
@@ -170,11 +170,14 @@ for (const [g, ksi] of [['E60XX', 60], ['E70XX', 70], ['E80XX', 80]]) {
 const concrete = {}
 // B: R_b,n, R_bt,n, R_b, R_bt, E_b/1000 for heavy concrete, TCVN 5574:2018 Tables 6, 7 and 10.
 const TCVN = { 15: [11, 1.1, 8.5, 0.75, 24], 20: [15, 1.35, 11.5, 0.9, 27.5], 25: [18.5, 1.55, 14.5, 1.05, 30], 30: [22, 1.75, 17, 1.15, 32.5], 35: [25.5, 1.95, 19.5, 1.3, 34.5], 40: [29, 2.1, 22, 1.4, 36], 45: [32, 2.25, 25, 1.5, 37], 50: [36, 2.45, 27.5, 1.6, 38], 55: [39.5, 2.6, 30, 1.7, 39], 60: [43, 2.75, 33, 1.8, 39.5], 70: [50, 3, 37, 1.9, 41], 80: [57, 3.3, 41, 2.1, 42], 90: [64, 3.6, 44, 2.15, 42.5], 100: [71, 3.8, 47.5, 2.2, 43] }
-for (const [B, [Rbn, Rbtn, Rb, Rbt, Eb]] of Object.entries(TCVN)) concrete[B] = add('concrete', 'VN', `concrete_b${B}`, `B${B}`, [`Bê tông B${B}`, `Concrete B${B}`], 'TCVN 5574:2018', 'published',
-  { elastic_modulus: Eb * 1000, poisson_ratio: 0.2, density: 2500, thermal_expansion: 1e-5, cube_strength: Number(B), compressive_strength: Rbn, tensile_strength: Rbtn, design_compressive_strength: Rb, design_tensile_strength: Rbt, ultimate_strain: round(B <= 60 ? 0.0035 : 0.0033 - 0.0005 * (B - 70) / 30, 5) },
-  { source: 'TCVN 5574:2018, Bảng 6, Bảng 7, Bảng 10 (bê tông nặng)' })
+// B22.5 (the former M300) is not a class of TCVN 5574:2018. Its values are the straight line between B20 and B25.
+const between = { '22.5': TCVN[20].map((v, i) => round((v + TCVN[25][i]) / 2, 3)) }
+const INTERPOLATED = ['Cấp trung gian, không có trong bảng của TCVN 5574:2018 (tương ứng mác M300 trước đây). Các giá trị nội suy tuyến tính giữa B20 và B25; cần xác nhận trước khi dùng trong thuyết minh nộp thẩm tra.', 'Intermediate class, not in the tables of TCVN 5574:2018 (the former grade M300). Values are a straight line between B20 and B25; confirm them before use in a report for design review.']
+for (const [B, [Rbn, Rbtn, Rb, Rbt, Eb]] of Object.entries({ ...TCVN, ...between }).sort((a, b) => a[0] - b[0])) concrete[B] = add('concrete', 'VN', `concrete_b${B.replace('.', '_')}`, `B${B}`, [`Bê tông B${B.replace('.', ',')}`, `Concrete B${B}`], between[B] ? 'TCVN 5574:2018 (nội suy / interpolated)' : 'TCVN 5574:2018', between[B] ? 'review' : 'published',
+  { elastic_modulus: round(Eb * 1000, 0), poisson_ratio: 0.2, density: 2500, thermal_expansion: 1e-5, cube_strength: Number(B), compressive_strength: Rbn, tensile_strength: Rbtn, design_compressive_strength: Rb, design_tensile_strength: Rbt, ultimate_strain: round(B <= 60 ? 0.0035 : 0.0033 - 0.0005 * (B - 70) / 30, 5) },
+  between[B] ? { source: 'Nội suy từ TCVN 5574:2018, Bảng 6, Bảng 7, Bảng 10 (bê tông nặng)', note: INTERPOLATED } : { source: 'TCVN 5574:2018, Bảng 6, Bảng 7, Bảng 10 (bê tông nặng)' })
 const EN = [[12, 15], [16, 20], [20, 25], [25, 30], [30, 37], [35, 45], [40, 50], [45, 55], [50, 60], [55, 67], [60, 75], [70, 85], [80, 95], [90, 105]]
-const B = Object.keys(TCVN).map(Number)
+const B = Object.keys(concrete).map(Number)
 const below = v => concrete[Math.max(...B.filter(b => b <= v))]; const above = v => { const k = B.filter(b => b >= v); return k.length ? concrete[Math.min(...k)] : null }
 for (const [fck, cube] of EN) {
   const fcm = fck + 8

@@ -1,8 +1,6 @@
-/** Frame forces from the tables that SAP2000 exports to Excel (.xlsx). The file is read in the browser only. */
+/** One source of frame forces: the tables that SAP2000 exports to Excel (.xlsx). It only reads the file, in the browser, and hands plain rows to buildBook. */
 import { unzip } from '../../../../standards/asce7-10-seismic-import.mjs'
-import { DEFAULT_PREFIXES, classifyFrames } from './roles.js'
-import { parsePositions, rowsAt } from './design.js'
-import { limitCases } from './fit.js'
+import { FORCE_KEYS, buildBook } from './force-book.js'
 
 export const LIMITS = { file: 80e6, rows: 400_000, part: 400e6, all: 900e6 }
 /** A problem with its Vietnamese and English text. */
@@ -36,7 +34,6 @@ async function* sheetRows(zip, target, strings) {
 
 // ---- tables ----
 const key = s => String(s ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase()
-const FORCE_KEYS = ['P', 'V2', 'V3', 'T', 'M2', 'M3']
 const TABLES = {
   forces: { need: ['frame', 'station', 'outputcase', ...FORCE_KEYS.map(k => k.toLowerCase())], also: ['casetype', 'steptype', 'stepnum', 'frameelem', 'elemstation'] },
   sections: { need: ['frame', 'analsect'], also: ['designsect', 'sectiontype'] },
@@ -100,100 +97,4 @@ export async function readForceBook(file, { onProgress = () => {} } = {}) {
   } catch (error) { if (error instanceof ExcelError) throw error; fail(`Tệp Excel không đọc được: ${error.message}`, `The Excel file cannot be read: ${error.message}`) }
   if (!found.forces.length) fail('Không thấy bảng Element Forces - Frames trong tệp. Trong SAP2000, chọn bảng này khi xuất ra Excel', 'The table Element Forces - Frames is not in the file. Choose it in SAP2000 when exporting to Excel')
   return buildBook(file.name, found)
-}
-
-const isCombination = r => /^comb/i.test(r.type)
-export const isEnvelope = r => /^(max|min)$/i.test(r.step.trim())
-/** Member type said by the file name, for a file without the section table: "…_COL_…", "…_RAFTER_…", "…_CANOPY_…". */
-export function roleOfFile(name) {
-  const words = new Set(String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/))
-  const found = Object.entries({ column: ['col', 'cols', 'column', 'columns', 'cot'], rafter: ['rafter', 'rafters', 'keo'], parapet: ['parapet', 'parapets'], canopy: ['canopy', 'canopies'] }).filter(([, list]) => list.some(w => words.has(w)))
-  return found.length === 1 ? found[0][0] : null
-}
-/** Frames with their type, stations and forces; nothing is filtered yet. */
-export function buildBook(filename, { forces, sections, connectivity, joints }, prefixes = DEFAULT_PREFIXES) {
-  const rows = Map.groupBy(forces, r => r.frame); const origin = [0, 0, 0]
-  const points = Object.fromEntries([...joints].map(([id, xyz]) => [id, { xyz }]))
-  // Without coordinates the direction stays unknown; the whole model in the tables still helps to find what a canopy is fixed to.
-  const names = new Set([...rows.keys(), ...connectivity.keys()])
-  const given = sections.size ? null : roleOfFile(filename)
-  const listed = classifyFrames({ points, frames: [...names].map(frame => ({ frame, section: sections.get(frame) ?? '', point_i: connectivity.get(frame)?.i, point_j: connectivity.get(frame)?.j })) }, prefixes, given ? Object.fromEntries([...rows.keys()].map(f => [f, given])) : {})
-  const frames = listed.filter(f => rows.has(f.frame)).map(f => {
-    const own = rows.get(f.frame); let first = Infinity; let last = -Infinity; for (const r of own) { first = Math.min(first, r.station); last = Math.max(last, r.station) }
-    const link = connectivity.get(f.frame); const known = link && joints.has(link.i) && joints.has(link.j); const span = known ? Math.hypot(...joints.get(link.i).map((v, k) => v - joints.get(link.j)[k])) : NaN
-    const L = [link?.L, span].find(v => v > 0) ?? null
-    return { frame: f.frame, section: f.section, role: f.role, direction: known ? f.direction : 'UNKNOWN', a: known ? f.a : origin, L, first, last, offsetJ: L === null ? null : Math.max(0, L - last), rows: own }
-  }).sort((a, b) => a.frame.localeCompare(b.frame, 'en', { numeric: true }))
-  const combos = [...Map.groupBy(forces, r => r.case)].map(([name, own]) => ({ name, combination: own[0].type === '' ? null : isCombination(own[0]), envelope: own.some(isEnvelope) }))
-  return { filename, frames, combos, count: forces.length }
-}
-/** Several files read as one. A frame that comes again takes its newer forces. */
-export function joinBooks(books) {
-  const frames = new Map(books.flatMap(b => b.frames.map(f => [f.frame, f]))); const combos = new Map()
-  for (const c of books.flatMap(b => b.combos)) { const old = combos.get(c.name); combos.set(c.name, old ? { ...old, envelope: old.envelope || c.envelope } : c) }
-  return { filename: books.map(b => b.filename).join(', '), frames: [...frames.values()].sort((a, b) => a.frame.localeCompare(b.frame, 'en', { numeric: true })), combos: [...combos.values()], count: [...frames.values()].reduce((n, f) => n + f.rows.length, 0) }
-}
-
-// ---- positions and cases ----
-/** Calculators whose forces all come from one member end. */
-export const takesOneFrame = calculator => calculator.loads.every(([k]) => ['N', 'V', 'M'].includes(k))
-const AT_BASE = new Set(['simple_base', 'moment_base', 'stiffened_base', 'shear_lug', 'headed_anchor', 'hooked_anchor', 'expansion_anchor', 'undercut_anchor', 'screw_anchor', 'adhesive_anchor'])
-/** Ends by the project's drawing convention: column and parapet upward, rafter from the ridge down, canopy from the column outward. */
-export function usualEnds(role, id) { const upright = role === 'column' || role === 'parapet'; return upright && !AT_BASE.has(id) ? { start: false, end: true } : { start: true, end: false } }
-export const usualRole = id => (AT_BASE.has(id) || ['bolted_column_splice', 'welded_column_splice'].includes(id) ? 'column' : id === 'embedded_plate' ? 'canopy' : ['brace_gusset', 'hss_slotted_gusset', 'clevis_pin', 'hss_splice'].includes(id) ? 'other' : 'rafter')
-
-const SOURCE = { N: 'P', V: 'V2', M: 'M3' }
-const itemOf = f => {
-  const cases = f.rows.map((r, i) => ({ record_id: `${f.frame}:${i}`, frame: f.frame, case_kind: 'combination', output_case: r.case, step_type: r.step, step_num: r.num, element: r.element, station: r.station, element_station: r.elem, station_m: r.station, concurrency: isEnvelope(r) ? 'envelope' : 'concurrent', forces: r.forces }))
-  return { frame: f.frame, length_m: f.L ?? f.last, ends: { faces: null }, cases, rows: cases }
-}
-/** Positions of one frame: [name, station]. The first and last stations of SAP2000 are the faces of the end offsets. */
-export function marksOf(frame, ends) {
-  const custom = parsePositions(ends.custom, frame.L ?? frame.last); if (custom === null) return null
-  return [...(ends.start ? [['start', frame.first]] : []), ...(ends.end ? [['end', frame.last]] : []), ...custom.map(x => ['custom', x])]
-}
-/**
- * Max and Min rows of an envelope give a range for each component, not simultaneous values. Every real vector lies inside the
- * box of these ranges, so its corners are taken: N at both ends with the larger |V| and |M|. The embedded plate adds V·e to M
- * with their signs, so all corners are kept there.
- */
-function envelopeCorners(rows, loads, signed) {
-  const range = Object.fromEntries(FORCE_KEYS.map(k => [k, [Math.min(...rows.map(r => r.forces[k])), Math.max(...rows.map(r => r.forces[k]))]]))
-  const larger = ([a, b]) => (Math.abs(a) > Math.abs(b) ? a : b); const worst = Object.fromEntries(FORCE_KEYS.map(k => [k, larger(range[k])]))
-  const free = loads.filter(k => k === 'N' || signed); let out = [{ forces: worst, label: '' }]
-  for (const k of free) { const [a, b] = range[SOURCE[k]]; if (a !== b) out = out.flatMap(o => [[a, 'min'], [b, 'max']].map(([v, t]) => ({ forces: { ...o.forces, [SOURCE[k]]: v }, label: `${o.label}${o.label ? ' ' : ''}${k}${t}` }))) }
-  return out.map(o => ({ ...o, label: o.label || 'max' }))
-}
-const round = v => Number(v.toFixed(4)) || 0
-/**
- * Load cases for one calculator. Forces keep the signs of SAP2000. At End J a positive V2 pushes the member downwards on its
- * support, at End I a negative one does; the embedded plate adds V·e to M, so its V is turned at End J.
- */
-export function buildCases(calculator, frames, ends, names) {
-  const loads = calculator.loads.map(l => l[0]); const signed = calculator.id === 'embedded_plate'; const picked = new Set(names); const out = []; const missing = []; const peak = Object.fromEntries(FORCE_KEYS.map(k => [k, 0]))
-  for (const f of frames) {
-    const marks = marksOf(f, ends); if (marks === null) return { error: 'CUSTOM', cases: [], rows: [], missing: [], left: [] }
-    const unique = marks.filter((k, i) => marks.findIndex(o => Math.abs(o[1] - k[1]) <= 1e-6) === i)
-    const item = itemOf({ ...f, rows: f.rows.filter(r => picked.has(r.case)) }); if (!item.rows.length) continue
-    const add = (r, combo, forces, more = {}) => {
-      for (const k of FORCE_KEYS) peak[k] = Math.max(peak[k], Math.abs(forces[k]))
-      const turned = signed && (r.mark === 'end' || (r.mark === 'custom' && r.station_m > (f.L ?? f.last) / 2))
-      const where = { start: 'I', end: 'J' }[r.mark] ?? `${Number(r.station_m.toFixed(2))}m`; const tail = more.envelope ? ` [${more.envelope}]` : ''
-      out.push({ frame: f.frame, where, station: r.station_m, combo, forces, interpolated: String(r.record_id).startsWith('approx-'), envelope: null, ...more,
-        name: `${f.frame} ${where} · ${combo}`.slice(0, 60 - tail.length) + tail, ...Object.fromEntries(loads.map(k => [k, round(forces[SOURCE[k]] * (k === 'V' && turned ? -1 : 1))])) })
-    }
-    const envelopes = new Map(); const have = new Set(); const combos = [...new Set(item.rows.map(r => r.output_case))]; const spot = (x, name) => `${x.toFixed(6)}|${name}`
-    for (const r of rowsAt(item, unique)) {
-      if (r.concurrency === 'missing') continue
-      const mark = unique.find(k => Math.abs(k[1] - r.station_m) <= 1e-6); if (mark) have.add(spot(mark[1], r.output_case))
-      if (r.concurrency === 'concurrent') { add(r, [r.output_case, r.step_type, r.step_num].filter(Boolean).join(' '), r.forces); continue }
-      const id = `${r.mark}|${r.station_m.toFixed(6)}|${r.output_case}`; if (!envelopes.has(id)) envelopes.set(id, []); envelopes.get(id).push(r)
-    }
-    // Nothing is left out in silence: every combination without forces at a position is named.
-    for (const [, x] of unique) { const none = combos.filter(name => !have.has(spot(x, name))); if (none.length) missing.push(`${f.frame} (${Number(x.toFixed(3))} m)${none.length < combos.length ? `: ${none.slice(0, 3).join(', ')}${none.length > 3 ? ` +${none.length - 3}` : ''}` : ''}`) }
-    for (const rows of envelopes.values()) for (const c of envelopeCorners(rows, loads, signed)) add(rows[0], rows[0].output_case, c.forces, { envelope: c.label })
-  }
-  const kept = out.length ? limitCases(out, loads) : []
-  const used = new Set(loads.map(k => SOURCE[k])); const left = FORCE_KEYS.filter(k => !used.has(k) && peak[k] > 0.5).map(k => ({ key: k, value: peak[k], unit: k === 'T' || k.startsWith('M') ? 'kN·m' : 'kN' }))
-  return { error: null, rows: kept, total: out.length, cases: kept.map(r => ({ name: r.name, ...Object.fromEntries(loads.map(k => [k, r[k]])) })), missing, left }
 }

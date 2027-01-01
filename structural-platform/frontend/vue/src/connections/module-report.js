@@ -14,6 +14,9 @@ export const GROUP_TEXT = {
 /** Heading of a group of checks; in a joint of several beams the group is "<beam>.<group>". */
 export const groupText = id => { const [side, rest] = id.split('.'); const beam = rest && SIDES.find(s => s.id === side)?.name; const own = GROUP_TEXT[rest ?? side] ?? [rest ?? side, rest ?? side]; return beam ? own.map((t, i) => `${beam[i]} · ${t}`) : own }
 /** Load columns in use: a joint hides the forces of a beam that is not there. */
+/** Cases taken from a SAP2000 envelope carry "[Env …]" in their name, which is saved with the project. */
+export const envelopeCases = cases => cases.some(c => /\[Env [^\]]*\]$/.test(String(c.name)))
+export const ENVELOPE_CASES = ['Kết quả dùng nội lực từ tổ hợp bao (Max/Min) của SAP2000, các dòng có [Env …]: giá trị biên được ghép theo hướng bất lợi, không phải nội lực xảy ra đồng thời. Chỉ nên tạm dùng; cách chuẩn là các tổ hợp đơn lẻ.', 'The results use forces of SAP2000 envelope combinations (Max/Min), the rows with [Env …]: their limits are paired in the unfavourable sense and do not act together. This is a stopgap; the proper basis is the single combinations.']
 export const loadsOf = (calculator, form) => calculator.loads.filter(([, , , shown]) => !shown || shown(form))
 export const say = (value, vi) => (Array.isArray(value) ? value[vi ? 0 : 1] : value) ?? ''
 const plain = t => t.length === 3 && t === '[v]'
@@ -91,6 +94,7 @@ export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', 
   add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), modelFigures(calculator, form, locale, view), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
     table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.filter(s => s.fields.some(k => visible(k, form))).flatMap(s => [...chosenIn(s, form).map(({ p, item }) => [say(p.label, vi), vi ? item.name : item.en]), ...s.fields.filter(k => visible(k, form)).map(k => [say(k.label, vi), fieldValue(k, form, f, vi)])].map((row, i) => [i ? '' : say(s.title, vi), ...row]))), conversionNotes(calculator, form).map(k => text(say(k, vi))))
   add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
+    envelopeCases(form.cases) && text(say(ENVELOPE_CASES, vi)),
     table([m('Tổ hợp', 'Combination'), ...loadsOf(calculator, form).map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...loadsOf(calculator, form).map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))
   if (result.detail.length) add(m('Cấu tạo', 'Detailing'), table([m('Yêu cầu', 'Requirement'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')], result.detail.map(d => [say(d.label, vi), n(d.value, d.unit ? 1 : 3), `${d.kind === 'min' ? '≥' : '≤'} ${n(d.limit, d.unit ? 1 : 3)}`, state(d.status), d.clause ? say(d.clause, vi) : m('hình học', 'geometry')])))
   for (const group of groupsOf(result)) add(say(groupText(group), vi), result.checks.filter(k => k.group === group).flatMap(k => [

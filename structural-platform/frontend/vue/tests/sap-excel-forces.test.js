@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import { deflateRawSync } from 'node:zlib'
 import { CALCULATORS } from '../../../steel-connections/modules/index.mjs'
 import { compute, defaults } from '../../../steel-connections/modules/base.mjs'
-import { buildCases, joinBooks, readForceBook, roleOfFile, takesOneFrame, usualEnds } from '../src/sap/excel-forces.js'
+import { readForceBook } from '../src/sap/excel-forces.js'
+import { joinBooks, roleOfFile } from '../src/sap/force-book.js'
+import { buildCases, takesOneFrame, usualEnds } from '../src/sap/member-forces.js'
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const letter = i => String.fromCharCode(65 + i)
@@ -68,7 +70,7 @@ test('takes the position of the drawing convention and keeps the SAP2000 signs',
 })
 test('an envelope becomes the corners of its ranges', async () => {
   const book = await readForceBook(workbook([forces()])); const column = book.frames.filter(k => k.frame === '1'); const r = buildCases(CALCULATORS.moment_base, column, { ...all, start: true }, ['ENV'])
-  assert.deepEqual(r.cases.map(c => [c.name, c.N, Math.abs(c.V), Math.abs(c.M)]), [['1 I · ENV [Nmin]', -120, 5, 9], ['1 I · ENV [Nmax]', -10, 5, 9]])
+  assert.deepEqual(r.cases.map(c => [c.name, c.N, Math.abs(c.V), Math.abs(c.M)]), [['1 I · ENV [Env Nmin]', -120, 5, 9], ['1 I · ENV [Env Nmax]', -10, 5, 9]])
   const plate = buildCases(CALCULATORS.embedded_plate, column, { ...all, start: true }, ['ENV']); assert.equal(plate.cases.length, 8)
   assert.deepEqual([...new Set(plate.cases.map(c => `${c.V}/${c.M}`))].sort(), ['-5/-9', '-5/9', '5/-9', '5/9'])
   // Between stations an envelope has no value.

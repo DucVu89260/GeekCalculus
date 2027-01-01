@@ -34,12 +34,33 @@ Every formula, factor and clause number of `engine/anchors.mjs`, `modules/bases.
 
 Choices of this program, not of ACI 318-19: the two load cases are applied to the side edge by analogy; HSA (ETA only) keeps its result with a note that 17.1.2 asks for ACI 355.2; f_uta of a product above 860 MPa is used as the test value of 17.5.1.4. Not covered: seismic anchors 17.10 and the higher f'c minimum of foundations in high seismic categories, splitting, lightweight concrete, torsion, shear in two directions at once. Elongation of the steel grades comes from product standards that were not read.
 
+## RBS and WUF-W compared with the standard (2027-01-01)
+
+`modules/seismic.mjs` was compared with the pages of AISC 358-16 Chapters 2, 5 and 8 and with AISC 341-16 D1, E2 and E3. The chain C_pr, Z_RBS, M_pr, V_h, M_f, the limits of the cut and of the beam, the continuity plate thickness and the strong column ratio were right. Changed:
+
+| Item | Before | Now |
+|---|---|---|
+| Doubler plates, AISC 341-16 E3.6e.2, E3.6e.3 | only the column web was checked | number of plates is an input; each plate ≥ (d_z + w_z)/90 and 6 mm |
+| Panel zone of an IMF, E2.6e | as SMF: φ = 1.00 and E3-7 | J10.6 with φ = 0.90, no E3-7; doubler plates thick enough for C_v = 1 (J10.9, G2.1). An IMF result can change from pass to fail |
+| Column depth, AISC 358-16 5.3.2(3), 8.3.2(3) | not checked | ≤ W920, as d ≤ 955 mm; the deeper heavy W920 columns fail the rule and need a check by hand |
+| Yield stress, AISC 341-16 A3.1 | not checked | beam ≤ 345 MPa; column ≤ 485 MPa (SMF), 345 MPa (IMF) |
+| Grade of continuity and doubler plates | that of the column | inputs, used up to F_y of the column |
+| Continuity plate width, E3.6f.2(a) | to the narrower of both flanges | to the tips of the beam flange |
+| Column flange bracing, E3.4c | not mentioned | note with the case and the force |
+| Continuity plates, AISC 360-10 J10.8 | gross width, yielding only | corner clip deducted; buckling with a strip of the web; slenderness b/16 |
+| Bracing, protected zone, web plate detailing | partly stated | notes with forces and distances |
+
+Not covered: bolted web of an IMF RBS, welds of continuity and doubler plates, drift, the exemption of E3.4a for lightly loaded columns.
+
+## Net section under moment and axial force, H4 (2027-01-01)
+
+`netFlangeAxial` in `modules/moment.mjs` checks AISC 360-10 Eq. H4-1 at the flange bolt holes. Bolted flange plate and double tee: N tension, all through the flanges, U from Table D3.1. Beam splice: N tension, U = 1. The web holes are deducted in every case; the double tee left them out before. Column splice: whenever a flange is in tension, N signed (compression negative). F13.1 alone was used before, with a note; a column splice had neither.
+
 ## From general knowledge, document not available
 
 | Item | Where | Check before relying on it |
 |---|---|---|
 | AISC Manual, 14th edition: conventional shear tab eccentricity and plate limit, prying, coped beams, seats, Whitmore width | `engine/plates.mjs`, `modules/shear.mjs`; cited as "AISC Manual Part n" | compare with the Manual. Prying, Whitmore and the group coefficients agree with the values printed in Design Guide 29 |
-| AISC 358-16, chapters 5 and 8 (the document became available on 2027-01-01; this comparison is still to be made) | `modules/seismic.mjs`; the RBS limits, M_pr and C_pr were read from the AISC web copy, the rest of both chapters from secondary sources. Every report says so | compare with the standard |
 | ACI 355.2, ACI 355.4 | qualification of post-installed anchors; only what ACI 318-19 cites | product report of the anchor |
 | AISI S100-16 J3.3.1, J6.1 | purlin cleat web bearing and shear-out | compare with the standard |
 | JIS G 3192 sizes, steel grades | `modules/library.mjs`; A, Z and k are computed from size and fillet radius; F_y and F_u are the values for t ≤ 16 mm | mill certificate or the standard of the grade |

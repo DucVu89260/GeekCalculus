@@ -191,16 +191,16 @@ test('the prying model gives the three modes of AISC 358-16 Eq. 13.6-47 to 13.6-
 })
 
 test('beam flange with holes under M and a tensile N, H4', () => {
-  // A = 2·2800 + 422·9 = 9398; A_n = 9398 − 4·29·14 = 7774. Half section: x̄ = (2800·7 + 1899·119.5)/4699 = 52.464.
-  // U = max(1 − 52.464/225 = 0.7668; 5600/9398 = 0.5959; Case 7, b_f = 200 < 2/3·450: 0.85) = 0.85. P_n = 450·0.85·7774 = 2 973 555; φ = 0.75: 2 230 166; /2: 1 486 778.
-  // M = 250, N = 500: 250/412.269 + 500/2230.166 = 0.6064 + 0.2242 = 0.8306.
-  const r = run({}, 'LRFD', { M: 250, N: 500 }); const k = by(r, 'beamFlangeNet'); near(stepOf(k, 'A_{n}'), 7774, 'An'); near(stepOf(k, 'x̄'), 52.464, 'x', 1e-5); near(stepOf(k, 'U'), 0.85, 'U'); near(stepOf(k, 'P_{c}'), 2230166, 'Pc', 1e-6); near(k.ratio, 0.8306, 'H4', 1e-4); assert.equal(k.clause, 'H4')
-  const asd = by(run({}, 'ASD', { M: 150, N: 200 }), 'beamFlangeNet'); near(stepOf(asd, 'P_{c}'), 1486778, 'Pc ASD', 1e-6); near(asd.ratio, 150 / (458.077 / 1.67) + 200 / 1486.778, 'H4 ASD', 1e-5)
+  // A = 2·2800 + 422·9 = 9398; A_n = 9398 − 4·29·14 − 3·29·9 (web holes in the same section) = 6991. Half section: x̄ = (2800·7 + 1899·119.5)/4699 = 52.464.
+  // U = max(1 − 52.464/225 = 0.7668; 5600/9398 = 0.5959; Case 7, b_f = 200 < 2/3·450: 0.85) = 0.85. P_n = 450·0.85·6991 = 2 674 058; φ = 0.75: 2 005 543; /2: 1 337 029.
+  // M = 250, N = 500: 250/412.269 + 500/2005.543 = 0.6064 + 0.2493 = 0.8557.
+  const r = run({}, 'LRFD', { M: 250, N: 500 }); const k = by(r, 'beamFlangeNet'); near(stepOf(k, 'A_{n}'), 6991, 'An'); near(stepOf(k, 'x̄'), 52.464, 'x', 1e-5); near(stepOf(k, 'U'), 0.85, 'U'); near(stepOf(k, 'P_{c}'), 2005543, 'Pc', 1e-6); near(k.ratio, 0.8557, 'H4', 1e-4); assert.equal(k.clause, 'H4')
+  const asd = by(run({}, 'ASD', { M: 150, N: 200 }), 'beamFlangeNet'); near(stepOf(asd, 'P_{c}'), 1337029, 'Pc ASD', 1e-6); near(asd.ratio, 150 / (458.077 / 1.67) + 200 / 1337.029, 'H4 ASD', 1e-5)
   // Two rows: Case 7 does not apply; 1 − 52.464/75 = 0.3005 < 0.5959 = 2A_f/A_g (D3).
   near(stepOf(by(run({ 'tee.rows': 2, 'tee.d': 260 }, 'LRFD', { N: 100 }), 'beamFlangeNet'), 'U'), 5600 / 9398, 'U two rows', 1e-6)
-  // N alone is no longer unchecked on the beam; M = 330 with N = 500 fails (1.0246) although F13.1 alone gives 0.80.
-  near(by(run({}, 'LRFD', { M: 0, N: 600 }), 'beamFlangeNet').ratio, 600000 / 2230166, 'N alone', 1e-5)
-  const both = run({}, 'LRFD', { M: 330, N: 500 }); assert.equal(by(both, 'beamFlexure').status, 'PASS'); near(by(both, 'beamFlangeNet').ratio, 1.0246, 'M and N', 1e-4); assert.equal(by(both, 'beamFlangeNet').status, 'FAIL')
+  // N alone is no longer unchecked on the beam; M = 330 with N = 500 fails (1.0498) although F13.1 alone gives 0.80.
+  near(by(run({}, 'LRFD', { M: 0, N: 600 }), 'beamFlangeNet').ratio, 600000 / 2005543, 'N alone', 1e-5)
+  const both = run({}, 'LRFD', { M: 330, N: 500 }); assert.equal(by(both, 'beamFlexure').status, 'PASS'); near(by(both, 'beamFlangeNet').ratio, 1.0498, 'M and N', 1e-4); assert.equal(by(both, 'beamFlangeNet').status, 'FAIL')
   // Compression does not open the holes: no such check.
   for (const N of [0, -300]) assert.ok(!run({}, 'LRFD', { N }).checks.some(c => c.id === 'beamFlangeNet'))
   for (const method of ['LRFD', 'ASD']) for (const change of [{}, { 'tee.rows': 2, 'tee.d': 260 }]) inspect(formOf(change, method, { N: 200 }), `${method} N`)

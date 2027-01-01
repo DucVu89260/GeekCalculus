@@ -60,16 +60,39 @@ export function webTab(ctx, i, V) {
   B.boltRules(ctx, b, { pitch: web.pitch, t: web.t, edges: { wv: [['Bản bụng, mép đứng', 'Web plate, vertical edge'], lev], wh: [['Bản bụng, mép ngang', 'Web plate, horizontal edge'], web.leh] } })
   W.filletRules(ctx, 'webWeld', ['Hàn bản bụng', 'Web plate weld'], { w: web.w, thinner: Math.min(web.t, i.column.tf) })
 }
-/** Flexural strength of the beam at bolted flanges, F13.1. */
-const axialNote = (ctx, load) => { if (load.N > 0) ctx.note('Phá hoại tiết diện thực của dầm tại lỗ bu lông cánh kiểm tra với mô men (F13.1). Tác dụng đồng thời của lực kéo N và mô men tại tiết diện này (AISC 360-10 H4) chưa được kiểm tra ở đây.', 'Rupture of the beam at the flange holes is checked for the moment (F13.1). The combined effect of the tensile force N and the moment on that section (AISC 360-10 H4) is not checked here.') }
-export function netFlange(ctx, beam, b, columns, load, group = 'flange') {
+/** Flexural strength of an I member at bolted flanges, F13.1. */
+function netFlexure(beam, b, columns) {
   const dn = B.deducted(b); const Afg = beam.bf * beam.tf; const Afn = Afg - columns * dn * beam.tf; const Yt = beam.Fy / beam.Fu <= 0.8 ? 1 : 1.1
   const I = beam.bf * beam.d ** 3 / 12 - (beam.bf - beam.tw) * (beam.d - 2 * beam.tf) ** 3 / 12; const S = 2 * I / beam.d
   const Z = beam.bf * beam.tf * (beam.d - beam.tf) + beam.tw * (beam.d - 2 * beam.tf) ** 2 / 4
   const rupture = beam.Fu * Afn < Yt * beam.Fy * Afg
   const Mn = rupture ? Math.min(beam.Fu * Afn / Afg * S, beam.Fy * Z) : beam.Fy * Z
-  ctx.check('beamFlexure', group, limit(['Dầm tại lỗ bu lông cánh: chảy dẻo, phá hoại cánh kéo', 'Beam at the flange holes: yielding, tension flange rupture'], Mn, 0.9, 'kN·m', 'F13.1', [step('F_{u}A_{fn}', 'F_{u}(A_{fg} − n·d_{h}t_{f})', '[Fu] · ([Ag] − [n] · [dh] · [tf])', { Fu: beam.Fu, Ag: Afg, n: columns, dh: dn, tf: beam.tf }, beam.Fu * Afn, 'kN', 'F13.1'), step('Y_{t}F_{y}A_{fg}', '', '[Y] · [Fy] · [Ag]', { Y: Yt, Fy: beam.Fy, Ag: Afg }, Yt * beam.Fy * Afg, 'kN', 'F13.1'),
-    rupture ? step('M_{n}', 'F_{u}A_{fn}S_{x}/A_{fg} ≤ F_{y}Z_{x}', 'min([Fu] · [An] / [Ag] · [S] ; [Fy] · [Z])', { Fu: beam.Fu, An: Afn, Ag: Afg, S, Fy: beam.Fy, Z }, Mn, 'kN·m', 'Eq. F13-1') : step('M_{n}', 'F_{y}Z_{x}', '[Fy] · [Z]', { Fy: beam.Fy, Z }, Mn, 'kN·m', 'Eq. F2-1')]), Math.abs(load.M))
+  return limit(['Dầm tại lỗ bu lông cánh: chảy dẻo, phá hoại cánh kéo', 'Beam at the flange holes: yielding, tension flange rupture'], Mn, 0.9, 'kN·m', 'F13.1', [step('F_{u}A_{fn}', 'F_{u}(A_{fg} − n·d_{h}t_{f})', '[Fu] · ([Ag] − [n] · [dh] · [tf])', { Fu: beam.Fu, Ag: Afg, n: columns, dh: dn, tf: beam.tf }, beam.Fu * Afn, 'kN', 'F13.1'), step('Y_{t}F_{y}A_{fg}', '', '[Y] · [Fy] · [Ag]', { Y: Yt, Fy: beam.Fy, Ag: Afg }, Yt * beam.Fy * Afg, 'kN', 'F13.1'),
+    rupture ? step('M_{n}', 'F_{u}A_{fn}S_{x}/A_{fg} ≤ F_{y}Z_{x}', 'min([Fu] · [An] / [Ag] · [S] ; [Fy] · [Z])', { Fu: beam.Fu, An: Afn, Ag: Afg, S, Fy: beam.Fy, Z }, Mn, 'kN·m', 'Eq. F13-1') : step('M_{n}', 'F_{y}Z_{x}', '[Fy] · [Z]', { Fy: beam.Fy, Z }, Mn, 'kN·m', 'Eq. F2-1')])
+}
+export const netFlange = (ctx, beam, b, columns, load, group = 'flange') => ctx.check('beamFlexure', group, netFlexure(beam, b, columns), Math.abs(load.M))
+/**
+ * Rupture of a flange with two bolt lines under M and N, H4 (N positive in tension).
+ * The web holes are deducted too: with the usual layout they are in the section of the first flange bolts; on the safe side otherwise.
+ * Without `splice` the whole of N passes through the two flanges: U is that of Table D3.1, Case 2 over the length L of the bolts, not below
+ * the area ratio of D3, or Case 7. With `splice` flanges and web pass N in proportion to their areas: U = 1.
+ */
+export function netFlangeAxial(ctx, beam, b, load, { rows = 0, L = 0, symbol = 'L', group = 'flange', web, splice = false, column = false }) {
+  const dn = B.deducted(b); const Af = beam.bf * beam.tf; const h = beam.d / 2 - beam.tf; const A = 2 * Af + 2 * h * beam.tw; const An = A - 4 * dn * beam.tf - web.rows * dn * beam.tw
+  const x = (Af * beam.tf / 2 + h * beam.tw * (beam.tf + h / 2)) / (A / 2)
+  const seven = rows < 3 ? 0 : beam.bf >= 2 / 3 * beam.d ? 0.9 : 0.85
+  const U = splice ? 1 : Math.max(1 - x / L, 2 * Af / A, seven); const Pn = beam.Fu * U * An; const Pc = ctx.available(Pn, 0.75)
+  const state = netFlexure(beam, b, 2); const M = Math.abs(load.M); const Mc = ctx.available(state.Rn, state.phi); const ratio = Math.max(0, load.N / Pc + M / Mc)
+  const part = column ? ['Cột', 'Column'] : ['Dầm', 'Beam']
+  ctx.interaction('beamFlangeNet', group, [`${part[0]} tại lỗ bu lông cánh: phá hoại cánh kéo do M và N`, `${part[1]} at the flange holes: rupture of the tension flange under M and N`], ratio, [
+    step('A_{n}', 'A_{g} − 4d_{h}t_{f} − n_{w}d_{h}t_{w}', '[A] − 4 · [dh] · [tf] − [n] · [dh] · [tw]', { A, dh: dn, tf: beam.tf, n: web.rows, tw: beam.tw }, An, 'mm²', 'B4.3b'),
+    ...(splice ? [given('U', 1, '', 'Table D3.1 (Case 1)', ['cánh và bụng cùng truyền lực dọc', 'flanges and web both pass the axial force'])] : [
+      step('x̄', ['trọng tâm nửa tiết diện dầm đến mặt cánh', 'centroid of half the beam section to the face of the flange'], '([Af] · [tf] / 2 + [h] · [tw] · ([tf] + [h] / 2)) / ([A] / 2)', { Af, tf: beam.tf, h, tw: beam.tw, A }, x, 'mm', 'Table D3.1'),
+      step('U', seven ? [`max(1 − x̄/${symbol}; 2A_{f}/A_{g}; U theo Case 7)`, `max(1 − x̄/${symbol}; 2A_{f}/A_{g}; U of Case 7)`] : `max(1 − x̄/${symbol}; 2A_{f}/A_{g})`, `max(1 − [x] / [L] ; 2 · [Af] / [A]${seven ? ' ; [u]' : ''})`, { x, L, Af, A, ...(seven ? { u: seven } : {}) }, U, '', seven ? 'D3, Table D3.1 (Cases 2, 7)' : 'D3, Table D3.1 (Case 2)')]),
+    step('P_{n}', 'F_{u}UA_{n}', '[Fu] · [U] · [An]', { Fu: beam.Fu, U, An }, Pn, 'kN', 'Eq. D2-2'), { ...ctx.design(Pn, 0.75, 'kN', 'D2'), label: 'P_{c}', formula: ctx.lrfd ? 'φP_{n}' : 'P_{n}/Ω' },
+    ...(column ? [...state.steps, { ...ctx.design(state.Rn, state.phi, 'kN·m', 'F13.1'), label: 'M_{c}', formula: ctx.lrfd ? 'φM_{n}' : 'M_{n}/Ω' }] : [given('M_{c}', Mc, 'kN·m', 'F13.1', ['khả năng chịu uốn tại lỗ bu lông cánh, xem kiểm tra trên', 'available flexural strength at the flange holes, see the check above'])]),
+    step(['Tỉ số', 'Ratio'], 'P_{r}/P_{c} + M_{r}/M_{c}', 'max(0 ; [P] / [Pc] + [M] / [Mc])', { P: load.N, Pc, M, Mc }, ratio, '', 'Eq. H4-1')], 'H4')
+  if (!column) ctx.note(splice ? 'Lực dọc kéo N: tiết diện thực của dầm tại lỗ bu lông cánh được kiểm tra với M theo AISC 360-10 H4, trừ cả lỗ ở bụng. Chảy dẻo và ổn định của dầm dưới M và N (AISC 360-10 H1) thuộc phần thiết kế cấu kiện.' : 'Lực dọc kéo N đi vào dầm qua hai cánh: tiết diện thực tại lỗ bu lông được kiểm tra với M theo AISC 360-10 H4, trừ cả lỗ ở bụng. Chảy dẻo và ổn định của dầm dưới M và N (AISC 360-10 H1) thuộc phần thiết kế cấu kiện.', splice ? 'Tensile axial force N: the net section of the beam at the flange holes is checked together with M to AISC 360-10 H4, with the web holes deducted too. Yielding and stability of the beam under M and N (AISC 360-10 H1) belong to the member design.' : 'A tensile axial force N enters the beam through both flanges: the net section at the bolt holes is checked together with M to AISC 360-10 H4, with the web holes deducted too. Yielding and stability of the beam under M and N (AISC 360-10 H1) belong to the member design.')
 }
 /** Bolted plate on one flange. p: { t, b, L..., Fy, Fu, rows, pitch, gauge, end (plate edge), flangeEnd, gap }; planes = 2 with inner plates. */
 export function boltedFlange(ctx, i, b, { Ft, Fc, leadT, leadC, planes = 1, inner = null, free, group = 'flange', K = 0.65 }) {
@@ -121,13 +144,13 @@ const colErrors = i => (i.column.d <= 2 * i.column.k || i.column.k < i.column.tf
 export const boltedFlangePlate = {
   id: 'bolted_flange_plate', title: ['Bản nối cánh bằng bu lông', 'Bolted flange-plate moment connection'],
   scope: momentScope('Hai bản nối cánh bắt bu lông vào cánh dầm, hàn vào cánh cột.', 'Flange plates bolted to the beam flanges and welded to the column flange.'),
-  basis: ['AISC 360-10 F13.1, J2, J3, J4, J10; quy trình AISC Manual ấn bản 14, Part 12.', 'AISC 360-10 F13.1, J2, J3, J4 and J10; procedure of the AISC Manual, 14th edition, Part 12.'],
+  basis: ['AISC 360-10 F13.1, H4, J2, J3, J4, J10; quy trình AISC Manual ấn bản 14, Part 12.', 'AISC 360-10 F13.1, H4, J2, J3, J4 and J10; procedure of the AISC Manual, 14th edition, Part 12.'],
   sections: [beamSection, columnSection, { title: ['Bản nối cánh (mỗi cánh một bản)', 'Flange plates (one per flange)'], fields: [...flangePlateFields(), num('plate.first', 'Mặt cột đến hàng bu lông đầu', 'Column face to first bolts', 60), pick('plate.weld', 'Hàn bản vào cột', 'Plate to column weld', 'CJP', [['CJP', 'Đối đầu ngấu hoàn toàn', 'Complete penetration'], ['FILLET', 'Hàn góc hai phía', 'Fillets on both sides']]), F.weldField('plate.w', 'Chân hàn', 'Fillet leg', 12, { show: f => f.plate.weld === 'FILLET' })] }, webSection, { title: ['Bu lông và vật liệu hàn', 'Bolts and weld metal'], fields: [...F.boltFields({ d: 22, grade: '10.9' }), F.fexx()] }],
   loads: momentLoads, cases: [{ M: 250, V: 150 }], geometryErrors: i => [...webErrors(i), ...colErrors(i), ...(i.plate.gauge >= Math.min(i.plate.b, i.beam.bf) ? ['plate.gauge'] : [])],
   run(ctx, i, load) {
     const { beam, plate: p } = i; const b = B.bolt(i.bolt, i.edition); pretensionNote(ctx, i.bolt); const arm = beam.d; const wide = beam.d + p.t
     const t = flangeForce(ctx, load, arm, 'd'); const c = flangeForce(ctx, load, arm, 'd', -1)
-    netFlange(ctx, beam, b, 2, load); axialNote(ctx, load)
+    netFlange(ctx, beam, b, 2, load); if (load.N > 0) netFlangeAxial(ctx, beam, b, load, { rows: p.rows, L: (p.rows - 1) * p.pitch, web: i.web })
     boltedFlange(ctx, i, b, { Ft: t.Ff, Fc: c.Ff, leadT: [t.step], leadC: [c.step], free: p.first })
     if (p.weld === 'FILLET') { ctx.check('plateWeld', 'flange', W.fillet({ w: p.w, L: p.b, Fexx: i.weld.Fexx, theta: 90, lines: 2 }, ['Hàn bản nối cánh vào cột', 'Flange plate to column weld']), t.Ff, [t.step]); W.filletRules(ctx, 'plateWeld', ['Hàn bản nối cánh', 'Flange plate weld'], { w: p.w, thinner: Math.min(p.t, i.column.tf) }) } else ctx.note('Đường hàn đối đầu ngấu hoàn toàn: cường độ bằng thép cơ bản (Table J2.5).', 'Complete penetration welds: the strength is that of the base metal (Table J2.5).')
     webTab(ctx, i, Math.abs(load.V))
@@ -141,7 +164,7 @@ export const boltedFlangePlate = {
 export const weldedFlangePlate = {
   id: 'welded_flange_plate', title: ['Bản nối cánh hàn', 'Welded flange-plate moment connection'],
   scope: momentScope('Hai bản nối cánh hàn góc vào cánh dầm (hai cạnh dọc và cạnh đầu), hàn vào cánh cột.', 'Flange plates fillet welded to the beam flanges (two longitudinal edges and the end) and welded to the column flange.'),
-  basis: boltedFlangePlate.basis,
+  basis: ['AISC 360-10 J2, J3, J4, J10; quy trình AISC Manual ấn bản 14, Part 12.', 'AISC 360-10 J2, J3, J4 and J10; procedure of the AISC Manual, 14th edition, Part 12.'],
   sections: [beamSection, columnSection, { title: ['Bản nối cánh', 'Flange plates'], fields: [num('plate.b', 'Bề rộng', 'Width', 170), num('plate.t', 'Dày', 'Thickness', 20), num('plate.Lw', 'Chiều dài hàn dọc mỗi bên', 'Longitudinal weld length per side', 250), num('plate.free', 'Đoạn không hàn sát cột', 'Unwelded length at the column', 40), tick('plate.across', 'Có hàn cạnh đầu bản', 'Weld across the plate end', true), F.weldField('plate.w', 'Chân hàn vào cánh dầm', 'Fillet to the beam flange', 10), pick('plate.weld', 'Hàn bản vào cột', 'Plate to column weld', 'CJP', [['CJP', 'Đối đầu ngấu hoàn toàn', 'Complete penetration'], ['FILLET', 'Hàn góc hai phía', 'Fillets on both sides']]), F.weldField('plate.wc', 'Chân hàn vào cột', 'Fillet to the column', 12, { show: f => f.plate.weld === 'FILLET' }), ...F.steelFields('plate')] }, webSection, { title: ['Bu lông và vật liệu hàn', 'Bolts and weld metal'], fields: [...F.boltFields({ d: 22 }), F.fexx()] }],
   loads: momentLoads, cases: [{ M: 250, V: 150 }], geometryErrors: i => [...webErrors(i), ...colErrors(i)],
   run(ctx, i, load) {
@@ -166,7 +189,7 @@ export const weldedFlangePlate = {
 
 export const directWelded = {
   id: 'direct_welded_moment', title: ['Hàn trực tiếp cánh dầm', 'Direct welded moment connection'],
-  scope: momentScope('Cánh dầm hàn trực tiếp vào cánh cột (đối đầu ngấu hoàn toàn hoặc hàn góc hai phía).', 'Beam flanges welded directly to the column flange (complete penetration or fillets on both sides).'), basis: boltedFlangePlate.basis,
+  scope: momentScope('Cánh dầm hàn trực tiếp vào cánh cột (đối đầu ngấu hoàn toàn hoặc hàn góc hai phía).', 'Beam flanges welded directly to the column flange (complete penetration or fillets on both sides).'), basis: ['AISC 360-10 J2, J3, J4, J10; quy trình AISC Manual ấn bản 14, Part 12.', 'AISC 360-10 J2, J3, J4 and J10; procedure of the AISC Manual, 14th edition, Part 12.'],
   sections: [beamSection, columnSection, { title: ['Hàn cánh dầm', 'Beam flange weld'], fields: [pick('flange.weld', 'Loại hàn', 'Weld type', 'CJP', [['CJP', 'Đối đầu ngấu hoàn toàn', 'Complete penetration'], ['FILLET', 'Hàn góc hai phía', 'Fillets on both sides']]), F.weldField('flange.w', 'Chân hàn', 'Fillet leg', 12, { show: f => f.flange.weld === 'FILLET' }), F.fexx()] }, webSection, { title: ['Bu lông bụng', 'Web bolts'], fields: F.boltFields({ d: 22 }) }],
   loads: momentLoads, cases: [{ M: 300, V: 150 }], geometryErrors: i => [...webErrors(i), ...colErrors(i)],
   run(ctx, i, load) {
@@ -219,7 +242,7 @@ function spliceFigure(i, vi, column) {
   return f
 }
 const spliceSections = name => [{ title: name, fields: F.beamFields({ d: 500, bf: 200, tf: 16, tw: 10 }) }, { title: ['Bản nối cánh (mỗi bên mối nối)', 'Flange plates (each side of the joint)'], fields: spliceFields }, { title: ['Hai bản nối bụng', 'Two web plates'], fields: spliceWeb }, { title: ['Bu lông', 'Bolts'], fields: [...F.boltFields({ d: 22, grade: '10.9' }), F.analysisField] }]
-const spliceBasis = ['AISC 360-10 F13.1, J1.4, J3, J4, J6. Toàn bộ mô men do bản cánh chịu; bản bụng chịu lực cắt lệch tâm và phần lực dọc của bụng.', 'AISC 360-10 F13.1, J1.4, J3, J4 and J6. The flange plates take the whole moment; the web plates take the eccentric shear and the web share of the axial force.']
+const spliceBasis = ['AISC 360-10 F13.1, H4, J1.4, J3, J4, J6. Toàn bộ mô men do bản cánh chịu; bản bụng chịu lực cắt lệch tâm và phần lực dọc của bụng.', 'AISC 360-10 F13.1, H4, J1.4, J3, J4 and J6. The flange plates take the whole moment; the web plates take the eccentric shear and the web share of the axial force.']
 export const beamSplice = {
   id: 'bolted_beam_splice', title: ['Nối dầm bằng bu lông', 'Bolted beam splice'],
   scope: ['Nối dầm I đối xứng bằng bản cánh ngoài (có thể thêm bản trong) và hai bản bụng, chịu M, V, N. Không gồm bản chêm, kháng chấn, mỏi.', 'Splice of a doubly symmetric I beam with outer flange plates (inner plates optional) and two web plates, under M, V and N. Fillers, seismic design and fatigue are not covered.'],
@@ -229,7 +252,7 @@ export const beamSplice = {
     const A = 2 * beam.bf * beam.tf + (beam.d - 2 * beam.tf) * beam.tw; const share = beam.bf * beam.tf / A; const M = Math.abs(load.M)
     const force = N => { const v = M / arm + N * share; return { v, s: step('P_{f}', `M/${inner ? '(d − t_{f})' : 'd'} + N·A_{f}/A`, '[M] / [a] + [N] · [k]', { M, a: arm, N, k: share }, v, 'kN', 'J6') } }
     const t = force(Math.max(0, load.N)); const c = force(Math.max(0, -load.N))
-    netFlange(ctx, beam, b, 2, load); axialNote(ctx, load); boltedFlange(ctx, i, b, { Ft: t.v, Fc: c.v, leadT: [t.s], leadC: [c.s], planes: inner ? 2 : 1, inner, free: i.gap + 2 * p.flangeEnd })
+    netFlange(ctx, beam, b, 2, load); if (load.N > 0) netFlangeAxial(ctx, beam, b, load, { web: i.web, splice: true }); boltedFlange(ctx, i, b, { Ft: t.v, Fc: c.v, leadT: [t.s], leadC: [c.s], planes: inner ? 2 : 1, inner, free: i.gap + 2 * p.flangeEnd })
     webSplice(ctx, i, Math.abs(load.V), Math.abs(load.N) * (1 - 2 * share))
     ctx.note('Cường độ mối nối được tính theo nội lực tại vị trí nối (J6); mối nối không được mặc định đạt cường độ toàn tiết diện.', 'The splice is designed for the forces at the splice (J6); full member strength is not implied.')
     return {}
@@ -245,6 +268,8 @@ export const columnSplice = {
     const { beam, plate: p } = i; const b = B.bolt(i.bolt, i.edition); pretensionNote(ctx, i.bolt); const inner = i.inner.on ? i.inner : null; const arm = beam.d - beam.tf; const Af = beam.bf * beam.tf; const Aw = (beam.d - 2 * beam.tf) * beam.tw; const A = 2 * Af + Aw; const M = Math.abs(load.M); const C = Math.max(0, -load.N); const N = Math.max(0, load.N)
     const Ft = Math.max(0, M / arm + N * Af / A - C * Af / A); const full = M / arm + C * Af / A; const Fc = i.bearing ? 0 : full
     const lt = step('P_{ft}', 'M/(d − t_{f}) + N·A_{f}/A', 'max(0 ; [M] / [a] + [N] · [k])', { M, a: arm, N: load.N, k: Af / A }, Ft, 'kN', 'J6'); const lc = step('P_{fc}', 'M/(d − t_{f}) + C·A_{f}/A', '[M] / [a] + [C] · [k]', { M, a: arm, C, k: Af / A }, full, 'kN', 'J6')
+    if (Ft > 0) netFlangeAxial(ctx, beam, b, load, { web: i.web, splice: true, column: true })
+    ctx.note('Tiết diện thực của cột tại lỗ bu lông cánh được kiểm tra với M và N theo AISC 360-10 H4 khi có cánh chịu kéo; N nén lấy dấu âm. Độ bền và ổn định của cột dưới M và N (H1) thuộc phần thiết kế cấu kiện.', 'The net section of the column at the flange holes is checked under M and N to AISC 360-10 H4 when a flange is in tension; a compressive N is negative. Strength and stability of the column under M and N (H1) belong to the member design.')
     if (Ft > 0 || Fc > 0) boltedFlange(ctx, i, b, { Ft, Fc, leadT: [lt], leadC: [lc], planes: inner ? 2 : 1, inner, free: i.gap + 2 * p.flangeEnd })
     if (i.bearing) {
       ctx.check('bearing', 'flange', P.pinBearing({ Fy: beam.Fy, A: Af }, ['Ép mặt tại cánh nén', 'Contact bearing at the compression flange']), full, [lc])

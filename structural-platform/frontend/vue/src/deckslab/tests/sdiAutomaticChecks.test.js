@@ -99,6 +99,13 @@ test('no permitted embossment gives a K below the minimum K',()=>{
   near(least,low,1e-9)
  }
 })
+test('end bearing length: blank is the full flange, an entered length changes only the end support',()=>{
+ const run=endBearingMm=>deckCompleteChecks(example({construction:{endBearingMm}})),half=run(75),full=run(null)
+ assert.equal(byId(half,'C4').data.bearingFullMm,75);assert.ok(byId(half,'C4').basis.includes('END_BEARING_ENTERED'))
+ assert.ok(byId(half,'C4').ratio>byId(full,'C4').ratio);assert.ok(byId(full,'C4').basis.includes('END_BEARING_FULL'));assert.equal(byId(full,'C4').data.bearingFullMm,150)
+ for(const id of ['C5','C7','C8'])assert.equal(byId(half,id).ratio,byId(full,id).ratio)
+ assert.equal(byId(run(500),'C4').data.bearingFullMm,150)
+})
 test('bearing longer than the Table G5-5 limits counts only up to the limit',()=>{
  const input={...example({profile:{nominalThicknessMm:.75}}),supportWidthMm:400},d=byId(deckCompleteChecks(input),'C4').data
  near(d.bearingMm,Math.min(210*d.tMm,3*d.webMm));assert.equal(d.bearingFullMm,400)

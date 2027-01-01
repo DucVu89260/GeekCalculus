@@ -5,7 +5,7 @@
  */
 import {deckLibraryProfile,isLibraryShape} from './deckProfileLibrary.js'
 import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
-import {SERVICE_DEFAULTS} from './deckCompleteChecks.js'
+import {SERVICE_DEFAULTS,endBearing} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
 import {bearingIllustrationSvg} from './bearingIllustration.js'
 import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote} from './deckReportText.js'
@@ -74,7 +74,7 @@ export function checkEquations(r,input,locale){
   const c=d.coefficientSet
   add(`P_n=Ct^2F_y\\sin\\theta\\left(1-C_R\\sqrt{\\tfrac Rt}\\right)\\left(1+C_N\\sqrt{\\tfrac Nt}\\right)\\left(1-C_h\\sqrt{\\tfrac ht}\\right)`,
    L(`Trường hợp ${d.loadCase}, ${d.fastened?'có':'không'} liên kết: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`,`Case ${d.loadCase}, ${d.fastened?'fastened':'unfastened'}: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`))
-  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)\\cdot10^{-3}=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web')+(d.bearingMm<d.bearingFullMm?L(`. Chỉ tính N = ${f(d.bearingMm,0)} mm trong ${f(d.bearingFullMm,0)} mm theo giới hạn N/t ≤ 210 và N/h ≤ 3.`,`. Only N = ${f(d.bearingMm,0)} mm of ${f(d.bearingFullMm,0)} mm counts, limits N/t ≤ 210 and N/h ≤ 3.`):''))
+  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)\\cdot10^{-3}=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web')+(r.id==='C4'?L(`, chiều dài tựa tại gối biên ${f(d.bearingFullMm,0)} mm`,`, bearing length at the end support ${f(d.bearingFullMm,0)} mm`):'')+(d.bearingMm<d.bearingFullMm?L(`. Chỉ tính N = ${f(d.bearingMm,0)} mm trong ${f(d.bearingFullMm,0)} mm theo giới hạn N/t ≤ 210 và N/h ≤ 3.`,`. Only N = ${f(d.bearingMm,0)} mm of ${f(d.bearingFullMm,0)} mm counts, limits N/t ≤ 210 and N/h ≤ 3.`):''))
   add(`\\phi_wP_n=${f(c.phi)}\\cdot${f(d.PnPerWebN/1000)}\\cdot${f(d.websPerM,1)}=${f(r.capacity)}\\ \\text{kN/m}`)
   dc('R_u','\\phi_wP_n')
  }
@@ -298,6 +298,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    s.compositeMethod==='testedShearBond'?[L('Vt thí nghiệm / nguồn','Tested Vt / source'),`${f(s.testedVtKnPerM)} kN/m / ${s.testSource||'—'}`,'']:s.kMethod==='embossment'?[L('Gân dập','Embossment'),L(`Loại ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`,`Type ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`),'mm']:[L('Hệ số K / nguồn','K factor / source'),`${f(s.K,3)} / ${s.positiveSource||'—'}`,''],
    ...(p.shearStudDiameterMm&&p.shearStudHeightMm&&p.shearStudSpacingMm?[[L('Đinh chống cắt','Shear studs'),L(`D${f(p.shearStudDiameterMm,0)} cao ${f(p.shearStudHeightMm,0)}, bước ${f(p.shearStudSpacingMm,0)}, ${p.shearStudsPerRib??1} đinh mỗi sóng`,`D${f(p.shearStudDiameterMm,0)} height ${f(p.shearStudHeightMm,0)}, spacing ${f(p.shearStudSpacingMm,0)}, ${p.shearStudsPerRib??1} per rib`),'mm']]:[]),
    [L('Các nhịp','Spans'),input.spansM.map(x=>f(x)).join(' / '),'m'],[L('Bề rộng cánh dầm phụ / gối N','Beam flange / support width N'),f(input.supportWidthMm,0),'mm'],
+   [L('Chiều dài tựa tại gối biên','Bearing length at end supports'),`${f(endBearing(input.supportWidthMm,input.forms?.construction),0)} ${input.forms?.construction?.endBearingMm>0?L('(kỹ sư nhập)','(entered)'):L('(mặc định: hết bề rộng cánh)','(default: full flange width)')}`,'mm'],
    [L('Chống tạm khi thi công','Temporary shoring'),input.shoring?L(`${input.shoring.count} hàng mỗi nhịp, đầu chống rộng ${f(input.shoring.shoreWidthMm,0)} mm`,`${input.shoring.count} line(s) per span, bearing width ${f(input.shoring.shoreWidthMm,0)} mm`):L('Không','No'),''],
   ],false))
  const c=input.loads.construction,v=input.loads.service,F=input.factors

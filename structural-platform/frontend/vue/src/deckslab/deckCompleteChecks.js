@@ -47,6 +47,8 @@ export const SERVICE_DEFAULTS=Object.freeze({
  // ASCE 7-16 Table 4.3-1 (office floors, 2000 lb) on 2.5 ft x 2.5 ft, §4.4.
  concentratedKn:8.9,concentratedB2Mm:762,concentratedB3Mm:762,rigidToppingMm:0,
 })
+/** Deck length on an end support. Blank = the full flange; where two sheets butt on one beam the engineer enters about half. */
+export const endBearing=(flangeMm,form={})=>pos(form.endBearingMm)?Math.min(form.endBearingMm,flangeMm):flangeMm
 const row=(stage,id,key,unit,clause,extra={})=>({stage,id,key,unit,clause,demand:null,capacity:null,
  ratio:null,status:'REVIEW_REQUIRED',conditions:[],basis:[],reasonCode:null,data:null,...extra})
 function finish(r,{demand,capacity,ratio=demand/capacity,...rest}){
@@ -116,7 +118,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  // A longer bearing is never weaker, so only the length within the table limits is counted.
  const width=i=>Number(widths?.[i]??supportWidthMm)
  const cripple=s=>{
-  const full=width(s.support-1),used=Math.min(full,210*t,3*web),loadCase=s.type==='END'?'EOF':'IOF'
+  const flange=width(s.support-1),full=s.type==='END'?endBearing(flange,form):flange,used=Math.min(full,210*t,3*web),loadCase=s.type==='END'?'EOF':'IOF'
   let result=aisiDeckWebCrippling({tMm:t,FyMPa:Fy,webFlatMm:web,bearingMm:used,insideRadiusMm:radius,webAngleDeg:angle,pitchMm:pitch,
    loadCase,fastened,fastenerSpacingMm:profile.fastenerSpacingMm,connectionVerified:true})
   if(!pos(result.availableKnPerM)){
@@ -129,13 +131,14 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  const supports=finite(radius)?deckSupportReactionEnvelope(envelope).supports.map(cripple):[]
  const connection=[fastened?'FASTENED':'UNFASTENED','SUPPORT_ATTACHMENT']
  for(const [index,type] of [[3,'END'],[4,'INTERIOR']]){
+  const basis=type==='END'?[...connection,pos(form.endBearingMm)?'END_BEARING_ENTERED':'END_BEARING_FULL']:connection
   if(type==='INTERIOR'&&spansM.length===1){rows[index]=stop(rows[index],'NOT_APPLICABLE','SIMPLE_SPAN');continue}
   const list=supports.filter(s=>s.type===type)
   if(!list.length){rows[index]=stop(rows[index],'INPUT_REQUIRED','RADIUS');continue}
   const bad=list.find(s=>!pos(s.result.availableKnPerM))
   if(bad){rows[index]=stop(rows[index],'INPUT_REQUIRED','G5_LIMITS');continue}
   const dc=s=>s.reactionKn/s.result.availableKnPerM,w=list.reduce((a,b)=>dc(b)>dc(a)?b:a)
-  rows[index]=finish({...rows[index],basis:connection},{demand:Math.max(0,w.reactionKn),capacity:w.result.availableKnPerM,
+  rows[index]=finish({...rows[index],basis},{demand:Math.max(0,w.reactionKn),capacity:w.result.availableKnPerM,
    support:w.support,comboId:w.comboId,caseId:w.caseId,
    data:{...w.result,Fy,tMm:t,webMm:w.result.strip?geometry.webLengthMm:web,angle,bearingMm:w.bearingMm,bearingFullMm:w.bearingFullMm,radiusMm:radius}})
   rows[index]=w.result.strip?outside(rows[index],'G5_LIMITS','WEB_STRIP'):mark(rows[index])
@@ -179,7 +182,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  }else rows[7]=stop(rows[7],'REVIEW_REQUIRED','EWM_FAILED')
  // The widest support shows how much of its width the web crippling check counts.
  const widest=supports.reduce((a,b)=>!a||b.bearingFullMm>a.bearingFullMm?b:a,null)
- const bearing=widest&&{support:widest.support,bearingMm:widest.bearingMm,bearingFullMm:widest.bearingFullMm,tMm:t,webMm:web,radiusMm:radius}
+ const bearing=widest&&{support:widest.support,end:widest.type==='END',bearingMm:widest.bearingMm,bearingFullMm:widest.bearingFullMm,tMm:t,webMm:web,radiusMm:radius}
  return {rows,data:{limits,effective:eff,g2,bearing,supports,phiMp,phiMn,phiV,angle,webMm:web,tMm:t}}
 }
 

@@ -18,7 +18,7 @@ export function bearingIllustrationSvg(d,locale='vi'){
   `<rect x="${f(cx-b,1)}" y="${top}" width="${f(2*b,1)}" height="${deck}" fill="#b4232c" fill-opacity=".22"/>`+
   `<rect x="${f(cx-a,1)}" y="${y}" width="${f(2*a,1)}" height="13" fill="#8b98a5"/><rect x="${cx-6}" y="${y+13}" width="12" height="52" fill="#8b98a5"/>${arrows}`+
   dim(cx-b,cx+b,54,'#b4232c')+text(cx,46,`N${L(' tính',' counted')} = ${f(used)} mm`,`${mid} font-weight="bold"`)+
-  dim(cx-a,cx+a,206,'#444')+text(cx,224,`${L('Bề rộng gối','Support width')} N = ${f(full)} mm`,mid)+
+  dim(cx-a,cx+a,206,'#444')+text(cx,224,`${d.end?L('Chiều dài tựa tại gối biên','Bearing at the end support'):L('Bề rộng gối','Support width')} N = ${f(full)} mm`,mid)+
   text(20,248,`N = min(${f(full)}; 210t = ${f(210*t)}; 3h = ${f(3*h)}) = ${f(used)} mm. ${limited?L('Phần gối còn lại không được tính.','The rest of the support does not count.'):L('Toàn bộ bề rộng gối được tính.','The full support width counts.')}`,limited?'font-weight="bold"':'')+
   `<path d="M520 62H562Q570 62 573 70L596 ${y+42}Q599 ${y+50} 607 ${y+50}H650" fill="none" stroke="#17466b" stroke-width="4"/>`+
   `<path d="M573 70Q606 ${y-14} 596 ${y+42}" fill="none" stroke="#b4232c" stroke-width="2" stroke-dasharray="5 4"/>`+

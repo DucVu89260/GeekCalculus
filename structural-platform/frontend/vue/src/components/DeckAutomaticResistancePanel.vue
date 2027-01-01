@@ -6,7 +6,7 @@ import DeckRebarIllustration from './DeckRebarIllustration.vue'
 import DeckEmbossmentPicker from './DeckEmbossmentPicker.vue'
 import DeckBearingIllustration from './DeckBearingIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
-import {SERVICE_DEFAULTS} from '../deckslab/deckCompleteChecks.js'
+import {SERVICE_DEFAULTS,endBearing} from '../deckslab/deckCompleteChecks.js'
 import {completeCheckLabel,completeStatusLabel,completeReason} from '../deckslab/deckReportText.js'
 import {sdiEmbossmentFactor,embossmentPreset} from '../deckslab/sdiEmbossmentFactor.js'
 import {deckText} from '../deckslab/deckI18n.js'
@@ -31,7 +31,7 @@ const form=reactive({
  compositeMethod:'prequalified',testedVtKnPerM:null,testSource:'',testedQualified:false,
  testedGeometryMatch:false,testedMaterialMatch:false,testedSpanMatch:false,testedAnchorageMatch:false,
  verifiedEIknM2:null,flexureAvailablePositive:null,flexureAvailableNegative:null,shearAvailable:null,
- ...SERVICE_DEFAULTS,deflectionInertiaMm4M:null,
+ ...SERVICE_DEFAULTS,deflectionInertiaMm4M:null,endBearingMm:null,
  // SDI C-2017 Appendix 2 calculates K from the embossment dimensions.
  kMethod:'embossment',...embossmentPreset(Number(props.profile?.deckDepthMm)||50),
 })
@@ -177,7 +177,9 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
       </details>
     </div>
     <div class="inputs bearing-width"><label>{{L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')}}<DeckDecimalInput :model-value="bearingWidthMm" :field-label="L('Bề rộng cánh dầm phụ / gối N (mm)','Beam flange / support width N (mm)')" :min="1" :required="true" @update:model-value="emit('update:bearingWidthMm',$event)" />
-      <small>{{L('Cùng một giá trị với ô ở mục 03, sửa ở đâu cũng được. Dùng cho ép bụng C4, C5, C7 và nhịp thông thủy C8.','The same value as in Section 03; either field changes it. Used for web crippling C4, C5, C7 and the clear span in C8.')}}</small></label></div>
+      <small>{{L('Cùng một giá trị với ô ở mục 03, sửa ở đâu cũng được. Dùng cho ép bụng C5, C7 và nhịp thông thủy C8.','The same value as in Section 03; either field changes it. Used for web crippling C5, C7 and the clear span in C8.')}}</small></label>
+      <label>{{L('Chiều dài tựa tại gối biên (mm), để trống = hết cánh dầm','Bearing length at end supports (mm), blank = full flange')}}<DeckDecimalInput :model-value="form.endBearingMm" :field-label="L('Chiều dài tựa tại gối biên','Bearing length at end supports')" :placeholder="fmt(bearingWidthMm)" :min="1e-9" @update:model-value="form.endBearingMm=$event" />
+      <small>{{L(`Dùng cho C4. Đang tính ${fmt(endBearing(bearingWidthMm,form))} mm. Khi hai tấm tôn nối đầu trên một dầm, mỗi tấm chỉ tựa khoảng nửa cánh: nhập giá trị đó.`,`Used for C4. Now ${fmt(endBearing(bearingWidthMm,form))} mm. Where two sheets butt on one beam, each bears on about half the flange: enter that value.`)}}</small></label></div>
     <DeckBearingIllustration v-if="bearing" :data="bearing" :locale="locale" />
   </template>
   <template v-else>

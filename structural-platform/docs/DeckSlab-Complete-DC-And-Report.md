@@ -13,6 +13,7 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 | C6 | Bending and shear | AISI H2 |
 | C7 | Bending and web crippling | AISI H3 |
 | C8 | Deflection under wet concrete, min(Ln/180, 19 mm) | SDI §2.4.A.5.a |
+| C9 | Spacing of the deck fasteners at supports ≤ 400 mm, always checked | SDI §3.1.B |
 | S1 | Composite positive flexure, K·My, with the design yield stress limit | SDI App. 2, §2.1.C.2 |
 | S2 | Tested shear bond (alternative to S1) | SDI App. 3 |
 | S3 | Negative flexure at each interior support | ACI §22.2, §7.3.3.1 |
@@ -30,7 +31,10 @@ Every applicable check shows a D/C:
 
 - No embossment data and no K: S1 uses the smallest K that Eqs. A2-10 to A2-14 give for the deck with any permitted embossment, and asks for the data.
 - The page starts with an assumed embossment (type 1, ph 1.5, S 35, le 35 mm for 50 mm decks and 52.5 mm for 75 mm decks, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 lists them as an assumption until the supplier drawing is confirmed.
-- Topping below 50 mm (S9): NG.
+- S9: topping ≥ 50 mm, cover ≥ 20 mm and bars within the concrete above the deck, the largest ratio governs, also on a simple span.
+- S7: the distribution bar spacing min(5hc, 450 mm) is advice only; SDI §2.4.B.15 sets the area.
+- A load factor below the LRFD value: an otherwise OK stage reads OK_LOW_FACTORS, never OK.
+- Changed data after the K document, test report or embossments were confirmed: a notice on the page and in the report, the ticks stay.
 - Steel that is not tension controlled (S3, S14): the D/C stays the strength ratio, with φ reduced per ACI 318-19 Table 21.2.2. At or below 1 the status is PROVISION (strength OK, code provision not met), never OK; above 1 it is NG.
 - Outside a formula limit: strength of materials, see below.
 - End supports (C4): the bearing length defaults to half the beam flange, for two sheets butted over one beam. This is a design assumption; SDI C-2017 §2.4.A.6 refers the bearing length to AISI S100, and AISI §G5 only sets N ≥ 19 mm. Enter the flange width in Section 06.1 for full bearing. Interior supports use the full flange.
@@ -57,7 +61,7 @@ Every applicable check shows a D/C:
 `shoring.js` places one or two equally spaced shore lines in each span. The deck is then a continuous beam over supports S and shore lines T, all rigid, with up to 18 segments. C1 to C8 use these segments, the shore bearing width and the clear length between them. Above six segments the load patterns are all, none, alternate, and adjacent pairs with alternates beyond; tests compare them with every pattern for 7 to 9 spans.
 
 - Shore reactions (factored, and unfactored from slab weight) are tabulated for the design of the shores.
-- S10: shores removed at 75% of f'c, slab weight and wet-concrete live load on the permanent spans, largest of S1, S3 and S4.
+- S10: shores removed at 75% of f'c, slab weight and wet-concrete live load on the permanent spans, largest of S1, S3 and S4. A part without a result gives INPUT_REQUIRED. φ follows ACI Table 21.2.2 at the early strength; §7.3.3.1 is checked in S3 with the specified f'c (ACI §26.11.2.1 asks for strength at removal).
 - S6: the slab weight joins the sustained load. For constant EI, releasing the shore reactions deflects the slab as the uniform slab weight does.
 - Shore settlement and shores that differ between spans are not modelled.
 
@@ -71,7 +75,7 @@ Every applicable check shows a D/C:
 | S1: over-reinforced and the deck yields | Equilibrium and strain compatibility |
 | S4: f'c or deck Fy below the SDI minimum | Same formula with the entered values |
 | C1 to C7: outside AISI Table B4.1-1 | Same plate-buckling and G5 equations with φ at most 0.80 (§A1.2(c)) |
-| C4, C5: outside Table G5-5 | Web strip of width N: eccentric compression yield or pin-ended buckling, φ 0.60 or 0.80. Conservative: no load spread |
+| C4, C5: outside Table G5-5 | Web strip of width N: eccentric compression yield or pin-ended buckling, φ 0.60 or 0.80. No load spread; Pn is capped by Eq. G5-1 evaluated with the actual input, because the strip alone exceeded it in some cases |
 
 ## What the user still has to supply
 

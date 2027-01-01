@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import {deckText} from '../deckslab/deckI18n.js'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
-import {sectionNote} from '../deckslab/deckReportText.js'
+import {detailingWarnings,ATTACHMENT_SPACING_MAX_MM} from '../deckslab/detailingWarnings.js'
+import {sectionNote,detailingText} from '../deckslab/deckReportText.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import { deckProfileGeometry,designBaseThicknessMm } from '../deckslab/deckProfileGeometry.js'
 import { extendedDeckProperties } from '../deckslab/extendedDeckProperties.js'
@@ -14,6 +15,9 @@ const emit=defineEmits(['update:profile'])
 const t=key=>deckText(props.locale,key)
 const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
+// Cover and bar diameters are entered in Section 06.2, which shows their warnings.
+const detailing=computed(()=>detailingWarnings({profile:props.profile,bars:false}))
+const slabWarnings=computed(()=>detailing.value.filter(x=>x.id==='TOPPING')),studWarnings=computed(()=>detailing.value.filter(x=>x.id!=='TOPPING'))
 const fields=[
  ['name','Profile Name','text'],['pitchMm','sr — Rib spacing / Pitch (mm)'],
  ['topFlatMm','wt — Top flat width (mm)'],['bottomFlatMm','wb — Bottom flat width (mm)'],
@@ -121,7 +125,8 @@ function set(key,value,type){
         <label class="profile-toggle"><input type="checkbox" :checked="profile.deckFastenedToSupport===true"
           @change="set('deckFastenedToSupport',$event.target.checked,'checkbox')" /> {{locale==='vi'?'Tôn đã liên kết với gối':'Deck fastened to support'}}</label>
       </div>
-      <p class="profile-subnote">{{locale==='vi'?'Bước liên kết > 460 mm được tính như không liên kết (AISI Bảng G5-5). Đinh chống cắt không thay cho liên kết tôn.':'Fastener spacing above 460 mm counts as unfastened (AISI Table G5-5). Shear studs do not replace deck fasteners.'}}</p>
+      <p class="profile-subnote">{{locale==='vi'?'Bước bắn liên kết ≤ 400 mm (SDI C-2017 §3.1.B), kiểm tra ở C9. Bước > 460 mm được tính như không liên kết (AISI Bảng G5-5). Đinh chống cắt không thay cho liên kết tôn.':'Fastener spacing ≤ 400 mm (SDI C-2017 §3.1.B), checked in C9. Spacing above 460 mm counts as unfastened (AISI Table G5-5). Shear studs do not replace deck fasteners.'}}</p>
+      <p v-if="profile.fastenerSpacingMm>ATTACHMENT_SPACING_MAX_MM" class="input-warning" role="alert">{{L('Bước bắn liên kết vượt 400 mm, C9 không đạt.','The fastener spacing exceeds 400 mm, C9 is not OK.')}}</p>
     </div>
     <div class="profile-subgroup">
       <h4><template v-if="vi">Đinh chống cắt · Hình học</template><template v-else>Shear Studs · Geometry</template></h4>
@@ -141,6 +146,7 @@ function set(key,value,type){
         <strong v-if="selectedStudMaterial?.application==='BOLT_STYLE_ONLY'"><template v-if="vi">Cấp bu lông ISO không phải đinh hàn có mũ theo AWS. Không dùng cường độ bu lông để thiết kế liên kết liên hợp.</template><template v-else>ISO bolt property classes are NOT AWS qualified headed shear studs. Do not use bolt-grade strength for composite connector design.</template></strong>
         <span v-else><template v-if="vi">Kiểm tra chứng chỉ vật liệu AWS Type B và quy trình hàn đinh.</template><template v-else>Verify AWS Type B material certificate and stud-weld qualification.</template></span>
         <template v-if="vi">Đinh được tính ở S11 (uốn dương có đinh) và S12 (cấu tạo), không cộng vào S1 và tĩnh tải. Để trống bước đinh nếu không dùng.</template><template v-else>Studs are used in S11 (positive flexure with studs) and S12 (detailing), not in S1 or the dead load. Leave the spacing blank if there are none.</template></p>
+      <ul v-if="studWarnings.length" class="input-warning" role="alert"><li v-for="x in studWarnings" :key="x.id">{{detailingText(locale,x)}}</li></ul>
     </div>
   </section>
  <div class="profile-grid">
@@ -156,6 +162,7 @@ function set(key,value,type){
       :placeholder="L('Không có','None')" @update:model-value="set(key,$event,'raw-number')" /></label>
   </div>
   <div class="profile-preview">
+   <ul v-if="slabWarnings.length" class="input-warning" role="alert"><li v-for="x in slabWarnings" :key="x.id">{{detailingText(locale,x)}}</li></ul>
    <p class="preview-caption">{{profile.name||'DECK'}} · {{L('Mặt cắt ngang ba bước sóng','Transverse section across three pitches')}}</p>
    <svg v-if="geo.data" viewBox="0 0 700 255" role="img" :aria-label="L('Mặt cắt ngang ','Cross-section of ')+profile.name">
     <rect x="0" y="0" width="700" height="255" rx="8" fill="#f7fafc"/>
@@ -225,6 +232,7 @@ function set(key,value,type){
     </section>
 </template>
 <style scoped>
+.input-warning{margin:10px 0;padding:10px 14px;border-left:4px solid #b36b00;background:#fff6e5;color:#6b4200;font-size:13px;line-height:1.6;list-style:none}
 .profile-library{display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);gap:16px;align-items:end;margin-bottom:16px;padding:14px;border:1px solid #bacad9;border-radius:9px;background:#f0f6fa;color:#111}
 .profile-library label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}.profile-library select{min-height:44px;padding:8px 10px;border:1px solid #afc5d5;border-radius:6px;background:#fff;color:#111;font-size:16px}
 .profile-library p{margin:0;font-size:13px;line-height:1.6}

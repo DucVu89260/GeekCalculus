@@ -1,5 +1,5 @@
 <script setup>
-import {computed,reactive,watch} from 'vue'
+import {computed,reactive,ref,watch} from 'vue'
 import {DECK_PHI,sdiDeckDesignFy} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckRebarIllustration from './DeckRebarIllustration.vue'
@@ -7,7 +7,9 @@ import DeckEmbossmentPicker from './DeckEmbossmentPicker.vue'
 import DeckBearingIllustration from './DeckBearingIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {SERVICE_DEFAULTS,endBearing} from '../deckslab/deckCompleteChecks.js'
-import {endBearingNotes} from '../deckslab/deckReportText.js'
+import {detailingWarnings} from '../deckslab/detailingWarnings.js'
+import {CONFIRMATION_GROUPS,isConfirmed,confirmationData} from '../deckslab/confirmations.js'
+import {endBearingNotes,detailingText} from '../deckslab/deckReportText.js'
 import {completeCheckLabel,completeStatusLabel,completeReason} from '../deckslab/deckReportText.js'
 import {sdiEmbossmentFactor,embossmentPreset} from '../deckslab/sdiEmbossmentFactor.js'
 import {deckText} from '../deckslab/deckI18n.js'
@@ -37,9 +39,29 @@ const form=reactive({
  kMethod:'embossment',...embossmentPreset(Number(props.profile?.deckDepthMm)||50),
 })
 const endNotes=computed(()=>endBearingNotes(props.locale,{lengthMm:endBearing(props.bearingWidthMm,form),entered:form.endBearingMm>0}))
-function useEmbossmentPreset(){Object.assign(form,embossmentPreset(Number(props.profile.deckDepthMm)))}
+function useEmbossmentPreset(){embossmentReset.value=false;Object.assign(form,embossmentPreset(Number(props.profile.deckDepthMm)))}
+const embossmentReset=ref(false)
 // Another deck means other embossments: an earlier confirmation no longer applies.
-watch(()=>[props.profile?.libraryId,props.profile?.deckDepthMm],useEmbossmentPreset)
+watch(()=>[props.profile?.libraryId,props.profile?.deckDepthMm],()=>{
+ const preset=embossmentPreset(Number(props.profile.deckDepthMm)),changed=Object.keys(preset).some(k=>form[k]!==preset[k])
+ useEmbossmentPreset()
+ if(changed)embossmentReset.value=true
+})
+// Data at the moment of each confirmation; a later change gives a notice and keeps the tick.
+const confirmedData=reactive({})
+const currentData=group=>confirmationData(group,{form,profile:props.profile,spansM:props.envelope?.spansM})
+watch(()=>CONFIRMATION_GROUPS.map(g=>isConfirmed(g,form)),now=>CONFIRMATION_GROUPS.forEach((g,i)=>{
+ if(!now[i])delete confirmedData[g]
+ else if(!confirmedData[g])confirmedData[g]=currentData(g)
+}),{immediate:true})
+const stale=computed(()=>CONFIRMATION_GROUPS.filter(g=>confirmedData[g]&&confirmedData[g]!==currentData(g)))
+const staleText=group=>({
+ K:L('Tôn, chiều dày, Fy hoặc K đã đổi sau khi xác nhận hồ sơ K. Cần đối chiếu lại hồ sơ.','The deck, thickness, Fy or K changed after the K document was confirmed. Check the document again.'),
+ VT:L('Tôn, vật liệu, nhịp, đinh hoặc Vt đã đổi sau khi xác nhận báo cáo thí nghiệm. Cần đối chiếu lại báo cáo.','The deck, materials, span, studs or Vt changed after the test report was confirmed. Check the report again.'),
+ EMBOSSMENT:L('Tôn hoặc gân dập đã đổi sau khi đối chiếu bản vẽ. Cần đối chiếu lại bản vẽ.','The deck or the embossments changed after they were checked against the drawing. Check the drawing again.'),
+}[group])
+const detailing=computed(()=>construction.value?[]:detailingWarnings({profile:props.profile,topCoverMm:form.topCoverMm,topBarMm:props.envelope?.spansM?.length>1?form.topBarDiameterMm:0,tempBarMm:form.tempBarDiameterMm,tempBarDepthMm:form.tempBarDepthMm}))
+const tempSpacingLimit=computed(()=>Math.min(5*(Number(props.profile.slabTotalDepthMm)-Number(props.profile.deckDepthMm)),450))
 const bearing=computed(()=>props.calculation?.construction?.data?.bearing??null)
 const construction=computed(()=>props.stage==='construction')
 const steelFy=computed(()=>Number(props.profile.steelFyMPa))
@@ -95,7 +117,7 @@ const details=computed(()=>{
   ...(q?[[L('Qn một đinh (kN) · số đinh Ns / Nsu (1/m)','Qn per stud (kN) · studs Ns / Nsu (1/m)'),`${fmt(q.QnKn)} · ${fmt(q.Ns)} / ${fmt(q.Nsu)}`,'SDI A4-6, A4-8']]:[]),
  ].map(([label,value,clause])=>({label,value,clause}))
 })
-watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report-update',props.stage,value),{immediate:true,deep:true})
+watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa,staleConfirmations:stale.value}}),value=>emit('report-update',props.stage,value),{immediate:true,deep:true})
 </script>
 <template>
  <section class="auto-strength">
@@ -187,6 +209,7 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
     <DeckBearingIllustration v-if="bearing" :data="bearing" :locale="locale" />
   </template>
   <template v-else>
+    <ul v-if="detailing.length" class="input-warning" role="alert"><li v-for="x in detailing" :key="x.id">{{detailingText(locale,x)}}</li></ul>
     <h5>{{L('06.2.1 · Uốn dương liên hợp — SDI C-2017','06.2.1 · Composite Positive Flexure — SDI C-2017')}}</h5>
     <div class="inputs">
       <label class="wide">{{L('Độ giãn dài của thép tôn trên 50 mm','Deck steel elongation over 50 mm')}}
@@ -209,6 +232,10 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
           <option value="entered">{{L('Nhập K của nhà sản xuất','Enter the manufacturer K')}}</option>
         </select>
       </label>
+    </div>
+    <div v-if="stale.length||embossmentReset" class="input-warning" role="status">
+      <p v-for="g in stale" :key="g">{{staleText(g)}} <button type="button" @click="confirmedData[g]=currentData(g)">{{L('Đã đối chiếu lại','Checked again')}}</button></p>
+      <p v-if="embossmentReset">{{L('Mục 01 vừa thay đổi nên kích thước gân dập đã trở về giá trị nhập sẵn. Nhập lại nếu có bản vẽ.','Section 01 changed, so the embossment dimensions went back to the preset. Enter them again if you have the drawing.')}} <button type="button" @click="embossmentReset=false">{{L('Đã hiểu','Got it')}}</button></p>
     </div>
     <template v-if="form.compositeMethod==='prequalified'">
       <div v-if="form.kMethod==='embossment'" class="inputs">
@@ -254,6 +281,8 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
       <label>{{L('Diện tích chịu cắt Ac (mm²/m), để trống = tự tính','Shear area Ac (mm²/m), blank = automatic')}}<DeckDecimalInput :model-value="form.shearAreaMm2M" :field-label="L('Diện tích chịu cắt Ac (mm²/m), để trống = tự tính','Shear area Ac (mm²/m), blank = automatic')" :min="1e-9" @update:model-value="form.shearAreaMm2M=$event" /></label>
       <label v-if="form.shearAreaMm2M" class="check"><input type="checkbox" v-model="form.shearAreaVerified"/> {{L('Ac tự nhập đã đối chiếu với Hình 2-1 của SDI C-2017','Entered Ac checked against SDI C-2017 Figure 2-1')}}</label>
     </div>
+    <p v-if="form.tempBarSpacingMm>tempSpacingLimit" class="intro">{{completeReason(locale,'TEMP_SPACING_ADVICE')}}</p>
+    <ul v-if="detailing.some(x=>x.id==='BARS_FIT')" class="input-warning" role="alert"><li>{{detailingText(locale,detailing.find(x=>x.id==='BARS_FIT'))}}</li></ul>
     <h5>{{L('06.2.3 · Độ võng khi sử dụng','06.2.3 · Service Deflection')}}</h5>
     <div class="inputs">
       <label>{{L('EI (kN·m²/m), để trống = tự tính','EI (kN·m²/m), blank = automatic')}}<DeckDecimalInput :model-value="form.verifiedEIknM2" :field-label="L('EI (kN·m²/m), để trống = tự tính','EI (kN·m²/m), blank = automatic')" :min="1e-9" @update:model-value="form.verifiedEIknM2=$event" /></label>
@@ -284,6 +313,8 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
  </section>
 </template>
 <style scoped>
+.input-warning{margin:12px 0;padding:10px 14px;border-left:4px solid #b36b00;background:#fff6e5;color:#6b4200;font-size:13px;line-height:1.6;list-style:none}
+.input-warning p{margin:0}.input-warning button{margin-left:6px;cursor:pointer}
 .auto-strength{margin:18px 0;padding:17px;border:1px solid #b3d0df;border-radius:10px;background:#f8fbfd}
 .auto-strength h4{font-size:18px;color:#1e4867;margin:0 0 10px}
 .auto-strength h5{font-size:15px;margin:18px 0 10px;color:#315c7d}

@@ -3,6 +3,7 @@ import { concreteNotes } from '../../../../steel-connections/modules/anchor-prod
 import { compute, read, toInput } from '../../../../steel-connections/modules/base.mjs'
 import { applies, chosenItem, pickersIn } from '../../../../steel-connections/modules/library.mjs'
 import { MODELS, draw } from '../../../../steel-connections/modules/models3d.mjs'
+import { SIDES } from '../../../../steel-connections/modules/joint.mjs'
 import { formats as baseFormats } from './end-plate-report.js'
 
 export const GROUP_TEXT = {
@@ -10,6 +11,10 @@ export const GROUP_TEXT = {
   beam: ['Dầm', 'Beam'], column: ['Cột', 'Column'], support: ['Cấu kiện đỡ', 'Supporting member'], base: ['Bản đế và bê tông', 'Base plate and concrete'], anchor: ['Bu lông neo', 'Anchor rods'], shear: ['Truyền lực cắt', 'Shear transfer'], gusset: ['Bản mã (gusset)', 'Gusset plate'], brace: ['Thanh giằng', 'Brace'],
   chord: ['Thanh cánh HSS', 'HSS chord'], branch: ['Thanh nhánh', 'Branch'], pin: ['Chốt', 'Pin'],
 }
+/** Heading of a group of checks; in a joint of several beams the group is "<beam>.<group>". */
+export const groupText = id => { const [side, rest] = id.split('.'); const beam = rest && SIDES.find(s => s.id === side)?.name; const own = GROUP_TEXT[rest ?? side] ?? [rest ?? side, rest ?? side]; return beam ? own.map((t, i) => `${beam[i]} · ${t}`) : own }
+/** Load columns in use: a joint hides the forces of a beam that is not there. */
+export const loadsOf = (calculator, form) => calculator.loads.filter(([, , , shown]) => !shown || shown(form))
 export const say = (value, vi) => (Array.isArray(value) ? value[vi ? 0 : 1] : value) ?? ''
 const plain = t => t.length === 3 && t === '[v]'
 /** Formats of the shared report, with texts that may differ between the languages. */
@@ -79,16 +84,16 @@ export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', 
   add(m('Kết luận', 'Summary'),
     text(`${m('Kết quả', 'Result')}: ${state(result.verdict)}. ${m('Kiểm tra chi phối', 'Governing check')}: ${say(g.label, vi)}, ${m('tỉ số', 'ratio')} ${n(g.ratio, 3)}.`),
     table([m('Cấu kiện', 'Part'), m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Yêu cầu', 'Required'), m('Khả năng', 'Available'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')],
-      groupsOf(result).flatMap(group => result.checks.filter(k => k.group === group).map((k, i) => [i ? '' : say(GROUP_TEXT[group], vi) || group, say(k.label, vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? state(k.status) : `${n(k.ratio, 3)} ${state(k.status)}`, say(k.clause, vi) || '—']))),
+      groupsOf(result).flatMap(group => result.checks.filter(k => k.group === group).map((k, i) => [i ? '' : say(groupText(group), vi), say(k.label, vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? state(k.status) : `${n(k.ratio, 3)} ${state(k.status)}`, say(k.clause, vi) || '—']))),
     result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => say(d.label, vi)).join('; ')}.`))
   add(m('Cơ sở tính toán', 'Basis'), text(`${say(calculator.basis, vi)} ${m('Phương pháp', 'Method')}: ${form.method}.`), text(say(calculator.scope, vi)),
     text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
   add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), modelFigures(calculator, form, locale, view), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
-    table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => [...chosenIn(s, form).map(({ p, item }) => [say(p.label, vi), vi ? item.name : item.en]), ...s.fields.filter(k => visible(k, form)).map(k => [say(k.label, vi), fieldValue(k, form, f, vi)])].map((row, i) => [i ? '' : say(s.title, vi), ...row]))), conversionNotes(calculator, form).map(k => text(say(k, vi))))
+    table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.filter(s => s.fields.some(k => visible(k, form))).flatMap(s => [...chosenIn(s, form).map(({ p, item }) => [say(p.label, vi), vi ? item.name : item.en]), ...s.fields.filter(k => visible(k, form)).map(k => [say(k.label, vi), fieldValue(k, form, f, vi)])].map((row, i) => [i ? '' : say(s.title, vi), ...row]))), conversionNotes(calculator, form).map(k => text(say(k, vi))))
   add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
-    table([m('Tổ hợp', 'Combination'), ...calculator.loads.map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...calculator.loads.map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))
+    table([m('Tổ hợp', 'Combination'), ...loadsOf(calculator, form).map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...loadsOf(calculator, form).map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))
   if (result.detail.length) add(m('Cấu tạo', 'Detailing'), table([m('Yêu cầu', 'Requirement'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')], result.detail.map(d => [say(d.label, vi), n(d.value, d.unit ? 1 : 3), `${d.kind === 'min' ? '≥' : '≤'} ${n(d.limit, d.unit ? 1 : 3)}`, state(d.status), d.clause ? say(d.clause, vi) : m('hình học', 'geometry')])))
-  for (const group of groupsOf(result)) add(say(GROUP_TEXT[group], vi) || group, result.checks.filter(k => k.group === group).flatMap(k => [
+  for (const group of groupsOf(result)) add(say(groupText(group), vi), result.checks.filter(k => k.group === group).flatMap(k => [
     { kind: 'heading', value: `${say(k.label, vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
     ...(k.ratio === null ? [text(say(k.reason, vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: k.unit ? `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}` : '', value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: say(k.clause, vi) }])]))
   const steps = result.checks.flatMap(k => k.steps ?? []); const formulas = steps.map(k => `${say(k.label, vi)} ${say(k.formula, vi)}`).join(' ; '); const phi = steps.some(k => /^φ/.test(say(k.label, vi))); const all = formulas

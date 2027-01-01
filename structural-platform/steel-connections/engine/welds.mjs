@@ -124,7 +124,8 @@ export function weldCoefficient(segments, { Px = 0, Py = 0, M = 0 }, parts = 24)
   return hit && { C: hit.P, centre: hit.centre, L: g.L }
 }
 /** Eccentrically loaded fillet group: instantaneous centre, or elastic when chosen or when no centre is found. */
-export function eccentricWeld(segments, load, { w, Fexx }, analysis = 'ICR', label = ['Nhóm đường hàn lệch tâm', 'Eccentric weld group']) {
+export function eccentricWeld(segments, asked, { w, Fexx }, analysis = 'ICR', label = ['Nhóm đường hàn lệch tâm', 'Eccentric weld group']) {
+  const load = asked.Px || asked.Py || asked.M ? asked : { Py: -1, M: 0 } // no force: the length of a concentric one
   const P = Math.hypot(load.Px ?? 0, load.Py ?? 0)
   let r = analysis === 'ICR' ? weldCoefficient(segments, load) : null
   const icr = !!r

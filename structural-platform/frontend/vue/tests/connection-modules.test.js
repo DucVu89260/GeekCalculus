@@ -10,7 +10,7 @@ import { makeProject, openProject, parseProject } from '../src/connections/modul
 test('the catalogue and the calculators agree', () => {
   const listed = registry.connections.filter(c => c.status === 'calculation_available' && c.id !== 'extended_end_plate').map(c => c.id)
   assert.deepEqual(listed.sort(), Object.keys(CALCULATORS).sort())
-  for (const c of Object.values(CALCULATORS)) assert.ok(groupsOf(compute(c, defaults(c))).every(g => GROUP_TEXT[g]), c.id)
+  for (const c of Object.values(CALCULATORS)) assert.ok(groupsOf(compute(c, defaults(c))).every(g => GROUP_TEXT[g.split('.').at(-1)]), c.id)
 })
 test('reports are complete in both languages', () => {
   for (const calculator of Object.values(CALCULATORS)) for (const locale of ['vi', 'en']) {

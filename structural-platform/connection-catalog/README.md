@@ -1,6 +1,6 @@
 # Connection catalog — phạm vi và trạng thái rà soát
 
-Giao diện chia thành **Bu-lông neo & chân cột** và **Liên kết kết cấu thép**. Danh mục hiện có **55 mục: 12 neo/chân cột và 43 liên kết thép**. Mục có `status: calculation_available` đã có phép tính (`structural-platform/steel-connections`; trang `steel/end-plate` và `steel/connection/<id>`), ba hệ độc quyền (`anchor_channel`, `slotted_web`, `special_moment_system`) có `status: not_supported`: trang chỉ giải thích lý do, không tính.
+Giao diện chia thành **Bu-lông neo & chân cột** và **Liên kết kết cấu thép**. Danh mục hiện có **56 mục: 12 neo/chân cột và 44 liên kết thép**. Mục có `status: calculation_available` đã có phép tính (`structural-platform/steel-connections`; trang `steel/end-plate` và `steel/connection/<id>`), ba hệ độc quyền (`anchor_channel`, `slotted_web`, `special_moment_system`) có `status: not_supported`: trang chỉ giải thích lý do, không tính.
 
 ## Trạng thái nguồn
 
@@ -75,6 +75,7 @@ AISC 360 là Specification, không phải bộ Design Guides. Các yêu cầu ne
 | `flange_angle_moment` | Thép góc nối cánh chịu mô men | Flange-angle moment connection | aisc360, rcsc, en1993_1_8, as4100 |
 | `partially_restrained` | Liên kết mô men bán cứng | Partially restrained moment connection | aisc_dg8, aisc360, en1993_1_8, as4100 |
 | `haunched_frame_joint` | Nút khung có haunch / đầu gối | Haunched frame / knee joint | aisc_dg7, aisc_dg25, aisc360, en1993_1_8, as4100 |
+| `beam_column_joint` | Nút dầm – cột, tính gộp mô men và lực cắt | Beam-to-column joint, moment and shear together | aisc360, aisc_dg13, aisc_manual |
 
 #### Nối cấu kiện
 

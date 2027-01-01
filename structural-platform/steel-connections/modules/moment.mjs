@@ -20,6 +20,7 @@ export const columnExtra = [zero('column.A', 'Diện tích cột A_{g} (mm²)', 
 export const columnLoads = [['Pc', ['Lực dọc cột P', 'Column axial P'], 'kN'], ['Vc', ['Lực cắt cột V_{c}', 'Column shear V_{c}'], 'kN'], ['M2', ['Mô men dầm đối diện', 'Moment of the other beam'], 'kN·m']]
 /** Flange and web of the column under the beam flange forces, J10. `lb` = thickness of what delivers the force; `width` its width. */
 export function columnSide(ctx, i, load, { Ft, Fc, lb, width, arm, lead }) {
+  if (i.deliver) { i.deliver({ lb, width, arm }); return } // a joint checks its column once, with the forces of all its beams
   const c = i.column; const end = c.end > 0 ? c.end : Infinity
   const tens = [['colFlange', P.flangeBending(c, { end })], ['colYieldT', P.webYielding(c, { lb, end })]]
   const comp = [['colYieldC', P.webYielding(c, { lb, end })], ['colCripple', P.webCrippling(c, { lb, end })], ...(c.both ? [['colBuckle', P.webBuckling(c, { end })]] : [])]

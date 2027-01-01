@@ -1,7 +1,7 @@
 /** VI/EN calculation report of the connection modules, built from the calculator's own description. Lines have the shape used by CfsBeamReport.vue. */
 import { concreteNotes } from '../../../../steel-connections/modules/anchor-products.mjs'
 import { compute, read, toInput } from '../../../../steel-connections/modules/base.mjs'
-import { chosenItem, pickersIn } from '../../../../steel-connections/modules/library.mjs'
+import { applies, chosenItem, pickersIn } from '../../../../steel-connections/modules/library.mjs'
 import { MODELS, draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { formats as baseFormats } from './end-plate-report.js'
 
@@ -63,9 +63,9 @@ export function fieldValue(field, form, { free }, vi) {
   return free(Number(v))
 }
 /** Library items that the input of a section still stands for; a value edited by hand drops its item. */
-const chosenIn = (section, form) => pickersIn(section).filter(p => Object.values(p.targets).some(k => visible(section.fields.find(q => q.key === k), form))).map(p => ({ p, item: chosenItem(form, p) })).filter(r => r.item)
+const chosenIn = (section, form) => pickersIn(section).filter(p => applies(p, form)).map(p => ({ p, item: chosenItem(form, p) })).filter(r => r.item)
 /** How f'_c follows from a chosen class B or grade M. */
-function conversionNotes(calculator, form) { const list = []; for (const s of calculator.sections) for (const { item } of chosenIn(s, form)) if (item.converted) concreteNotes({ note: (...k) => list.push(k) }, { conc: { class: item.code, fc: item.fc } }); return list }
+function conversionNotes(calculator, form) { const list = []; for (const s of calculator.sections) for (const { item } of chosenIn(s, form)) if (item.converted) concreteNotes({ note: (...k) => list.push(k) }, { conc: { class: item.key, fc: item.fc } }); return list }
 export const visible = (field, form) => !field.show || field.show(form)
 
 export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', title = '', author = '', date = '' }) {

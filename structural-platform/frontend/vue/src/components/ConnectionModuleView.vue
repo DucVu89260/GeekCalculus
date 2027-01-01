@@ -7,7 +7,7 @@ import WindFigure3d from './WindFigure3d.vue'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import { compute, defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
-import { bandProblem, choose as fillFrom, pickersIn, usualChoices } from '../../../../steel-connections/modules/library.mjs'
+import { applies, bandProblem, choose as fillFrom, pickersIn, ryProblem, usualChoices } from '../../../../steel-connections/modules/library.mjs'
 import { draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
@@ -50,11 +50,12 @@ function choose(field, raw) { const v = chosen(field, raw); write(form, field.ke
 // ---- library and automatic sizing ----
 const proposal = ref(null)
 const canSize = sizable(calculator).length > 0
-const libraryOf = calculator.sections.map(pickersIn)
+const libraryOf = calculator.sections.map(s => pickersIn(s, calculator))
 // A choice stays in the form, and so in the saved project and the report, until one of its values is edited.
-const pickers = i => libraryOf[i].filter(p => Object.values(p.targets).some(k => visible(fieldsOf(calculator).find(f => f.key === k), form)))
+const pickers = i => libraryOf[i].filter(p => applies(p, form))
 const currentOf = p => Object.fromEntries(Object.entries(p.targets).map(([property, k]) => [property, read(form, k)]))
 const bands = i => pickers(i).map(p => ({ p, ...bandProblem(form, p) })).filter(b => b.item)
+const unlisted = i => pickers(i).map(p => ({ p, item: ryProblem(form, p) })).filter(r => r.item)
 const size = () => { proposal.value = autosize(calculator, JSON.parse(JSON.stringify(form))) }
 const cell = (key, v) => { const f = fieldsOf(calculator).find(k => k.key === key); const o = f.options?.find(k => k[0] === v); return o ? o[vi.value ? 1 : 2] : show.value.free(v) }
 function applySize() { for (const c of proposal.value.changes) write(form, c.key, c.to); proposal.value = null; message.value = m('Đã áp dụng kích thước đề xuất.', 'The proposed sizes were applied.') }
@@ -118,6 +119,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <div v-if="pickers(i).length" class="line library">
           <label v-for="p in pickers(i)" :key="p.id">{{ say(p.label) }}<MaterialSelect :data-library="p.id" :groups="p.groups" :locale="locale" :code="form.library?.[p.id] ?? ''" :current="currentOf(p)" @pick="fillFrom(calculator, form, p, $event?.code ?? '')" /></label></div>
         <p v-for="b in bands(i)" :key="`${b.p.id}.band`" class="hint band" role="status">{{ m(`Chiều dày ${show.n(b.t, 1)} mm nằm ngoài dải của ${b.item.name}, Fy và Fu có thể sai.`, `A thickness of ${show.n(b.t, 1)} mm is outside the band of ${b.item.en}; Fy and Fu may be wrong.`) }} <button v-if="b.better" type="button" :data-band="b.p.id" @click="fillFrom(calculator, form, b.p, b.better.code)">{{ m(`Dùng ${b.better.name}`, `Use ${b.better.en}`) }}</button></p>
+        <p v-for="r in unlisted(i)" :key="`${r.p.id}.ry`" class="hint band" role="status"><RichText :value="m(`AISC 341-16 không cho R_{y} của ${r.item.name}. Hãy tự xác định R_{y} đang nhập.`, `AISC 341-16 gives no R_{y} for ${r.item.en}. Confirm the entered R_{y} yourself.`)" /></p>
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
           <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="choose(f, $event.target.value)"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
           <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>

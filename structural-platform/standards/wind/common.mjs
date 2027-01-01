@@ -78,6 +78,7 @@ export function velocityAt(ctx, i, z, { name = 'z', floor30 = false, table = '27
   const q = ctx.calc(`q_{${name}}`, `0.613K_{${name}}K_{zt}K_{d}V^{2}`, '[c] · [K] · [t] · [d] · [V]^{2} / 1000', { c: 0.613, K, t: Kzt, d: i.Kd, V: i.V }, 'kPa', `Eq. ${equation}`)
   return { z, K, Kzt, q }
 }
+export const gustQuiet = (i, size) => gust(quiet, i, size)
 export const velocityQuiet = (i, z, options) => velocityAt(quiet, i, z, options)
 
 /** Velocity pressure used for the band from a to b: the larger of its two ends, since q may fall with height on a hill. */

@@ -7,6 +7,10 @@ import { makeProject, openProject, parseProject } from '../src/wind/projects.js'
 import { initialForm, keepForm, shareSpeed } from '../src/wind/site-data.js'
 import { resolveModuleRoute } from '../src/modules.js'
 
+import { sapDefaults, sapLoads, sapRows, toInput } from '../../../standards/wind/index.mjs'
+import { compute } from '../../../standards/wind/core.mjs'
+import { sapWorkbook } from '../src/wind/sap-excel.js'
+import { unzip } from '../../../standards/asce7-10-seismic-import.mjs'
 test('every calculator has a card, a route and a complete report in both languages', () => {
   for (const calculator of Object.values(CALCULATORS)) {
     assert.ok(WIND_BUILDINGS.some(b => b.id === calculator.id && WIND_GROUPS.some(g => g.id === b.group))); assert.equal(resolveModuleRoute(`loads/wind/${calculator.id}`).tool.code, 'wind')
@@ -33,11 +37,11 @@ test('projects: round trip, foreign and edited files', () => {
   const p = JSON.parse(file); Object.assign(p.form, { edition: '7-22', exposure: '<b>', B: 'x' }); const q = openProject(calculator, p).form; assert.equal(q.edition, '7-10'); assert.equal(q.exposure, 'C'); assert.equal(q.B, defaults(calculator).B)
 })
 test('derived parameters, conditions of use and SAP2000 loads are in the report', () => {
-  const calculator = CALCULATORS['low-rise-envelope']; const form = { ...defaults(calculator), roof: 'gable', slopeBy: 'ridge', hr: 9, sap: true, sapCorners: 'each' }
-  const vi = buildWindReport({ calculator, form, locale: 'vi' }); const en = buildWindReport({ calculator, form, locale: 'en' })
+  const calculator = CALCULATORS['low-rise-envelope']; const form = { ...defaults(calculator), roof: 'gable', slopeBy: 'ridge', hr: 9 }; const sap = { ...sapDefaults(calculator.id), on: true, edges: 'each', D: 0.3 }
+  const vi = buildWindReport({ calculator, form, sap, locale: 'vi' }); const en = buildWindReport({ calculator, form, sap, locale: 'en' })
   const block = (r, heading) => r.blocks.find(b => b.heading === heading)
   assert.ok(block(vi, 'Thông số tính được').lines[0].rows.some(r => r[0] === 'q_{h}' && /kPa$/.test(r[2]))); assert.ok(block(en, 'Derived parameters').lines[0].rows.some(r => r[0] === 'GC_{pi}' && r[2] === '±0.180'))
-  assert.ok(block(vi, 'Kiểm tra điều kiện áp dụng').lines[0].rows.every(r => r[4] === 'Đạt')); assert.equal(block(en, 'SAP2000 area loads').lines.filter(k => k.kind === 'table').length, 2)
+  assert.ok(block(vi, 'Kiểm tra điều kiện áp dụng').lines[0].rows.every(r => r[4] === 'Đạt')); assert.equal(block(en, 'SAP2000 area loads').lines.filter(k => k.kind === 'table').length, 3)
   assert.doesNotMatch(JSON.stringify(en), /[ăđơưạảấầẩậắếềểệỉịọỏốồổộớờởợụủứừửựỳỵỷ]/i)
 })
 test('input is kept per user while the page is open, and a converted speed reaches the calculators', () => {
@@ -59,4 +63,11 @@ test('QCVN 02:2022 step: speed, exposure, report and saved projects', () => {
   assert.doesNotMatch(JSON.stringify(buildWindReport({ calculator, form: input, vietnam: vietnamDefaults(), locale: 'vi' })), /QCVN/)
   const file = JSON.stringify(makeProject({ calculator, name: 'A', form: input, vietnam: form, savedAt: '' })); assert.deepEqual(parseProject(calculator, file).vietnam, form)
   assert.deepEqual(vietnamForm({ on: 'yes', place: '<b>', life: 7, edition: '7-05', risk: 'V', method: 'x', factor: 'a', terrain: 'D' }), vietnamDefaults())
+})
+
+test('the SAP2000 workbook opens as a zip and holds the table from line 6', async () => {
+  const calculator = CALCULATORS['low-rise-envelope']; const form = defaults(calculator); const sap = { ...sapDefaults(calculator.id), on: true, D: 0.3742, Lr: 0.3 }; const loads = sapLoads(calculator.id, toInput(calculator, form), compute(calculator, form).geometry, sap)
+  const zip = await unzip(sapWorkbook(loads, sap, { title: 'A & B', vi: true }))
+  const sheet = await zip.text('xl/worksheets/sheet1.xml'); assert.match(sheet, /r="A6" s="1" t="inlineStr"><is><t xml:space="preserve">TABLE:  Area Loads - Uniform To Frame</); assert.match(sheet, /r="A9" t="inlineStr"><is><t xml:space="preserve">L1</); assert.equal(sheet.match(/<v>0\.3742<\/v>/g).length, 7); assert.match(sheet, /A &amp; B/); assert.equal(sheet.match(/<row /g).length, 6 + sapRows(loads, sap).length)
+  const project = JSON.stringify(makeProject({ calculator, name: 'A', form, vietnam: vietnamDefaults(), sap, savedAt: '' })); assert.deepEqual(parseProject(calculator, project).sap, sap)
 })

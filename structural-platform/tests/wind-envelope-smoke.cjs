@@ -20,7 +20,7 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
     await page.locator('[data-wind-building=envelope-low-rise]').click()
     await page.locator('#torsion').waitFor()
     assert.ok(page.url().endsWith('/loads/wind/envelope-low-rise'))
-    assert.equal(await page.locator('.envelope-report>section').count(),5)
+    assert.equal(await page.locator('.envelope-report>section').count(),6)
     assert.equal(await page.locator('.overview h1').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)')
     assert.equal(await page.locator('[data-result=theta]').textContent(),'4.57°')
     assert.equal(await page.locator('[data-result=qh]').textContent(),'1.110 kN/m²')
@@ -58,6 +58,7 @@ const base=process.env.WIND_BASE_URL || 'http://127.0.0.1:5176/GeekCalculus/'
     await page.locator('.envelope-toolbar>a').click()
     await page.goto(base+'#/modules/loads/wind/directional-walls');await page.locator('.wind-content').waitFor()
     // Optional QCVN 02:2022 step on the two older pages.
+    await page.goto(base+'#/modules/loads/wind/envelope-low-rise');await page.locator('#sap-loads [data-sap-field=on]').check();await page.locator('#sap-loads td').getByText('L6E2',{exact:true}).first().waitFor();await page.locator('#sap-loads [data-sap-field=on]').uncheck();await page.goto(base+'#/modules/loads/wind/directional-walls');await page.locator('.wind-content').waitFor()
     const place=async()=>{await page.locator('[data-vn-field=on]').check();await page.locator('#wind-vn-province').fill('hai duong');await page.locator('#wind-vn-province-options li').first().click();await page.locator('[data-vn-field=place]').selectOption({index:1})}
     await page.setViewportSize({width:1440,height:1000});await place()
     const speed=page.locator('.wind-content input[type=number]:disabled');assert.equal(await speed.inputValue(),'62.84');await page.locator('[data-vn-field=on]').uncheck();assert.equal(await speed.count(),0)

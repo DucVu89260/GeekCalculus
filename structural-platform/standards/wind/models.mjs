@@ -41,7 +41,7 @@ function onRoof(face, piece) {
 const rect = (x, y, w, d) => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]]
 const outward = (normal, points) => { const n = normalOf(points); return normal ?? (n[2] < 0 ? n.map(v => -v) : n) }
 /** Draws the building, then the zone pieces [{ on, name, piece }] in order; a zone is named once per surface, on its largest piece. */
-function drawBuilding(s, b, pieces, colors, names = {}) {
+function drawBuilding(s, b, pieces, colors, names = {}, all = false) {
   for (const w of b.walls) s.face(w.ring.map(([u, v]) => w.at(u, v)), WALL)
   for (const r of b.roofs) s.face(r.points, ROOF)
   const labels = new Map()
@@ -52,7 +52,7 @@ function drawBuilding(s, b, pieces, colors, names = {}) {
     const key = `${b.walls.indexOf(on)}/${b.roofs.indexOf(on)}/${name}`; if (!(labels.get(key)?.weight >= weight)) labels.set(key, { weight, at: centroid(p), normal: outward(on.normal, p), name })
   }
   const span = Math.hypot(b.W, b.D, b.top)
-  for (const l of labels.values()) if (l.weight > (0.016 + 0.009 * (names[l.name] ?? l.name).length) * span) s.label(l.at, l.normal, names[l.name] ?? l.name)
+  for (const l of labels.values()) if (all || l.weight > (0.016 + 0.009 * (names[l.name] ?? l.name).length) * span) s.label(l.at, l.normal, names[l.name] ?? l.name)
 }
 /** Main dimensions of a building: plan, heights, slope. `h` is the mean roof height used in the calculation. */
 function dimension(s, b, { h, hp, D = b.D, W = b.W, names = ['D', 'W'] }, vi) {
@@ -330,4 +330,52 @@ export const MODELS = {
   'cladding-low-rise-simplified': simpleCladding(i => i.roof, i => layoutOf(i.roof, LOW_ROOFS[slopeFigure(i.theta)]), () => 'Fig. 30.5-1'),
   'cladding-high-rise': simpleCladding(() => 'gable', (i, g) => (g.set === HIGH.roof ? 'high' : layoutOf('gable', g.set)), (i, g) => g.set.ref),
   'cladding-simplified': simpleCladding(i => i.roof, i => (i.roof === 'flat' ? 'high' : i.roof), () => 'Table 30.7-2'),
+}
+
+// ---- SAP2000 area names ----
+/** Draws the walls and the roof of the areas in their own scenes, so that the roof can be lifted. Overhangs have an indicative width. */
+function sapParts(i, { theta, a }, loads) {
+  const colors = Object.fromEntries(loads.rows.map(r => [r.area, PAIR[`${r.face}${r.strip ? 'E' : ''}`]])); const main = loads.rows.filter(r => r.part === 'main')
+  const walls = scene(); const roof = scene(); const b = building({ ...i, theta }); const far = 2 * Math.hypot(b.W, b.D) + b.top; const isRoof = face => face === 2 || face === 3
+  const on = face => (face === 1 ? wall(b, 'front')[0] : face === 4 ? wall(b, 'back')[0] : face === 5 ? wall(b, 'end0')[0] : face === 6 ? wall(b, 'end1')[0] : b.roofs.find(r => r.name === (face === 3 ? 'back' : 'front')) ?? b.roofs[0])
+  const piece = ({ face, strip, band }) => {
+    const long = face < 5; const size = long ? b.W : b.D; const edge = long ? 2 * a : a; const [u0, u1] = !strip ? [0, size] : strip === 1 ? [0, edge] : [size - edge, size]
+    const split = i.roof !== 'mono' ? (face === 2 ? [0, b.D / 2] : [b.D / 2, b.D]) : [0, far]
+    return isRoof(face) ? rect(u0, split[0], u1 - u0, split[1] - split[0]) : rect(u0, band?.[0] ?? 0, u1 - u0, (band ? (band[1] > b.top - 1e-6 ? far : band[1]) : far) - (band?.[0] ?? 0))
+  }
+  const pieces = [...main].sort((p, q) => (p.strip ?? 0) - (q.strip ?? 0)).map(r => ({ on: on(r.face), name: r.area, face: r.face, piece: piece(r) }))
+  drawBuilding(walls, { ...b, roofs: [] }, pieces.filter(p => !isRoof(p.face)), colors, {}, true); drawBuilding(roof, { ...b, walls: [] }, pieces.filter(p => isRoof(p.face)), colors, {}, true)
+  if (i.hasParapet && loads.rows.some(r => r.part === 'parapet')) {
+    parapet(walls, b, i.hp)
+    for (const r of loads.rows.filter(k => k.part === 'parapet')) { const w = on(r.face); const u = r.face < 5 ? b.W / 2 : b.D * 0.12; const base = r.face < 5 ? i.he : i.he + Math.min(u, b.D - u) * (b.roof === 'gable' ? Math.tan(theta * RAD) : 0); if (i.hp > base) walls.label(w.at(u, (base + i.hp) / 2), w.normal, r.area) }
+  }
+  const out = 0.07 * b.D; const drop = out * Math.tan(theta * RAD)
+  for (const r of loads.rows.filter(k => k.part === 'overhang')) {
+    const first = r.face === 2; const mono = i.roof === 'mono'; const y = first ? 0 : b.D; const z = mono && !first ? b.top : i.he; const y1 = first ? -out : b.D + out; const z1 = mono && !first ? z + drop : z - drop
+    const [x0, x1] = !r.strip ? (loads.rows.some(k => k.part === 'overhang' && k.strip) ? [2 * a, b.W - 2 * a] : [0, b.W]) : r.strip === 1 ? [0, 2 * a] : [b.W - 2 * a, b.W]
+    const ring = first ? [[x0, y1, z1], [x1, y1, z1], [x1, y, z], [x0, y, z]] : [[x0, y, z], [x1, y, z], [x1, y1, z1], [x0, y1, z1]]; roof.face(ring, colors[r.area]); roof.label(centroid(ring), outward(null, ring), r.area)
+  }
+  return { walls, roof, b }
+}
+const both = (s, p, normal, text, more) => { s.label(p, normal, text, more); s.label(p, normal.map(v => -v), text, more) }
+/** Every area in one view, like an exploded model: see-through walls, the roof lifted clear of them. Fixed proportions, so the names stay readable. */
+function sapDiagram(i, loads, vi) {
+  const bands = loads.rows.filter(r => r.face === 1 && r.band).map(r => r.band[1]); const D = 24; const W = 38; const he = bands.length ? Math.max(9, 4.5 * bands.length) : 9; const view = { az: -125, el: 30 }; const theta = i.roof === 'flat' ? 0 : 14
+  const even = r => { const k = bands.findIndex(z => Math.abs(z - r.band[1]) < 1e-6); return k < 0 ? [he, 1e6] : [he * k / bands.length, he * (k + 1) / bands.length] }
+  const shown = { ...loads, rows: loads.rows.map(r => (r.band ? { ...r, band: even(r) } : r)) }; const { walls, roof, b } = sapParts({ ...i, W, D, he, run: 0, hp: he + 4.2 }, { theta, a: 3.6 }, shown)
+  const A = view.az * RAD; const E = view.el * RAD; const lift = 0.9 * Math.tan(E) * (W * Math.abs(Math.cos(A)) + D * Math.abs(Math.sin(A))) + (i.hasParapet ? 4.2 : 0) + b.top - he
+  const s = scene(); const up = p => [p[0], p[1], p[2] + lift]
+  for (const t of walls.items) { s.items.push(t.fill ? { ...t, opacity: Math.min(t.opacity, 0.5) } : t); if (t.label) s.items.push({ ...t, normal: t.normal.map(v => -v) }) }
+  s.items.push(...roof.items.map(t => ({ ...t, points: t.points.map(up) })))
+  for (const [name, end] of [['X', [9, 0, 0]], ['Y', [0, 9, 0]], ['Z', [0, 0, 3.4]]]) { const o = [-2.2, -2.2, 0]; const tip = add(o, end); s.line(o, tip, { color: AXIS, w: 2 }); both(s, add(tip, end, 0.16), [-0.5, -0.6, 0.6], name, { fill: AXIS }) }
+  return { key: 'all', tab: vi ? 'Sơ đồ đủ các tấm' : 'All areas', title: vi ? 'Sơ đồ tên tấm trong SAP2000, mái nâng lên để thấy đủ các mặt, không theo tỉ lệ' : 'Area names in SAP2000, roof lifted to show every face, not to scale', scene: s, view, size: { width: 760, height: 620 }, free: true }
+}
+const AXIS = '#0b7d8c'
+/** Areas of sap-loads.mjs with their names: all in one diagram, then to scale from both sides. */
+export function sapModels(id, i, g, loads, vi) {
+  const arrows = s => { s.wind([1, 0], 'X+'); s.wind([0, 1], 'Y+') }
+  const views = scene => [['front', -125, ['Nhìn từ góc X = 0, Y = 0', 'From the corner X = 0, Y = 0']], ['back', 55, ['Nhìn từ góc X = W, Y = D', 'From the corner X = W, Y = D']]].map(([key, az, text]) => ({ key, tab: text[vi ? 0 : 1], title: `${vi ? 'Tên tấm trong SAP2000' : 'Area names in SAP2000'}. ${text[vi ? 0 : 1]}`, scene, view: { az } }))
+  if (id === 'free-roof') { const main = loads.rows; const k = openRoof(i, vi, r => r.map((on, n) => ({ on, name: main[n].area, piece: rect(0, 0, i.W, i.D) })), { [main[0].area]: PAIR[2], [main[1].area]: PAIR[3] }, { title: '', zones: [] }); arrows(k.scene); return views(k.scene) }
+  const { walls: s, roof, b } = sapParts(i, { theta: i.roof === 'flat' ? 0 : g.theta ?? g.s.theta, a: g.a }, loads); s.items.push(...roof.items)
+  s.legend.push(`D = ${m(b.D, vi)}`, `W = ${m(b.W, vi)}`, `h_{e} = ${m(i.he, vi)}`); arrows(s); return [sapDiagram(i, loads, vi), ...views(s)]
 }

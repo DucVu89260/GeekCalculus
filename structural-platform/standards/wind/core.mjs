@@ -2,7 +2,7 @@
  * Shared frame of the wind calculators. Units: m, m/s, kPa (kN/m²), kN, kN·m, Hz, degrees.
  *
  * A calculator is { id, group, ref, shape, title, scope, basis, editions, sections: [{ title, fields }], run(ctx, input), figure(input, result, vi) }.
- * Optional `derive(input)` fills values that follow from other fields, such as θ from the ridge height; optional `sap(input, result)` returns the area loads of sap-areas.mjs.
+ * Optional `derive(input)` fills values that follow from other fields, such as θ from the ridge height.
  * `run` writes printed blocks through `ctx`: ctx.block() opens a heading, ctx.calc() prints a line and returns its value,
  * ctx.table() prints a table, ctx.main() names a principal result. Texts are [vi, en]; table cells may also be numbers.
  */

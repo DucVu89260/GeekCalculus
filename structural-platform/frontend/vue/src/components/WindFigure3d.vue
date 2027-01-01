@@ -13,7 +13,7 @@ const camera = computed(() => ({ ...VIEW, ...model.value.view, ...props.view }))
 const root = ref(null); const narrow = ref(false); let observer
 onMounted(() => { observer = new ResizeObserver(([entry]) => { narrow.value = entry.contentRect.width < 520 }); observer.observe(root.value) })
 onBeforeUnmount(() => observer?.disconnect())
-const figure = computed(() => props.draw(model.value.scene, camera.value, narrow.value ? { width: 400, height: 300 } : {}))
+const figure = computed(() => props.draw(model.value.scene, camera.value, narrow.value ? { width: 400, height: model.value.size ? 400 : 300 } : model.value.size ?? {}))
 const clean = text => text.replace(/[_^]\{([^}]*)\}/g, '$1')
 const turn = (az, el) => { props.view.az = ((az + 540) % 360) - 180; props.view.el = Math.min(89, Math.max(Math.min(4, camera.value.el), el)) }
 const reset = () => { delete props.view.az; delete props.view.el }
@@ -28,7 +28,7 @@ function key(event) { const step = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], Arr
     <div class="tools"><span v-if="models.length > 1" role="group" :aria-label="m('Trường hợp', 'Case')"><button v-for="(k, i) in models" :key="i" type="button" :aria-pressed="i === current" @click="tab = i">{{ k.tab }}</button></span>
       <span role="group" :aria-label="m('Góc nhìn', 'View')"><button type="button" data-view="3d" @click="reset">3D</button><button v-for="p in PRESETS" :key="p[0]" type="button" :data-view="p[0]" @click="turn(p[1], p[2])">{{ m(p[3], p[4]) }}</button></span></div>
     <figure><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" tabindex="0" :class="{ dragging: drag }" :aria-label="`${clean(model.title)}. ${m('Dùng phím mũi tên để xoay', 'Use the arrow keys to turn')}`" @pointerdown="down" @pointermove="move" @pointerup="drag = null" @pointercancel="drag = null" @keydown="key"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg>
-      <figcaption><RichText :value="model.title" />. {{ stale ? m('Hình của số liệu hợp lệ gần nhất.', 'Drawn for the last valid input.') : m('Đúng tỉ lệ kích thước nhập; kéo để xoay.', 'To scale; drag to turn.') }}</figcaption></figure>
+      <figcaption><RichText :value="model.title" />. {{ stale ? m('Hình của số liệu hợp lệ gần nhất.', 'Drawn for the last valid input.') : model.free ? m('Kéo để xoay.', 'Drag to turn.') : m('Đúng tỉ lệ kích thước nhập; kéo để xoay.', 'To scale; drag to turn.') }}</figcaption></figure>
   </div>
 </template>
 

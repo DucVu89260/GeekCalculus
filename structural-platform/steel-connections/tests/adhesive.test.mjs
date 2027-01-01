@@ -44,14 +44,14 @@ test('default case, LRFD: every limit state against the hand calculation', () =>
   near(T_CR, 11.106, 'τ_cr'); near(T_UN, 16.69, 'τ_uncr'); near(C_NA, 237.1, 'c_Na'); near(N_BA, 69780, 'N_ba'); near(N_AG, 89464, 'N_ag'); near(N_CBG, 97241, 'N_cbg'); near(V_CBG, 42242, 'V_cbg')
   // Steel: A_se = 157 mm², f_uta = min(800; 1.9 · 640; 860) = 800; not ductile: φ = 0.65 in tension, 0.60 in shear.
   near(at('aciSteel').capacity, 0.65 * 157 * 800, 'steel tension'); near(at('aciSteel').demand, 22000 / 4, 'r_t')
-  near(at('aciShear').capacity, 0.6 * 0.6 * 157 * 800, 'steel shear'); near(at('aciShear').demand, 7000 / 4, 'V per anchor')
+  near(at('aciShear').capacity, 0.6 * 0.6 * 157 * 800, 'steel shear'); near(at('aciShear').demand, 7000 / 2, 'V on one row (17.7.1.1)')
   near(at('breakout').capacity, 0.65 * N_CBG, 'breakout'); near(at('breakout').ratio, 22000 / (0.65 * N_CBG), 'breakout ratio')
   near(at('bond').capacity, 0.65 * N_AG, 'bond'); near(at('bond').ratio, 0.3783, 'bond ratio')
   near(value(at('bond'), 'c_{Na}'), C_NA, 'printed c_Na'); near(value(at('bond'), 'N_{ba}'), N_BA, 'printed N_ba'); near(value(at('bond'), 'ψ_{ed,Na}'), 0.7 + 0.3 * 200 / C_NA, 'ψ_ed,Na'); assert.equal(value(at('bond'), 'ψ_{cp,Na}'), 1)
   // Sustained tension, 17.5.2.2: 0.55 · 0.65 · 69780 = 24 946 N against 0.5 · 5500 = 2750 N.
   near(at('sustained').capacity, 0.55 * 0.65 * N_BA, 'sustained'); near(at('sustained').demand, 2750, 'N_ua,s'); assert.equal(at('sustained').clause, 'ACI 318-19 17.5.2.2')
-  // Shear: front row carries V/2, far row V (c'_a1 = max(200/1.5; 300/1.5; 150/3) = 200 by 17.7.2.1.2), side edge 2 · V_cbg with ψ_ed,V = 1.
-  near(at('shearBreakout').capacity, 0.7 * V_CBG, 'front row'); near(at('shearBreakout').demand, 3500, 'front demand')
+  // Shear: s = 150 < c_a1,1 = 200, so the front row carries the whole V (Fig. R17.7.2.1b, Case 3); far row V (c'_a1 = max(200/1.5; 300/1.5; 150/3) = 200 by 17.7.2.1.2), side edge 2 · V_cbg with ψ_ed,V = 1.
+  near(at('shearBreakout').capacity, 0.7 * V_CBG, 'front row'); near(at('shearBreakout').demand, 7000, 'front demand')
   near(at('shearBreakoutBack').capacity, 0.7 * V_CBG, 'far row'); near(at('shearBreakoutBack').demand, 7000, 'far demand')
   near(at('shearBreakoutSide').capacity, 0.7 * 2 * 165000 / 180000 * V_B, 'side edge')
   // Pryout: k_cp = 2 (h_ef ≥ 65), N_cpg = min(N_ag; N_cbg) = min(89 464; 97 241) = N_ag: 0.7 · 2 · 89464 = 125 250 N.
@@ -67,7 +67,7 @@ test('default case, ASD: forces raised by 1.5 against the same φR_n', () => {
   const { r, at, note } = solve({}, undefined, 'ASD')
   assert.equal(r.verdict, 'PASS'); assert.ok(r.governing.ratio > 0.4 && r.governing.ratio < 0.95)
   near(at('bond').capacity, 0.65 * N_AG, 'bond capacity unchanged'); near(at('bond').demand, 1.5 * 22000, 'raised tension'); near(at('bond').ratio, 1.5 * 22000 / (0.65 * N_AG), 'bond ratio')
-  near(at('sustained').demand, 1.5 * 2750, 'raised sustained tension'); near(at('aciShear').demand, 1.5 * 7000 / 4, 'raised shear')
+  near(at('sustained').demand, 1.5 * 2750, 'raised sustained tension'); near(at('aciShear').demand, 1.5 * 7000 / 2, 'raised shear')
   // (0.5675 + 0.3551) / 1.2 = 0.769
   near(at('anchorInteraction').ratio, 1.5 * (22000 / (0.65 * N_AG) + 7000 / (0.7 * V_CBG)) / 1.2, 'interaction'); near(at('anchorInteraction').ratio, 0.769, 'value', 2e-3)
   assert.ok(note('ACI 318 has no ASD method'))

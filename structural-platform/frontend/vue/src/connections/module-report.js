@@ -23,7 +23,7 @@ export function formats(locale) {
 /** Documents that a report can cite, found from the clauses it prints. */
 const DOCUMENTS = [
   [/341/, 'ANSI/AISC 341-16, Seismic Provisions for Structural Steel Buildings'], [/358/, 'ANSI/AISC 358-16, Prequalified Connections for Special and Intermediate Steel Moment Frames for Seismic Applications'],
-  [/ACI 318/, 'ACI 318-19, Building Code Requirements for Structural Concrete, Chapter 17'], [/S100/, 'AISI S100-16, North American Specification for the Design of Cold-Formed Steel Structural Members'],
+  [/ACI 318/, 'ACI 318-19, Building Code Requirements for Structural Concrete, and Commentary (ACI 318R-19)'], [/S100/, 'AISI S100-16, North American Specification for the Design of Cold-Formed Steel Structural Members'],
   [/Manual/, 'AISC Steel Construction Manual, 14th edition'], [/DG ?1\b|Design Guide 1\b/, 'AISC Design Guide 1, Base Plate and Anchor Rod Design'], [/DG ?4\b|Design Guide 4\b/, 'AISC Design Guide 4, Extended End-Plate Moment Connections'],
   [/ACI 355\.2/, 'ACI 355.2, Qualification of Post-Installed Mechanical Anchors in Concrete'], [/ESR-4266/, 'ICC-ES ESR-4266, Hilti Kwik Bolt TZ2 Carbon and Stainless Steel Anchors in Cracked and Uncracked Concrete'], [/ESR-1545/, 'ICC-ES ESR-1545, Hilti HSL-3 Carbon and Stainless Steel Heavy Duty Expansion Anchors'],
   [/ETA-11\/0374/, 'ETA-11/0374, Hilti stud anchor HSA, mechanical fastener for use in uncracked concrete (EN 1992-4)'], [/TCVN 5574/, 'TCVN 5574:2018, Design of concrete and reinforced concrete structures'],

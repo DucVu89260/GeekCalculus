@@ -53,12 +53,13 @@ const HAND = {
   undercut_anchor: {
     aciSteel: [0.75 * 157 * 800, 7000], // 94 200; 28/4
     breakout: [62316, 28000], // 0.65 · 1.96 · 7 · 5 · 125^1.5 = 0.65 · 95 871
-    aciShear: [0.65 * 0.6 * 157 * 800, 2250], // 48 984; 9/4
+    aciShear: [0.65 * 0.6 * 157 * 800, 4500], // 48 984; 9/2, one row (17.7.1.1)
     // c_a1 = 200, b = 200 + 150 + 200 = 550, depth 300: A_Vc/A_Vco = 165 000/180 000; l_e = 125: V_b = 0.6 · (125/16)^0.2 · 4 · 5 · 200^1.5 = 51 202;
     // ψ_ed = 0.7 + 0.3 · 200/300 = 0.9; V_cbg = 42 242; φ 0.70.
-    shearBreakout: [29569, 4500], // front row carries V/2
+    shearBreakout: [29569, 9000], // s = 150 < 200: front row carries V (Case 3)
     shearBreakoutBack: [29569, 9000], // c_a1 = 350, all edges and h_a below 525: c'_a1 = max(200/1.5; 300/1.5; 150/3) = 200, all V
-    shearBreakoutSide: [65709, 4500], // 2 · 165/180 · 1.0 · 51 202 · 0.70, V/2 on the outer line
+    shearBreakoutSide: [65709, 9000], // 2 · 165/180 · 1.0 · 51 202 · 0.70, V on the outer line as in Case 3
+    shearBreakoutSideBack: [65709, 9000], // c_a1 = 350, c'_a1 = 200 again
     pryout: [134220, 9000], // 0.70 · 2 · 95 871
     interaction: [0.6281, 0.9421], // (28/62.316 + 9/29.569)/1.2; (42/62.316 + 13.5/29.569)/1.2
   },
@@ -67,10 +68,10 @@ const HAND = {
     aciSteel: [39000, 3500], // 0.65 · 60 000
     breakout: [36627, 14000], // A = (120 + 120 + 120)²/(9 · 80²) = 2.25; N_b = 35 · 80^1.5 = 25 044; 0.65 · 56 349
     pullout: [9404, 3500], // 0.65 · 12 000 · √(25/17.2)
-    aciShear: [18000, 2000], // 0.60 · 30 000
+    aciShear: [18000, 4000], // 0.60 · 30 000; 8/2
     // b = 200 + 120 + 200 = 520: 156 000/180 000; V_b = 0.6 · (80/12)^0.2 · √12 · 5 · 200^1.5 = 42 958; ψ_ed 0.9: 33 507; φ 0.70.
-    shearBreakout: [23455, 4000], shearBreakoutBack: [23455, 8000], // c'_a1 = 200 again
-    shearBreakoutSide: [52122, 4000], // 2 · 156/180 · 42 958 · 0.70
+    shearBreakout: [23455, 8000], shearBreakoutBack: [23455, 8000], // c'_a1 = 200 again
+    shearBreakoutSide: [52122, 8000], shearBreakoutSideBack: [52122, 8000], // 2 · 156/180 · 42 958 · 0.70
     pryout: [78888, 8000], // 0.70 · 2 · 56 349 (h_ef ≥ 65)
     interaction: [0.6028, 0.9041], // (14/36.627 + 8/23.455)/1.2; 1.5 times
   },

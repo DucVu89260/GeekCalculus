@@ -12,14 +12,34 @@ Units N, mm, MPa. The interface offers AISC 360-10 only. `EDITIONS` in `engine/c
 | AISC 341-16, Table D1.1, E2, E3 | `modules/seismic.mjs`: beam and column limits, panel zone, strong column ratio |
 | Design Guide 1, 3rd edition (2024) | column bases, anchor rods, shear lugs, worked examples used as tests |
 
+## ACI 318-19 Chapter 17, compared with the original on 2027-01-01
+
+Every formula, factor and clause number of `engine/anchors.mjs`, `modules/bases.mjs`, `adhesive.mjs`, `post-installed.mjs` and `embedded-plate.mjs` was compared with the inch-pound edition and its table of SI equivalents (Appendix C). The comparison was made by software agents with a second check, not by an engineer. The basic equations, coefficients and φ factors agreed. Corrected:
+
+| Clause | Before | Now |
+|---|---|---|
+| 17.7.1.1, Fig. R17.7.2.1b | near row took V/n_r for any spacing; steel shear V/n | near row takes the whole V when s < c_a1,1 (Case 3); steel shear of one row carries V. Anchors welded to the plate: far row only |
+| 17.7.2.1.2 | reduced c'_a1 could exceed c_a1 | c'_a1 ≤ c_a1 |
+| 17.6.2.2.3 | 3.9√f'c h_ef^(5/3) for hooked bolts as well | headed anchors only |
+| Table 17.5.1.3.1 | anchors at any spacing were one group | at the critical spacing (3h_ef, 2c_Na, 3c_a1) and above, the worst single row |
+| 17.6.4.1.1, 17.6.4.2 | corner reduction missing for s ≥ 6c_a1 | single corner anchor |
+| 17.3.1 | no limit for cast-in anchors | f'c ≤ 68.9 MPa in the formulas; post-installed above 55 MPa is a review item |
+| Table 17.5.3(a) | grade 8.8 counted as ductile | always brittle, and a tick for other steels |
+| 17.11.2.2.1(a) | all rods counted for the lug under uplift | rods in tension only |
+| 17.7.1.2.1 | grout pad factor for cast-in only | expansion and adhesive anchors too |
+| Table 17.9.2(a) | 4d_a | 6d_a for torqued cast-in anchors |
+| Table 20.2.2.4(a) | anchor reinforcement with any f_y | f_y ≤ 550 MPa |
+| 17.6.2.2.2 | note on k_c in inch-pound units | k_c above 10 (SI) fails in cracked concrete |
+
+Choices of this program, not of ACI 318-19: the two load cases are applied to the side edge by analogy; HSA (ETA only) keeps its result with a note that 17.1.2 asks for ACI 355.2; f_uta of a product above 860 MPa is used as the test value of 17.5.1.4. Not covered: seismic anchors 17.10 and the higher f'c minimum of foundations in high seismic categories, splitting, lightweight concrete, torsion, shear in two directions at once. Elongation of the steel grades comes from product standards that were not read.
+
 ## From general knowledge, document not available
 
 | Item | Where | Check before relying on it |
 |---|---|---|
 | AISC Manual, 14th edition: conventional shear tab eccentricity and plate limit, prying, coped beams, seats, Whitmore width | `engine/plates.mjs`, `modules/shear.mjs`; cited as "AISC Manual Part n" | compare with the Manual. Prying, Whitmore and the group coefficients agree with the values printed in Design Guide 29 |
 | AISC 358-16, chapters 5 and 8 (the document became available on 2027-01-01; this comparison is still to be made) | `modules/seismic.mjs`; the RBS limits, M_pr and C_pr were read from the AISC web copy, the rest of both chapters from secondary sources. Every report says so | compare with the standard |
-| ACI 318-19, Chapter 17 | `engine/anchors.mjs`, as presented in Design Guide 1. Cracked concrete, breakout, pullout, blowout, pryout, interaction. Not covered: seismic anchors 17.10, splitting | compare with ACI 318-19 |
-| ACI 318-19, Chapter 17, post-installed anchors; ACI 355.2 | `modules/bases.mjs` (`expansionAnchor`), `engine/anchors.mjs` (`post` option). k_c = 7, ψ_c,N = 1.4, ψ_cp,N with c_ac = 4h_ef, φ by anchor category (0.65, 0.55, 0.45), pullout and optional V_sa, A_se, k_c, c_ac from the product report, minimum spacing 6d_a, edge 8d_a or 10d_a, h_ef ≤ max(2h_a/3; h_a − 100). Not covered: seismic 17.10, sustained load, lever arm, supplementary reinforcement | the ACI 318-19 and ACI 355.2 documents were not available; values were checked against hand calculations and secondary sources only |
+| ACI 355.2, ACI 355.4 | qualification of post-installed anchors; only what ACI 318-19 cites | product report of the anchor |
 | AISI S100-16 J3.3.1, J6.1 | purlin cleat web bearing and shear-out | compare with the standard |
 | JIS G 3192 sizes, steel grades | `modules/library.mjs`; A, Z and k are computed from size and fillet radius; F_y and F_u are the values for t ≤ 16 mm | mill certificate or the standard of the grade |
 | AISC 360-22 | every value repeats 360-16 | not compared with the standard, not in the interface |
@@ -58,7 +78,7 @@ The k_c values of the ICC-ES reports are printed in inch-pound units (17, 21, 24
 
 Not included: Simpson Strong-Bolt 2 (ESR-3037) and DeWalt Power-Stud+ SD2 (ESR-2502), whose member thickness, edge, spacing and category columns could not be read reliably; Hilti HST3. No product named "RSA" was found; HSA-R is the nearest name.
 
-Concrete: f'c ≈ 0.8B for class B of TCVN 5574:2018 (150 mm cube, 95 % assurance), 35 MPa at B45; grade M takes the lower of its customary class and 0.061M. Basis: class B is defined like the cube strength of EN 1992-1-1 Table 3.1, whose cylinder values 0.8B never exceeds; Nguyen Dai Minh, Tạp chí KHCN Xây dựng 3/2023 states f'c = 0.8 f_cu; TCVN 3118:1993 gives 1/1.2 for the cylinder, which is 4 % higher and was not used. The 5 % against about 9 % fractile gain of ACI is ignored. Not an official conversion; TCVN 5574:2018 Annex A, EN 206 and ACI 318-19 were not read in the original. Checks added from the review: f'c ≤ 55 MPa for post-installed anchors (17.3.1), f'c ≥ 17 MPa (Table 19.2.1.1, from memory).
+Concrete: f'c ≈ 0.8B for class B of TCVN 5574:2018 (150 mm cube, 95 % assurance), 35 MPa at B45; grade M takes the lower of its customary class and 0.061M. Basis: class B is defined like the cube strength of EN 1992-1-1 Table 3.1, whose cylinder values 0.8B never exceeds; Nguyen Dai Minh, Tạp chí KHCN Xây dựng 3/2023 states f'c = 0.8 f_cu; TCVN 3118:1993 gives 1/1.2 for the cylinder, which is 4 % higher and was not used. The 5 % against about 9 % fractile gain of ACI is ignored. Not an official conversion; TCVN 5574:2018 Annex A and EN 206 were not read in the original. Checks added from the review: f'c ≤ 55 MPa for post-installed anchors (17.3.1), f'c ≥ 17 MPa (Table 19.2.1.1).
 
 
 ## The 17 types added on 2027-01-01
@@ -67,10 +87,10 @@ Each was built with hand calculations in its own test file, then checked by a se
 
 | Calculator | Basis read as a document | Still from secondary sources or a model of this program |
 | --- | --- | --- |
-| `adhesive_anchor` | none (ESR-3814 and ESR-4868 read as extracted text) | ACI 318-19 17.6.5 and Table 17.6.5.2.5; product tables |
-| `undercut_anchor`, `screw_anchor` | none | ACI 318-19 17.3.4, 17.9.2, 17.9.5; no product library |
+| `adhesive_anchor` | ACI 318-19 Chapter 17 (ESR-3814 and ESR-4868 read as extracted text) | product tables |
+| `undercut_anchor`, `screw_anchor` | ACI 318-19 Chapter 17 | no product library |
 | `stiffened_base` | Design Guide 1 (bearing, rods) | plate panels (Timoshenko coefficients), stiffener shares: DG1 gives no method for stiffened plates |
-| `embedded_plate` | Design Guide 1, 45 degree rule | effective bearing area; AWS D1.1 stud values |
+| `embedded_plate` | ACI 318-19 Chapter 17; Design Guide 1, 45 degree rule | effective bearing area; AWS D1.1 stud values |
 | `flush_end_plate` | Design Guide 39 | top of column pattern |
 | `haunched_frame_joint` | Design Guide 39 sections 3.3 to 3.7 | rows beyond the DG39 patterns are tee stubs with the Manual Part 9 prying model |
 | `flange_angle_moment`, `double_tee_moment` | AISC 360-10; AISC 358-16 Chapter 13 for the double tee | Manual Part 9 prying model; seismic design not covered |

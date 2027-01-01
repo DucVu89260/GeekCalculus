@@ -98,20 +98,21 @@ test('default case, LRFD: studs in tension', () => {
  *   ψ_ed = 1 (500 ≥ 1.5·333.33), ψ_c = 1, ψ_h = max(1; √(1.5·333.33/500)) = 1
  *   V_cbg = 575000/500000·123333 = 141833 N, φ = 0.70: 99283 N; ratio = 36000/99283 = 0.3626
  * Shear parallel to the side edge: c_a1 = 500, x edges 400 and h_a = 500 below 750: c'_a1 = max(400/1.5; 500/1.5; 200/3) = 333.33
- *   A_Vc = min(2·500000; (400 + 200 + 400)·500) = 500000; V_cbg = 2·1·123333 = 246667 N, φ: 172667 N; row share 36000/2 = 18000; ratio 0.1042
+ *   A_Vc = min(2·500000; (400 + 200 + 400)·500) = 500000; V_cbg = 2·1·123333 = 246667 N, φ: 172667 N;
+ *   the far line (c_a1 = 500 + 150 = 650, c'_a1 again 333.33) takes all of V, as the far row does: 36000/172667 = 0.2085
  * Pryout (17.7.3): N_cpg = 428400/230400·110851 = 206114 N (no eccentricity), k_cp = 2 (h_ef ≥ 65): 412228 N, φ: 288560 N; ratio 0.1248
  * Interaction (17.8.3): (0.3457 + 0.3626)/1.2 = 0.5902
  */
 test('default case, LRFD: studs in shear and the interaction', () => {
   const r = run()
-  const s = check(r, 'studShear'); near(s.demand, 9000, 1e-9); near(s.capacity, 82932, 1e-4); near(s.ratio, 0.1085); assert.equal(stepOf(s, 'V_{sa}').clause, 'ACI 318-19 Eq. 17.7.1.2a')
-  const b = check(r, 'shearBreakout'); near(stepOf(b, 'c_{a1}').value, 600, 1e-9); near(stepOf(b, "c'_{a1}").value, 333.333, 1e-5); near(stepOf(b, 'A_{Vc}').value, 575000, 1e-6); near(stepOf(b, 'V_{b}').value, 123333, 1e-4)
+  const s = check(r, 'aciShear'); near(s.demand, 9000, 1e-9); near(s.capacity, 82932, 1e-4); near(s.ratio, 0.1085); assert.equal(stepOf(s, 'V_{sa}').clause, 'ACI 318-19 Eq. 17.7.1.2a')
+  const b = check(r, 'shearBreakoutBack'); assert.ok(Object.values(stepOf(b, "c'_{a1}").vars).includes(600)); near(stepOf(b, "c'_{a1}").value, 333.333, 1e-5); near(stepOf(b, 'A_{Vc}').value, 575000, 1e-6); near(stepOf(b, 'V_{b}').value, 123333, 1e-4)
   near(b.demand, 36000, 1e-9); near(b.capacity, 99283, 1e-4); near(b.ratio, 0.3626)
-  const side = check(r, 'shearBreakoutSide'); near(side.demand, 18000, 1e-9); near(side.capacity, 172667, 1e-4); near(side.ratio, 0.1042)
-  const p = check(r, 'pryout'); near(stepOf(p, 'N_{cpg}').value, 206114, 1e-4); near(p.capacity, 288560, 1e-4); near(p.ratio, 0.1248)
+  const side = check(r, 'shearBreakoutSideBack'); near(side.demand, 36000, 1e-9); near(side.capacity, 172667, 1e-4); near(side.ratio, 0.2085)
+  const p = check(r, 'pryout'); near(stepOf(p, 'V_{cpg}').vars.N, 206114, 1e-4); near(p.capacity, 288560, 1e-4); near(p.ratio, 0.1248)
   const i = check(r, 'anchorInteraction'); near(i.ratio, 0.5902); assert.equal(r.governing.id, 'anchorInteraction')
   // No row next to the edge is checked on its own: the studs are welded to one plate.
-  assert.ok(!r.checks.some(k => k.id === 'shearBreakoutBack')); assert.ok(r.notes.some(n => /R17\.7\.2\.1/.test(n[1])))
+  assert.ok(!r.checks.some(k => k.id === 'shearBreakout' || k.id === 'shearBreakoutSide')); assert.ok(r.notes.some(n => /R17\.7\.2\.1/.test(n[1])))
 })
 
 /*
@@ -133,8 +134,8 @@ test('default case, LRFD: plate and weld', () => {
   const w = check(r, 'weld'); near(stepOf(w, 'M_{w}').value, 4.7e6, 1e-9); near(stepOf(w, 'I_{y}').value, 2304000, 1e-6); near(stepOf(w, 'f_{x}').value, 75, 1e-9); near(stepOf(w, 'f_{z}').value, 286.458, 1e-5)
   near(w.demand, 296.11, 1e-4); near(w.capacity, 1226.97, 1e-4); near(w.ratio, 0.2413)
   const m = check(r, 'weldBase'); near(m.demand, 592.23, 1e-4); near(m.capacity, 2160, 1e-9); near(m.ratio, 0.2742)
-  // Detailing: fillet 8 ≥ 5 (Table J2.4, thinner part 12), 240 ≥ 4·8, spacing 150 ≥ 4·19 = 76, d = 19 ≤ 2.5·20 = 50, 20 + 150 ≤ 500, f_uta 450 ≤ 860 and ≤ 1.9·350 = 665.
-  assert.deepEqual(r.detail.map(d => [d.id, d.value, d.limit, d.status]), [['weld-min', 8, 5, 'PASS'], ['weld-length', 240, 32, 'PASS'], ['spacing', 150, 76, 'PASS'], ['studWeld', 19, 50, 'PASS'], ['embed', 170, 500, 'PASS'], ['futa', 450, 860, 'PASS'], ['futaFya', 450, 665, 'PASS']])
+  // Detailing: fillet 8 ≥ 5 (Table J2.4, thinner part 12), 240 ≥ 4·8, spacing 150 ≥ 4·19 = 76, d = 19 ≤ 2.5·20 = 50, 20 + 150 ≤ 500, f'c 30 ≥ 17.
+  assert.deepEqual(r.detail.map(d => [d.id, d.value, d.limit, d.status]), [['weld-min', 8, 5, 'PASS'], ['weld-length', 240, 32, 'PASS'], ['spacing', 150, 76, 'PASS'], ['studWeld', 19, 50, 'PASS'], ['embed', 170, 500, 'PASS'], ['fcMin', 30, 17, 'PASS']])
   const largest = Math.max(...r.checks.map(k => k.ratio)); assert.ok(largest > 0.4 && largest < 0.95, String(largest))
 })
 
@@ -146,7 +147,7 @@ test('default case, LRFD: plate and weld', () => {
  *   κ = [8.13e6 + 30000·(150 − 7.1040)]/117617 = 12416880/117617 = 105.571; r_u = 105.571·235.792 = 24893 N; T_u = 105.571·2·271.584 = 57343 N
  *   C = 27343 = 1924.46·14.2080
  * Steel 24893/95691 = 0.2601. Breakout: e'_N = 2·100·(24893 − 3779)/57343 = 73.64, ψ_ec = 0.7652, φN_cbg = 0.7·1.85938·0.7652·110851 = 110403; 0.5194
- * Pullout 24893/87481 = 0.2846. Shear: 54000/4 = 13500 on 82932: 0.1628; breakout 54000/99283 = 0.5439; side 27000/172667 = 0.1564; pryout 0.1871
+ * Pullout 24893/87481 = 0.2846. Shear: 54000/4 = 13500 on 82932: 0.1628; breakout 54000/99283 = 0.5439; side 54000/172667 = 0.3127; pryout 0.1871
  * Interaction (0.5194 + 0.5439)/1.2 = 0.8861.
  * Steel side with the ASD forces themselves: stud 24893/1.5 = 16595 N; plate M = 16595·69 = 1145067 on 2.225e6/1.67 = 1332335: 0.8594
  *   weld 296.11 on 1635.96/2.00 = 817.98: 0.3620; attachment 592.23 on 2880/2.00 = 1440: 0.4113
@@ -156,14 +157,14 @@ test('default case, ASD', () => {
   const s = check(r, 'studTension'); near(stepOf(s, 'N_{u}').value, 30000, 1e-9); near(stepOf(s, 'M_{u}').value, 8.13e6, 1e-9); near(stepOf(s, 'κ').value, 105.571, 1e-4); near(s.demand, 24893, 1e-4); near(s.capacity, 95691, 1e-4); near(s.ratio, 0.2601)
   near(stepOf(s, 'm_{p}/Ω').value, 14970.06, 1e-6); near(stepOf(s, 'f_{p,max}/k').value, 11.05, 1e-9); near(stepOf(s, 'c').value, 52.053, 1e-5)
   const b = check(r, 'breakout'); near(stepOf(b, "e'_{N}").value, 73.64, 1e-3); near(b.demand, 57343, 1e-4); near(b.capacity, 110403, 1e-3); near(b.ratio, 0.5194)
-  near(check(r, 'pullout').ratio, 0.2846); near(check(r, 'studShear').ratio, 0.1628); near(check(r, 'shearBreakout').ratio, 0.5439); near(check(r, 'shearBreakoutSide').ratio, 0.1564); near(check(r, 'pryout').ratio, 0.1871)
+  near(check(r, 'pullout').ratio, 0.2846); near(check(r, 'aciShear').ratio, 0.1628); near(check(r, 'shearBreakoutBack').ratio, 0.5439); near(check(r, 'shearBreakoutSideBack').ratio, 0.3127); near(check(r, 'pryout').ratio, 0.1871)
   near(check(r, 'anchorInteraction').ratio, 0.8861)
   const t = check(r, 'plateTension'); near(stepOf(t, 'r_{t}').value, 16595, 1e-4); near(t.demand, 1145067, 1e-4); near(t.capacity, 2.225e6 / 1.67, 1e-9); near(t.ratio, 0.8594)
   near(check(r, 'weld').capacity, 817.98, 1e-4); near(check(r, 'weld').ratio, 0.3620); near(check(r, 'weldBase').capacity, 1440, 1e-9); near(check(r, 'weldBase').ratio, 0.4113)
   assert.ok(r.notes.some(n => /ASD forces are multiplied by 1.5/.test(n[1])))
   const largest = Math.max(...r.checks.map(k => k.ratio)); assert.ok(largest > 0.4 && largest < 0.95, String(largest))
   // Another factor for the concrete side changes the stud checks, not the weld.
-  const other = run({ factor: 1.6 }, 'ASD'); assert.ok(check(other, 'shearBreakout').ratio > check(r, 'shearBreakout').ratio); near(check(other, 'shearBreakout').ratio, 1.6 * 36000 / 99283, 1e-4); near(check(other, 'weld').ratio, check(r, 'weld').ratio, 1e-12)
+  const other = run({ factor: 1.6 }, 'ASD'); assert.ok(check(other, 'shearBreakoutBack').ratio > check(r, 'shearBreakoutBack').ratio); near(check(other, 'shearBreakoutBack').ratio, 1.6 * 36000 / 99283, 1e-4); near(check(other, 'weld').ratio, check(r, 'weld').ratio, 1e-12)
 })
 
 /*
@@ -245,9 +246,9 @@ test('tension model: the function keeps equilibrium in every branch', () => {
 test('branches: bearing only, no contact, elastic model, no equilibrium', () => {
   const low = run({ cases: { N: -200, M: 5 } }); assert.equal(low.geometry.kind, 'LOW'); near(low.geometry.Y, 250, 1e-12); near(check(low, 'bearing').demand, 6.884, 1e-4); near(check(low, 'bearing').capacity, 16.575, 1e-9); near(check(low, 'bearing').ratio, 0.4153)
   assert.equal(stepOf(check(low, 'bearing'), 'Y').clause, 'DG1 Eq. 4-42')
-  assert.ok(!low.checks.some(k => ['studTension', 'breakout', 'pullout', 'plateTension', 'studShear'].includes(k.id))); assert.equal(low.verdict, 'PASS')
+  assert.ok(!low.checks.some(k => ['studTension', 'breakout', 'pullout', 'plateTension', 'aciShear'].includes(k.id))); assert.equal(low.verdict, 'PASS')
   const free = run({ cases: { N: 100 } }); assert.equal(free.geometry.kind, 'FREE'); near(check(free, 'studTension').demand, 25000, 1e-9); near(check(free, 'breakout').ratio, 0.6931); near(check(free, 'plateTension').ratio, 0.8614)
-  assert.ok(!free.checks.some(k => ['equilibrium', 'bearing', 'studShear', 'anchorInteraction', 'studCompression', 'studBearing'].includes(k.id)))
+  assert.ok(!free.checks.some(k => ['equilibrium', 'bearing', 'aciShear', 'anchorInteraction', 'studCompression', 'studBearing'].includes(k.id)))
   const el = run({ model: 'STUDS' }); near(check(el, 'studTension').demand, 18550, 1e-9); near(check(el, 'breakout').demand, 37100, 1e-9); near(check(el, 'breakout').capacity, 101844, 1e-3); near(check(el, 'breakout').ratio, 0.3643)
   assert.ok(el.notes.some(n => /rows at the compression side carry compression/.test(n[1]))); assert.ok(!el.checks.some(k => k.id === 'equilibrium'))
   // One row cannot take a moment about its own centroid: review, and the remaining checks leave the moment out (N/n = 10000 N).
@@ -299,7 +300,7 @@ test('signs of V and M choose the edges', () => {
   assert.equal(a.geometry.side, 1); assert.equal(b.geometry.side, -1)
   near(stepOf(check(run({ cases: { N: 20, V: -36, M: 2 } }), 'studTension'), 'M_{t}').value, -1.42e6, 1e-9)
   const plus = run({ cx1: 150 }); const minus = run({ cx1: 150, cases: { N: 20, V: -36, M: -2 } })
-  near(stepOf(check(plus, 'shearBreakout'), 'c_{a1}').value, 350, 1e-9); near(stepOf(check(minus, 'shearBreakout'), 'c_{a1}').value, 600, 1e-9)
+  const real = r => Object.values(stepOf(check(r, 'shearBreakoutBack'), "c'_{a1}").vars); assert.ok(real(plus).includes(350)); assert.ok(real(minus).includes(600))
   near(stepOf(check(plus, 'breakout'), 'A_{Nc}').value, 590 * 630, 1e-9); near(stepOf(check(plus, 'breakout'), 'ψ_{ed,N}').value, 0.8875, 1e-9)
   const left = run({ cx1: 150, model: 'STUDS' }); const right = run({ cx1: 150, model: 'STUDS', cases: { N: 20, V: -36, M: -2 } })
   near(stepOf(check(left, 'breakout'), 'A_{Nc}').value, 480 * 630, 1e-9); near(stepOf(check(left, 'breakout'), 'ψ_{ed,N}').value, 1, 1e-9)
@@ -370,12 +371,13 @@ test('detailing rules', () => {
   fail({ 'plate.t': 6 }, 'studWeld') // 19 > 2.5·6 = 15 (AISC 360-10 I8.1)
   fail({ ny: 3, sy: 70 }, 'spacing') // 70 < 4·19 = 76
   fail({ 'conc.h': 160 }, 'embed') // 20 + 150 > 160
-  fail({ 'stud.futa': 900, 'stud.fya': 500 }, 'futa') // above 860 MPa; the strength itself uses min(900; 1.9·500 = 950; 860) = 860
-  near(check(run({ 'stud.futa': 900, 'stud.fya': 500 }), 'studShear').capacity, 0.65 * Math.PI * 19 ** 2 / 4 * 860, 1e-9)
+  fail({ 'conc.fc': 12 }, 'fcMin')
+  // Above 860 MPa the strength uses min(900; 1.9·500 = 950; 860) = 860
+  near(check(run({ 'stud.futa': 900, 'stud.fya': 500 }), 'aciShear').capacity, 0.65 * Math.PI * 19 ** 2 / 4 * 860, 1e-9)
   // f_uta ≤ 1.9f_ya (ACI 318-19 17.6.1.2, as rod() of the engine): f_uta = 800 with f_ya = 350 counts as 665 MPa.
-  //   φN_sa = 0.75·283.53·665 = 141410 N, φV_sa = 0.65·283.53·665 = 122555 N; the rule itself fails (800 > 665) while 800 ≤ 860 passes.
-  fail({ 'stud.futa': 800 }, 'futaFya'); const high = run({ 'stud.futa': 800 }); near(check(high, 'studTension').capacity, 141410, 1e-4); near(check(high, 'studShear').capacity, 122555, 1e-4)
-  near(stepOf(check(high, 'studTension'), 'f_{uta}').value, 665, 1e-12); assert.equal(high.detail.find(d => d.id === 'futa').status, 'PASS'); assert.deepEqual([high.detail.find(d => d.id === 'futaFya').value, high.detail.find(d => d.id === 'futaFya').limit], [800, 665])
+  //   φN_sa = 0.75·283.53·665 = 141410 N, φV_sa = 0.65·283.53·665 = 122555 N with a note: the limit holds for the calculation, not for the steel.
+  const high = run({ 'stud.futa': 800 }); near(check(high, 'studTension').capacity, 141410, 1e-4); near(check(high, 'aciShear').capacity, 122555, 1e-4)
+  near(stepOf(check(high, 'studTension'), 'f_{uta}').value, 665, 1e-12); assert.ok(high.notes.some(n => /is reduced to 665 MPa/.test(n[1])))
   // With f_ya high enough the same f_uta is used in full.
   near(check(run({ 'stud.futa': 800, 'stud.fya': 640 }), 'studTension').capacity, 0.75 * Math.PI * 19 ** 2 / 4 * 800, 1e-9)
   fail({ 'attach.w': 4 }, 'weld-min')

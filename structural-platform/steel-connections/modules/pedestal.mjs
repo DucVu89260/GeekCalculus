@@ -9,6 +9,7 @@
  */
 import { context, E, given, limit, step } from '../engine/core.mjs'
 import * as F from './base.mjs'
+import { rodGrid } from './rod-grid.mjs'
 const { num, zero, pick, tick } = F
 
 const BARS = [12, 14, 16, 18, 20, 22, 25, 28, 32]; const TIES = [8, 10, 12, 13, 14, 16]
@@ -21,11 +22,12 @@ export const cageFields = [
   tick('cage.on', 'Có cốt thép dọc và đai quanh neo', 'Longitudinal bars and ties around the anchors', true, { absent: false }),
   pick('cage.db', 'Đường kính thép dọc', 'Longitudinal bar diameter', 20, sizes(BARS), { show: on }),
   num('cage.fy', 'Thép dọc f_{y} (MPa)', 'Longitudinal bars f_{y} (MPa)', 420, { show: on, max: 690 }),
-  pick('cage.n', 'Số thép dọc, tự bố trí đều theo chu vi', 'Number of bars, spread evenly around the perimeter', 12, COUNTS.map(n => [n, String(n), String(n)]), { show: on }),
+  pick('cage.n', 'Số thép dọc, tự bố trí theo chu vi', 'Number of bars, placed around the perimeter by the program', 12, COUNTS.map(n => [n, String(n), String(n)]), { show: on }),
   pick('cage.end', 'Đầu trên thép dọc', 'Top end of the bars', 'PAIR', [['PAIR', 'Hai thanh L úp vào nhau thành chữ U', 'Two facing L bars that form a U'], ['HOOK', 'Móc chuẩn 90° hoặc 180°', 'Standard 90° or 180° hook'], ['STRAIGHT', 'Thẳng', 'Straight']], { show: on }),
   pick('cage.join', 'Mối nối hai chân L', 'Joint of the two top legs', 'WELD', [['WELD', 'Hàn chịu lực, thành chữ U liên tục', 'Load-bearing weld, a continuous U'], ['LAP', 'Nối chồng, không kể mối hàn', 'Lap splice, the weld not counted'], ['TACK', 'Hàn đính, mỗi thanh L làm việc riêng', 'Tack weld, each L on its own']], { show: paired }),
   num('cage.lap', 'Đoạn chồng của hai chân L', 'Overlap of the two top legs', 300, { show: f => paired(f) && f.cage.join !== 'WELD' }),
   pick('cage.legs', 'Phương của các chân L ở đỉnh', 'Direction of the top legs', 'BOTH', [['BOTH', 'Cả hai phương, thanh góc theo N', 'Both ways, corner bars along N'], ['N', 'Theo phương N (phương lực cắt)', 'Along N (the direction of the shear)'], ['B', 'Theo phương B', 'Along B']], { show: paired }),
+  pick('cage.beside', 'Số chân L sát mỗi dãy bu lông', 'Top legs beside each anchor line', 1, [[1, '1 chân, thép dọc đặt thẳng hàng', '1 leg, bars placed in line with it'], [2, '2 chân, mỗi bên bu lông một chân', '2 legs, one on each side of the anchors'], [0, 'Không định trước, thép dọc rải đều', 'Not set, bars spread evenly']], { show: paired, absent: 0 }),
   num('cage.legz', 'Độ sâu tim chân L lớp trên, từ mặt bê tông', 'Depth of the upper leg axis below the concrete surface', 50, { show: paired }),
   zero('cage.legGap', 'Khe hở giữa chân L và bu lông neo', 'Clear distance between the top legs and the anchors', 0, { show: paired }),
   zero('cage.down', 'Đoạn thép dọc neo trong móng dưới bệ (có móc chuẩn)', 'Bar length in the footing below the pedestal (with a standard hook)', 400, { show: on }),
@@ -42,7 +44,7 @@ export const cageFields = [
 ]
 /** Whether the concrete is cracked at service load: by the analysis below, or stated by the designer. */
 export const stateField = pick('conc.state', 'Trạng thái nứt của bê tông quanh neo', 'Cracking of the concrete around the anchors', 'ANALYSIS', [['ANALYSIS', 'Tự kiểm tra bằng ứng suất kéo', 'Checked by tensile stress'], ['CRACKED', 'Có nứt', 'Cracked'], ['UNCRACKED', 'Không nứt, người thiết kế xác nhận', 'Uncracked, confirmed by the designer']], { absent: 'CRACKED' })
-const LEGS = { join: 'WELD', lap: 300, legs: 'BOTH', legz: 50, legGap: 0 }
+const LEGS = { join: 'WELD', lap: 300, legs: 'BOTH', beside: 1, legz: 50, legGap: 0 }
 /** Older files hold a tick "cracked" instead of the state, and bars per face instead of their number. */
 export function upgradeForm(form) {
   const c = form.cage
@@ -67,13 +69,72 @@ export function spread(n, X, Y, conc) {
   const splits = Array.from({ length: n / 2 - 1 }, (_, k) => { const nx = k + 2; const ny = n / 2 + 2 - nx; return { nx, ny, gap: Math.max(2 * X / (nx - 1), 2 * Y / (ny - 1)), ok: (conc.N <= WIDE || nx >= MANY) && (conc.B <= WIDE || ny >= MANY) } })
   const fit = splits.filter(k => k.ok); return (fit.length ? fit : splits).reduce((a, b) => (b.gap < a.gap - 1e-9 || (b.gap < a.gap + 1e-9 && b.nx > a.nx) ? b : a))
 }
-/** Bar centres and tie depths. */
-export function cageLayout({ cage: c, conc }) {
-  const inset = c.cover + c.dt + c.db / 2; const X = conc.N / 2 - inset; const Y = conc.B / 2 - inset; const { nx, ny } = spread(c.n, X, Y, conc); const xs = even(X, nx); const ys = even(Y, ny)
+/** Anchor lines the legs of one direction run beside, as positions across those legs, and the distance of a leg from its line. */
+const linesOf = (rods, k) => [...new Set(rods.map(r => Math.round(r[k] * 1e6) / 1e6))]
+const roomOf = c => c.db + Math.max(25, c.db, 4 / 3 * c.agg) // clear spacing of parallel bars, 25.2.1
+const apart = c => c.db + Math.max(38, 1.5 * c.db, 4 / 3 * c.agg) // clear spacing of longitudinal bars, 25.2.3
+/** Two legs on both sides of a line come from bars in line with them, which keep the spacing of longitudinal bars. */
+const offOf = i => { const off = (i.rod.d + i.cage.db) / 2 + i.cage.legGap; return i.cage.beside === 2 ? Math.max(off, apart(i.cage) / 2) : off }
+const gaps = list => list.slice(1).map((v, k) => v - list[k])
+/**
+ * n bars on a face with the corners at ±half, where `beside` bars stand in line with the legs next to each anchor line and the others fill
+ * the widest gaps, symmetric about the middle. With one leg per line it stands on one side of the line, outer or inner; a line in the middle
+ * has one bar on it, whose leg passes to one side where the slope allows it (lead), or a bar on each side. Every layout keeps the clear
+ * spacing of the bars and keeps them off the anchor lines; of those the one with the smallest largest gap is taken, null if there is none.
+ */
+function besideLines(half, n, lines, i, lead) {
+  const { cage: c } = i; const beside = c.beside; const need = (i.rod.d + c.db) / 2; const off = offOf(i); const touch = need + c.legGap; const room = apart(c)
+  const sound = list => gaps(list).every(v => v >= room - 1e-5) && list.every(v => lines.every(a => Math.abs(v - a) >= need - 1e-5 || (Math.abs(a) < 1e-5 && Math.abs(v) < 1e-5))) &&
+    (!list.some(v => Math.abs(v) < 1e-5) || lines.every(a => Math.abs(a) >= need - 1e-5) || (touch <= lead + 1e-9 && list.every(v => v < 1e-5 || v - touch >= roomOf(c) - 1e-5) && lines.every(a => Math.abs(a - touch) >= need - 1e-5)))
+  const fill = (fixed, strict) => {
+    const seg = gaps(fixed).map((w, k) => ({ w, k, n: 0 })); const last = seg.length - 1; let rest = n - fixed.length; if (rest < 0) return null
+    const split = (v, k, m) => Array.from({ length: m + 1 }, (_, q) => v + seg[k].w * q / (m + 1))
+    while (rest > 0) { // a gap and its mirror image take a bar each; a gap in the middle takes one
+      const best = seg.filter(q => q.k <= last - q.k && (q.k === last - q.k || rest >= 2) && q.w / (q.n + 2) >= room - 1e-5 && (!strict || split(fixed[q.k], q.k, q.n + 1).slice(1).every(v => lines.every(a => Math.abs(v - a) >= need - 1e-5)))).reduce((a, q) => (!a || q.w / (q.n + 1) > a.w / (a.n + 1) + 1e-9 ? q : a), null)
+      if (!best) return null
+      best.n++; rest--; if (best.k !== last - best.k) { seg[last - best.k].n++; rest-- }
+    }
+    return fixed.flatMap((v, k) => (k > last ? [v] : split(v, k, seg[k].n)))
+  }
+  const options = (beside === 2 ? [[1, 2]] : [[1, 1], [1, 2], [-1, 1], [-1, 2]]).map(([side, middle]) => {
+    const at = lines.flatMap(a => { const m = Math.abs(a) < 1e-5; return beside === 2 || (m && middle === 2) ? [a - off, a + off] : m ? [0] : [a + Math.sign(a) * side * off] })
+    return [-half, ...at, half].sort((a, b) => a - b) // places that two lines would share fail the spacing
+  }).filter(f => f[0] >= -half - 1e-5 && sound(f))
+  return options.flatMap(f => [fill(f, false), fill(f, true)]).filter(f => f && sound(f)).reduce((a, q) => (!a || Math.max(...gaps(q)) < Math.max(...gaps(a)) - 1e-6 ? q : a), null)
+}
+/** Largest shift of a top leg from the line of its bar: 1 in 6 up to the first anchor. */
+const leadOf = (half, rods, k) => Math.max(0, half - Math.max(...rods.map(r => Math.abs(r[k])))) / 6
+/**
+ * Bar positions on both pairs of faces where the top legs have to run beside the anchors. The legs along N (the direction of the shear) come
+ * first, then the clear spacing, then three bars on a side over 500 mm, then the legs along B. Returns null where the legs along N (or B, if
+ * all legs are along B) cannot be placed; on, by direction: whether the bars stand in line with the legs.
+ */
+function besideAnchors(i, X, Y) {
+  const { cage: c, conc } = i; if (!paired(i) || !c.beside || X <= 0 || Y <= 0) return null
+  const { rods } = rodGrid(i)
+  const options = Array.from({ length: c.n / 2 - 1 }, (_, k) => {
+    const nx = k + 2; const ny = c.n / 2 + 2 - nx; const ys = c.legs === 'B' ? null : besideLines(Y, ny, linesOf(rods, 1), i, leadOf(X, rods, 0)); if (!ys && c.legs !== 'B') return null
+    const xs = c.legs === 'N' ? null : besideLines(X, nx, linesOf(rods, 0), i, leadOf(Y, rods, 1)); if (!xs && c.legs === 'B') return null
+    const all = { xs: xs ?? even(X, nx), ys: ys ?? even(Y, ny) }; const every = [...gaps(all.xs), ...gaps(all.ys)]; if (Math.min(...every) <= c.db) return null; const many = (conc.N <= WIDE || nx >= MANY) && (conc.B <= WIDE || ny >= MANY)
+    return { nx, ny, ...all, on: { N: Boolean(ys), B: Boolean(xs) }, rank: (Math.min(...every) >= apart(c) - 1e-5 ? 4 : 0) + (many ? 2 : 0) + (c.legs !== 'BOTH' || xs ? 1 : 0), gap: Math.max(...every) }
+  }).filter(Boolean)
+  return options.reduce((a, q) => (!a || q.rank > a.rank || (q.rank === a.rank && q.gap < a.gap - 1e-9) ? q : a), null)
+}
+/** Number of legs that every anchor line has beside it in one direction of legLayout; a leg between two lines counts for one of them. */
+export function besideLeast(i, d) {
+  const reach = offOf(i) + 1e-5; const lines = [...d.lines].sort((a, b) => a - b)
+  const serves = k => { const free = d.legs.filter(l => !l.clash).map(l => l.v).sort((a, b) => a - b); return lines.every(a => { for (let m = 0; m < k; m++) { const n = free.findIndex(v => Math.abs(v - a) <= reach); if (n < 0) return false; free.splice(n, 1) } return true }) }
+  let k = 0; while (serves(k + 1)) k++
+  return k
+}
+/** Bar centres and tie depths. sx, sy: smallest spacing on a face. */
+export function cageLayout(i) {
+  const { cage: c, conc } = i
+  const inset = c.cover + c.dt + c.db / 2; const X = conc.N / 2 - inset; const Y = conc.B / 2 - inset; const set = besideAnchors(i, X, Y); const { nx, ny } = set ?? spread(c.n, X, Y, conc); const xs = set?.xs ?? even(X, nx); const ys = set?.ys ?? even(Y, ny)
   const bars = [...xs.flatMap(x => [[x, -Y], [x, Y]]), ...ys.slice(1, -1).flatMap(y => [[-X, y], [X, y]])]
   const first = c.cover + c.dt / 2; const ties = Array.from({ length: c.top }, (_, k) => first + k * c.st0)
   for (let k = 1; k <= c.nt; k++) ties.push(first + (c.top - 1) * c.st0 + k * c.st)
-  return { X, Y, nx, ny, xs, ys, bars, ties, sx: 2 * X / (nx - 1), sy: 2 * Y / (ny - 1), n: bars.length, As: bars.length * Math.PI * c.db ** 2 / 4, lateral: Y + c.db / 2 + c.dt / 2, along: X + c.db / 2 + c.dt / 2 }
+  return { X, Y, nx, ny, xs, ys, bars, ties, sx: Math.min(...gaps(xs)), sy: Math.min(...gaps(ys)), beside: set?.on ?? { N: false, B: false }, n: bars.length, As: bars.length * Math.PI * c.db ** 2 / 4, lateral: Y + c.db / 2 + c.dt / 2, along: X + c.db / 2 + c.dt / 2 }
 }
 /** Input errors: bars that do not fit in the pedestal. */
 export const cageErrors = i => { if (!on(i)) return []; const g = cageLayout(i); return [...(g.X <= 0 || g.Y <= 0 ? ['cage.cover'] : []), ...(g.X > 0 && g.Y > 0 && Math.min(g.sx, g.sy) <= i.cage.db ? ['cage.n'] : []), ...(paired(i) && i.cage.legz <= i.cage.db / 2 ? ['cage.legz'] : []), ...(paired(i) && i.cage.join !== 'WELD' && i.cage.lap > 2 * Math.min(...(i.cage.legs === 'N' ? [g.X] : i.cage.legs === 'B' ? [g.Y] : [g.X, g.Y])) - 7 * i.cage.db ? ['cage.lap'] : [])] }
@@ -88,19 +149,19 @@ const bend = db => (db <= 25.4 ? 3 : 4) * db // inside radius, Table 25.3.1
  */
 export function legLayout(i, rods) {
   if (!paired(i)) return null
-  const { cage: c } = i; const g = cageLayout(i); const both = c.legs === 'BOTH'; const need = (i.rod.d + c.db) / 2; const off = need + c.legGap
+  const { cage: c } = i; const g = cageLayout(i); const both = c.legs === 'BOTH'; const need = (i.rod.d + c.db) / 2; const off = offOf(i)
   const one = (dir, k) => {
     if (!both && c.legs !== dir) return null
-    const along = dir === 'N'; const own = along ? g.ys : g.xs; const face = along ? g.X : g.Y; const W = 2 * face + c.db; const run = face - Math.max(...rods.map(r => Math.abs(r[along ? 0 : 1]))); const most = Math.max(0, run) / 6
-    const lines = [...new Set(rods.map(r => Math.round(r[along ? 1 : 0] * 1e6) / 1e6))]; const free = v => lines.every(a => Math.abs(v - a) >= need - 1e-6)
-    const at = [...own]; const room = c.db + Math.max(25, c.db, 4 / 3 * c.agg) // 25.2.1
+    const along = dir === 'N'; const own = along ? g.ys : g.xs; const face = along ? g.X : g.Y; const W = 2 * face + c.db; const most = leadOf(face, rods, along ? 0 : 1)
+    const lines = linesOf(rods, along ? 1 : 0); const free = v => lines.every(a => Math.abs(v - a) >= need - 1e-6)
+    const at = [...own]; const room = roomOf(c)
     const gapOf = (list, n) => Math.min(...list.flatMap((v, k) => (k === n ? [] : [Math.abs(v - list[n])])))
     // A move keeps the order of the legs and leaves them the clear spacing of parallel bars, or at least the spacing they had.
     const moved = (n, v) => { const list = [...at]; list[n] = v; const m = own.length - 1 - n; if (m !== n) list[m] = -v; return list }
     const fits = (n, v) => { const list = moved(n, v); return Math.abs(v - own[n]) <= most + 1e-9 && free(v) && list.every((x, k) => k === 0 || x > list[k - 1]) && gapOf(list, n) >= Math.min(room, gapOf(at, n)) - 1e-6 }
-    const beside = new Set(); const middle = own.findIndex((v, n) => n > 0 && n < own.length - 1 && Math.abs(v) <= 1e-6); if (middle > 0 && !free(0) && fits(middle, off)) { at[middle] = off; beside.add(middle) }
+    const beside = new Set(); const middle = own.findIndex((v, n) => n > 0 && n < own.length - 1 && Math.abs(v) <= 1e-6); if (middle > 0 && !free(0) && fits(middle, need + c.legGap)) { at[middle] = need + c.legGap; beside.add(middle) }
     const half = own.map((v, n) => n).filter(n => n < own.length - 1 && own[n] > 1e-6); const spots = lines.filter(a => a > -1e-6).flatMap(a => (a > 1e-6 ? [a - off, a + off] : [off]).filter(v => v > 0).map(v => ({ a, v }))); const used = new Set(); const served = new Set()
-    for (const second of [false, true]) for (;;) { // every line first gets one leg, then a second one
+    for (const second of g.beside[dir] && c.beside === 1 ? [false] : [false, true]) for (;;) { // every line first gets one leg, then a second one unless one was asked for
       const best = spots.filter(p => (second || !served.has(p.a)) && !used.has(p)).flatMap(p => half.filter(n => !beside.has(n) && fits(n, p.v)).map(n => ({ n, p, d: Math.abs(p.v - own[n]) }))).sort((p, q) => p.d - q.d)[0]
       if (!best) break
       at.splice(0, at.length, ...moved(best.n, best.p.v)); beside.add(best.n); beside.add(own.length - 1 - best.n); used.add(best.p); served.add(best.p.a)
@@ -396,7 +457,7 @@ export function cageRules(ctx, i, rods, headWidth) {
   const { cage: c, conc } = i; const g = cageLayout(i); const Ag = conc.N * conc.B; const least = Math.min(conc.N, conc.B); const tall = conc.h > 3 * least; const t = topTies(i)
   ctx.rule('cageArea', [`Thép dọc ≥ ${tall ? '1' : '0,5'} % tiết diện bệ`, `Bars ≥ ${tall ? '1' : '0.5'} % of the pedestal section`], g.As, (tall ? 0.01 : 0.005) * Ag, 'min', `ACI 318-19 ${tall ? '10.6.1.1' : '16.3.4.1'}`, 'mm²')
   ctx.rule('cageMost', ['Thép dọc ≤ 8 % tiết diện bệ', 'Bars ≤ 8 % of the pedestal section'], g.As, 0.08 * Ag, 'max', 'ACI 318-19 10.6.1.1', 'mm²')
-  ctx.rule('cageClear', ['Khoảng hở giữa các thép dọc ', 'Clear spacing of the longitudinal bars'], Math.min(g.sx, g.sy) - c.db, Math.max(38, 1.5 * c.db, 4 / 3 * c.agg), 'min', 'ACI 318-19 25.2.3')
+  ctx.rule('cageClear', ['Khoảng hở giữa các thép dọc ', 'Clear spacing of the longitudinal bars'], Math.min(g.sx, g.sy) - c.db, apart(c) - c.db, 'min', 'ACI 318-19 25.2.3')
   for (const [id, side, n, name] of [['barsN', conc.N, g.nx, 'N'], ['barsB', conc.B, g.ny, 'B']]) if (side > WIDE) ctx.rule(id, [`Cạnh bệ theo ${name} dài hơn 500 mm: số thép dọc ≥ 3 `, `Pedestal side along ${name} longer than 500 mm: at least 3 bars`], n, MANY, 'min', ['Cấu tạo Việt Nam', 'Vietnamese detailing'], '')
   ctx.rule('cageCover', ['Lớp bảo vệ ≥ 38 mm', 'Cover ≥ 38 mm'], c.cover, 38, 'min', 'ACI 318-19 Table 20.5.1.3.1')
   const U = legLayout(i, rods)
@@ -406,6 +467,7 @@ export function cageRules(ctx, i, rods, headWidth) {
     ctx.rule('legHook', [`Chân L dài đủ móc chuẩn 90°: bán kính uốn ${bend(c.db) / c.db}d_{bar} + d_{bar} + 12d_{bar}`, `Top leg long enough for a standard 90° hook: bend radius ${bend(c.db) / c.db}d_{bar} + d_{bar} + 12d_{bar}`], Math.min(...dirs.map(d => d.leg)), long, 'min', 'ACI 318-19 Table 25.3.1')
     ctx.rule('legClear', ['Khoảng hở giữa các chân L song song', 'Clear spacing of parallel top legs'], Math.min(...dirs.map(d => { const v = d.legs.map(l => l.v).sort((a, b) => a - b); return Math.min(...v.slice(1).map((x, k) => x - v[k])) })) - c.db, Math.max(25, c.db, 4 / 3 * c.agg), 'min', 'ACI 318-19 25.2.1')
   }
+  if (U && c.beside) ctx.rule('legBeside', [`Số chân L theo phương ${U.N ? 'N' : 'B'} nằm sát mỗi dãy bu lông`, `Top legs along ${U.N ? 'N' : 'B'} beside each anchor line`], besideLeast(i, U.N ?? U.B), c.beside, 'min', ['Theo số đã chọn', 'As selected'], '')
   ctx.rule('tieSize', ['Đường kính đai (No. 3)', 'Tie diameter (No. 3)'], c.dt, 9.5, 'min', 'ACI 318-19 25.7.2.2')
   if (tieStep(c) > 0) ctx.rule('tieSpacing', ['Bước đai ≤ 16d_{bar}, 48d_{tie}, cạnh nhỏ của bệ', 'Tie spacing ≤ 16d_{bar}, 48d_{tie}, least pedestal side'], tieStep(c), Math.min(16 * c.db, 48 * c.dt, least), 'max', 'ACI 318-19 25.7.2.1')
   const close = Math.min(c.nt > 0 ? c.st : Infinity, c.top > 1 ? c.st0 : Infinity); if (Number.isFinite(close)) ctx.rule('tieClear', ['Khoảng hở giữa các đai ≥ 4/3 cỡ cốt liệu', 'Clear spacing of the ties ≥ 4/3 of the aggregate size'], close - c.dt, 4 / 3 * c.agg, 'min', 'ACI 318-19 25.7.2.1(a)')
@@ -425,7 +487,7 @@ export function cageRules(ctx, i, rods, headWidth) {
 // ---- drawing ----
 export const BAR = '#3f6b4f'; export const TIE = '#8a5a9e'
 export const cageText = (i, vi) => { const c = i.cage; const g = cageLayout(i); const a = v => F.show(v); return [`${g.n} D${c.db} ${vi ? `dọc, mỗi cạnh ${g.nx} × ${g.ny}` : `longitudinal, ${g.nx} × ${g.ny} per face`}${paired(i) ? (vi ? ', đầu chữ U' : ', U tops') : ''}`, `${vi ? 'đai' : 'ties'} D${c.dt}: ${c.top}${c.top > 1 ? ` @ ${a(c.st0)}` : ''}${c.nt ? ` + ${c.nt} @ ${a(c.st)}` : ''}`] }
-const WELD = '#b0673a'
+const WELD = '#d0216f' // apart from the brown of the anchors and the green of the bars
 /** Drawn length of the weld between the two legs: the overlap, or a fixed length where the weld is only stated. */
 const weldOf = (i, d) => (i.cage.join === 'WELD' ? Math.min(10 * i.cage.db, 0.5 * d.W) : i.cage.join === 'TACK' ? 2 * i.cage.db : 0)
 /** Whether the bar at x, y ends in one of the top legs of U. */

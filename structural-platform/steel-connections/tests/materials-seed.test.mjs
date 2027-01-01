@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { STEELS } from '../modules/library.mjs'
+
+const root = new URL('../../', import.meta.url)
+const read = file => JSON.parse(fs.readFileSync(new URL(`database/seeds/${file}`, root), 'utf8'))
+const { materials } = read('materials.json')
+const schema = read('engineering-schema.json')
+const byCode = new Map(materials.map(row => [row.code, row]))
+
+test('the committed material seed is what the generator writes', () => {
+  execFileSync(process.execPath, [new URL('scripts/build-materials-seed.mjs', root).pathname, '--check'])
+})
+
+test('steel grades and the E70 electrode equal the values used by the connection modules', () => {
+  for (const { name, Fy, Fu } of STEELS) {
+    const row = materials.find(item => item.category === 'steel' && item.name_en === name)
+    assert.ok(row, name)
+    assert.deepEqual([row.properties.yield_strength, row.properties.ultimate_strength], [Fy, Fu], name)
+  }
+  assert.equal(byCode.get('aws_e70xx').properties.weld_strength, 482)
+})
+
+test('the requested grades are present', () => {
+  const grades = (category, code) => new Set(materials.filter(row => row.category === category && row.design_code === code).map(row => row.grade))
+  for (const grade of ['4.6', '5.6', '5.8', '6.6', '6.8', '8.8', '10.9', '12.9']) assert.ok(grades('bolt', 'EN').has(grade), grade)
+  for (const grade of ['CB240-T', 'CB300-V', 'CB400-V', 'CB500-V']) assert.ok(grades('rebar', 'VN').has(grade), grade)
+  for (const category of ['concrete', 'rebar']) for (const code of ['VN', 'EN', 'AISC/ACI']) assert.ok(grades(category, code).size, `${category} ${code}`)
+  for (const grade of ['E60XX', 'E70XX', 'E80XX']) assert.ok(grades('weld', 'AISC/ACI').has(grade), grade)
+})
+
+test('design equivalents are Vietnamese, of the same kind and not stronger than the source', () => {
+  const strength = { steel: 'yield_strength', rebar: 'yield_strength', concrete: 'cube_strength', bolt: 'ultimate_strength', anchor_rod: 'ultimate_strength' }
+  for (const row of materials) for (const item of row.equivalents) {
+    const target = byCode.get(item.code)
+    assert.ok(target, `${row.code}: ${item.code}`)
+    assert.equal(target.design_code, 'VN'); assert.equal(target.category, row.category === 'anchor_rod' ? 'bolt' : row.category) // TCVN lists bolt classes only
+    const key = strength[row.category], own = row.properties[key], other = target.properties[key]
+    if (key && own !== undefined) assert.ok(item.purpose === 'design' ? other <= own : other >= own, `${row.code} ${item.purpose} ${item.code}: ${other} / ${own}`)
+  }
+  for (const row of materials) if (['concrete', 'rebar'].includes(row.category) && row.design_code !== 'VN') assert.ok(row.equivalents.length || row.note_vi, row.code)
+})
+
+test('rows use only fields and lists of the library schema', () => {
+  const codes = list => new Set(list.map(item => item.code))
+  for (const row of materials) {
+    assert.ok(codes(schema.categories.materials).has(row.category)); assert.ok(codes(schema.design_codes).has(row.design_code)); assert.ok(codes(schema.material_statuses).has(row.status))
+    const fields = schema.fields.materials.filter(field => !field.categories || field.categories.includes(row.category))
+    assert.equal(new Set(fields.map(field => field.key)).size, fields.length, `${row.category} has a field twice`)
+    for (const key of Object.keys(row.properties)) assert.ok(fields.some(field => field.key === key), `${row.code}: ${key}`)
+    for (const field of fields) if (field.required) assert.notEqual(row.properties[field.key], undefined, `${row.code}: ${field.key}`)
+  }
+})

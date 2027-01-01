@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Material;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,7 +36,7 @@ class EngineeringApiTest extends TestCase
     public function test_catalog_has_both_languages_and_all_dropdowns(): void
     {
         $vi = $this->getJson('/api/catalog?locale=vi')->assertOk()->assertJsonCount(6, 'modules')
-            ->assertJsonCount(5, 'standards')->assertJsonCount(4, 'materials')
+            ->assertJsonCount(5, 'standards')->assertJsonCount(self::seededMaterials(Material::PROJECT_CATEGORIES), 'materials')
             ->assertJsonCount(2, 'units')->assertJsonCount(3, 'project_types');
         $en = $this->getJson('/api/catalog?locale=en')->assertOk();
         $this->assertSame('Dầm bê tông cốt thép', $vi->json('modules.0.name'));
@@ -47,8 +48,9 @@ class EngineeringApiTest extends TestCase
     {
         $this->postJson('/api/projects', $this->project())->assertCreated();
         $this->seed(DatabaseSeeder::class);
-        $this->assertDatabaseCount('catalog_options', 20);
-        $this->assertDatabaseCount('catalog_option_translations', 40);
+        $options = 16 + self::seededMaterials(Material::PROJECT_CATEGORIES);
+        $this->assertDatabaseCount('catalog_options', $options);
+        $this->assertDatabaseCount('catalog_option_translations', 2 * $options);
         $this->assertDatabaseCount('locales', 2);
         $this->assertDatabaseCount('projects', 1);
         $this->assertDatabaseCount('users', 1);

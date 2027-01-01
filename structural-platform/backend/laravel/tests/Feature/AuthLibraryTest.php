@@ -218,7 +218,7 @@ class AuthLibraryTest extends TestCase
         Material::where('code', 'steel_s235')->update(['name_en' => 'Admin edited name']);
         $this->seed(DatabaseSeeder::class);
         $this->assertDatabaseHas('materials', ['code' => 'steel_s235', 'name_en' => 'Admin edited name']);
-        $this->assertDatabaseCount('materials', 4);
+        $this->assertDatabaseCount('materials', self::seededMaterials());
         $this->assertDatabaseCount('users', 0);
     }
 

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Material;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -11,6 +12,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(BootstrapAdminSeeder::class);
         $this->call(EngineeringSeeder::class);
+        $this->call(MaterialsSeeder::class);
         $this->call(StandardsSeeder::class);
         $catalog = json_decode(file_get_contents(base_path('../../database/seeds/catalog.json')), true, 512, JSON_THROW_ON_ERROR);
         DB::transaction(function () use ($catalog) {
@@ -31,11 +33,6 @@ class DatabaseSeeder extends Seeder
                 }
             }
         });
-        foreach (DB::table('materials')->get() as $material) {
-            DB::table('catalog_options')->updateOrInsert(['code' => $material->code], ['kind' => 'materials', 'sort_order' => 100]);
-            foreach (['vi' => $material->name_vi, 'en' => $material->name_en] as $locale => $name) {
-                DB::table('catalog_option_translations')->updateOrInsert(['option_code' => $material->code, 'locale' => $locale], ['name' => $name]);
-            }
-        }
+        Material::all()->each->syncProjectOption();
     }
 }

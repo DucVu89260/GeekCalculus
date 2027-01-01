@@ -22,7 +22,7 @@ const australianStars = [[7.5, 15.3, 3.15, 7], [23.4, 4, 1.65, 7], [19.4, 10.7, 
 </script>
 
 <template>
-  <svg v-if="['EN', 'AISC/ACI', 'AS', 'VN'].includes(code)" class="design-code-icon" :data-design-code="code" viewBox="0 0 30 20" aria-hidden="true" focusable="false">
+  <svg v-if="['EN', 'AISC/ACI', 'AS', 'VN', 'JIS', 'GB'].includes(code)" class="design-code-icon" :data-design-code="code" viewBox="0 0 30 20" aria-hidden="true" focusable="false">
     <template v-if="code === 'EN'">
       <rect width="30" height="20" fill="#003399" />
       <polygon v-for="(points, index) in europeanStars" :key="index" :points="points" fill="#ffcc00" />
@@ -42,6 +42,15 @@ const australianStars = [[7.5, 15.3, 3.15, 7], [23.4, 4, 1.65, 7], [19.4, 10.7, 
         <path d="M15 0V20 M0 10H30" stroke="#c8102e" stroke-width="4" />
       </svg>
       <polygon v-for="(points, index) in australianStars" :key="index" :points="points" fill="#fff" />
+    </template>
+    <template v-else-if="code === 'JIS'">
+      <rect width="30" height="20" fill="#fff" />
+      <circle cx="15" cy="10" r="6" fill="#bc002d" />
+    </template>
+    <template v-else-if="code === 'GB'">
+      <rect width="30" height="20" fill="#ee1c25" />
+      <polygon :points="star(5, 5, 3)" fill="#ff0" />
+      <polygon v-for="([x, y], index) in [[10, 2], [12, 4], [12, 7], [10, 9]]" :key="index" :points="star(x, y, 1)" fill="#ff0" />
     </template>
     <template v-else>
       <rect width="30" height="20" fill="#da251d" />

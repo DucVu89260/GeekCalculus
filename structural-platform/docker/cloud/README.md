@@ -26,6 +26,16 @@ Mặc định: SQLite và các file PDF tải lên cùng nằm trong volume `/da
 
 Muốn dùng PostgreSQL: thêm dịch vụ PostgreSQL, rồi đặt biến `DATABASE_URL` của app là `${{Postgres.DATABASE_URL}}`. File PDF tải lên vẫn cần volume riêng của app. Gói Free chỉ có một volume, nên trên gói đó PostgreSQL và file PDF không cùng được giữ lại. Đổi loại cơ sở dữ liệu không tự chuyển dữ liệu cũ sang.
 
+## Mang thư viện vật liệu lên cloud hoặc sang tên miền mới
+
+1. Máy chủ mới tự nạp bộ vật liệu chuẩn ở lần chạy đầu, không cần làm gì thêm.
+2. Nếu đã sửa vật liệu ở máy cũ: đăng nhập admin ở máy cũ, mở thư viện, bấm **Xuất JSON**.
+3. Đăng nhập admin ở máy mới, chọn file đó, đặt **Khi trùng mã** là **Ghi đè mục cùng mã**, rồi bấm **Nhập thư viện**.
+
+File chỉ có vật liệu, loại tiết diện và tiết diện. Tài khoản và dự án nằm trong volume `/data` hoặc PostgreSQL và không đi theo file này.
+Tên miền mua riêng: thêm ở **Settings**, **Networking**, **Custom Domain**, rồi đặt biến `APP_URL` là địa chỉ `https://...` mới. Dữ liệu giữ nguyên.
+Trong container cloud, hãy dùng trang Admin thay cho lệnh `library:backup`: một shell mở riêng không có biến môi trường kết nối database của app.
+
 ## Vì sao giao diện chạy cùng địa chỉ với API
 
 Điện thoại thường chặn cookie đăng nhập khi trang ở `github.io` gọi API ở tên miền khác (Safari chặn hẳn, trừ cookie phân vùng từ bản 26.2). Chạy chung một địa chỉ thì đăng nhập, mở PDF và tải file đều hoạt động, và không cần mở CORS.

@@ -30,7 +30,7 @@ class EngineeringController extends Controller
         foreach (array_values(self::FIELDS) as $kind) {
             $result[$kind] = DB::table('catalog_options as o')
                 ->join('catalog_option_translations as t', 't.option_code', '=', 'o.code')
-                ->where('o.kind', $kind)->where('t.locale', $locale)->orderBy('o.sort_order')
+                ->where('o.kind', $kind)->where('t.locale', $locale)->orderBy('o.sort_order')->orderBy('t.name')
                 ->get(['o.code', 't.name']);
         }
 

@@ -17,17 +17,24 @@ const props = defineProps({
 const t = (key) => copy[props.locale]?.[key] ?? copy.en[key] ?? key
 const transferId = useId()
 const regionDatalistId = useId()
+const equivalentDatalistId = useId()
 
 const metadataCopy = {
   vi: {
     designCode: 'Thị trường (Design Code)', regionType: 'Nhóm catalog (Region type)', unclassified: 'Chưa phân loại',
     allDesignCodes: 'Tất cả thị trường', allRegionTypes: 'Tất cả nhóm catalog',
     regionTypeHint: 'Tùy chọn; gợi ý phụ thuộc thị trường và hình dạng.',
+    standard: 'Tiêu chuẩn vật liệu', grade: 'Mác / cấp', status: 'Mức đối chiếu', noStatus: 'Chưa ghi', noteVi: 'Ghi chú tiếng Việt', noteEn: 'Ghi chú tiếng Anh', note: 'Ghi chú',
+    equivalents: 'Quy đổi sang VN', addEquivalent: 'Thêm quy đổi', removeEquivalent: 'Xóa quy đổi', equivalentCode: 'Mã vật liệu tương đương', purpose: 'Mục đích', basisVi: 'Cơ sở (tiếng Việt)', basisEn: 'Cơ sở (tiếng Anh)', design: 'thiết kế', supply: 'đặt hàng',
+    equivalentHint: 'Quy đổi chỉ để tham khảo khi chọn mác; kiểm tra lại với tiêu chuẩn và chứng chỉ vật liệu của dự án.',
   },
   en: {
     designCode: 'Design Code', regionType: 'Region type', unclassified: 'Unclassified',
     allDesignCodes: 'All design codes', allRegionTypes: 'All section families',
     regionTypeHint: 'Optional; suggestions depend on design code and shape.',
+    standard: 'Material standard', grade: 'Grade / class', status: 'Check status', noStatus: 'Not stated', noteVi: 'Vietnamese note', noteEn: 'English note', note: 'Note',
+    equivalents: 'Vietnamese equivalent', addEquivalent: 'Add equivalent', removeEquivalent: 'Remove equivalent', equivalentCode: 'Equivalent material code', purpose: 'Purpose', basisVi: 'Basis (Vietnamese)', basisEn: 'Basis (English)', design: 'design', supply: 'supply',
+    equivalentHint: 'Equivalents only help in choosing a grade; check them against the project standards and material certificates.',
   },
 }
 const metaT = (key) => metadataCopy[props.locale]?.[key] ?? metadataCopy.en[key] ?? key
@@ -115,6 +122,7 @@ const transferT = (key) => transferCopy[props.locale]?.[key] ?? transferCopy.en[
 
 const editForm = reactive({
   id: null, code: '', name_vi: '', name_en: '', category: '', shape: '', design_code: '', region_type: '', source: '',
+  standard: '', grade: '', status: '', note_vi: '', note_en: '', equivalents: [],
   section_type_id: '', material_id: '', properties: {},
 })
 const sectionCatalogProfileId = ref('')
@@ -205,9 +213,18 @@ function setSectionPanelDimensions(dimensions) {
 }
 function catalogDimensionKey(key) { return SECTION_REGISTRY.dimensions[key]?.catalog_key ?? key }
 
+// Group materials by category, design code and grade, whatever order they were entered in.
+const orderedRecords = computed(() => {
+  if (activeResource.value !== 'materials') return activeRecords.value
+  const rank = (options, code) => { const index = (options ?? []).findIndex((item) => item.code === code); return index < 0 ? 99 : index }
+  return [...activeRecords.value].sort((a, b) => rank(schema.value?.categories?.materials, a.category) - rank(schema.value?.categories?.materials, b.category)
+    || rank(schema.value?.design_codes, a.design_code) - rank(schema.value?.design_codes, b.design_code)
+    || String(a.grade ?? a.name_en).localeCompare(String(b.grade ?? b.name_en), 'en', { numeric: true })
+    || (a.properties?.thickness_max ?? 0) - (b.properties?.thickness_max ?? 0))
+})
 const filteredRecords = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
-  return activeRecords.value.filter((record) => {
+  return orderedRecords.value.filter((record) => {
     const sectionType = records.value.section_types.find((item) => String(item.id) === String(record.section_type_id))
     const category = record.category ?? sectionType?.category ?? ''
     const shape = record.shape ?? sectionType?.shape ?? ''
@@ -219,7 +236,7 @@ const filteredRecords = computed(() => {
     if (regionTypeFilter.value && regionType !== regionTypeFilter.value) return false
     if (!query) return true
     const material = records.value.materials.find((item) => String(item.id) === String(record.material_id))
-    const haystack = [record.code, record.name_vi, record.name_en, record.source, shape, category, record.design_code, record.region_type, designCode, regionType, designCodeName(designCode), regionTypeName(regionType), sectionType?.code, sectionType?.name_vi, sectionType?.name_en, material?.name_vi, material?.name_en]
+    const haystack = [record.code, record.standard, record.grade, ...(record.equivalents ?? []).map((item) => equivalentName(item.code)), record.name_vi, record.name_en, record.source, shape, category, record.design_code, record.region_type, designCode, regionType, designCodeName(designCode), regionTypeName(regionType), sectionType?.code, sectionType?.name_vi, sectionType?.name_en, material?.name_vi, material?.name_en]
       .filter(Boolean).join(' ').toLocaleLowerCase()
     return haystack.includes(query)
   })
@@ -236,6 +253,9 @@ const validationFieldLabels = computed(() => {
     const descriptor = fields.find((field) => field.key === key)
     if (descriptor) return `${propertyLabel(descriptor)}${descriptor.unit ? ` (${descriptor.unit})` : ''}`
     if (key === 'design_code') return metaT('designCode')
+    if (String(path).includes('equivalents')) return metaT('equivalents')
+    const detail = { standard: 'standard', grade: 'grade', status: 'status', note_vi: 'noteVi', note_en: 'noteEn' }[key]
+    if (detail) return metaT(detail)
     if (key === 'region_type') return metaT('regionType')
     return aliases[key] ? t(aliases[key]) : t('otherField')
   })
@@ -254,6 +274,26 @@ function designCodeName(code) {
   if (!code) return metaT('unclassified')
   const option = designCodeOptions.value.find((item) => item.code === code)
   return option ? localizedSchemaName(option) : code
+}
+
+function equivalentName(code) {
+  const row = records.value.materials.find((item) => item.code === code)
+  return row ? row.grade || localizedName(row) : code
+}
+
+// A grade that serves both purposes is shown once.
+function equivalentSummary(record) {
+  const groups = new Map()
+  for (const item of record.equivalents ?? []) groups.set(item.code, [...(groups.get(item.code) ?? []), item.purpose])
+  return [...groups].map(([code, purposes]) => ({ code, name: equivalentName(code), purposes: purposes.map((purpose) => metaT(purpose)).join(', ') }))
+}
+
+function localizedField(record, key) {
+  return (props.locale === 'vi' ? record[`${key}_vi`] || record[`${key}_en`] : record[`${key}_en`] || record[`${key}_vi`]) || ''
+}
+
+function statusName(code) {
+  return localizedSchemaName((schema.value?.material_statuses ?? []).find((item) => item.code === code)) || code
 }
 
 function regionTypeName(code) {
@@ -622,6 +662,9 @@ function openEditor(record = null, mode = record ? 'edit' : 'create') {
     design_code: record?.design_code ?? '',
     region_type: record?.region_type ?? '',
     source: record?.source ?? '',
+    standard: record?.standard ?? '', grade: record?.grade ?? '', status: record?.status ?? '',
+    note_vi: record?.note_vi ?? '', note_en: record?.note_en ?? '',
+    equivalents: (record?.equivalents ?? []).map((item) => ({ ...item })),
     section_type_id: record?.section_type_id ?? '',
     material_id: record?.material_id ?? '',
     properties: { ...(record?.properties ?? {}) },
@@ -643,6 +686,8 @@ function makePayload() {
     payload.category = editForm.category
     payload.design_code = editForm.design_code || null
     payload.source = editForm.source.trim()
+    for (const key of ['standard', 'grade', 'status', 'note_vi', 'note_en']) payload[key] = editForm[key].trim() || null
+    payload.equivalents = editForm.equivalents.map((item) => ({ code: item.code.trim(), purpose: item.purpose, basis_vi: item.basis_vi?.trim() || null, basis_en: item.basis_en?.trim() || null }))
   } else if (editorResource.value === 'section_types') {
     payload.category = editForm.category
     payload.shape = editForm.shape
@@ -808,8 +853,9 @@ onMounted(async () => {
       <label v-if="activeResource !== 'materials'" class="filter-select"><span>{{ metaT('regionType') }}</span><select v-model="regionTypeFilter"><option value="">{{ metaT('allRegionTypes') }}</option><option v-for="item in regionTypeOptions" :key="item.code" :value="item.code">{{ localizedSchemaName(item) }}</option></select></label>
     </div>
 
-    <div v-if="basisText" class="library-basis"><span>i</span>{{ basisText }}</div>
-    <p v-if="schema" class="library-caveat">{{ t('libraryCaveat') }}</p>
+    <div v-if="activeResource === 'materials'" class="library-basis"><span>i</span>{{ metaT('equivalentHint') }}</div>
+    <div v-else-if="basisText" class="library-basis"><span>i</span>{{ basisText }}</div>
+    <p v-if="schema && activeResource !== 'materials'" class="library-caveat">{{ t('libraryCaveat') }}</p>
     <p v-if="!canEdit" class="read-only-hint">{{ t('libraryReadOnlyHint') }}</p>
     <p v-if="schemaError" class="library-message error-message" role="alert">{{ t('schemaError') }} <button type="button" class="inline-retry" @click="loadSchema">{{ t('retry') }}</button></p>
     <div v-if="errorKey && !editorOpen" class="library-message error-message" role="alert"><p>{{ t(errorKey) }} <button v-if="errorKey === 'libraryError'" type="button" class="inline-retry" @click="loadRecords">{{ t('retry') }}</button></p><ul v-if="validationFieldLabels.length"><li v-for="(label, index) in validationFieldLabels" :key="`${label}-${index}`">{{ label }}</li></ul></div>
@@ -819,14 +865,15 @@ onMounted(async () => {
     <div v-else-if="!filteredRecords.length" class="library-empty"><strong>{{ t('noRecords') }}</strong></div>
     <div v-else class="library-table-wrap">
       <table class="library-table">
-        <thead><tr><th>{{ t('code') }}</th><th>{{ t('nameVi') }}</th><th>{{ t('nameEn') }}</th><th v-if="activeResource === 'materials'">{{ t('category') }}</th><th v-if="activeResource === 'materials' || activeResource === 'section_types'">{{ metaT('designCode') }}</th><th v-if="activeResource === 'section_types'">{{ metaT('regionType') }}</th><th v-if="activeResource === 'section_types'">{{ t('category') }}</th><th v-if="activeResource !== 'materials'">{{ t('shape') }}</th><th v-if="activeResource === 'sections'">{{ t('sectionType') }} / {{ t('material') }}</th><th>{{ t('properties') }}</th><th v-if="canEdit">{{ t('actions') }}</th></tr></thead>
+        <thead><tr><th>{{ t('code') }}</th><th>{{ t('nameVi') }}</th><th>{{ t('nameEn') }}</th><th v-if="activeResource === 'materials'">{{ t('category') }}</th><th v-if="activeResource === 'materials' || activeResource === 'section_types'">{{ metaT('designCode') }}</th><th v-if="activeResource === 'materials'">{{ metaT('equivalents') }}</th><th v-if="activeResource === 'section_types'">{{ metaT('regionType') }}</th><th v-if="activeResource === 'section_types'">{{ t('category') }}</th><th v-if="activeResource !== 'materials'">{{ t('shape') }}</th><th v-if="activeResource === 'sections'">{{ t('sectionType') }} / {{ t('material') }}</th><th>{{ t('properties') }}</th><th v-if="canEdit">{{ t('actions') }}</th></tr></thead>
         <tbody>
           <tr v-for="record in filteredRecords" :key="record.id">
             <td class="library-code">{{ record.code }}</td>
             <td>{{ record.name_vi }}</td>
             <td>{{ record.name_en }}</td>
             <td v-if="activeResource === 'materials'">{{ categoryName(record.category) }}</td>
-            <td v-if="activeResource === 'materials' || activeResource === 'section_types'"><span class="library-design-code-cell"><DesignCodeIcon v-if="record.design_code" :code="record.design_code" aria-hidden="true" /><span>{{ designCodeName(record.design_code) }}</span></span></td>
+            <td v-if="activeResource === 'materials' || activeResource === 'section_types'"><span class="library-design-code-cell"><DesignCodeIcon v-if="record.design_code" :code="record.design_code" aria-hidden="true" /><span>{{ designCodeName(record.design_code) }}</span></span><small v-if="record.standard" class="library-standard">{{ record.standard }}</small><small v-if="record.status" class="library-status" :class="`is-${record.status}`">{{ statusName(record.status) }}</small></td>
+            <td v-if="activeResource === 'materials'" class="library-equivalents"><span v-for="item in equivalentSummary(record)" :key="item.code" :title="item.code">{{ item.name }} <small>({{ item.purposes }})</small></span><template v-if="!record.equivalents?.length">—</template></td>
             <td v-if="activeResource === 'section_types'">{{ regionTypeName(record.region_type) }}</td>
             <td v-if="activeResource === 'section_types'">{{ categoryName(record.category) }}</td>
             <td v-if="activeResource !== 'materials'">{{ shapeName(record.shape ?? records.section_types.find((item) => String(item.id) === String(record.section_type_id))?.shape) }}</td>
@@ -837,6 +884,8 @@ onMounted(async () => {
                 <dl><div v-for="field in recordPropertyFields(record)" :key="field.key"><dt>{{ propertyLabel(field) }}<small v-if="field.unit">{{ field.unit }}</small></dt><dd>{{ activeResource === 'section_types' ? (field.required ? '*' : '—') : formatValue(record.properties?.[field.key]) }}</dd></div></dl>
                 <div v-if="computedEntries(record).length" class="computed-details"><strong>{{ t('computedProperties') }}</strong><dl><div v-for="[key, value] in computedEntries(record)" :key="key"><dt>{{ computedLabel(key) }}</dt><dd>{{ formatComputed(key, value) }}</dd></div></dl></div>
                 <SectionCalculatedProperties v-if="activeResource === 'sections' && record.section_properties" :result="record.section_properties" :calculated-at="record.section_properties_calculated_at" :locale="locale" />
+                <div v-if="record.equivalents?.length" class="property-source"><strong>{{ metaT('equivalents') }}:</strong><ul class="library-equivalent-basis"><li v-for="(item, index) in record.equivalents" :key="index">{{ equivalentName(item.code) }} ({{ metaT(item.purpose) }}): {{ localizedField(item, 'basis') }}</li></ul></div>
+                <p v-if="localizedField(record, 'note')" class="property-source"><strong>{{ metaT('note') }}:</strong> {{ localizedField(record, 'note') }}</p>
                 <p v-if="record.source" class="property-source"><strong>{{ t('source') }}:</strong> {{ record.source }}</p>
               </details>
               <span v-else>—</span>
@@ -860,6 +909,23 @@ onMounted(async () => {
             <label class="field"><span>{{ t('materialCategory') }}<b>*</b></span><select v-model="editForm.category" required><option v-for="item in schema?.categories?.materials ?? []" :key="item.code" :value="item.code">{{ localizedSchemaName(item) }}</option></select></label>
             <label class="field"><span>{{ metaT('designCode') }}</span><DesignCodeSelect v-model="editForm.design_code" :options="designCodeOptions" :locale="locale" :placeholder="metaT('unclassified')" /></label>
             <label class="field full-field"><span>{{ t('source') }}</span><input v-model.trim="editForm.source" maxlength="2000" :placeholder="t('sourcePlaceholder')" /><small class="field-hint">{{ t('sourceHelp') }}</small></label>
+            <label class="field"><span>{{ metaT('standard') }}</span><input v-model="editForm.standard" name="material-standard" maxlength="120" /></label>
+            <label class="field"><span>{{ metaT('grade') }}</span><input v-model="editForm.grade" name="material-grade" maxlength="120" /></label>
+            <label class="field"><span>{{ metaT('status') }}</span><select v-model="editForm.status" name="material-status"><option value="">{{ metaT('noStatus') }}</option><option v-for="item in schema?.material_statuses ?? []" :key="item.code" :value="item.code">{{ localizedSchemaName(item) }}</option></select></label>
+            <label class="field full-field"><span>{{ metaT('noteVi') }}</span><input v-model="editForm.note_vi" maxlength="2000" /></label>
+            <label class="field full-field"><span>{{ metaT('noteEn') }}</span><input v-model="editForm.note_en" maxlength="2000" /></label>
+            <div class="property-editor full-field">
+              <div class="property-editor-heading"><h3>{{ metaT('equivalents') }}</h3><button type="button" class="quiet-button" :disabled="editForm.equivalents.length >= 10" @click="editForm.equivalents.push({ code: '', purpose: 'design', basis_vi: '', basis_en: '' })">＋ {{ metaT('addEquivalent') }}</button></div>
+              <datalist :id="equivalentDatalistId"><option v-for="item in records.materials.filter((row) => row.design_code === 'VN' && row.category === editForm.category)" :key="item.code" :value="item.code">{{ localizedName(item) }}</option></datalist>
+              <div v-for="(item, index) in editForm.equivalents" :key="index" class="editor-form-grid library-equivalent-row">
+                <label class="field"><span>{{ metaT('equivalentCode') }}<b>*</b></span><input v-model.trim="item.code" :name="`equivalent-code-${index}`" :list="equivalentDatalistId" required maxlength="64" autocomplete="off" /></label>
+                <label class="field"><span>{{ metaT('purpose') }}<b>*</b></span><select v-model="item.purpose" required><option v-for="option in schema?.equivalent_purposes ?? []" :key="option.code" :value="option.code">{{ localizedSchemaName(option) }}</option></select></label>
+                <label class="field"><span>{{ metaT('basisVi') }}</span><input v-model="item.basis_vi" maxlength="1000" /></label>
+                <label class="field"><span>{{ metaT('basisEn') }}</span><input v-model="item.basis_en" maxlength="1000" /></label>
+                <button type="button" class="quiet-button danger-button" @click="editForm.equivalents.splice(index, 1)">{{ metaT('removeEquivalent') }}</button>
+              </div>
+              <small class="field-hint">{{ metaT('equivalentHint') }}</small>
+            </div>
           </template>
           <template v-else-if="editorResource === 'section_types'">
             <label class="field"><span>{{ t('sectionCategory') }}<b>*</b></span><select v-model="editForm.category" required @change="updateEditorCategory"><option v-for="item in schema?.categories?.section_types ?? []" :key="item.code" :value="item.code">{{ localizedSchemaName(item) }}</option></select></label>
@@ -918,6 +984,14 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.library-standard, .library-status { display: block; margin-top: 4px; color: var(--muted-ink); font-size: 13px; }
+.library-status.is-original { color: #3f7856; }
+.library-status.is-review { color: #a05a16; font-weight: 650; }
+.library-equivalents > span { display: block; white-space: nowrap; }
+.library-equivalents small { color: var(--muted-ink); font-size: 13px; }
+.library-equivalent-basis { margin: 4px 0 0; padding-left: 18px; }
+.library-equivalent-row { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--surface-border); }
+.library-equivalent-row > button { justify-self: start; }
 .library-browser .library-filters { flex-wrap: wrap; }
 .library-browser .library-search { flex: 2 1 230px; }
 .library-browser .filter-select { flex: 1 1 138px; }

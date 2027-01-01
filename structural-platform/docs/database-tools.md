@@ -120,6 +120,29 @@ với SQLite. Muốn mang thư viện đã nhập trên demo về local: Admin �
 Export JSON; đăng nhập Admin local → Import JSON. Không cần nhập lại từng dòng.
 Git pull chỉ cập nhật code, không chuyển database hoặc localStorage.
 
+## Thư viện vật liệu: seed, backup và chuyển sang máy chủ khác
+
+`database/seeds/materials.json` có 159 vật liệu: thép, bu lông, bu lông hóa chất (thanh ren và keo), que hàn,
+bê tông, cốt thép. File này do `node scripts/build-materials-seed.mjs` tạo ra; sửa giá trị trong script, không
+sửa tay file JSON. Ở mỗi dòng, `status` cho biết mức đối chiếu: `original` (đã so với bản gốc), `published`
+(lấy từ bản đăng tải), `review` (phải kiểm tra trước khi dùng).
+
+`php artisan migrate --seed` nạp bộ này một lần cho mỗi phiên bản seed. Mục đã sửa hoặc tự nhập được giữ nguyên;
+mục đã xóa sau khi nạp không quay lại. Muốn phát hành dòng mới thì đổi `SEED_VERSION` trong script.
+
+Chỉ tài khoản admin được thêm, sửa, xóa, xuất và nhập; tài khoản thường chỉ xem. Máy chủ kiểm tra quyền này.
+
+Backup và khôi phục thư viện (vật liệu, loại tiết diện, tiết diện; không có tài khoản và dự án):
+
+```sh
+docker compose exec backend php artisan library:backup                      # vào storage/app/private/library-backups/
+docker compose exec backend php artisan library:restore DUONG_DAN.json      # giữ mục trùng mã
+docker compose exec backend php artisan library:restore DUONG_DAN.json --overwrite
+```
+
+Lệnh restore tự tạo backup hiện tại trước khi ghi. File này cùng định dạng với nút Xuất JSON / Nhập thư viện
+trong trang Admin, nên file từ máy local nhập được lên cloud và ngược lại, với SQLite hoặc PostgreSQL.
+
 Các dữ liệu vật liệu/tiết diện nên nhập qua CRUD Admin để được validation và
 quy ước đơn vị. SQL GUI cho phép thao tác trực tiếp ngoài lớp validation của
 Laravel; kiểm tra dữ liệu và dùng backup khi chỉnh trực tiếp.

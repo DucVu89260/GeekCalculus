@@ -37,7 +37,7 @@ class LibraryController extends Controller
     private function present($row): array
     {
         $data = $row->toArray();
-        if ($row instanceof Material) {
+        if ($row instanceof Material && isset($row->properties['elastic_modulus'], $row->properties['poisson_ratio'])) {
             $data['computed'] = ['shear_modulus' => $row->properties['elastic_modulus'] / (2 * (1 + $row->properties['poisson_ratio']))];
         }
         if ($row instanceof Section) {
@@ -80,7 +80,8 @@ class LibraryController extends Controller
         return response()->json(['data' => $this->present($row)], $row->wasRecentlyCreated ? 201 : 200);
     }
 
-    public function persist(string $resource, $row, array $input)
+    /** An import checks equivalents once, after all its materials are in: they may name a later record. */
+    public function persist(string $resource, $row, array $input, bool $checkEquivalents = true)
     {
         $schema = $this->definitions();
         $rules = ['code' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique($row->getTable())->ignore($row->id)], 'name_vi' => 'required|string|max:255|regex:/\S/u', 'name_en' => 'required|string|max:255|regex:/\S/u'];
@@ -100,6 +101,17 @@ class LibraryController extends Controller
             $rules['category'] = ['required', Rule::in(array_column($schema['categories'][$resource === 'section-types' ? 'section_types' : 'materials'], 'code'))];
             // Optional for old archives/clients: omission preserves existing metadata.
             $rules['design_code'] = ['sometimes', 'nullable', 'string', Rule::in(array_column($schema['design_codes'], 'code'))];
+        }
+        if ($resource === 'materials') {
+            // Optional as well: older clients keep what is stored.
+            $rules += ['standard' => 'sometimes|nullable|string|max:120', 'grade' => 'sometimes|nullable|string|max:120',
+                'note_vi' => 'sometimes|nullable|string|max:2000', 'note_en' => 'sometimes|nullable|string|max:2000',
+                'status' => ['sometimes', 'nullable', Rule::in(array_column($schema['material_statuses'], 'code'))],
+                'equivalents' => 'sometimes|nullable|array|list|max:10',
+                'equivalents.*' => 'required|array:code,purpose,basis_vi,basis_en',
+                'equivalents.*.code' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/', Rule::notIn([$input['code'] ?? null])],
+                'equivalents.*.purpose' => ['required', Rule::in(array_column($schema['equivalent_purposes'], 'code'))],
+                'equivalents.*.basis_vi' => 'sometimes|nullable|string|max:1000', 'equivalents.*.basis_en' => 'sometimes|nullable|string|max:1000'];
         }
         if ($resource === 'section-types') {
             $rules['shape'] = ['required', Rule::in(array_column(array_filter($schema['shapes'], fn ($s) => $s['category'] === $category), 'code'))];
@@ -147,6 +159,14 @@ class LibraryController extends Controller
                 }
             }
         }
+        if ($resource === 'materials' && $checkEquivalents && ! empty($data['equivalents'])) {
+            $known = Material::whereIn('code', array_column($data['equivalents'], 'code'))->pluck('code')->all();
+            foreach ($data['equivalents'] as $index => $item) {
+                if (! in_array($item['code'], $known, true)) {
+                    throw ValidationException::withMessages(['equivalents.'.$index.'.code' => ['Unknown material code: '.$item['code'].'.']]);
+                }
+            }
+        }
         if ($resource === 'sections') {
             $this->validateGeometry($data['properties'], $shape);
             if ($shape === 'i' && isset($data['properties']['top_flange_width'])) {
@@ -166,14 +186,15 @@ class LibraryController extends Controller
                     || $currentMaterial->category !== ($category === 'rc' ? 'concrete' : 'steel'), 409, 'Section references changed during calculation. Please retry.');
             }
             if ($row->exists && $resource === 'materials' && $data['code'] !== $row->code) {
-                abort_if(Section::where('material_id', $row->id)->exists() || DB::table('projects')->where('material', $row->code)->exists(), 409, 'A referenced material cannot change code.');
+                abort_if(Section::where('material_id', $row->id)->exists() || DB::table('projects')->where('material', $row->code)->exists() || Material::referring($row->code), 409, 'A referenced material cannot change code.');
             }
             if ($resource === 'materials' && DB::table('catalog_options')->where('code', $data['code'])->where('kind', '!=', 'materials')->exists()) {
                 throw ValidationException::withMessages(['code' => ['Code is used by another catalog.']]);
             }
             $oldCode = $row->code;
             if ($row->exists && $resource === 'materials' && $data['category'] !== $row->category) {
-                abort_if(Section::where('material_id', $row->id)->exists(), 409, 'A referenced material cannot change category.');
+                abort_if(Section::where('material_id', $row->id)->exists()
+                    || (! in_array($data['category'], Material::PROJECT_CATEGORIES, true) && DB::table('projects')->where('material', $row->code)->exists()), 409, 'A referenced material cannot change category.');
             }
             if ($row->exists && $resource === 'section-types' && ($data['category'] !== $row->category || $data['shape'] !== $row->shape)) {
                 abort_if(Section::where('section_type_id', $row->id)->exists(), 409, 'A referenced type cannot change shape or category.');
@@ -184,10 +205,7 @@ class LibraryController extends Controller
                 if ($oldCode && $oldCode !== $row->code) {
                     DB::table('catalog_options')->where('code', $oldCode)->where('kind', 'materials')->delete();
                 }
-                DB::table('catalog_options')->updateOrInsert(['code' => $row->code], ['kind' => 'materials', 'sort_order' => 100]);
-                foreach (['vi' => $row->name_vi, 'en' => $row->name_en] as $locale => $name) {
-                    DB::table('catalog_option_translations')->updateOrInsert(['option_code' => $row->code, 'locale' => $locale], ['name' => $name]);
-                }
+                $row->syncProjectOption();
             }
 
             return $row;
@@ -230,6 +248,7 @@ class LibraryController extends Controller
         return DB::transaction(function () use ($row) {
             if ($row instanceof Material) {
                 abort_if(Section::where('material_id', $row->id)->exists() || DB::table('projects')->where('material', $row->code)->exists(), 409, 'Material is referenced by a section or project.');
+                abort_if($referring = Material::referring($row->code), 409, 'Material is the equivalent of: '.implode(', ', $referring).'.');
                 DB::table('catalog_options')->where('code', $row->code)->where('kind', 'materials')->delete();
             }
             if ($row instanceof SectionType) {

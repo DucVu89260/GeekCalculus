@@ -7,13 +7,33 @@
         "name_en": "Structural steel"
       },
       {
+        "code": "bolt",
+        "name_vi": "Bu lông liên kết",
+        "name_en": "Structural bolts"
+      },
+      {
+        "code": "anchor_rod",
+        "name_vi": "Bu lông hóa chất: thanh ren",
+        "name_en": "Chemical anchors: threaded rods"
+      },
+      {
+        "code": "adhesive",
+        "name_vi": "Bu lông hóa chất: keo",
+        "name_en": "Chemical anchors: adhesives"
+      },
+      {
+        "code": "weld",
+        "name_vi": "Que hàn",
+        "name_en": "Welding electrodes"
+      },
+      {
         "code": "concrete",
         "name_vi": "Bê tông",
         "name_en": "Concrete"
       },
       {
         "code": "rebar",
-        "name_vi": "Thép cốt",
+        "name_vi": "Cốt thép",
         "name_en": "Rebar"
       }
     ],
@@ -147,7 +167,12 @@
         "label_en": "Elastic modulus E",
         "unit": "MPa",
         "min": 1,
-        "required": true
+        "required": true,
+        "categories": [
+          "steel",
+          "concrete",
+          "rebar"
+        ]
       },
       {
         "key": "poisson_ratio",
@@ -156,7 +181,12 @@
         "unit": "—",
         "min": -0.99,
         "required": true,
-        "max": 0.499
+        "max": 0.499,
+        "categories": [
+          "steel",
+          "concrete",
+          "rebar"
+        ]
       },
       {
         "key": "density",
@@ -164,7 +194,12 @@
         "label_en": "Mass density ρ",
         "unit": "kg/m³",
         "min": 1,
-        "required": true
+        "required": true,
+        "categories": [
+          "steel",
+          "concrete",
+          "rebar"
+        ]
       },
       {
         "key": "thermal_expansion",
@@ -173,7 +208,12 @@
         "unit": "1/°C",
         "min": 0,
         "required": true,
-        "max": 0.001
+        "max": 0.001,
+        "categories": [
+          "steel",
+          "concrete",
+          "rebar"
+        ]
       },
       {
         "key": "damping_ratio",
@@ -181,8 +221,13 @@
         "label_en": "Damping ratio ξ",
         "unit": "—",
         "min": 0,
-        "required": true,
-        "max": 1
+        "required": false,
+        "max": 1,
+        "categories": [
+          "steel",
+          "concrete",
+          "rebar"
+        ]
       },
       {
         "key": "yield_strength",
@@ -197,6 +242,18 @@
         ]
       },
       {
+        "key": "yield_strength",
+        "label_vi": "Giới hạn chảy fy",
+        "label_en": "Yield strength fy",
+        "unit": "MPa",
+        "min": 1,
+        "required": false,
+        "categories": [
+          "bolt",
+          "anchor_rod"
+        ]
+      },
+      {
         "key": "ultimate_strength",
         "label_vi": "Giới hạn bền fu",
         "label_en": "Ultimate strength fu",
@@ -205,13 +262,26 @@
         "required": true,
         "categories": [
           "steel",
-          "rebar"
+          "rebar",
+          "bolt",
+          "anchor_rod"
+        ]
+      },
+      {
+        "key": "cube_strength",
+        "label_vi": "Cường độ mẫu lập phương (cấp B, f_ck,cube)",
+        "label_en": "Cube strength (class B, f_ck,cube)",
+        "unit": "MPa",
+        "min": 1,
+        "required": false,
+        "categories": [
+          "concrete"
         ]
       },
       {
         "key": "compressive_strength",
-        "label_vi": "Cường độ nén fc",
-        "label_en": "Compressive strength fc",
+        "label_vi": "Cường độ nén đặc trưng (R_b,n, f_ck, f'c)",
+        "label_en": "Characteristic compressive strength (R_b,n, f_ck, f'c)",
         "unit": "MPa",
         "min": 1,
         "required": true,
@@ -221,8 +291,8 @@
       },
       {
         "key": "tensile_strength",
-        "label_vi": "Cường độ kéo ft",
-        "label_en": "Tensile strength ft",
+        "label_vi": "Cường độ kéo (R_bt,n, f_ctm, f_r)",
+        "label_en": "Tensile strength (R_bt,n, f_ctm, f_r)",
         "unit": "MPa",
         "min": 0,
         "required": true,
@@ -244,8 +314,8 @@
       },
       {
         "key": "design_compressive_strength",
-        "label_vi": "Cường độ nén thiết kế",
-        "label_en": "Design compressive strength",
+        "label_vi": "Cường độ nén tính toán R_b",
+        "label_en": "Design compressive strength R_b",
         "unit": "MPa",
         "min": 0,
         "required": false,
@@ -255,13 +325,327 @@
       },
       {
         "key": "design_tensile_strength",
-        "label_vi": "Cường độ kéo thiết kế",
-        "label_en": "Design tensile strength",
+        "label_vi": "Cường độ kéo tính toán R_bt",
+        "label_en": "Design tensile strength R_bt",
         "unit": "MPa",
         "min": 0,
         "required": false,
         "categories": [
           "concrete"
+        ]
+      },
+      {
+        "key": "design_yield_strength",
+        "label_vi": "Cường độ tính toán f",
+        "label_en": "Design strength f",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "steel"
+        ]
+      },
+      {
+        "key": "thickness_min",
+        "label_vi": "Chiều dày trên",
+        "label_en": "Thickness above",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "steel"
+        ]
+      },
+      {
+        "key": "thickness_max",
+        "label_vi": "Chiều dày đến",
+        "label_en": "Thickness up to",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "steel"
+        ]
+      },
+      {
+        "key": "elongation",
+        "label_vi": "Độ giãn dài sau khi đứt",
+        "label_en": "Elongation after fracture",
+        "unit": "%",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "rebar"
+        ],
+        "max": 100
+      },
+      {
+        "key": "design_rebar_strength",
+        "label_vi": "Cường độ kéo tính toán R_s",
+        "label_en": "Design tensile strength R_s",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "rebar"
+        ]
+      },
+      {
+        "key": "design_rebar_compression",
+        "label_vi": "Cường độ nén tính toán R_sc",
+        "label_en": "Design compressive strength R_sc",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "rebar"
+        ]
+      },
+      {
+        "key": "design_stirrup_strength",
+        "label_vi": "Cường độ cốt đai R_sw",
+        "label_en": "Stirrup design strength R_sw",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "rebar"
+        ]
+      },
+      {
+        "key": "nominal_bolt_tension",
+        "label_vi": "Ứng suất kéo danh nghĩa F_nt",
+        "label_en": "Nominal tensile stress F_nt",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "bolt"
+        ]
+      },
+      {
+        "key": "nominal_shear_threads_in",
+        "label_vi": "Ứng suất cắt danh nghĩa F_nv, ren trong mặt cắt (N)",
+        "label_en": "Nominal shear stress F_nv, threads included (N)",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "bolt"
+        ]
+      },
+      {
+        "key": "nominal_shear_threads_out",
+        "label_vi": "Ứng suất cắt danh nghĩa F_nv, ren ngoài mặt cắt (X)",
+        "label_en": "Nominal shear stress F_nv, threads excluded (X)",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "bolt"
+        ]
+      },
+      {
+        "key": "shear_factor",
+        "label_vi": "Hệ số cắt α_v (ren trong mặt cắt)",
+        "label_en": "Shear factor α_v (threads in the shear plane)",
+        "unit": "—",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "bolt"
+        ],
+        "max": 1
+      },
+      {
+        "key": "design_shear_strength",
+        "label_vi": "Cường độ cắt tính toán f_vb",
+        "label_en": "Design shear strength f_vb",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "bolt"
+        ]
+      },
+      {
+        "key": "design_bolt_tension",
+        "label_vi": "Cường độ kéo tính toán f_tb",
+        "label_en": "Design tensile strength f_tb",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "bolt"
+        ]
+      },
+      {
+        "key": "bond_strength_cracked",
+        "label_vi": "Ứng suất bám dính τ_cr, bê tông nứt",
+        "label_en": "Bond stress τ_cr, cracked concrete",
+        "unit": "MPa",
+        "min": 0,
+        "required": true,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "bond_strength_uncracked",
+        "label_vi": "Ứng suất bám dính τ_uncr, bê tông không nứt",
+        "label_en": "Bond stress τ_uncr, uncracked concrete",
+        "unit": "MPa",
+        "min": 0,
+        "required": true,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "diameter_min",
+        "label_vi": "Đường kính nhỏ nhất",
+        "label_en": "Smallest diameter",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "anchor_rod",
+          "adhesive"
+        ]
+      },
+      {
+        "key": "diameter_max",
+        "label_vi": "Đường kính lớn nhất",
+        "label_en": "Largest diameter",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "anchor_rod",
+          "adhesive"
+        ]
+      },
+      {
+        "key": "embedment_min",
+        "label_vi": "Chiều sâu neo nhỏ nhất",
+        "label_en": "Least embedment",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "embedment_max",
+        "label_vi": "Chiều sâu neo lớn nhất",
+        "label_en": "Largest embedment",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "spacing_min",
+        "label_vi": "Khoảng cách neo nhỏ nhất",
+        "label_en": "Least spacing",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "edge_min",
+        "label_vi": "Khoảng cách mép nhỏ nhất",
+        "label_en": "Least edge distance",
+        "unit": "mm",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "reference_concrete_strength",
+        "label_vi": "f'c ứng với τ",
+        "label_en": "f'c of the τ values",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "bond_exponent_cracked",
+        "label_vi": "Số mũ theo f'c, bê tông nứt",
+        "label_en": "Exponent on f'c, cracked",
+        "unit": "—",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ],
+        "max": 1
+      },
+      {
+        "key": "bond_exponent_uncracked",
+        "label_vi": "Số mũ theo f'c, bê tông không nứt",
+        "label_en": "Exponent on f'c, uncracked",
+        "unit": "—",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ],
+        "max": 1
+      },
+      {
+        "key": "breakout_factor_cracked",
+        "label_vi": "Hệ số k_c, bê tông nứt",
+        "label_en": "Factor k_c, cracked",
+        "unit": "—",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "breakout_factor_uncracked",
+        "label_vi": "Hệ số k_c, bê tông không nứt",
+        "label_en": "Factor k_c, uncracked",
+        "unit": "—",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ]
+      },
+      {
+        "key": "weld_strength",
+        "label_vi": "Cường độ bền kim loại hàn (F_EXX, f_wun)",
+        "label_en": "Weld metal tensile strength (F_EXX, f_wun)",
+        "unit": "MPa",
+        "min": 1,
+        "required": true,
+        "categories": [
+          "weld"
+        ]
+      },
+      {
+        "key": "design_weld_strength",
+        "label_vi": "Cường độ tính toán đường hàn góc f_wf",
+        "label_en": "Fillet weld design strength f_wf",
+        "unit": "MPa",
+        "min": 0,
+        "required": false,
+        "categories": [
+          "weld"
         ]
       }
     ],
@@ -712,6 +1096,16 @@
       "code": "VN",
       "name_vi": "VN",
       "name_en": "VN"
+    },
+    {
+      "code": "JIS",
+      "name_vi": "JIS",
+      "name_en": "JIS"
+    },
+    {
+      "code": "GB",
+      "name_vi": "GB",
+      "name_en": "GB"
     }
   ],
   "region_types": [
@@ -946,5 +1340,34 @@
     "registry": "section-properties/section-registry.json",
     "formula_report_required": true,
     "core": "shared_typescript_canonical"
-  }
+  },
+  "material_statuses": [
+    {
+      "code": "original",
+      "name_vi": "Đã đối chiếu bản gốc",
+      "name_en": "Checked against the original"
+    },
+    {
+      "code": "published",
+      "name_vi": "Lấy từ bản đăng tải",
+      "name_en": "Taken from a published copy"
+    },
+    {
+      "code": "review",
+      "name_vi": "Cần đối chiếu",
+      "name_en": "Needs checking"
+    }
+  ],
+  "equivalent_purposes": [
+    {
+      "code": "design",
+      "name_vi": "Thiết kế: không mạnh hơn mác gốc",
+      "name_en": "Design: not stronger than the source"
+    },
+    {
+      "code": "supply",
+      "name_vi": "Đặt hàng: không yếu hơn mác gốc",
+      "name_en": "Supply: not weaker than the source"
+    }
+  ]
 }

@@ -11,7 +11,7 @@ const inch = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeo
 const W12x96 = { shape: 'I', ...inch({ d: 12.7, bf: 12.2, tf: 0.9, tw: 0.55 }), Fy: 50 * KSI }
 function solve(calculator, method, { column, plate, conc, rod = {}, lug, load, more = {} }) {
   const form = { ...defaults(calculator), ...more, method, cases: [load] }
-  Object.assign(form.column, column); Object.assign(form.plate, inch(plate), { Fy: 50 * KSI, rods: 2 }); Object.assign(form.conc, conc); Object.assign(form.rod, rod); if (lug) Object.assign(form.lug, inch(lug), { Fy: 50 * KSI, Fu: 65 * KSI }); Object.assign(form.weld, { Fexx: 70 * KSI })
+  Object.assign(form.column, column); Object.assign(form.plate, inch(plate), { Fy: 50 * KSI, rods: 2 }); if (calculator === simpleBase) Object.assign(form.plate, { bolts: 4, g: plate.s * IN, p: (plate.N - 2 * plate.edge) * IN }); Object.assign(form.conc, conc); Object.assign(form.rod, rod); if (lug) Object.assign(form.lug, inch(lug), { Fy: 50 * KSI, Fu: 65 * KSI }); Object.assign(form.weld, { Fexx: 70 * KSI })
   const r = compute(calculator, form); return { r, at: (id, label) => { const c = r.checks.find(k => k.id === id); assert.ok(c, id); return label ? c.steps.find(s => s.label === label).value : c } }
 }
 // Required thickness from the flexure ratio of a plate of known thickness.

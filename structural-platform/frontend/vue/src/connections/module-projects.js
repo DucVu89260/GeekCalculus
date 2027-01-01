@@ -13,11 +13,12 @@ export function openProject(calculator, project) {
   if (project?.format !== FORMAT || project.version !== 1 || project.connection !== calculator.id || typeof project.name !== 'string' || !project.form) return null
   // No library fill here: a file without a valid library choice opens as manual input with the plain field defaults.
   // A grade that is no longer in the material library is kept: the page then reports it as missing instead of changing it.
-  const form = defaults(calculator, false); const given = project.form
+  const form = defaults(calculator, false); const given = calculator.upgrade?.(project.form) ?? project.form // names of fields in older files
   if (['LRFD', 'ASD'].includes(given.method)) form.method = given.method
   for (const f of fieldsOf(calculator)) {
     // `absent`: the value on the safe side for an input that older files do not have.
     const v = read(given, f.key) ?? (f.kind === 'num' ? read(given, f.key) : f.absent)
+    if (f.kind === 'select' && read(given, f.key) === null && calculator.upgrade) { write(form, f.key, null); continue } // the older file has no valid choice: the page asks for one
     if (f.kind === 'num' ? Number.isFinite(v) || v === null : f.kind === 'check' ? typeof v === 'boolean' : f.options.some(o => o[0] === v) || (f.library && typeof v === 'string' && v.length <= 64)) write(form, f.key, v)
   }
   // Names of the chosen shapes and grades. They show only while the values still agree with the library.

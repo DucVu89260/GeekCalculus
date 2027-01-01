@@ -4,12 +4,14 @@ import * as A from '../engine/anchors.mjs'
 import * as W from '../engine/welds.mjs'
 import * as P from '../engine/plates.mjs'
 import * as F from './base.mjs'
+import * as Cage from './pedestal.mjs'
 const { num, zero, pick, tick, show, fit } = F
 
 const rodFields = (hook = false, hef = 450) => [pick('rod.d', 'Đường kính neo', 'Rod diameter', 24, A.ROD_DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), F.libraryPick('rod.grade', 'Cấp thép neo', 'Rod grade', 'F1554_36', () => Object.entries(A.RODS).map(([k, r]) => { const name = r.name.replace(/^ASTM /, '').replace('Gr.', 'Gr. '); return [k, name, name] })), tick('rod.ductile', 'Thép neo dẻo (giãn dài ≥ 14 %, thắt tiết diện ≥ 30 %)', 'Ductile steel element (elongation ≥ 14 %, reduction of area ≥ 30 %)', true, { show: f => f.rod.grade !== '8.8' }), tick('rod.torqued', 'Neo được xiết căng', 'Torqued anchors', false), pick('rod.threads', 'Ren trong mặt cắt', 'Threads in the shear plane', 'N', [['N', 'Có (N)', 'Yes (N)'], ['X', 'Không (X)', 'No (X)']]), num('rod.hef', 'Chiều sâu chôn hiệu quả h_{ef}', 'Effective embedment h_{ef}', hef),
   hook ? num('rod.eh', 'Móc: từ mặt trong thân neo đến mũi móc e_{h}', 'Hook: inner face of the shaft to the tip e_{h}', 90) : zero('rod.plate', 'Bản neo vuông, cạnh (0: đai ốc lục giác)', 'Square anchor plate, side (0: hexagon nut)'), ...(hook ? [] : [tick('rod.welded', 'Neo (hoặc vòng đệm của neo) hàn vào bản thép', 'Anchors (or their washers) welded to the plate', false, { show: f => !f.lug && f.shear !== 'FRICTION' })])]
 const factorField = num('factor', "Hệ số đưa nội lực ASD về mức LRFD cho phần bê tông (ACI 318)", 'Factor raising ASD forces to strength level for concrete (ACI 318)', 1.5, { show: f => f.method === 'ASD' })
-const concrete = v => [num('conc.fc', "f'_{c} (MPa)", "f'_{c} (MPa)", 25), num('conc.N', 'Bệ móng: chiều dài theo phương uốn', 'Pedestal length in the bending direction', v?.N ?? 1000), num('conc.B', 'Bệ móng: chiều rộng', 'Pedestal width', v?.B ?? 1000), num('conc.h', 'Bệ móng: chiều cao h_{a}', 'Pedestal depth h_{a}', 900), zero('conc.grout', 'Lớp vữa rót dưới bản đế', 'Grout thickness', 40), tick('conc.cracked', 'Bê tông có nứt ở tải trọng sử dụng', 'Concrete cracked at service load', true), zero('conc.As', 'Cốt thép neo chịu kéo thay cho chóp bê tông A_{s} (mm², 0: không có)', 'Anchor reinforcement replacing the breakout cone A_{s} (mm², 0: none)'), num('conc.fy', 'Cốt thép neo f_{y} (MPa)', 'Anchor reinforcement f_{y} (MPa)', 420, { show: f => f.conc.As > 0 })]
+/** caged: the pedestal has its own section of bars and ties, and a choice of how cracking is decided. */
+const concrete = (v, caged = false) => [num('conc.fc', "f'_{c} (MPa)", "f'_{c} (MPa)", 25), num('conc.N', 'Bệ móng: chiều dài theo phương uốn', 'Pedestal length in the bending direction', v?.N ?? 1000), num('conc.B', 'Bệ móng: chiều rộng', 'Pedestal width', v?.B ?? 1000), num('conc.h', 'Bệ móng: chiều cao h_{a}', 'Pedestal depth h_{a}', 900), zero('conc.grout', 'Lớp vữa rót dưới bản đế', 'Grout thickness', 40), caged ? Cage.stateField : tick('conc.cracked', 'Bê tông có nứt ở tải trọng sử dụng', 'Concrete cracked at service load', true), zero('conc.As', 'Cốt thép neo chịu kéo thay cho chóp bê tông A_{s} (mm², 0: không có)', 'Anchor reinforcement replacing the breakout cone A_{s} (mm², 0: none)', 0, caged ? { show: f => !f.cage.on } : {}), num('conc.fy', 'Cốt thép neo f_{y} (MPa)', 'Anchor reinforcement f_{y} (MPa)', 420, { show: f => f.conc.As > 0 && !(caged && f.cage.on) })]
 
 /** ACI checks run at strength level; their results join the AISC checks. */
 function strengthLevel(ctx, factor) { const aci = context({ edition: ctx.edition }); return { aci, k: ctx.lrfd ? 1 : factor, join: () => { ctx.checks.push(...aci.checks); for (const n of aci.notes) ctx.note(...n); if (!ctx.lrfd) ctx.note(`ACI 318 không có phương pháp ASD: nội lực ASD được nhân ${factor} rồi so với φR_{n} của ACI 318. Người thiết kế xác nhận hệ số này theo tổ hợp thực tế.`.replace(/(\d)\.(\d)/, '$1,$2'), `ACI 318 has no ASD method: ASD forces are multiplied by ${factor} and compared with φR_{n} of ACI 318. The designer confirms this factor for the actual combinations.`) } } }
@@ -30,15 +32,23 @@ function checkPart(aci, id, lead, { parts, demand, q }) {
   aci.check(id, 'anchor', q, demand, parts === 1 ? lead : [...lead, given('N_{ua}', demand, 'kN', 'ACI 318-19 Table 17.5.1.3.1', ['khoảng cách neo không nhỏ hơn khoảng cách tới hạn: phần tách riêng bất lợi nhất, với lực kéo của chính nó', 'spacing not below the critical one: the worst separate part, with its own tension'])]); return q
 }
 const groupTension = (aci, id, o, strength) => checkPart(aci, id, o.lead, worstPart(o, strength))
-/** Tension limit states of a group. T = total tension, Tmax = largest rod, in N at strength level. */
-function anchorTension(aci, { r, x, y, hef, conc, T, Tmax, e, lead, eh, rows, phi }) {
+/**
+ * Tension limit states of a group. T = total tension, Tmax = largest rod, in N at strength level. state: lines that show whether the
+ * concrete is cracked. cage: bars of the pedestal as anchor reinforcement and the φ of breakout with them.
+ */
+function anchorTension(aci, { r, x, y, hef, conc, T, Tmax, e, lead, eh, rows, phi, state = [], cage = null }) {
   const g = 'anchor'; const ids = ['aciSteel', 'breakout', 'pullout', 'blowout', 'blowoutSide', 'rebar']
   aci.check('aciSteel', g, A.steelTension(r, undefined, phi), Tmax, lead)
   const fy = Math.min(conc.fy, 550)
   if (conc.As > 0) aci.check('rebar', g, limit(['Cốt thép neo chịu kéo', 'Anchor reinforcement in tension'], conc.As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: conc.As, f: conc.fy }, conc.As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]), T, lead)
-  else groupTension(aci, 'breakout', { x, y, T, Tmax, e, lead, critical: 3 * hef }, (p, q, ec) => A.breakoutTension({ x: p, y: q, hef, fc: conc.fc, cracked: conc.cracked, e: ec, hooked: eh > 0 }))
+  else {
+    const strength = (p, q, ec) => A.breakoutTension({ x: p, y: q, hef, fc: conc.fc, cracked: conc.cracked, e: ec, hooked: eh > 0, phi: cage?.phi })
+    const part = worstPart({ x, y, T, Tmax, e, critical: 3 * hef }, strength); const open = part.q.phi * part.q.Rn / part.demand; const bars = cage?.served ? cage.state.phi * cage.state.Rn / T : 0
+    // 17.5.2.1: the bars may be used instead of the concrete breakout strength; the two are not added.
+    if (bars > open) { aci.check('rebar', g, cage.state, T, [...lead, given('φN_{cbg}', part.q.phi * part.q.Rn, 'kN', 'ACI 318-19 17.6.2', ['chóp bê tông, chỉ để so sánh: thép dọc cho tỉ số nhỏ hơn', 'concrete breakout, for comparison only: the bars give the lower ratio'])]); cage.told() } else checkPart(aci, 'breakout', [...lead, ...state], part)
+  }
   if (conc.As > 0) aci.note('Cốt thép neo phải được neo đủ chiều dài theo Chương 25 ở cả hai phía mặt vỡ (ACI 318-19 17.5.2.1(a)). Phần thuyết minh R17.5.2.1(a) coi là hữu hiệu các thanh cách tâm neo không quá 0,5h_{ef}; nghiên cứu làm căn cứ dùng thanh đến No. 5 (16 mm).', 'Anchor reinforcement must be developed to Chapter 25 on both sides of the breakout surface (ACI 318-19 17.5.2.1(a)). Commentary R17.5.2.1(a) counts bars within 0.5h_{ef} of the anchor centreline as effective; the research behind it used bars up to No. 5 (16 mm).')
-  aci.check('pullout', g, A.pullout({ r, fc: conc.fc, cracked: conc.cracked, eh }), Tmax, lead)
+  aci.check('pullout', g, A.pullout({ r, fc: conc.fc, cracked: conc.cracked, eh }), Tmax, [...lead, ...state])
   if (!eh) {
     const cx = Math.min(x.a, x.b); const cy = Math.min(y.a, y.b)
     const q = A.blowout({ r, fc: conc.fc, hef, ca1: cx, n: y.n, s: y.s, ca2: cy }); if (q) aci.check('blowout', g, q, q.one ? Tmax : Math.min(T, y.n * Tmax), lead)
@@ -55,15 +65,15 @@ function wholeGroup(x, y, critical, strength) { const p = A.separate(x, y, criti
  * same surfaces (17.7.1.1): one row, or every anchor where welded with s < 0.6c_a1,1. The same cases are used for the
  * lines along a side edge, where the code gives no cases of its own.
  */
-function anchorShear(aci, { r, x, y, hef, conc, V, lead, post = null, steel, le, kcp, phi, hooked = false, welded = false, pry = null }) {
+function anchorShear(aci, { r, x, y, hef, conc, V, lead, post = null, steel, le, kcp, phi, hooked = false, welded = false, pry = null, state = [], cage = null }) {
   const g = 'anchor'; const rows = x.n > 1; const all = !rows || (welded && x.s < 0.6 * x.a); const nv = all ? x.n * y.n : y.n
   aci.check('aciShear', g, steel ?? A.steelShear(r, conc.grout > 0, undefined, phi), V / nv, [...lead, step('V_{u,i}', all ? 'V_{u}/n' : 'V_{u}/n_{y}', '[V] / [n]', { V, n: nv }, V / nv, 'kN', rows ? 'ACI 318-19 17.7.1.1, R17.7.2.1' : '')])
-  const base = { ha: conc.h, r, hef, fc: conc.fc, cracked: conc.cracked, le }
+  const base = { ha: conc.h, r, hef, fc: conc.fc, cracked: conc.cracked, le, ...(cage && { phi: cage.phiV, edgeBar: cage.edgeBar }) }
   // edges: the edge ahead of the shear, or both side edges, of which the worse one is kept (17.7.2.1(d)).
   const lines = (q, edges, across, parallel, [near, far], [nearLabel, farLabel]) => {
     const one = (id, label, trials) => {
       const { ca1, D, more, cut, b } = trials.map(t => { const cut = A.separate({ n: 1 }, across, 3 * t.ca1); return { ...t, cut, b: A.breakoutShear({ ...base, ca1: t.ca1, y: cut.y, parallel }, label) } }).reduce((m, t) => (t.D / t.cut.ny / t.b.Rn > m.D / m.cut.ny / m.b.Rn ? t : m))
-      aci.check(id, g, b, D / cut.ny, [...lead, ...more, ...(cut.ny > 1 ? [step('V_{ua}', 'V_{u,1}/n', '[V] / [n]', { V: D, n: cut.ny }, D / cut.ny, 'kN', 'ACI 318-19 Table 17.5.1.3.1')] : [])])
+      aci.check(id, g, b, D / cut.ny, [...lead, ...(id === 'shearBreakout' ? state : []), ...more, ...(cut.ny > 1 ? [step('V_{ua}', 'V_{u,1}/n', '[V] / [n]', { V: D, n: cut.ny }, D / cut.ny, 'kN', 'ACI 318-19 Table 17.5.1.3.1')] : [])])
     }
     if (!welded || q.n === 1) one(near, nearLabel, edges.map(c => { const merged = q.n > 1 && q.s < c; return { ca1: c, D: merged ? V : V / q.n, more: q.n === 1 ? [] : [merged ? given('V_{u,1}', V, 'kN', 'ACI 318-19 Fig. R17.7.2.1b', ['s < c_{a1,1}, trường hợp 3: toàn bộ V', 's < c_{a1,1}, Case 3: the whole V']) : step('V_{u,1}', 'V_{u}/n_{r}', '[V] / [n]', { V, n: q.n }, V / q.n, 'kN', 'ACI 318-19 Fig. R17.7.2.1b')] } }))
     if (q.n > 1) one(far, farLabel, edges.map(c => ({ ca1: c + (q.n - 1) * q.s, D: V, more: [given('V_{u,1}', V, 'kN', welded ? 'ACI 318-19 17.7.2.1.4' : 'ACI 318-19 Fig. R17.7.2.1b', ['hàng xa mép chịu toàn bộ V', 'the far row takes the whole V'])] })))
@@ -111,9 +121,42 @@ export function baseForces(ctx, { N, B, f, fc, ratio }, C, M) {
   return { kind: 'HIGH', Y, fp, fpmax: fp, pn, T: [T, 0], steps, q, use }
 }
 
+/**
+ * Rods of a base. A simple base of an I or H column has two lines, one on each side of the web, with 2, 3 or 4 rows along N at pitch p,
+ * all between the flanges; the other bases have two rows of `nb` rods at ±f. m: rows along N, nb: rods per row, s: spacing across.
+ */
+export function rodGrid({ column: c, plate: p }) {
+  const between = Boolean(p.bolts) && c.shape !== 'HSS'; const m = between ? p.bolts / 2 : 2; const nb = between ? 2 : p.rods; const s = between ? p.g : p.s; const f = between ? (m - 1) * p.p / 2 : p.N / 2 - p.edge; const pitch = between ? p.p : 2 * f
+  const ys = Array.from({ length: nb }, (_, k) => (k - (nb - 1) / 2) * s); const xs = Array.from({ length: m }, (_, k) => -f + k * pitch)
+  return { between, m, nb, s, f, pitch, n: m * nb, xs, ys, rods: xs.flatMap(x => ys.map(y => [x, y])) }
+}
+/** Bolts of a simple base that fit between the flanges of a column: the largest of M24, M20 and M16 with its gauge and pitch, or null. */
+export function boltsInside(c, p) {
+  for (const d of [24, 20, 16]) {
+    const corner = A.FLATS[d] / Math.sqrt(3); const up = v => Math.ceil(v / 5) * 5; const down = v => Math.floor(v / 5) * 5
+    const g = [up(Math.max(4 * d, c.tw + 2 * p.w + 2 * corner)), down(c.bf - 2 * corner)]; const q = [up(4 * d), down(c.d - 2 * c.tf - 2 * p.wf - 2 * corner)]
+    if (g[0] <= g[1] && q[0] <= q[1]) return { d, g: Math.min(g[1], Math.max(g[0], 120)), p: Math.min(q[1], Math.max(q[0], 100)) }
+  }
+  return null
+}
+const barsOf = new WeakMap() // the same for every load case of an input
+/** Pedestal reinforcement for the anchor checks: what the bars replace, the φ and ψ they give, and the notes that say so. */
+function cageOf(ctx, i, grid) {
+  if (!i.cage?.on) return null
+  if (!barsOf.has(i)) barsOf.set(i, Cage.anchorBars(i, grid.rods)); const b = barsOf.get(i); const ties = Cage.topTies(i).ok && Cage.tiesCross(i, grid.rods)
+  const edgeBar = i.cage.dt >= 12.7 && ties
+  if (b.supplementary || ties) ctx.note(`φ của bê tông vỡ chóp lấy theo cột có cốt thép bổ sung trong Table 17.5.3(b): ${b.supplementary ? 'kéo 0,75 vì mỗi neo có thép dọc cắt qua mặt vỡ trong phạm vi 0,5h_{ef}' : 'kéo 0,70'}; ${ties ? 'cắt 0,75 vì đỉnh bệ có đủ đai cắt qua mặt vỡ' : 'cắt 0,70'}. Tuột neo, bật ngược và vỡ mặt bên vẫn dùng 0,70.`, `φ of concrete breakout follows Table 17.5.3(b) with supplementary reinforcement: ${b.supplementary ? 'tension 0.75, as every anchor has a longitudinal bar across the breakout surface within 0.5h_{ef}' : 'tension 0.70'}; ${ties ? 'shear 0.75, as the pedestal top has the required ties across the breakout surface' : 'shear 0.70'}. Pullout, pryout and side-face blowout keep 0.70.`)
+  ctx.note(`Đai không được tính là cốt thép neo chịu cắt (ACI 318-19 17.5.2.1(b)), vì vậy bê tông vỡ do cắt vẫn phải đạt.${edgeBar ? ' Trong bê tông nứt dùng ψ_{c,V} = 1,2 nhờ đai từ 12,7 mm giữa neo và mép (Table 17.7.2.5.1).' : ''}`, `The ties do not count as anchor reinforcement in shear (ACI 318-19 17.5.2.1(b)), so concrete breakout in shear still has to pass.${edgeBar ? ' In cracked concrete ψ_{c,V} = 1.2 is used, thanks to ties of 12.7 mm or more between anchor and edge (Table 17.7.2.5.1).' : ''}`)
+  const told = () => ctx.note('Cốt thép neo: các thép dọc cách tâm neo không quá 0,5h_{ef} và neo đủ chiều dài ở cả hai phía mặt vỡ chịu toàn bộ lực kéo thay cho chóp bê tông (ACI 318-19 17.5.2.1). Khi đó nứt hay không nứt không còn ảnh hưởng đến kiểm tra chóp bê tông. Hai khả năng không cộng với nhau. Mỗi nhóm neo con phải có đủ thép dọc trong tầm với của nó: số thanh được tính là n_{s}, theo nhóm con bất lợi nhất. Nghiên cứu làm căn cứ cho 0,5h_{ef} dùng thanh đến No. 5 (16 mm).', 'Anchor reinforcement: the longitudinal bars within 0.5h_{ef} of an anchor and developed on both sides of the breakout surface take the whole tension in place of concrete breakout (ACI 318-19 17.5.2.1). Whether the concrete is cracked then no longer affects the breakout check. The two strengths are not added. Every part of the anchor group needs enough bars within its own reach: n_{s} bars are counted, from the worst part. The research behind 0.5h_{ef} used bars up to No. 5 (16 mm).')
+  if (!b.tied) ctx.note('Các thép góc không tính là cốt thép neo: móc ở góc có lớp bảo vệ dưới 63,5 mm, cần đai bước không quá 3d_{bar} suốt đoạn l_{dh} (ACI 318-19 25.4.3.4).', 'The corner bars do not count as anchor reinforcement: their hooks have less than 63.5 mm of cover and would need ties at no more than 3d_{bar} along l_{dh} (ACI 318-19 25.4.3.4).')
+  if (Cage.crosstieHits(i, grid.rods)) ctx.note('Đai móc nằm trùng vị trí bu lông neo: cần dịch đai sang bên cạnh bu lông khi bố trí thép.', 'A crosstie lies in line with an anchor bolt: move it beside the bolt when detailing the bars.')
+  if (!b.served && !b.byCorner) ctx.note('Thép dọc không được tính là cốt thép neo: có neo không có thanh nào vừa nằm trong 0,5h_{ef} vừa neo đủ chiều dài ở hai phía mặt vỡ. Bê tông vỡ chóp vẫn được kiểm tra.', 'The longitudinal bars do not count as anchor reinforcement: some anchor has no bar that is both within 0.5h_{ef} and developed on both sides of the breakout surface. Concrete breakout is still checked.')
+  return { ...b, phi: b.supplementary ? 0.75 : 0.7, phiV: ties ? 0.75 : 0.7, edgeBar, told }
+}
+
 function runBase(ctx, i, load, lugged) {
-  const { column: c, plate: p, conc, rod: g } = i; const V0 = Math.abs(load.V); const C = -load.N; const hss = c.shape === 'HSS'; const f = p.N / 2 - p.edge
-  const arm = lugged ? conc.grout + i.lug.h / 2 : 0; const Ml = V0 * arm; const M = Math.abs(load.M ?? 0) + Ml; const r = A.rod(g); const nb = p.rods; const s = p.s
+  const { column: c, plate: p, conc, rod: g } = i; const V0 = Math.abs(load.V); const C = -load.N; const hss = c.shape === 'HSS'; const grid = rodGrid(i); const { f, nb, s, m: rowsN, pitch, between } = grid
+  const arm = lugged ? conc.grout + i.lug.h / 2 : 0; const Ml = V0 * arm; const M = Math.abs(load.M ?? 0) + Ml; const r = A.rod(g)
   const ratio = Math.max(1, Math.min(2, conc.N / p.N, conc.B / p.B)); const z = baseForces(ctx, { N: p.N, B: p.B, f, fc: conc.fc, ratio }, C, M)
   const extra = lugged && Ml ? [step('M', 'M + V(t_{g} + h_{sl}/2)', '[M] + [V] · ([g] + [h] / 2)', { M: Math.abs(load.M ?? 0), V: V0, g: conc.grout, h: i.lug.h }, M, 'kN·m', 'DG1 4.3.3')] : []
   // Bearing
@@ -130,14 +173,14 @@ function runBase(ctx, i, load, lugged) {
     ctx.check('plateBearing', 'base', { ...mn, label: ['Bản đế chịu uốn phía ép mặt, trên bề rộng B', 'Base plate flexure at the bearing side, over width B'] }, Mp, [...z.steps, ...steps, full ? step('M_{pl}', 'f_{p}l^{2}B/2', '[f] · [l]^{2} · [B] / 2', { f: z.fp, l, B: p.B }, Mp, 'kN·m', 'DG1 Eq. 4-47') : step('M_{pl}', 'f_{p}Y(l − Y/2)B', '[f] · [Y] · ([l] − [Y] / 2) · [B]', { f: z.fp, Y: z.Y, l, B: p.B }, Mp, 'kN·m', 'DG1 Eq. 4-48')])
   }
   // Tension side
-  const T = z.T[0]; const x = f - c.d / 2 + (hss ? 0 : c.tf / 2); const inside = f < c.d / 2 - c.tf; const ru = T / nb; const rodLead = [...extra, ...z.steps, step('r_{t}', 'T/n_{b}', '[T] / [n]', { T, n: nb }, ru, 'kN')]
+  const T = z.T[0]; const x = f - c.d / 2 + (hss ? 0 : c.tf / 2); const inside = between || f < c.d / 2 - c.tf; const ru = between ? 2 * T / grid.n : T / nb; const rodLead = between ? [step('r_{t}', 'N/n', '[N] / [n]', { N: 2 * T, n: grid.n }, ru, 'kN', 'DG1 4.3.2')] : [...extra, ...z.steps, step('r_{t}', 'T/n_{b}', '[T] / [n]', { T, n: nb }, ru, 'kN')]
   const weldUnit = W.filletUnit({ w: p.w, Fexx: i.weld.Fexx })
   let be = 2 * c.bf
   if (T > 0) {
     if (inside && hss) ctx.review('plateTension', 'base', ['Bản đế chịu uốn phía neo kéo', 'Base plate flexure at the tension rods'], ['Neo nằm trong lòng cột hộp: phương pháp không áp dụng.', 'Rods inside the HSS outline: the method does not apply.'])
     else if (inside) {
-      const a = (s - c.tw) / 2; const b = Math.min(2 * a, 2 * f); be = b; const Mr = ru * a
-      ctx.check('plateTension', 'base', P.plateFlexure({ t: b, d: p.t, Fy: p.Fy }, ['Bản đế chịu uốn quanh bụng cột do một neo', 'Base plate flexure about the web, one rod']), Mr, [...rodLead, step('a', '(g − t_{w})/2', '([g] − [t]) / 2', { g: s, t: c.tw }, a, 'mm', 'DG1 Example 4.7-3'), step('b_{eff}', 'min(2a; 2f)', 'min(2 · [a] ; 2 · [f])', { a, f }, b, 'mm', 'DG1 4.3.2'), step('M', 'r_{t}a', '[r] · [a]', { r: ru, a }, Mr, 'kN·m')])
+      const a = (s - c.tw) / 2; const rest = Math.max(0, c.d / 2 - c.tf - f); const b = between ? Math.min(a, pitch / 2) + Math.min(a, rest, rowsN > 2 ? pitch / 2 : Infinity) : Math.min(2 * a, 2 * f); be = b; const Mr = ru * a
+      ctx.check('plateTension', 'base', P.plateFlexure({ t: b, d: p.t, Fy: p.Fy }, ['Bản đế chịu uốn quanh bụng cột do một neo', 'Base plate flexure about the web, one rod']), Mr, [...rodLead, step('a', '(g − t_{w})/2', '([g] − [t]) / 2', { g: s, t: c.tw }, a, 'mm', 'DG1 Example 4.7-3'), between ? rowsN > 2 ? step('b_{eff}', 'min(a; p/2) + min(a; p/2; d/2 − t_{f} − f)', 'min([a] ; [p] / 2) + min([a] ; [p] / 2 ; [c])', { a, p: pitch, c: rest }, b, 'mm', 'DG1 4.3.2') : step('b_{eff}', 'min(a; p/2) + min(a; d/2 − t_{f} − f)', 'min([a] ; [p] / 2) + min([a] ; [c])', { a, p: pitch, c: rest }, b, 'mm', 'DG1 4.3.2') : step('b_{eff}', 'min(2a; 2f)', 'min(2 · [a] ; 2 · [f])', { a, f }, b, 'mm', 'DG1 4.3.2'), step('M', 'r_{t}a', '[r] · [a]', { r: ru, a }, Mr, 'kN·m')])
       ctx.check('webTension', 'base', limit(['Bụng cột chịu kéo cục bộ tại neo', 'Column web tension at the rods'], c.Fy * c.tw * b, 0.9, 'kN', 'J4.1', [step('R_{n}', 'F_{y}t_{w}b_{eff}', '[Fy] · [t] · [b]', { Fy: c.Fy, t: c.tw, b }, c.Fy * c.tw * b, 'kN', 'Eq. J4-1')]), 2 * ru)
       if (nb !== 2) ctx.review('insideRods', 'base', ['Bố trí neo trong lòng cột', 'Rods inside the column'], ['Chỉ áp dụng cho 2 neo mỗi hàng, đối xứng qua bụng.', 'Applies to two rods per row, symmetric about the web.'])
     } else {
@@ -153,11 +196,11 @@ function runBase(ctx, i, load, lugged) {
   if (fv > 0 || ft > 0) { ctx.check('webWeld', 'welds', { ...weldUnit, label: ['Hàn bụng cột vào bản đế, trên đơn vị chiều dài', 'Column web to base plate weld, per unit length'] }, Math.hypot(fv, ft), [step('f_{v}', 'V/ΣL_{w}', '[V] / [L]', { V: V0, L: Lw }, fv, 'N/mm'), step('f_{t}', 'r_{t}/b_{eff}', '[r] / [b]', { r: ft ? ru : 0, b: be }, ft, 'N/mm', 'DG1 Example 4.7-3')]); W.filletRules(ctx, 'webWeld', ['Hàn bụng cột', 'Column web weld'], { w: p.w, thinner: Math.min(c.tw, p.t) }) }
 
   // Concrete side, strength level
-  const { aci, k, join } = strengthLevel(ctx, i.factor); const aconc = castIn(conc); const phi = steelPhi(g); const cx = conc.N / 2 - f; const cy = (conc.B - (nb - 1) * s) / 2; const both = z.T[1] > 0
+  const { aci, k, join } = strengthLevel(ctx, i.factor); const aconc = castIn(conc); if (i.cage?.on) aconc.As = 0 /* hidden in the form: the bars of the cage count instead */; const phi = steelPhi(g); const bars = cageOf(ctx, i, grid); const conState = i.conc.state ? Cage.concreteState(ctx, i) : null; if (conState) aconc.cracked = conState.cracked; const state = conState?.steps ?? []; const cx = conc.N / 2 - f; const cy = (conc.B - (nb - 1) * s) / 2; const both = z.T[1] > 0
   const y = { a: cy, n: nb, s, b: cy }; let nRatio = () => 0; let vRatio = () => 0
   if (T > 0) {
-    const Tt = z.T[0] + z.T[1]; const x2 = both ? { a: cx, n: 2, s: 2 * f, b: cx } : { a: cx, n: 1, s: 0, b: conc.N - cx }
-    nRatio = anchorTension(aci, { r, x: x2, y, hef: g.hef, conc: aconc, phi: phi[0], T: k * Tt, Tmax: k * ru, e: both ? f * (z.T[0] - z.T[1]) / Tt : 0, eh: 0, lead: [given('T', Tt, 'kN', 'DG1', ['tổng lực kéo của các neo', 'total rod tension']), given('r_{t}', ru, 'kN'), ...raised('T', Tt, k), ...raised('r', ru, k)] })
+    const Tt = z.T[0] + z.T[1]; const x2 = both ? { a: cx, n: rowsN, s: pitch, b: cx } : { a: cx, n: 1, s: 0, b: conc.N - cx }
+    nRatio = anchorTension(aci, { state, cage: bars, r, x: x2, y, hef: g.hef, conc: aconc, phi: phi[0], T: k * Tt, Tmax: k * ru, e: both ? f * (z.T[0] - z.T[1]) / Tt : 0, eh: 0, lead: [given('T', Tt, 'kN', 'DG1', ['tổng lực kéo của các neo', 'total rod tension']), given('r_{t}', ru, 'kN'), ...raised('T', Tt, k), ...raised('r', ru, k)] })
   }
   const Vu = k * V0; const leadV = [given('V', V0, 'kN'), ...raised('V', V0, k)]
   if (V0 > 0 && lugged) {
@@ -183,50 +226,67 @@ function runBase(ctx, i, load, lugged) {
     aci.checks.push({ id: 'friction', group: 'shear', label: ['Ma sát giữa bản đế và bê tông', 'Friction between base plate and concrete'], demand: Vu, capacity: fr, unit: 'kN', ratio: fr > 0 ? Vu / fr : 99, status: Vu <= fr ? 'PASS' : 'FAIL', clause: 'DG1 Eq. 4-30', steps: [...leadV, given('C', Cc, 'kN', 'DG1', ['hợp lực ép dưới bản đế', 'compression under the base plate']), step('φV_{n}', "min(0.65μC; 0.75·min(0.2f'_{c}; 5.5)A_{c})", 'min(0.65 · 0.4 · [C] ; 0.75 · min(0.2 · [fc] ; 5.5) · [A])', { C: Cc, fc: conc.fc, A: Ac }, fr, 'kN', 'DG1 Eq. 4-30')] })
     ctx.note('Ma sát dùng μ = 0,4 với lực nén nhỏ nhất đi cùng lực cắt. Không dùng ma sát cho lực động đất nếu tiêu chuẩn không cho phép (ASCE 7 Chương 13, 15).', 'Friction uses μ = 0.4 and must be paired with the least compression acting together with the shear. Do not use friction for seismic shear where the code does not allow it (ASCE 7 Chapters 13 and 15).')
   } else if (V0 > 0) {
-    const rows = Number(i.shearRows); const nv = rows * nb; const v = V0 / nv; const lever = i.washer > 0 ? (p.t + i.washer / 2) / 2 : 0; const Mr = v * lever; const Z = r.d ** 3 / 6; const fv2 = v / r.Ab
+    const rows = between && i.shearRows === '2' ? rowsN : Number(i.shearRows); const nv = rows * nb; const v = V0 / nv; const lever = i.washer > 0 ? (p.t + i.washer / 2) / 2 : 0; const Mr = v * lever; const Z = r.d ** 3 / 6; const fv2 = v / r.Ab
     const Fn = ctx.available(r.Fnt, 0.75); const Fv = ctx.available(r.Fnv, 0.75); const tension = T > 0 ? ru : 0; const ft = tension / r.Ab + Mr / Z; const u = Math.sqrt((ft / Fn) ** 2 + (fv2 / Fv) ** 2)
     ctx.check('rodShear', 'anchor', limit(['Thân neo chịu cắt (AISC), một neo', 'Rod shear (AISC), one rod'], r.Fnv * r.Ab, 0.75, 'kN', 'J3.6', [step('R_{n}', 'F_{nv}A_{b}', '[F] · [A]', { F: r.Fnv, A: r.Ab }, r.Fnv * r.Ab, 'kN', 'Eq. J3-1')]), v, [step('V_{i}', 'V/n', '[V] / [n]', { V: V0, n: nv }, v, 'kN')])
     ctx.interaction('rodCombined', 'anchor', ['Thân neo: kéo, uốn và cắt đồng thời', 'Rod: tension, bending and shear'], u, [step('M_{r}', 'V_{i}·(t_{p} + t_{w}/2)/2', '[V] · [e]', { V: v, e: lever }, Mr, 'kN·m', 'DG1 4.3.3'), step('f_{t}', 'r_{t}/A_{b} + 6M_{r}/d^{3}', '[r] / [A] + 6 · [M] / [d]^{3}', { r: tension, A: r.Ab, M: Mr, d: r.d }, ft, 'MPa', 'DG1 Eq. 4-28'), step('f_{v}', 'V_{i}/A_{b}', '[V] / [A]', { V: v, A: r.Ab }, fv2, 'MPa', 'DG1 Eq. 4-27'), given('F_{t}', Fn, 'MPa', 'Table J3.2', ctx.lrfd ? '0.75F_{nt}' : 'F_{nt}/2.00'), given('F_{v}', Fv, 'MPa', 'Table J3.2', ctx.lrfd ? '0.75F_{nv}' : 'F_{nv}/2.00'), step(['Tỉ số', 'Ratio'], '√((f_{t}/F_{t})^{2} + (f_{v}/F_{v})^{2})', '√(([a] / [b])^{2} + ([c] / [d])^{2})', { a: ft, b: Fn, c: fv2, d: Fv }, u, '', 'Eq. C-J3-4a')], 'J3.7')
-    vRatio = anchorShear(aci, { r, x: rows === 2 ? { a: cx, n: 2, s: 2 * f, b: cx } : { a: cx, n: 1, s: 0, b: conc.N - cx }, y, hef: g.hef, conc: aconc, V: Vu, lead: leadV, phi: phi[1], welded: g.welded === true }); shearNote(ctx, g.welded === true)
+    vRatio = anchorShear(aci, { state, cage: bars, r, x: rows > 1 ? { a: cx, n: rows, s: pitch, b: cx } : { a: cx, n: 1, s: 0, b: conc.N - cx }, y, hef: g.hef, conc: aconc, V: Vu, lead: leadV, phi: phi[1], welded: g.welded === true }); shearNote(ctx, g.welded === true)
     ctx.note('Neo chịu cắt cần vòng đệm bản có lỗ tiêu chuẩn hàn vào bản đế, để các neo cùng làm việc khi lỗ bản đế lớn hơn neo (DG1 4.3.3).', 'Rods in shear need plate washers with standard holes welded to the base plate, so that they act together in the oversized holes (DG1 4.3.3).')
     if (!i.washer) ctx.note('Chưa kể mô men uốn thân neo do vòng đệm bản (chiều dày vòng đệm nhập 0).', 'Rod bending from the plate washers is not included (washer thickness entered as 0).')
   }
   if (!lugged) A.anchorInteraction(aci, 'anchor', nRatio(), vRatio()); join()
   // Detailing
-  castRules(ctx, { rod: g, conc, spacing: Math.min(nb > 1 ? s : Infinity, 2 * f), edge: Math.min(cx, cy), label: 'rodSpacing' }); ctx.rule('rodEdge', ['Neo đến mép bản đế ≥ 1,5d_{a}', 'Rod to plate edge ≥ 1.5d_{a}'], Math.min(p.edge, (p.B - (nb - 1) * s) / 2), 1.5 * r.d, 'min', 'DG1 4.5')
-  ctx.rule('embed', ['h_{ef} nhỏ hơn chiều cao bệ', 'h_{ef} within the pedestal depth'], g.hef, conc.h - 50, 'max', ''); ctx.rule('rodCount', ['Ít nhất 4 neo', 'At least four rods'], 2 * nb, 4, 'min', 'DG1 4.2', '')
+  castRules(ctx, { rod: g, conc, spacing: Math.min(nb > 1 ? s : Infinity, pitch), edge: Math.min(cx, cy), label: 'rodSpacing' }); ctx.rule('rodEdge', ['Neo đến mép bản đế ≥ 1,5d_{a}', 'Rod to plate edge ≥ 1.5d_{a}'], Math.min(p.N / 2 - f, (p.B - (nb - 1) * s) / 2), 1.5 * r.d, 'min', 'DG1 4.5')
+  ctx.rule('embed', ['h_{ef} nhỏ hơn chiều cao bệ', 'h_{ef} within the pedestal depth'], g.hef, conc.h - 50, 'max', ''); ctx.rule('rodCount', ['Ít nhất 4 neo', 'At least four rods'], grid.n, 4, 'min', 'DG1 4.2', '')
+  if (between) {
+    const corner = A.FLATS[g.d] / Math.sqrt(3) // half the width across corners of the nut
+    ctx.rule('insideFlange', ['Đai ốc hàng ngoài cùng nằm trong hai cánh, không chạm đường hàn cánh', 'Nuts of the outer rows between the flanges, clear of the flange weld'], f + corner, c.d / 2 - c.tf - p.wf, 'max', '')
+    ctx.rule('insideWeb', ['Đai ốc không chạm đường hàn bụng cột', 'Nuts clear of the web weld'], s / 2 - corner, c.tw / 2 + p.w, 'min', ''); ctx.rule('insideWidth', ['Hai dãy bu lông nằm trong bề rộng cánh', 'Both bolt lines within the flange width'], s / 2 + corner, c.bf / 2, 'max', '')
+    if (T > 0) ctx.note(`Lực kéo chia đều cho ${grid.n} bu lông: bản đế coi là đủ cứng và lực đặt đúng tâm. Bỏ qua lực bẩy (prying) theo DG1 4.3.2, vì chiều dài tự do của neo lớn.`, `The uplift is shared equally by the ${grid.n} bolts: the plate is taken as stiff and the force as concentric. Prying is neglected as in DG1 4.3.2, because of the long free length of the anchors.`)
+  }
+  if (i.cage?.on) { Cage.cageRules(ctx, i, grid.rods, Math.max(g.plate, 2 * A.FLATS[g.d] / Math.sqrt(3))); Cage.cageStrength(ctx, i, load, k, bars) }
   if (T > 0 && z.kind === 'HIGH') ctx.note('Lực kéo neo tính theo khối ứng suất ép mặt đều của DG1, không phải phân tích đàn hồi mà ACI 318-19 17.2.1 yêu cầu khi bê tông khống chế. Cách này có thể cho lực kéo thấp hơn phân tích đàn hồi; khi kiểm tra bê tông của neo khống chế và tỉ số gần 1, cần phân tích đàn hồi có kể độ cứng bản đế.', 'Rod tension follows the uniform bearing block of DG1, which is not the elastic analysis that ACI 318-19 17.2.1 asks for where concrete governs. It can give a lower tension than an elastic analysis; where a concrete check of the anchors governs with a ratio near 1, make an elastic analysis with the stiffness of the base plate.')
-  ctx.note('Chưa kiểm tra: neo kháng chấn (ACI 318-19 17.10), thép dọc và lực cắt của bệ, chẻ tách bê tông.', 'Not checked: seismic anchorage (ACI 318-19 17.10), pedestal reinforcement and shear, concrete splitting.')
+  if (i.cage?.on) ctx.note('Chưa kiểm tra: neo kháng chấn (ACI 318-19 17.10), bệ chịu nén, móng dưới bệ, chẻ tách bê tông.', 'Not checked: seismic anchorage (ACI 318-19 17.10), compression of the pedestal, the footing below it, concrete splitting.')
+  else ctx.note('Chưa kiểm tra: neo kháng chấn (ACI 318-19 17.10), thép dọc và lực cắt của bệ, chẻ tách bê tông.', 'Not checked: seismic anchorage (ACI 318-19 17.10), pedestal reinforcement and shear, concrete splitting.')
   return { Y: z.Y, T, kind: z.kind, fp: z.fp }
 }
 
 function baseFigure(i, r, vi, lugged) {
-  const f = F.canvas(760, 390); const { column: c, plate: p, conc } = i; const k = fit(Math.min(conc.N, p.N * 1.7), 700, 360, 330); const hef = Math.min(i.rod.hef, 420 / k * 0.45); const v = f.view(215, 120, k); const w = Math.min(conc.N, p.N * 1.7) / 2; const e = p.N / 2 - p.edge; const y1 = p.t + conc.grout; const hss = c.shape === 'HSS'
-  v.rect(-w, y1, 2 * w, 250 / k - y1, F.CONCRETE); v.rect(-p.N / 2, p.t, p.N, conc.grout, '#f3efe4'); v.rect(-c.d / 2, -95 / k, c.d, 95 / k, F.LIGHT); const tf = hss ? c.tw : c.tf; v.rect(-c.d / 2, -95 / k, tf, 95 / k); v.rect(c.d / 2 - tf, -95 / k, tf, 95 / k); v.rect(-p.N / 2, 0, p.N, p.t, F.PLATE)
-  for (const s of [-1, 1]) { v.line(s * e, -28 / k, s * e, y1 + hef, F.BOLT, 3); v.line(s * e - 9 / k, y1 + hef, s * e + 9 / k, y1 + hef, F.BOLT, 4) }
+  // With bars and ties the pedestal is drawn in full, so that the number and the spacing of the ties can be read.
+  const cage = i.cage?.on ? i.cage : null; const tall = cage ? 560 : 390; const f = F.canvas(760, tall); const { column: c, plate: p, conc } = i; const grid = rodGrid(i); const k = cage ? fit(conc.N, conc.h + p.t + conc.grout, 270, 410) : fit(Math.min(conc.N, p.N * 1.7), 700, 360, 330); const hef = cage ? i.rod.hef : Math.min(i.rod.hef, 420 / k * 0.45); const v = f.view(215, 120, k); const w = (cage ? conc.N : Math.min(conc.N, p.N * 1.7)) / 2; const e = grid.f; const y1 = p.t + conc.grout; const hss = c.shape === 'HSS'
+  v.rect(-w, y1, 2 * w, cage ? conc.h : 250 / k - y1, F.CONCRETE); if (cage) Cage.cageElevation(v, i, y1); v.rect(-p.N / 2, p.t, p.N, conc.grout, '#f3efe4'); v.rect(-c.d / 2, -95 / k, c.d, 95 / k, F.LIGHT); const tf = hss ? c.tw : c.tf; v.rect(-c.d / 2, -95 / k, tf, 95 / k); v.rect(c.d / 2 - tf, -95 / k, tf, 95 / k); v.rect(-p.N / 2, 0, p.N, p.t, F.PLATE)
+  for (const x of grid.xs) { v.line(x, -28 / k, x, y1 + hef, F.BOLT, 3); v.line(x - 9 / k, y1 + hef, x + 9 / k, y1 + hef, F.BOLT, 4) }
   if (lugged) v.rect(-i.lug.t / 2, p.t, i.lug.t, conc.grout + i.lug.h, F.PLATE)
-  v.text(e, y1 + hef + 16 / k, `hef = ${show(i.rod.hef)}`)
-  const K = fit(Math.min(conc.N, p.N * 1.4), Math.min(conc.B, p.B * 1.4), 290, 290); const q = f.view(585, 175, K); const a = Math.min(conc.N, p.N * 1.4) / 2; const b = Math.min(conc.B, p.B * 1.4) / 2
+  if (cage) { v.dimV(w + 14 / k, y1, y1 + hef, `hef = ${show(i.rod.hef)}`); v.dimV(-w - 12 / k, y1, y1 + conc.h, show(conc.h), -1) } else v.text(e, y1 + hef + 16 / k, `hef = ${show(i.rod.hef)}`)
+  const K = cage ? fit(conc.N, conc.B, 290, 290) : fit(Math.min(conc.N, p.N * 1.4), Math.min(conc.B, p.B * 1.4), 290, 290); const q = f.view(585, 175, K); const a = (cage ? conc.N : Math.min(conc.N, p.N * 1.4)) / 2; const b = (cage ? conc.B : Math.min(conc.B, p.B * 1.4)) / 2
   q.rect(-a, -b, 2 * a, 2 * b, F.CONCRETE); q.rect(-p.N / 2, -p.B / 2, p.N, p.B, F.LIGHT)
   if (r?.geometry?.Y > 0) q.rect(p.N / 2 - Math.min(p.N, r.geometry.Y), -p.B / 2, Math.min(p.N, r.geometry.Y), p.B, '#d9c9a8')
   q.rect(-c.d / 2, -c.bf / 2, tf, c.bf); q.rect(c.d / 2 - tf, -c.bf / 2, tf, c.bf)
   if (hss) for (const y of [-c.bf / 2, c.bf / 2 - c.tw]) q.rect(-c.d / 2, y, c.d, c.tw); else q.rect(-c.d / 2, -c.tw / 2, c.d, c.tw)
-  for (const s of [-1, 1]) for (let n = 0; n < p.rods; n++) q.bolt(s * e, (n - (p.rods - 1) / 2) * p.s, i.rod.d)
+  for (const [x, y] of grid.rods) q.bolt(x, y, i.rod.d)
+  if (cage) Cage.cagePlan(q, i)
   if (lugged) q.rect(-i.lug.t / 2, -i.lug.b / 2, i.lug.t, i.lug.b, F.PLATE)
-  f.text(585, 345, `${show(p.N)} × ${show(p.B)} × ${show(p.t)}, ${2 * p.rods} M${i.rod.d}`); f.text(585, 362, vi ? 'Mặt bằng (phần tô: vùng ép mặt)' : 'Plan (shaded: bearing area)'); f.text(215, 385, vi ? 'Mặt đứng' : 'Elevation')
+  f.text(585, 345, `${show(p.N)} × ${show(p.B)} × ${show(p.t)}, ${grid.n} M${i.rod.d}${grid.between ? `, g = ${show(p.g)}, p = ${show(p.p)}` : ''}`); if (cage) Cage.cageText(i, vi).forEach((t, n) => f.text(585, 385 + 18 * n, t, { fill: n ? Cage.TIE : Cage.BAR })); f.text(585, 362, vi ? 'Mặt bằng (phần tô: vùng ép mặt)' : 'Plan (shaded: bearing area)'); f.text(215, tall - 5, vi ? 'Mặt đứng' : 'Elevation')
   return f
 }
 const columnBase = [pick('column.shape', 'Tiết diện cột', 'Column shape', 'I', [['I', 'I, H', 'I, H'], ['HSS', 'Hộp chữ nhật (HSS)', 'Rectangular HSS']]), num('column.d', 'Chiều cao d', 'Depth d', 300), num('column.bf', 'Bề rộng b_{f}', 'Width b_{f}', 300), num('column.tf', 'Dày cánh t_{f}', 'Flange thickness t_{f}', 15, { show: f => f.column.shape === 'I' }), num('column.tw', 'Dày bụng (thành) t_{w}', 'Web (wall) thickness t_{w}', 10), num('column.Fy', 'F_{y} (MPa)', 'F_{y} (MPa)', 345)]
-const plateBase = v => [num('plate.N', 'Chiều dài N (theo phương uốn)', 'Length N (bending direction)', v.N), num('plate.B', 'Bề rộng B', 'Width B', v.B), num('plate.t', 'Dày t_{p}', 'Thickness t_{p}', v.t), ...F.steelFields('plate').slice(0, 1), num('plate.rods', 'Số neo mỗi hàng (hai hàng)', 'Rods per row (two rows)', 2, { integer: true, min: 1, max: 8 }), num('plate.s', 'Khoảng cách neo trong hàng', 'Rod spacing in a row', v.s), num('plate.edge', 'Từ tâm neo đến mép bản theo phương N', 'Rod centre to plate edge along N', v.edge ?? 60), F.weldField('plate.wf', 'Chân hàn cánh cột', 'Column flange fillet', 10), F.weldField('plate.w', 'Chân hàn bụng cột, hai phía', 'Column web fillet, both sides', 8), F.fexx()]
-const shearFields = [pick('shear', 'Truyền lực cắt', 'Shear transfer', 'RODS', [['RODS', 'Neo chịu cắt', 'Anchor rods'], ['FRICTION', 'Ma sát', 'Friction']]), pick('shearRows', 'Số hàng neo chịu cắt', 'Rod rows in shear', '2', [['1', 'Một hàng sát mép', 'One row, next to the edge'], ['2', 'Hai hàng', 'Two rows']], { show: f => f.shear === 'RODS' }), zero('washer', 'Vòng đệm bản hàn: chiều dày', 'Welded plate washer thickness', 10, { show: f => f.shear === 'RODS' })]
-const errors = i => [...(i.plate.N / 2 - i.plate.edge <= 0 ? ['plate.edge'] : []), ...((i.plate.rods - 1) * i.plate.s >= i.plate.B ? ['plate.s'] : []), ...(i.plate.N < i.column.d ? ['plate.N'] : []), ...(i.plate.B < i.column.bf ? ['plate.B'] : []), ...(i.conc.N < i.plate.N ? ['conc.N'] : []), ...(i.conc.B < i.plate.B ? ['conc.B'] : []), ...(i.rod.plate >= Math.min(i.plate.rods > 1 ? i.plate.s : Infinity, i.plate.N - 2 * i.plate.edge) ? ['rod.plate'] : [])]
+const isOpen = f => f.column.shape !== 'HSS'
+const plateBase = v => [num('plate.N', 'Chiều dài N (theo phương uốn)', 'Length N (bending direction)', v.N), num('plate.B', 'Bề rộng B', 'Width B', v.B), num('plate.t', 'Dày t_{p}', 'Thickness t_{p}', v.t), ...F.steelFields('plate').slice(0, 1), ...(v.bolts ? [pick('plate.bolts', 'Số bu lông (hai dãy đối xứng qua bụng, giữa hai cánh)', 'Number of bolts (two lines about the web, between the flanges)', v.bolts, [4, 6, 8].map(n => [n, `${n} (2 × ${n / 2})`, `${n} (2 × ${n / 2})`]), { show: isOpen }), num('plate.g', 'Khoảng cách hai dãy qua bụng g', 'Gauge across the web g', v.g, { show: isOpen }), num('plate.p', 'Bước bu lông dọc bụng p', 'Bolt pitch along the web p', v.p, { show: isOpen })] : []),
+  ...[num('plate.rods', 'Số neo mỗi hàng (hai hàng)', 'Rods per row (two rows)', 2, { integer: true, min: 1, max: 8 }), num('plate.s', 'Khoảng cách neo trong hàng', 'Rod spacing in a row', v.s), num('plate.edge', 'Từ tâm neo đến mép bản theo phương N', 'Rod centre to plate edge along N', v.edge ?? 60)].map(f => (v.bolts ? { ...f, show: q => !isOpen(q) } : f)), F.weldField('plate.wf', 'Chân hàn cánh cột', 'Column flange fillet', 10), F.weldField('plate.w', 'Chân hàn bụng cột, hai phía', 'Column web fillet, both sides', 8), F.fexx()]
+const shearFields = [pick('shear', 'Truyền lực cắt', 'Shear transfer', 'RODS', [['RODS', 'Neo chịu cắt', 'Anchor rods'], ['FRICTION', 'Ma sát', 'Friction']]), pick('shearRows', 'Số hàng neo chịu cắt', 'Rod rows in shear', '2', [['1', 'Một hàng sát mép', 'One row, next to the edge'], ['2', 'Tất cả các hàng', 'All rows']], { show: f => f.shear === 'RODS' }), zero('washer', 'Vòng đệm bản hàn: chiều dày', 'Welded plate washer thickness', 10, { show: f => f.shear === 'RODS' })]
+const errors = i => { const q = rodGrid(i); return [...(q.between ? [...(q.f >= i.plate.N / 2 ? ['plate.p'] : []), ...(q.s >= i.plate.B || q.s <= i.column.tw ? ['plate.g'] : [])] : [...(q.f <= 0 ? ['plate.edge'] : []), ...((q.nb - 1) * q.s >= i.plate.B ? ['plate.s'] : [])]), ...(i.plate.N < i.column.d ? ['plate.N'] : []), ...(i.plate.B < i.column.bf ? ['plate.B'] : []), ...(i.conc.N < i.plate.N ? ['conc.N'] : []), ...(i.conc.B < i.plate.B ? ['conc.B'] : []), ...(i.rod.plate >= Math.min(q.nb > 1 ? q.s : Infinity, q.pitch) ? ['rod.plate'] : []), ...(i.cage ? Cage.cageErrors(i) : [])] }
 const basis = ['AISC Design Guide 1, ấn bản 3 (2024), ký hiệu DG1; AISC 360-10 J2, J3, J4, J8; phần neo trong bê tông theo ACI 318-19 Chương 17 như DG1 trình bày.', 'AISC Design Guide 1, 3rd edition (2024), cited as DG1; AISC 360-10 J2, J3, J4 and J8; anchorage to concrete by ACI 318-19 Chapter 17 as presented in DG1.']
-const makeBase = ({ id, title, scope, v, loads, cases, lugged = false, conc }) => ({
+const makeBase = ({ id, title, scope, v, loads, cases, lugged = false, conc, caged = false }) => ({
   id, title, scope, basis, loads, cases,
-  sections: [{ title: ['Cột', 'Column'], fields: columnBase }, { title: ['Bản đế', 'Base plate'], fields: plateBase(v) }, { title: ['Bu lông neo', 'Anchor rods'], fields: [...rodFields(false, lugged ? 500 : 450), ...(lugged ? [] : shearFields), factorField] }, ...(lugged ? [{ title: ['Chốt chịu cắt', 'Shear lug'], fields: [num('lug.b', 'Bề rộng b_{sl}', 'Width b_{sl}', 250), num('lug.h', 'Chiều sâu trong bê tông h_{sl}', 'Depth in the concrete h_{sl}', 80), num('lug.t', 'Dày t_{sl}', 'Thickness t_{sl}', 40), F.weldField('lug.w', 'Chân hàn, hai phía', 'Fillet leg, both sides', 14), ...F.steelFields('lug')] }] : []), { title: ['Bê tông', 'Concrete'], fields: concrete(conc) }],
-  geometryErrors: errors, run: (ctx, i, load) => runBase(ctx, i, load, lugged), figure: (i, r, vi) => baseFigure(i, r, vi, lugged),
+  sections: [{ title: ['Cột', 'Column'], fields: columnBase }, { title: ['Bản đế', 'Base plate'], fields: plateBase(v) }, { title: ['Bu lông neo', 'Anchor rods'], fields: [...rodFields(false, lugged ? 500 : caged ? 600 : 450), ...(lugged ? [] : shearFields), factorField] }, ...(lugged ? [{ title: ['Chốt chịu cắt', 'Shear lug'], fields: [num('lug.b', 'Bề rộng b_{sl}', 'Width b_{sl}', 250), num('lug.h', 'Chiều sâu trong bê tông h_{sl}', 'Depth in the concrete h_{sl}', 80), num('lug.t', 'Dày t_{sl}', 'Thickness t_{sl}', 40), F.weldField('lug.w', 'Chân hàn, hai phía', 'Fillet leg, both sides', 14), ...F.steelFields('lug')] }] : []), { title: ['Bê tông', 'Concrete'], fields: concrete(conc, caged) }, ...(caged ? [{ title: ['Cốt thép bệ móng (cổ cột) quanh neo', 'Pedestal reinforcement around the anchors'], fields: Cage.cageFields }] : [])],
+  ...(caged && { upgrade }), geometryErrors: errors, run: (ctx, i, load) => runBase(ctx, i, load, lugged), figure: (i, r, vi) => baseFigure(i, r, vi, lugged),
 })
-export const simpleBase = makeBase({ id: 'simple_base', title: ['Chân cột khớp', 'Simple column base'], scope: ['Bản đế chịu nén hoặc kéo đúng tâm và lực cắt theo phương N. Không gồm uốn, bản đế có sườn, neo khoan cấy.', 'Base plate under concentric compression or uplift and shear along N. Bending, stiffened base plates and post-installed anchors are not covered.'], v: { N: 420, B: 420, t: 30, s: 120, edge: 150 }, loads: [F.LOAD.N, F.LOAD.V], cases: [{ N: -1500, V: 30 }, { N: 120, V: 20 }] })
+/** Files of the simple base from before the choice of 4, 6 or 8 bolts hold the rod spacing and the edge distance instead of g and p. With other than two rods per row the number of bolts is left open, so that the page asks for it. */
+function upgrade(form) {
+  const out = Cage.upgradeState(form); const p = out.plate
+  return p && p.bolts === undefined && Number.isFinite(p.N) && Number.isFinite(p.edge) && Number.isFinite(p.s) && p.N > 2 * p.edge ? { ...out, plate: { ...p, bolts: p.rods === 2 || out.column?.shape === 'HSS' ? 4 : null, g: p.s, p: p.N - 2 * p.edge } } : out
+}
+export const simpleBase = makeBase({ id: 'simple_base', caged: true, title: ['Chân cột khớp', 'Simple column base'], scope: ['Bản đế chịu nén hoặc kéo đúng tâm và lực cắt theo phương N. Cột I, H: 4, 6 hoặc 8 bu lông thành hai dãy đối xứng qua bụng, nằm giữa hai cánh. Có thép dọc và đai của bệ móng quanh neo. Không gồm uốn, bản đế có sườn, neo khoan cấy.', 'Base plate under concentric compression or uplift and shear along N. I and H columns: 4, 6 or 8 bolts in two lines about the web, between the flanges. Longitudinal bars and ties of the pedestal around the anchors are included. Bending, stiffened base plates and post-installed anchors are not covered.'], v: { N: 420, B: 420, t: 30, s: 120, edge: 150, bolts: 4, g: 120, p: 100 }, conc: { N: 600, B: 600 }, loads: [F.LOAD.N, F.LOAD.V], cases: [{ N: -1500, V: 30 }, { N: 120, V: 20 }] })
 export const momentBase = makeBase({ id: 'moment_base', title: ['Chân cột chịu mô men', 'Moment column base'], scope: ['Bản đế chịu N, M và V theo phương N, hai hàng neo ngoài cánh cột. Ứng suất ép mặt phân bố đều. Không gồm uốn hai phương, bản đế có sườn, neo khoan cấy, kháng chấn.', 'Base plate under N, M and V along N with two rod rows outside the flanges. Uniform bearing stress. Biaxial bending, stiffened plates, post-installed anchors and seismic design are not covered.'], v: { N: 550, B: 500, t: 45, s: 300 }, loads: [F.LOAD.N, F.LOAD.M, F.LOAD.V], cases: [{ N: -600, M: 150, V: 30 }, { N: -100, M: 60, V: 30 }], conc: { N: 1300, B: 1300 } })
 export const shearLug = makeBase({ id: 'shear_lug', lugged: true, title: ['Chân cột có chốt chịu cắt', 'Column base with shear lug'], scope: ['Bản đế chịu N, M và V; toàn bộ V truyền qua một chốt bản thép ở giữa bản đế. Mô men do lệch tâm của chốt được cộng vào bản đế và neo.', 'Base plate under N, M and V; the whole V passes through one plate lug at the centre of the base. The moment of the lug eccentricity is added to the base plate and rods.'], v: { N: 500, B: 450, t: 45, s: 300 }, loads: [F.LOAD.N, F.LOAD.V, F.LOAD.M], cases: [{ N: -600, V: 90 }], conc: { N: 1200, B: 1200 } })
 

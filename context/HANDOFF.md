@@ -1,5 +1,9 @@
 # Repository handoff
 
+## SAP2000 Excel forces in the connection modules, 2027-01-01
+
+`frontend/vue/src/sap/excel-forces.js` reads the SAP2000 table "Element Forces - Frames" (.xlsx, several files at once, in the browser only) and builds load cases; `SapExcelForces.vue` is the panel in the Forces section. Offered by the 25 calculators whose loads are only N, V, M (`takesOneFrame`); those that need a second frame come next. It reuses `classifyFrames`, `rowsAt` and `limitCases`; the unzip step is shared with the seismic import. Member type: section table, otherwise a file name with COL, RAFTER, CANOPY or PARAPET. SAP2000 exports the faces of the end offsets as first and last station, so End J and End-offset J are one row. Envelope rows (Max/Min) are not simultaneous: N at both ends of its range goes with the larger |V| and |M| (all sign corners for the embedded plate); this is a conservative reading, not confirmed by the user, and differs from the SAP2000 Design page, which refuses envelopes. V of the embedded plate changes sign at End J so that V·e adds to M. LRFD or ASD cannot be told from the force table; the user ticks combinations. Checks: `npm test`, typecheck, `tests/sap-excel-forces-smoke.cjs` with the user's own files, which stay out of the repository.
+
 ## CFS beam optimiser: passing sections reported as missing, 2027-01-01
 - `searchBeam` stopped a shape when the failing span was already at the thickest section, although thicker neighbours relieve it. The other spans now grow too, then each thickness is tried for the whole beam.
 - A beam that passes only with the entered laps, outside the lap limits of the search, got "no arrangement". When nothing passes within the limits the entered laps are now tried with every shape (`source: 'ENTERED_LAPS'`). The entered arrangement is checked as well and listed when it is lighter (`source: 'ENTERED'`).

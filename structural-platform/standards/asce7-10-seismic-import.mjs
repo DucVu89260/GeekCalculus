@@ -136,7 +136,7 @@ export function normalizeBook(book, mappings) {
 }
 
 // Minimal XLSX reader: stored values only; formulas, macros and links are never evaluated.
-async function unzip(bytes) {
+export async function unzip(bytes, { part = 12_000_000, all = 40_000_000 } = {}) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let end = bytes.length - 22
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--
@@ -148,29 +148,30 @@ async function unzip(bytes) {
     need(at + 46 <= bytes.length && view.getUint32(at, true) === 0x02014b50, 'Invalid XLSX archive')
     const nameLength = view.getUint16(at + 28, true), size = view.getUint32(at + 24, true)
     total += size
-    need(total <= 40_000_000, 'XLSX uncompressed-size/entry limit exceeded')
+    need(total <= all, 'XLSX uncompressed-size/entry limit exceeded')
     entries.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength)), { method: view.getUint16(at + 10, true), packed: view.getUint32(at + 20, true), size, offset: view.getUint32(at + 42, true) })
     at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true)
   }
-  return { has: name => entries.has(name), async text(name) {
+  async function* chunks(name) {
     const e = entries.get(name)
-    need(e && e.size <= 12_000_000, `Missing/oversize XLSX part: ${name}`)
+    need(e && e.size <= part, `Missing/oversize XLSX part: ${name}`)
     need(e.offset + 30 <= bytes.length && [0, 8].includes(e.method), 'Invalid XLSX archive')
     const start = e.offset + 30 + view.getUint16(e.offset + 26, true) + view.getUint16(e.offset + 28, true)
     const body = bytes.subarray(start, start + e.packed)
-    if (e.method === 0) return new TextDecoder().decode(body)
+    if (e.method === 0) { yield new TextDecoder().decode(body); return }
     const reader = new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
     const decoder = new TextDecoder()
-    let out = '', length = 0
+    let length = 0
     for (;;) {
       const { done, value } = await reader.read()
-      if (done) return out + decoder.decode()
+      if (done) { yield decoder.decode(); return }
       length += value.length
       // The size in the archive header is not trusted.
-      if (length > 12_000_000) { await reader.cancel(); need(false, `Missing/oversize XLSX part: ${name}`) }
-      out += decoder.decode(value, { stream: true })
+      if (length > part) { await reader.cancel(); need(false, `Missing/oversize XLSX part: ${name}`) }
+      yield decoder.decode(value, { stream: true })
     }
-  } }
+  }
+  return { has: name => entries.has(name), chunks, async text(name) { let out = ''; for await (const c of chunks(name)) out += c; return out } }
 }
 
 export async function readWorkbook(file) {

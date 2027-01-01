@@ -5,9 +5,10 @@ import { projectHref } from '../modules.js'
 
 /**
  * Bar of a calculator that works for a project item: it reads the item, opens the newest result of this calculator and stores a new one.
- * `slots` are [key, [vi, en]] places a result can go to. `snapshot()` returns { title, meta, payload }, or null when nothing is calculated.
+ * `keep` leaves the page as it is: the stored result is then opened by its button only.
+ * `slots` are [key, [vi, en]] places a result can go to. `snapshot()` returns { title, meta, payload } or a promise of it, or null when nothing is calculated.
  */
-const props = defineProps({ locale: { type: String, required: true }, kind: { type: String, required: true }, module: { type: String, required: true }, slots: { type: Array, required: true }, ready: Boolean, snapshot: { type: Function, required: true }, differences: { type: Array, default: () => [] }, missing: { type: Array, default: () => [] } })
+const props = defineProps({ locale: { type: String, required: true }, kind: { type: String, required: true }, module: { type: String, required: true }, slots: { type: Array, required: true }, ready: Boolean, snapshot: { type: Function, required: true }, differences: { type: Array, default: () => [] }, missing: { type: Array, default: () => [] }, keep: Boolean })
 const emit = defineEmits(['context', 'open', 'apply'])
 const m = (a, b) => (props.locale === 'vi' ? a : b); const say = pair => pair[props.locale === 'vi' ? 0 : 1]
 const project = shallowRef(null); const records = shallowRef([]); const problem = ref(''); const message = ref(''); const busy = ref(false)
@@ -27,11 +28,12 @@ watch(() => [activeItem.value?.project, activeItem.value?.item], () => {
     const [found, list] = await Promise.all([readProject(p), listRecords(p, i)]); if (activeItem.value?.item !== i) return
     project.value = found; records.value = list; if (!item.value) throw Object.assign(Error(), { status: 404 })
     chosen.value = first(); emit('context', { project: found, item: item.value, records: list })
-    const mine = stored.value.find(r => chosen.value.includes(r.slot)) ?? stored.value[0]; if (mine) await open(mine); else emit('apply')
+    const mine = stored.value.find(r => chosen.value.includes(r.slot)) ?? stored.value[0]; if (props.keep) return
+    if (mine) await open(mine); else emit('apply')
   })
 }, { immediate: true })
 const save = () => run(async () => {
-  const record = props.snapshot(); if (!record) return
+  const record = await props.snapshot(); if (!record) return
   const { project: p, item: i } = activeItem.value
   for (const slot of chosen.value) records.value = await addRecord(p, i, { kind: props.kind, slot, module: props.module, ...record })
   emit('context', { project: project.value, item: item.value, records: records.value })

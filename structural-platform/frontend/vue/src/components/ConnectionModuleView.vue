@@ -18,6 +18,7 @@ import ReportLines from './ReportLines.vue'
 import { CONNECTION_TYPES, nameOf } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
+import { itemBook } from '../projects/item-sap.js'
 import { takesOneFrame } from '../sap/member-forces.js'
 import SapExcelForces from './SapExcelForces.vue'
 import SapJointForces from './SapJointForces.vue'
@@ -98,7 +99,7 @@ const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...par
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const report = { calculator, form, view, method: 'LRFD' }
 // The import of SAP2000 forces: one member end, or every member of a joint.
-const excelPanel = takesOneFrame(calculator) ? SapExcelForces : calculator.id === 'beam_column_joint' ? SapJointForces : null; const excelOpen = ref(false)
+const excelPanel = takesOneFrame(calculator) ? SapExcelForces : calculator.id === 'beam_column_joint' ? SapJointForces : null; const excelOpen = ref(Boolean(itemBook.value)); watch(itemBook, found => { if (found) excelOpen.value = true })
 // Forces from a SAP2000 Excel export replace the rows of the table; they stay editable.
 function useForces({ cases, text }) { form.cases = cases; message.value = text; problem.value = '' }
 const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, form))
@@ -144,7 +145,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <figure v-else-if="figure"><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
 
       <section id="cm-loads" class="panel"><div class="heading"><h3>{{ index(parts.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
-        <button v-if="excelPanel" type="button" :aria-expanded="excelOpen" aria-controls="cm-excel" data-excel-open @click="excelOpen = !excelOpen">{{ m('Nạp từ Excel SAP2000', 'Import SAP2000 Excel') }} {{ excelOpen ? '▴' : '▾' }}</button></div>
+        <button v-if="excelPanel" type="button" :aria-expanded="excelOpen" aria-controls="cm-excel" data-excel-open @click="excelOpen = !excelOpen">{{ m('Nạp nội lực từ SAP2000', 'Import SAP2000 forces') }} {{ excelOpen ? '▴' : '▾' }}</button></div>
         <p class="hint">{{ m(`Nhập nội lực của các tổ hợp ${form.method}. Lực dọc dương là kéo.`, `Enter forces of ${form.method} combinations. Positive axial force is tension.`) }}</p>
         <component :is="excelPanel" v-if="excelPanel" v-show="excelOpen" :calculator="calculator" :method="form.method" :form="form" :locale="locale" @use="useForces" />
         <div class="table-wrap"><table :class="{ many: loadsOf(calculator, form).length > 5 }"><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in loadsOf(calculator, form)" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>

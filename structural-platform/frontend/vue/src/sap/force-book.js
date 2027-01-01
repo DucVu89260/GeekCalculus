@@ -11,18 +11,18 @@ export function roleOfFile(name) {
   return found.length === 1 ? found[0][0] : null
 }
 /**
- * Frames with their type, stations and forces; nothing is filtered yet. Every source (Excel now, a SAP2000 API later) gives the same input:
+ * Frames with their type, stations and forces; nothing is filtered yet. Every source (Excel, or the SAP2000 read of a project item) gives the same input:
  * forces: [{ frame, case, type, step, num, element, station, elem, forces: { P, V2, V3, T, M2, M3 } }] in kN, kN·m and m, where type is the CaseType of SAP2000
  *   ('Combination' or a load case type, '' when unknown), step is 'Max', 'Min' or another step name, and elem is the station within the analysis element;
- * sections: Map frame -> section name; connectivity: Map frame -> { i, j, L }; joints: Map joint -> [x, y, z]. The three maps may be empty.
+ * sections: Map frame -> section name; connectivity: Map frame -> { i, j, L }; joints: Map joint -> [x, y, z]. The three maps may be empty. `manual` holds member types set by hand.
  */
-export function buildBook(filename, { forces, sections, connectivity, joints }, prefixes = DEFAULT_PREFIXES) {
+export function buildBook(filename, { forces, sections, connectivity, joints }, prefixes = DEFAULT_PREFIXES, manual = {}) {
   const rows = Map.groupBy(forces, r => r.frame); const origin = [0, 0, 0]
   const points = Object.fromEntries([...joints].map(([id, xyz]) => [id, { xyz }]))
   // Without coordinates the direction stays unknown; the whole model in the tables still helps to find what a canopy is fixed to.
   const names = new Set([...rows.keys(), ...connectivity.keys()])
   const given = sections.size ? null : roleOfFile(filename)
-  const listed = classifyFrames({ points, frames: [...names].map(frame => ({ frame, section: sections.get(frame) ?? '', point_i: connectivity.get(frame)?.i, point_j: connectivity.get(frame)?.j })) }, prefixes, given ? Object.fromEntries([...rows.keys()].map(f => [f, given])) : {})
+  const listed = classifyFrames({ points, frames: [...names].map(frame => ({ frame, section: sections.get(frame) ?? '', point_i: connectivity.get(frame)?.i, point_j: connectivity.get(frame)?.j })) }, prefixes, given ? Object.fromEntries([...rows.keys()].map(f => [f, given])) : manual)
   const frames = listed.filter(f => rows.has(f.frame)).map(f => {
     const own = rows.get(f.frame); let first = Infinity; let last = -Infinity; for (const r of own) { first = Math.min(first, r.station); last = Math.max(last, r.station) }
     const link = connectivity.get(f.frame); const known = link && joints.has(link.i) && joints.has(link.j); const span = known ? Math.hypot(...joints.get(link.i).map((v, k) => v - joints.get(link.j)[k])) : NaN

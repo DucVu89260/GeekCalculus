@@ -1,14 +1,20 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import ItemBar from './ItemBar.vue'
 import SapMemberDetail from './SapMemberDetail.vue'
 import { sap2000DesignHref } from '../modules.js'
 import { knowsPairing, newCode, waitForToken } from '../sap/pairing.js'
 import { FAMILIES, parsePositions } from '../sap/design.js'
 import { ROLES, directionText, roleText } from '../sap/roles.js'
 import { CODES, WIND_PERIODS, factorText, hasWind } from '../sap/combos.js'
+import { buildSapReport } from '../sap/item-report.js'
+import { compactRead, expandRead } from '../sap/item-read.js'
 import { shiftPicker } from '../sap/shift-pick.js'
+import { documentsOf } from '../projects/documents.js'
+import { modelBasis } from '../projects/item-basis.js'
+import { SAP_MODULE, SAP_SLOTS } from '../projects/item-sap.js'
 import { CHECKS, DIRECTIONS, MARKS, STATUS, reasonText } from '../sap/words.js'
-import { classify, chooseMethod, collectLinks, comboMethod, confirmCombo, frames, inputKey, itemOf, openFile, pickAll, pickFromSap, pickRecognised, readModel, reportable, run, scan, setRole, setToken, setWind, shapeOf, showReport, state, why, workingFile } from '../sap/workspace.js'
+import { classify, chooseMethod, collectLinks, comboMethod, confirmCombo, frames, inputKey, itemOf, openFile, openWorking, pickAll, pickFromSap, pickRecognised, readModel, reportable, reportSource, run, scan, setRole, setToken, setWind, shapeOf, showReport, state, upToDate, why, working, workingFile } from '../sap/workspace.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const vi = computed(() => props.locale === 'vi'); const m = (a, b) => (vi.value ? a : b); const say = v => (Array.isArray(v) ? v[vi.value ? 0 : 1] : v ?? '')
@@ -79,12 +85,29 @@ function csv() {
   save(`${stem()}-design.csv`, '\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n'), 'text/csv')
 }
 async function load(event) { const f = event.target.files[0]; event.target.value = ''; if (f) await openFile(await f.text()) }
+// Work for a project item: the read, the choices and the results are stored with it.
+const context = shallowRef(null); const ready = computed(() => upToDate() && Object.keys(state.results).length > 0)
+/** The data on the page belong to another item until the user says that both share the model. */
+const foreign = computed(() => Boolean(context.value && state.model && state.item && state.item.id !== context.value.item.id))
+const claim = basis => { state.item = { id: context.value.item.id, basis } }
+async function openRecord(record) { const file = expandRead(record.payload); await openWorking(() => file); if (!state.error) claim(record.meta.basis) }
+async function snapshot() {
+  // A stored read opened again still shows the item as it was when SAP2000 was read.
+  const now = modelBasis(context.value.project.data, context.value.item.data, context.value.records); const basis = (state.offline && state.item?.basis) || now
+  const source = await reportSource(); const worst = Math.max(...source.members.map(k => k.result.governing?.ratio ?? 0)); const failed = source.members.filter(k => k.result.status === 'FAIL').length; const linkWorst = Math.max(0, ...source.links.map(k => k.result.ratio ?? 0))
+  const summary = locale => { const t = (a, b) => (locale === 'vi' ? a : b); const f = v => v.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); return [[t('Cấu kiện', 'Members'), String(source.members.length)], [t('Tổ hợp', 'Combinations'), `${source.combos.length} ${source.method}`], [t('D/C lớn nhất, cấu kiện', 'Largest D/C, members'), f(worst)], [t('Cấu kiện không đạt', 'Members not OK'), String(failed)], ...(source.links.length ? [[t('D/C lớn nhất, liên kết', 'Largest D/C, connections'), f(linkWorst)]] : [])] }
+  const record = { title: source.model.slice(0, 200), meta: { titles: [source.model, source.model], basis, readAt: source.readAt, summary: { vi: summary('vi'), en: summary('en') } }, payload: { ...compactRead(working()), report: documentsOf(buildSapReport, source) } }
+  claim(basis); return record
+}
 onMounted(() => { collectLinks(props.user); if (state.token && !state.model && !state.busy) useCode() })
 </script>
 
 <template>
   <section class="sap-design" data-sap-design>
     <header><h2>{{ m('Thiết kế cấu kiện từ SAP2000', 'Member design from SAP2000') }}</h2><p class="hint">{{ m('Chọn cấu kiện trong model, tính theo tổ hợp nguy hiểm nhất, rồi gán liên kết hai đầu. Kiểm tra bền theo AISC 360-10.', 'Pick members in the model, check them for the most dangerous combination, then assign the end connections. Strength checks follow AISC 360-10.') }}</p></header>
+    <ItemBar :locale="locale" kind="sap" :module="SAP_MODULE" :slots="SAP_SLOTS" :ready="ready && !foreign && !state.busy" :keep="!!state.model" :snapshot="snapshot" @context="context = $event" @open="openRecord" />
+    <p v-if="foreign" class="alert" data-foreign>{{ m('Model đang mở trên trang là của hạng mục khác.', 'The model on this page belongs to another item.') }} <button type="button" @click="claim(null)">{{ m('Dùng chung cho hạng mục này', 'Use it for this item too') }}</button></p>
+    <p v-else-if="context && state.model && !ready" class="hint">{{ m('Tính cấu kiện trước khi lưu vào hạng mục. Chỉ lưu các thanh và tổ hợp đã chọn.', 'Calculate the members before storing. Only the chosen frames and combinations are stored.') }}</p>
     <p v-if="state.error" class="alert" role="alert" data-error>{{ say(state.error) }} <a v-if="state.error[2] === 'OLD_KIT'" :href="'./sap2000-api/26.2.0/API_IF_SAP26.2.0_V2.zip'" download>{{ m('Tải bộ kết nối mới', 'Download the new connector') }}</a></p>
     <p v-if="state.notice" class="notice" role="status">{{ say(state.notice) }}</p>
 

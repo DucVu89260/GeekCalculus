@@ -6,7 +6,7 @@ import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import * as endPlate from '../connections/end-plate-form.js'
 import { makeProject, openProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { connectClient, keepToken, readForces, readSelection, readSnapshot, readToken, sortSelection } from './client.js'
-import { blockedReason, codesOf, confirmMethod, methodOf, readConfirmed, readWind, saveWind } from './combos.js'
+import { blockedReason, codesOf, confirmMethod, hasWind, methodOf, readConfirmed, readWind, saveWind } from './combos.js'
 import { DEFAULT_PREFIXES, ROLES, classifyFrames } from './roles.js'
 import { endContext, endNeighbours } from './joints.js'
 import { defaultModuleSettings, defaultPositions, designMember, prepareMembers, rowsAt, sectionFamily, segmentLayout } from './design.js'
@@ -14,6 +14,7 @@ import { EXTENDED, checkForm, endData, fillForm, judge, leftOver, refreshForm, s
 import { keepPairing } from './pairing.js'
 import { stationBlock } from './ih-design.js'
 import { askOpen } from './handoff.js'
+import { workedMembers } from './item-report.js'
 
 const DESIGNED = ROLES
 const perRole = make => Object.fromEntries(DESIGNED.map(r => [r, make()]))
@@ -21,7 +22,7 @@ export const state = reactive({
   token: readToken(), instances: [], pid: null, model: null, inventory: null, combos: null, busy: '', progress: 0, error: null, notice: null,
   prefixes: { ...DEFAULT_PREFIXES }, manual: {}, chosen: {}, method: 'LRFD', code: '7-10', confirmed: {}, wind: '', picked: {},
   positions: perRole(defaultPositions), lengths: perRole(() => ({ Lx: '', Ly: '', Lb: '', Lz: '' })), own: {}, settings: defaultModuleSettings(),
-  results: {}, runKey: '', links: {}, offline: false, onlyChosen: false, stage: '', readAt: null, listVersion: 0,
+  results: {}, runKey: '', links: {}, offline: false, onlyChosen: false, stage: '', readAt: null, listVersion: 0, item: null,
 })
 /** Large SAP2000 replies are kept outside Vue's deep reactivity. */
 const data = { snapshot: null, dataset: null, items: new Map(), engines: null, list: [] }
@@ -49,11 +50,19 @@ export const readModel = () => task('model', async progress => {
   const api = client(); const chosen = state.instances.find(i => i.pid === state.pid); const now = await api('/connection'); keepPairing(now.pairing === true)
   await api('/connection', { pid: chosen.pid, dll_path: now.dll_path, expected_model: chosen.model }, 'PUT')
   const model = await api('/model'); const inventory = await api('/frames'); progress(0.5); const combos = await api('/load-combinations')
+  const before = state.offline && state.model.filename === model.filename ? { ...working(), links: data.savedLinks ?? working().links } : null
   reset(); state.offline = false; useModel(model, inventory, combos)
+  if (before) { keepChoices(before); return }
   // A selection made in SAP2000 before reading is what the user wants to work on.
   if (inventory.selected?.length) pickFrames(inventory.selected)
 })
-function reset() { Object.assign(data, { snapshot: null, dataset: null, items: new Map() }); Object.assign(state, { results: {}, links: {}, own: {}, manual: {}, runKey: '', onlyChosen: false }) }
+/** A stored read of the same model is read again: its members, combinations and connections stay chosen where the model still has them. */
+function keepChoices({ settings, links }) {
+  const names = new Set(state.inventory.frames.map(f => f.frame)); const own = o => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => names.has(k)))
+  Object.assign(state, { manual: own(settings.manual), own: own(settings.own), chosen: own(settings.chosen), method: settings.method }); classify(); chooseMethod()
+  state.picked = Object.fromEntries(state.combos.data.filter(i => settings.picked[i.name] && !why(i)).map(i => [i.name, true])); state.onlyChosen = true; data.savedLinks = links.filter(l => names.has(l.frame))
+}
+function reset() { Object.assign(data, { snapshot: null, dataset: null, items: new Map(), savedLinks: null }); Object.assign(state, { results: {}, links: {}, own: {}, manual: {}, runKey: '', onlyChosen: false }) }
 function useModel(model, inventory, combos) {
   Object.assign(state, { model, inventory: markRaw(inventory), combos: markRaw(combos) })
   state.confirmed = readConfirmed(localStorage, model.model); state.wind = readWind(localStorage, model.model, combos.wind_patterns)
@@ -135,6 +144,7 @@ export const run = ({ fresh = false } = {}) => task('run', async progress => {
   }
   state.results = results; state.runKey = inputKey(); state.readAt = data.dataset.extracted_at
   for (const key of Object.keys(state.links)) refreshLink(key)
+  restoreLinks()
 })
 export const itemOf = frame => data.items.get(frame)
 /** Forces of the governing combination, or of `combo`, at the chosen positions of one member. */
@@ -200,24 +210,41 @@ export async function showReport(frames, locale) {
   await showAiscReport(sheets.length > 1 ? sheets : sheets[0], locale)
 }
 
+/** Everything the report of a stored read prints (item-report.js). */
+export async function reportSource() {
+  const core = await (await engines()).load('hi-section-properties-core.mjs'); const geometry = new Map()
+  const members = Object.values(state.results).map(result => { const i = data.items.get(result.frame); return { frame: i.frame, role: i.role, section: i.section, length_m: i.length_m, result } })
+  for (const k of workedMembers(members)) geometry.set(k.frame, (await core.calculateHISectionProperties(k.result.detail.packet.input.section, {})).canonical)
+  const used = new Set(pickedCombos())
+  return { model: state.model.filename ?? 'SAP2000', readAt: state.readAt, method: state.method, code: state.code, wind: state.combos.data.some(c => used.has(c.name) && hasWind(c)) ? state.wind : '', combos: state.combos.data.filter(c => used.has(c.name)), members, links: Object.values(state.links), geometry }
+}
+
 // ---- working file ----
 const FORMAT = 'geekcalculus-sap2000-workspace'
 const KEPT = ['prefixes', 'manual', 'chosen', 'method', 'code', 'picked', 'positions', 'lengths', 'own', 'settings', 'wind', 'confirmed']
-export function workingFile() {
-  return JSON.stringify({ format: FORMAT, version: 1, model: state.model, inventory: state.inventory, combinations: state.combos, snapshot: data.snapshot, dataset: data.dataset, combos: data.combos ?? [], settings: Object.fromEntries(KEPT.map(k => [k, state[k]])), links: Object.values(state.links).map(({ id, frame, end, form }) => ({ id, frame, end, form })) })
+export const workingFile = () => JSON.stringify(working())
+/** The same file as an object. Large parts are shared with the page: do not change them. */
+export function working() {
+  return { format: FORMAT, version: 1, model: state.model, inventory: state.inventory, combinations: state.combos, snapshot: data.snapshot, dataset: data.dataset, combos: data.combos ?? [], settings: Object.fromEntries(KEPT.map(k => [k, state[k]])), links: Object.values(state.links).map(({ id, frame, end, form }) => ({ id, frame, end, form })) }
 }
-export const openFile = content => task('file', async () => {
-  let f; try { f = JSON.parse(content) } catch { f = null }
-  if (f?.format !== FORMAT || f.version !== 1 || !f.inventory?.frames || !f.combinations?.data) throw Error('Không phải file làm việc SAP2000 · Not a SAP2000 working file')
+const isFile = f => f?.format === FORMAT && f.version === 1 && f.inventory?.frames && f.combinations?.data
+export const openFile = content => openWorking(() => JSON.parse(content))
+/** Opens a working file, given as an object by `read`. */
+export const openWorking = read => task('file', async () => {
+  let f; try { f = read() } catch { f = null }
+  if (!isFile(f)) throw Error('Không phải file làm việc SAP2000 · Not a SAP2000 working file')
   reset(); useModel(f.model, f.inventory, f.combinations); for (const k of KEPT) if (f.settings?.[k] !== undefined) state[k] = f.settings[k]
   state.settings = { ...defaultModuleSettings(), ...state.settings }
-  classify(); Object.assign(data, { snapshot: f.snapshot, dataset: f.dataset, combos: f.combos }); state.offline = true; data.savedLinks = f.links ?? []
-}).then(async () => {
-  if (state.error || !data.dataset) return
-  await run()
+  classify(); Object.assign(data, { snapshot: f.snapshot, dataset: f.dataset, combos: f.combos, savedLinks: f.links ?? [] }); state.offline = true
+}).then(() => (state.error || !data.dataset ? null : run()))
+/** Connections of an opened file, set again once its members are calculated. */
+function restoreLinks() {
   for (const l of data.savedLinks ?? []) {
     // The file can be edited by hand: only known fields of a known calculator are taken over.
     const clean = l.id === EXTENDED ? endPlate.openProject(endPlate.makeProject({ name: 'x', form: l.form, savedAt: '' })) : CALCULATORS[l.id] && openProject(CALCULATORS[l.id], makeProject({ calculator: CALCULATORS[l.id], name: 'x', form: l.form, savedAt: '' })); if (!clean) continue
     const fit = judgeEnd(l.id, l.frame, l.end); if (fit.ok) state.links[`${l.frame}:${l.end}`] = record(l.id, l.frame, l.end, fit, refreshForm(clean.form, fillForm(l.id, fit.own, fit, state.method)), true)
   }
-})
+  data.savedLinks = null
+}
+/** True when the results on the page belong to the present choices. */
+export const upToDate = () => Boolean(state.model && state.runKey && inputKey() === state.runKey)

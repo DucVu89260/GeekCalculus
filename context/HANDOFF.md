@@ -19,7 +19,7 @@ Page `steel/connection/beam-column-joint` (`steel-connections/modules/joint.mjs`
 
 Joint: each beam and the column has its own frame and position; only combinations that every chosen member has are used, the others are named. M = −M3 (checked on a real gravity frame: the knee has M3 < 0 and the top flange in tension), N = P, V = V2. Every combination comes with V_c and with V_c = 0: the page lets V_c relieve the panel zone, but in a knee joint the column shear is the axial force of the rafter and would be deducted twice. More than 200 rows: `keepJointCases` keeps those that govern with the present sizes and the largest of a set of measures (tested against the full list after size changes).
 
-Single combinations are the proper basis and stand first; envelopes are a stopgap the user accepted. Their cases carry "[Env …]" in the name, and the page and the report say so (`envelopeCases`). The import button is in the heading row of the Forces section.
+Single combinations are the proper basis and stand first; envelopes are a stopgap the user accepted. Their cases carry "[Env …]" in the name, and the page and the report say so (`envelopeCases`). The import button is in the heading row of the Forces section. The user wants a forces-only file: the page must not ask for other tables, and materials and sizes are entered by hand.
 
 ## SAP2000 Excel forces in the connection modules, 2027-01-01
 

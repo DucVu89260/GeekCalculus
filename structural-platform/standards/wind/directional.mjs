@@ -116,7 +116,7 @@ export const directional = {
       let up = 0; let roofPush = 0
       if (sloped) {
         const ww = i.roof === 'mono' && d === 'high' ? [] : windwardRoof(s.theta, hL); const lw = leewardRoof(s.theta, hL)
-        const area = i.roof === 'mansard' ? { ww: s.run * B, top: (L - 2 * s.run) * B, lw: s.run * B } : i.roof === 'mono' ? { ww: d === 'low' ? L * B : 0, top: 0, lw: d === 'high' ? L * B : 0 } : { ww: L * B / 2, top: 0, lw: L * B / 2 }
+        const area = i.roof === 'mansard' ? { ww: s.run * (B - s.run), top: L * B - 2 * s.run * (B - s.run), lw: s.run * (B - s.run) } : i.roof === 'mono' ? { ww: d === 'low' ? L * B : 0, top: 0, lw: d === 'high' ? L * B : 0 } : { ww: L * B / 2, top: 0, lw: L * B / 2 }
         ww.forEach((Cp, k) => surface(k ? ['', ''] : ['Mái đón gió', 'Windward roof'], ww.length > 1 ? [`trường hợp ${k + 1}`, `case ${k + 1}`] : '', qh, Cp))
         let pl = 0
         if (i.roof !== 'mono' || d === 'high') { if (i.roof === 'mansard') surface(['Mái phẳng phía trên', 'Flat top'], '', qh, lw); pl = surface(['Mái khuất gió', 'Leeward roof'], '', qh, lw) }

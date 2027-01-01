@@ -1,5 +1,13 @@
 # Repository handoff
 
+## Pinned base: top legs of the pedestal bars (facing L bars)
+
+`cage.end = 'PAIR'` (default for new files) is the detail built on site: every longitudinal bar bends at the top towards the bar on the opposite face. Inputs: `cage.join` (`WELD` continuous U, the default; `LAP`; `TACK`), `cage.lap`, `cage.legs` (`BOTH`, `N`, `B`), `cage.legz` (axis of the upper layer, 50 mm), `cage.legGap` (clear distance to the anchors, 0). Older files keep `HOOK` or `STRAIGHT`; `upgradeForm` adds the other inputs.
+
+- `legLayout` (pedestal.mjs) places the legs: beside an anchor line where the shift from the bar is at most 1 in 6 and the legs keep their clear spacing, else straight; a leg that clashes with an anchor does not count. Tie layers above the tops of the bars they hook around do not count either (`holds`). One bar between two lines stays in the middle.
+- `tieAnchors(..., withLegs)` counts ties and legs together, every bar with its own strength (17.5.2.1(b)). `anchorShear` calls on the legs only where the concrete and the ties alone are both over 1; `barsTogether` then adds the ratios of tension, shear and bending (our assumption, on the safe side).
+- The weld is a stated condition (1.25 f_y, 25.5.7.1, 26.6.4.2(a)), not calculated. The "encloses and contacts the anchor" case of 17.5.2.1(b) is not used.
+
 ## Bars around the anchors explained one by one, 2027-01-01
 
 `modules/cage-details.mjs` explains the pedestal bars of `simple_base` on the page (section after the results) and in the report: every longitudinal bar and tie leg with its distance, development on both sides of the breakout surface, the reason when it does not count, two sketches, and a table that says which rule is ACI code, commentary, a guide or our own assumption. It decides nothing: `anchorBars` and `tieAnchors` hand out their pairs, and `traceOf` in `bases.mjs` runs the governing load cases again with `ctx.trace` to get the strengths the checks used. A calculator offers it through `details(input, result, { vi, n })`; `detailsOf` in `module-report.js` turns it into report lines, drawn by `ReportLines.vue` on the page and in every report. New assumptions in `pedestal.mjs` belong in its source table. Not built, waiting for a decision: a choice of primary or supplementary reinforcement, U bars around anchors, a share of V for a tie beam or slab.

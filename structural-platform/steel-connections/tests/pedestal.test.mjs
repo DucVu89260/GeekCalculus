@@ -5,7 +5,7 @@ import * as A from '../engine/anchors.mjs'
 import { evaluate } from '../engine/core.mjs'
 import { compute, defaults, toInput, write } from '../modules/base.mjs'
 import { momentBase, rodGrid, simpleBase } from '../modules/bases.mjs'
-import { anchorBars, cageLayout, crackAnalysis, development, sectionMoment } from '../modules/pedestal.mjs'
+import { anchorBars, cageLayout, crackAnalysis, development, legLayout, legLengths, sectionMoment, tieAnchors } from '../modules/pedestal.mjs'
 import { MODELS } from '../modules/models3d.mjs'
 
 const IN = 25.4; const KSI = 6.894757; const KIP = 4448.2216
@@ -59,7 +59,7 @@ test('17.5.2.1: developed bars replace breakout, otherwise breakout is checked',
 
 test('every part of the anchor group needs bars within its own reach', () => {
   // 6 of the 10 bars are developed near a bolt, but the worst pair of bolts reaches one only, so the group gets 8 · 1/2 = 4 bars, not 6.
-  const change = { 'column.d': 800, 'plate.N': 900, 'plate.B': 420, 'plate.bolts': 8, 'rod.d': 30, 'plate.p': 200, 'rod.hef': 550, 'conc.N': 1100, 'conc.B': 700, 'conc.h': 1000, 'cage.n': 10, 'cage.down': 600, 'cage.top': 10, 'cage.st0': 60, 'cage.nt': 2 }
+  const change = { 'column.d': 800, 'plate.N': 900, 'plate.B': 420, 'plate.bolts': 8, 'rod.d': 30, 'plate.p': 200, 'rod.hef': 550, 'conc.N': 1100, 'conc.B': 700, 'conc.h': 1000, 'cage.n': 10, 'cage.down': 600, 'cage.top': 10, 'cage.st0': 60, 'cage.nt': 2, 'cage.end': 'HOOK' }
   const i = toInput(simpleBase, form(change)); near(anchorBars(i, rodGrid(i).rods).n, 4); const r = run(change, { N: 700, V: 20 }); near(at(r, 'rebar').ratio, 700e3 / (0.75 * 4 * Math.PI * 100 * 420))
 })
 
@@ -119,7 +119,7 @@ test('every printed line evaluates to its value, LRFD and ASD', () => {
 test('2D figure and 3D model show the bolts, bars and ties', () => {
   for (const n of [4, 6, 8]) {
     const f = form({ 'plate.bolts': n }); const i = toInput(simpleBase, f); const fig = simpleBase.figure(i, compute(simpleBase, f), true)
-    assert.equal(fig.shapes.filter(s => s[0] === 'circle').length, n + 12); assert.ok(fig.shapes.every(s => s[0] !== 'path' || !/NaN/.test(s[1].d)))
+    assert.equal(fig.shapes.filter(s => s[0] === 'circle').length, n + 12 + 2 /* top legs along B, seen end on */); assert.ok(fig.shapes.every(s => s[0] !== 'path' || !/NaN/.test(s[1].d)))
     const [m] = MODELS.simple_base(i, false); const text = m.scene.legend.join(' | '); assert.match(text, new RegExp(`${n} rods M24`)); assert.match(text, /12 D20 longitudinal/); assert.match(text, /ties D10: 3 @ 40 \+ 5 @ 150/)
   }
 })
@@ -197,4 +197,55 @@ test('faults of the fourth review', () => {
   // Corner hooks without their ties need the straight length; anchors outside the ties; a blank count stays blank.
   near(rule(run({ 'conc.h': 600, 'rod.hef': 450 }, up), 'cageAbove').limit, 611, 0.01); assert.equal(rule(run({ 'conc.B': 1060, 'conc.N': 600, 'column.shape': 'HSS', 'plate.N': 580, 'plate.edge': 50 }, up), 'rodsInside').status, 'FAIL')
   assert.equal(simpleBase.upgrade({ cage: { on: true, nx: null, ny: 3 } }).cage.n, null)
+})
+
+// Two facing L bars. 800 x 500, 6 bolts, 14 D14: four bars on each short side, two of them beside the bolt lines.
+const U = { 'column.d': 350, 'column.bf': 250, 'plate.N': 400, 'plate.B': 250, 'plate.bolts': 6, 'plate.g': 120, 'plate.p': 105, 'rod.hef': 450, 'rod.welded': true, 'conc.N': 800, 'conc.B': 500, 'conc.h': 1000, 'conc.fc': 20, 'conc.grout': 50, 'cage.db': 14, 'cage.fy': 300, 'tie.fy': 300, 'cage.dt': 8, 'cage.n': 14 }
+const both = (i, join = {}) => { const k = { ...i, cage: { ...i.cage, ...join } }; const grid = rodGrid(k); return tieAnchors(k, grid, k.conc.N / 2 - grid.xs[0], false, undefined, true) }
+test('top legs of facing L bars run beside the bolts, at no more than 1 in 6', () => {
+  const i = toInput(simpleBase, form(U)); const d = legLayout(i, rodGrid(i).rods); const beside = (i.rod.d + 14) / 2
+  near(d.N.W, 800 - 2 * 48); assert.equal(d.N.z, 50); assert.equal(d.B.z, 64); assert.deepEqual(d.N.legs.map(l => l.v), [-195, -60 - beside, 60 + beside, 195]); assert.deepEqual(d.N.legs.map(l => l.beside), [false, true, true, false])
+  for (const l of [...d.N.legs, ...d.B.legs]) assert.ok(Math.abs(l.v - l.from) <= d.N.most + 1e-9)
+  // One bar between the two bolt lines stays in the middle; a gap moves the legs away; one direction only.
+  assert.equal(legLayout(toInput(simpleBase, form({ ...U, 'cage.n': 8 })), rodGrid(i).rods).N.legs[1].v, 0)
+  near(legLayout(toInput(simpleBase, form({ ...U, 'cage.legGap': 5 })), rodGrid(i).rods).N.legs[2].v, 65 + beside)
+  const along = legLayout(toInput(simpleBase, form({ ...U, 'cage.legs': 'B' })), rodGrid(i).rods); assert.equal(along.N, null); assert.equal(along.B.z, 50); assert.equal(along.B.legs.length, 5)
+  assert.equal(legLayout(toInput(simpleBase, form({ ...U, 'cage.end': 'HOOK' })), rodGrid(i).rods), null)
+})
+test('17.5.2.1(b): a continuous U counts with the ties, each bar with its own strength', () => {
+  const i = toInput(simpleBase, form(U)); const t = both(i); const front = 400 + 105; const l1 = front - Math.hypot(19, 50) / 1.5 - 48
+  near(t.far.front, l1); near(t.far.back, 704 - l1); assert.equal(t.topLegs, 2)
+  // Each bolt line has one leg of 153.9 mm2 and three tie legs of 50.3 mm2 within 57 mm.
+  const F = 2 * 300 * (Math.PI * 49 + 3 * Math.PI * 16); near(t.Rn, F); const zs = (Math.PI * 49 * 50 + Math.PI * 16 * (44 + 84 + 124)) / (Math.PI * (49 + 48)); near(t.raise, 1 + (zs + 50) / (0.85 * 900))
+  const r = run(U, { N: 205.51, V: 179.76 }); const c = at(r, 'shearTiesBack'); near(c.ratio, 179760 * t.raise / (0.75 * F)); assert.match(c.label[1], /^Ties and top legs/)
+  // The same bars are in tension, shear and bending: the ratios are added.
+  const b = at(r, 'rebarBend'); near(b.ratio, line(b, 'T_{u}') / line(b, 'φN_{n}') + c.ratio + line(b, 'M_{u}') / line(b, 'φM_{n}')); near(line(b, 'η_{V}'), c.ratio)
+})
+test('without a continuous joint each L stands for itself', () => {
+  const i = toInput(simpleBase, form(U)); const d = legLayout(i, rodGrid(i).rods).N; const L = legLengths(i, d)
+  // 25.4.2.4 with ψ_t = 1.3, and 1.3 l_d for a Class B lap.
+  near(L.middle.raw, 300 * 1.3 * 0.8 / (1.1 * Math.sqrt(20) * 2.5) * 14); near(L.lst, 1.3 * L.middle.raw); assert.equal(L.joined, true)
+  const tack = both(i, { join: 'TACK', lap: 280 }); assert.ok(!tack.topLegs); const lap = both(i, { join: 'LAP', lap: Math.ceil(L.lst) }); assert.equal(lap.topLegs, 2); near(lap.Rn, both(i).Rn); assert.ok(!both(i, { join: 'LAP', lap: 300 }).topLegs)
+  const parts = tack.pairs.filter(p => p[0].leg && p[0].part === 'FRONT')[1][0]; near(parts.front + parts.back, (704 + 280) / 2)
+})
+test('top legs are called on only where the concrete and the ties alone are not enough', () => {
+  const small = run(U, { N: 120, V: 20 }); assert.ok(!small.checks.some(k => /top legs/.test(k.label[1] + '')) ); assert.ok(!has(small, 'rebarBend') || !/top legs/.test(at(small, 'rebarBend').label[1]))
+})
+test('the joint of the legs is a stated condition, and files from before it open with its inputs', () => {
+  const notes = set => run({ ...U, ...set }, up).notes.map(k => k[1]).join(' '); assert.match(notes({}), /1\.25f_\{y\}.*57\.7 kN per bar/); assert.match(notes({ 'cage.join': 'TACK', 'cage.lap': 250 }), /26\.6\.4\.2\(b\)/); assert.match(notes({ 'cage.join': 'LAP', 'cage.lap': 250 }), /shorter than a Class B/)
+  const old = simpleBase.upgrade({ cage: { on: true, n: 8, end: 'HOOK' } }).cage; assert.deepEqual([old.end, old.join, old.legs, old.legz], ['HOOK', 'WELD', 'BOTH', 50]); assert.equal(rule(run({ ...U, 'cage.legz': 40 }, up), 'legCover').status, 'FAIL')
+})
+test('faults found in the review of the top legs', () => {
+  // Deeper legs give a corner bar no cover beside it, and a tie above the bend does not enclose it (25.4.3.4).
+  const corner = z => { const i = toInput(simpleBase, form({ 'conc.N': 500, 'conc.B': 500, 'cage.n': 4, 'cage.fy': 300, 'rod.hef': 500, 'cage.legz': z })); return anchorBars(i, rodGrid(i).rods).tied }; assert.deepEqual([50, 73, 74, 90].map(corner), [false, false, false, false])
+  // Ties above the tops of the bars hold nothing.
+  const count = z => { const i = toInput(simpleBase, form({ ...U, 'cage.legz': z })); const grid = rodGrid(i); return tieAnchors(i, grid, i.conc.N / 2 - grid.xs[0], false) }; assert.equal(count(50).legs, 6); assert.equal(count(100).legs, 2); assert.equal(count(100).high, 2)
+  assert.equal(rule(run({ ...U, 'cage.legz': 100 }, up), 'topTies').status, 'FAIL')
+  // A leg that cannot be led past an anchor does not count.
+  const i = toInput(simpleBase, form({ ...U, 'plate.B': 320, 'column.bf': 300, 'plate.g': 200, 'plate.p': 100, 'rod.hef': 300, 'cage.db': 16, 'cage.n': 12 })); const d = legLayout(i, rodGrid(i).rods).B; assert.ok(d.hit && d.legs.some(l => l.clash)); const grid = rodGrid(i)
+  const side = tieAnchors(i, grid, i.conc.B / 2 + grid.ys.at(-1), true, undefined, true); assert.ok(side.pairs.filter(p => p[0].clash).flat().every(q => !q.ok))
+  // Legs never share a place: the spacing of parallel bars holds, or the one the bars had.
+  for (const set of [{ 'conc.N': 700, 'conc.B': 700, 'plate.bolts': 6, 'cage.n': 40, 'cage.db': 16 }, { 'conc.N': 1200, 'conc.B': 900, 'cage.n': 58, 'cage.db': 25, 'cage.legGap': 20 }]) { const k = toInput(simpleBase, form(set)); const g = cageLayout(k); const L = legLayout(k, rodGrid(k).rods); for (const [q, s0] of [[L.N, g.sy], [L.B, g.sx]]) for (const [n, l] of q.legs.entries()) if (n) assert.ok(l.v - q.legs[n - 1].v >= Math.min(q.room, s0) - 1e-6) }
+  // Uplift counts in the sum even where the concrete carries breakout.
+  const r = run({ 'rod.hef': 300, 'cage.db': 16, 'cage.fy': 300, 'cage.n': 12, 'plate.g': 100, 'plate.p': 100 }, { N: 40, V: 90 }); if (has(r, 'rebarBend') && !has(r, 'rebar')) near(line(at(r, 'rebarBend'), 'φN_{n}'), 0.9 * 12 * Math.PI * 64 * 300)
 })

@@ -14,6 +14,7 @@ const { num, zero, pick, tick } = F
 const BARS = [12, 14, 16, 18, 20, 22, 25, 28, 32]; const TIES = [8, 10, 12, 13, 14, 16]
 const COUNTS = Array.from({ length: 37 }, (_, k) => 4 + 2 * k) // even: the layout is symmetric about both axes
 const on = f => f.cage.on === true
+const paired = f => on(f) && f.cage.end === 'PAIR'
 const sizes = list => list.map(d => [d, `D${d}`, `D${d}`])
 /** Inputs of the section "Pedestal reinforcement". Files saved before it existed open without reinforcement. */
 export const cageFields = [
@@ -21,7 +22,12 @@ export const cageFields = [
   pick('cage.db', 'Đường kính thép dọc', 'Longitudinal bar diameter', 20, sizes(BARS), { show: on }),
   num('cage.fy', 'Thép dọc f_{y} (MPa)', 'Longitudinal bars f_{y} (MPa)', 420, { show: on, max: 690 }),
   pick('cage.n', 'Số thép dọc, tự bố trí đều theo chu vi', 'Number of bars, spread evenly around the perimeter', 12, COUNTS.map(n => [n, String(n), String(n)]), { show: on }),
-  pick('cage.end', 'Đầu trên thép dọc', 'Top end of the bars', 'HOOK', [['HOOK', 'Móc chuẩn 90° hoặc 180°', 'Standard 90° or 180° hook'], ['STRAIGHT', 'Thẳng', 'Straight']], { show: on }),
+  pick('cage.end', 'Đầu trên thép dọc', 'Top end of the bars', 'PAIR', [['PAIR', 'Hai thanh L úp vào nhau thành chữ U', 'Two facing L bars that form a U'], ['HOOK', 'Móc chuẩn 90° hoặc 180°', 'Standard 90° or 180° hook'], ['STRAIGHT', 'Thẳng', 'Straight']], { show: on }),
+  pick('cage.join', 'Mối nối hai chân L', 'Joint of the two top legs', 'WELD', [['WELD', 'Hàn chịu lực, thành chữ U liên tục', 'Load-bearing weld, a continuous U'], ['LAP', 'Nối chồng, không kể mối hàn', 'Lap splice, the weld not counted'], ['TACK', 'Hàn đính, mỗi thanh L làm việc riêng', 'Tack weld, each L on its own']], { show: paired }),
+  num('cage.lap', 'Đoạn chồng của hai chân L', 'Overlap of the two top legs', 300, { show: f => paired(f) && f.cage.join !== 'WELD' }),
+  pick('cage.legs', 'Phương của các chân L ở đỉnh', 'Direction of the top legs', 'BOTH', [['BOTH', 'Cả hai phương, thanh góc theo N', 'Both ways, corner bars along N'], ['N', 'Theo phương N (phương lực cắt)', 'Along N (the direction of the shear)'], ['B', 'Theo phương B', 'Along B']], { show: paired }),
+  num('cage.legz', 'Độ sâu tim chân L lớp trên, từ mặt bê tông', 'Depth of the upper leg axis below the concrete surface', 50, { show: paired }),
+  zero('cage.legGap', 'Khe hở giữa chân L và bu lông neo', 'Clear distance between the top legs and the anchors', 0, { show: paired }),
   zero('cage.down', 'Đoạn thép dọc neo trong móng dưới bệ (có móc chuẩn)', 'Bar length in the footing below the pedestal (with a standard hook)', 400, { show: on }),
   pick('cage.dt', 'Đường kính đai', 'Tie diameter', 10, sizes(TIES), { show: on }),
   num('tie.fy', 'Thép đai f_{yt} (MPa)', 'Ties f_{yt} (MPa)', 420, { show: on, max: 690 }),
@@ -36,11 +42,14 @@ export const cageFields = [
 ]
 /** Whether the concrete is cracked at service load: by the analysis below, or stated by the designer. */
 export const stateField = pick('conc.state', 'Trạng thái nứt của bê tông quanh neo', 'Cracking of the concrete around the anchors', 'ANALYSIS', [['ANALYSIS', 'Tự kiểm tra bằng ứng suất kéo', 'Checked by tensile stress'], ['CRACKED', 'Có nứt', 'Cracked'], ['UNCRACKED', 'Không nứt, người thiết kế xác nhận', 'Uncracked, confirmed by the designer']], { absent: 'CRACKED' })
+const LEGS = { join: 'WELD', lap: 300, legs: 'BOTH', legz: 50, legGap: 0 }
 /** Older files hold a tick "cracked" instead of the state, and bars per face instead of their number. */
 export function upgradeForm(form) {
   const c = form.cage
   // Files saved while one grade served the bars and the ties keep it for both.
   if (c && Number.isFinite(c.fy) && form.tie?.fy === undefined) return upgradeForm({ ...form, tie: { ...form.tie, fy: c.fy }, ...(form.library?.['cage.rebar'] && { library: { ...form.library, 'tie.rebar': form.library['cage.rebar'] } }) })
+  // Files from before the two facing L bars get the inputs of that detail, so that choosing it later leaves nothing blank.
+  if (c && c.end !== undefined && c.legs === undefined) return upgradeForm({ ...form, cage: { ...c, ...LEGS } })
   const counted = c && c.n === undefined && Number.isInteger(c.nx) && Number.isInteger(c.ny)
   if (counted) { const { nx, ny, ...rest } = c; return upgradeState({ ...form, cage: { ...rest, n: 2 * (nx + ny) - 4 } }) }
   // A count left blank stays blank, so that the page asks for the number.
@@ -67,18 +76,63 @@ export function cageLayout({ cage: c, conc }) {
   return { X, Y, nx, ny, xs, ys, bars, ties, sx: 2 * X / (nx - 1), sy: 2 * Y / (ny - 1), n: bars.length, As: bars.length * Math.PI * c.db ** 2 / 4, lateral: Y + c.db / 2 + c.dt / 2, along: X + c.db / 2 + c.dt / 2 }
 }
 /** Input errors: bars that do not fit in the pedestal. */
-export const cageErrors = i => { if (!on(i)) return []; const g = cageLayout(i); return [...(g.X <= 0 || g.Y <= 0 ? ['cage.cover'] : []), ...(g.X > 0 && g.Y > 0 && Math.min(g.sx, g.sy) <= i.cage.db ? ['cage.n'] : [])] }
+export const cageErrors = i => { if (!on(i)) return []; const g = cageLayout(i); return [...(g.X <= 0 || g.Y <= 0 ? ['cage.cover'] : []), ...(g.X > 0 && g.Y > 0 && Math.min(g.sx, g.sy) <= i.cage.db ? ['cage.n'] : []), ...(paired(i) && i.cage.legz <= i.cage.db / 2 ? ['cage.legz'] : []), ...(paired(i) && i.cage.join !== 'WELD' && i.cage.lap > 2 * Math.min(...(i.cage.legs === 'N' ? [g.X] : i.cage.legs === 'B' ? [g.Y] : [g.X, g.Y])) - 7 * i.cage.db ? ['cage.lap'] : [])] }
+
+const bend = db => (db <= 25.4 ? 3 : 4) * db // inside radius, Table 25.3.1
+/**
+ * The top legs of two facing L bars: each bar turns at the top towards the bar on the opposite face, and the two legs meet. Along N they
+ * lie at the depth entered, along B one bar diameter lower. A leg runs beside the anchors: in each half of the pedestal the bar that
+ * needs the least shift takes the place beside an anchor line, one bar on each side of the line, as long as it leaves its own line by no
+ * more than 1 in 6 (the slope of 10.7.4.1 for offset bars) up to the first anchor and keeps its distance from the next leg (25.2.1). The other legs run straight.
+ * Returns for N and B (or null) the depth z, the length W of the U out to out, the length of one L, and the legs { v, from, corner, beside, clash }; a leg that clashes with an anchor does not count.
+ */
+export function legLayout(i, rods) {
+  if (!paired(i)) return null
+  const { cage: c } = i; const g = cageLayout(i); const both = c.legs === 'BOTH'; const need = (i.rod.d + c.db) / 2; const off = need + c.legGap
+  const one = (dir, k) => {
+    if (!both && c.legs !== dir) return null
+    const along = dir === 'N'; const own = along ? g.ys : g.xs; const face = along ? g.X : g.Y; const W = 2 * face + c.db; const run = face - Math.max(...rods.map(r => Math.abs(r[along ? 0 : 1]))); const most = Math.max(0, run) / 6
+    const lines = [...new Set(rods.map(r => Math.round(r[along ? 1 : 0] * 1e6) / 1e6))]; const free = v => lines.every(a => Math.abs(v - a) >= need - 1e-6)
+    const at = [...own]; const room = c.db + Math.max(25, c.db, 4 / 3 * c.agg) // 25.2.1
+    const gapOf = (list, n) => Math.min(...list.flatMap((v, k) => (k === n ? [] : [Math.abs(v - list[n])])))
+    // A move keeps the order of the legs and leaves them the clear spacing of parallel bars, or at least the spacing they had.
+    const moved = (n, v) => { const list = [...at]; list[n] = v; const m = own.length - 1 - n; if (m !== n) list[m] = -v; return list }
+    const fits = (n, v) => { const list = moved(n, v); return Math.abs(v - own[n]) <= most + 1e-9 && free(v) && list.every((x, k) => k === 0 || x > list[k - 1]) && gapOf(list, n) >= Math.min(room, gapOf(at, n)) - 1e-6 }
+    const beside = new Set(); const middle = own.findIndex((v, n) => n > 0 && n < own.length - 1 && Math.abs(v) <= 1e-6); if (middle > 0 && !free(0) && fits(middle, off)) { at[middle] = off; beside.add(middle) }
+    const half = own.map((v, n) => n).filter(n => n < own.length - 1 && own[n] > 1e-6); const spots = lines.filter(a => a > -1e-6).flatMap(a => (a > 1e-6 ? [a - off, a + off] : [off]).filter(v => v > 0).map(v => ({ a, v }))); const used = new Set(); const served = new Set()
+    for (const second of [false, true]) for (;;) { // every line first gets one leg, then a second one
+      const best = spots.filter(p => (second || !served.has(p.a)) && !used.has(p)).flatMap(p => half.filter(n => !beside.has(n) && fits(n, p.v)).map(n => ({ n, p, d: Math.abs(p.v - own[n]) }))).sort((p, q) => p.d - q.d)[0]
+      if (!best) break
+      at.splice(0, at.length, ...moved(best.n, best.p.v)); beside.add(best.n); beside.add(own.length - 1 - best.n); used.add(best.p); served.add(best.p.a)
+    }
+    const legs = own.map((v, n) => ({ v: at[n], from: v, corner: n === 0 || n === own.length - 1, beside: beside.has(n), clash: !free(at[n]) })).filter(l => !l.corner || (c.legs === 'B' ? !along : along))
+    return { dir, z: c.legz + k * c.db, W, leg: c.join === 'WELD' ? W : (W + c.lap) / 2, legs, lines, most, room, hit: legs.some(l => l.clash) }
+  }
+  return { N: one('N', 0), B: one('B', both ? 1 : 0) }
+}
+/** Tie layers a leg in this direction can use: not above the top of the bars it hooks around. Crossties along B hold the bars whose legs lie lower. */
+function holds(i, g) {
+  const up = topOf(i, g); const level = { corner: up(g.X, g.Y), N: up(g.X, 0), B: up(0, g.Y) }
+  return (z, kind) => !paired(i) || z >= level[kind] - 1e-9
+}
+/** Level of the top of a bar: its hook, or the top leg it ends in. */
+function topOf(i, g) {
+  const { cage: c } = i; if (!paired(i)) return () => c.cover
+  const both = c.legs === 'BOTH'
+  // Bars of the faces across B turn along B, one diameter lower than those along N; corner bars go along N, unless all legs are along B.
+  return (x, y) => c.legz - c.db / 2 + (both && Math.abs(Math.abs(y) - g.Y) < 1e-6 && Math.abs(Math.abs(x) - g.X) > 1e-6 ? c.db : 0)
+}
 
 const root = fc => Math.min(Math.sqrt(fc), 8.3) // 25.4.1.4
 /** Development lengths in tension, 25.4.2.4 with K_tr = 0 and 25.4.3; uncoated bars in normalweight concrete. */
-export function development({ db, fy, fc, cb, spacing, cover, tie = false }) {
+export function development({ db, fy, fc, cb, spacing, cover, tie = false, cast = 1 }) {
   const [D, F] = tie ? ['d_{tie}', 'f_{yt}'] : ['d_{bar}', 'f_{y}']
   const grade = fy <= 420 ? 1 : fy <= 550 ? 1.15 : 1.3; const size = db <= 19.1 ? 0.8 : 1; const conf = Math.min(2.5, cb / db)
-  const ld = Math.max(300, fy * size * grade / (1.1 * root(fc) * conf) * db)
+  const raw = cast * fy * size * grade / (1.1 * root(fc) * conf) * db; const ld = Math.max(300, raw)
   const pr = spacing >= 6 * db - 1e-9 ? 1 : 1.6; const po = cover >= 63.5 ? 1 : 1.25; const pc = fc < 41.4 ? fc / 103.4 + 0.6 : 1
   const ldh = Math.max(fy * pr * po * pc / (23 * root(fc)) * db ** 1.5, 8 * db, 150)
-  return { ld, ldh, grade, size, conf, pr, po, pc,
-    straight: step('l_{d}', "f_{y}ψ_{s}ψ_{g}/(1.1√f'_{c}·(c_{b} + K_{tr})/d_{bar})·d_{bar} ≥ 300", 'max(300 ; [fy] · [s] · [g] / (1.1 · min(√([fc]) ; 8.3) · [c]) · [d])', { fy, s: size, g: grade, fc, c: conf, d: db }, ld, 'mm', 'ACI 318-19 Eq. 25.4.2.4a'),
+  return { ld, raw, ldh, grade, size, conf, pr, po, pc,
+    straight: cast > 1 ? step('l_{d}', "f_{y}ψ_{t}ψ_{s}ψ_{g}/(1.1√f'_{c}·(c_{b} + K_{tr})/d_{bar})·d_{bar} ≥ 300", 'max(300 ; [fy] · [t] · [s] · [g] / (1.1 · min(√([fc]) ; 8.3) · [c]) · [d])', { fy, t: cast, s: size, g: grade, fc, c: conf, d: db }, ld, 'mm', 'ACI 318-19 Eq. 25.4.2.4a') : step('l_{d}', "f_{y}ψ_{s}ψ_{g}/(1.1√f'_{c}·(c_{b} + K_{tr})/d_{bar})·d_{bar} ≥ 300", 'max(300 ; [fy] · [s] · [g] / (1.1 · min(√([fc]) ; 8.3) · [c]) · [d])', { fy, s: size, g: grade, fc, c: conf, d: db }, ld, 'mm', 'ACI 318-19 Eq. 25.4.2.4a'),
     hook: step('l_{dh}', `${F}ψ_{r}ψ_{o}ψ_{c}/(23√f'_{c})·${D}^{1.5} ≥ 8${D}, 150`, 'max([fy] · [r] · [o] · [c] / (23 · min(√([fc]) ; 8.3)) · [d]^{1.5} ; 8 · [d] ; 150)', { fy, r: pr, o: po, c: pc, fc, d: db }, ldh, 'mm', 'ACI 318-19 25.4.3.1') }
 }
 /**
@@ -92,9 +146,9 @@ function shareBars(near, rods) {
   return best
 }
 /** Hooks at a free end with less than 63.5 mm of cover beside and above them need ties at 3d_b over l_dh, the first within 2d_b (25.4.3.4). */
-function hookTied({ cage: c }, ties, ldh) {
-  if (c.cover >= 63.5 || c.cover + c.dt >= 63.5) return true
-  const within = ties.filter(z => z <= c.cover + ldh); return within.length > 0 && within[0] - c.cover <= 2 * c.db && [...within.slice(1), c.cover + ldh].every((z, k) => z - within[k] <= 3 * c.db + 1e-9)
+function hookTied({ cage: c }, ties, ldh, top) {
+  if (c.cover + c.dt >= 63.5) return true // both covers of a vertical bar are those to the side faces
+  const within = ties.filter(z => z >= top && z <= top + ldh); return within.length > 0 && within[0] - top <= 2 * c.db && [...within.slice(1), top + ldh].every((z, k) => z - within[k] <= 3 * c.db + 1e-9)
 }
 /**
  * Bars that count as anchor reinforcement in tension: within 0.5h_ef of an anchor (R17.5.2.1(a)) and fully developed on both sides of
@@ -102,23 +156,38 @@ function hookTied({ cage: c }, ties, ldh) {
  */
 export function anchorBars(i, rods) {
   const { cage: c, conc } = i; const g = cageLayout(i); const hef = i.rod.hef; const fy = Math.min(c.fy, 550); const clear = c.cover + c.dt; const spacing = Math.min(g.sx, g.sy)
-  const d = development({ db: c.db, fy: c.fy, fc: conc.fc, cb: Math.min(clear + c.db / 2, spacing / 2), spacing, cover: clear }); const hooked = c.end === 'HOOK'; const need = hooked ? d.ldh : d.ld
+  const d = development({ db: c.db, fy: c.fy, fc: conc.fc, cb: Math.min(clear + c.db / 2, spacing / 2), spacing, cover: clear }); const hooked = c.end !== 'STRAIGHT'; const above = topOf(i, g); const need = hooked ? d.ldh : d.ld
   // Each anchor has its own breakout surface, so reach and development are judged for every pair of bar and anchor.
-  const pairs = g.bars.map(([x, y]) => rods.map(([a, b]) => { const r = Math.hypot(x - a, y - b); const depth = hef - r / 1.5; const top = depth - c.cover; const bottom = conc.h - depth + c.down; return { x, y, a, b, r, depth, top, bottom, ok: r <= 0.5 * hef + 1e-9 && top >= need - 1e-9 && bottom >= d.ld - 1e-9 } }))
+  const pairs = g.bars.map(([x, y]) => rods.map(([a, b]) => { const r = Math.hypot(x - a, y - b); const depth = hef - r / 1.5; const level = above(x, y); const top = depth - level; const bottom = conc.h - depth + c.down; return { x, y, a, b, r, depth, level, top, bottom, ok: r <= 0.5 * hef + 1e-9 && top >= need - 1e-9 && bottom >= d.ld - 1e-9 } }))
   const rows = pairs.map(k => k.reduce((a, b) => (b.r < a.r ? b : a)))
   // Corner hooks lie along a face; the other hooks turn into the pedestal and have concrete on both sides.
-  const tied = !hooked || hookTied(i, g.ties, d.ldh); const corner = k => Math.abs(Math.abs(k.x) - g.X) < 1e-6 && Math.abs(Math.abs(k.y) - g.Y) < 1e-6
+  const tied = !hooked || hookTied(i, g.ties, d.ldh, above(g.X, g.Y)); const corner = k => Math.abs(Math.abs(k.x) - g.X) < 1e-6 && Math.abs(Math.abs(k.y) - g.Y) < 1e-6
   const usable = pairs.filter(k => tied || !corner(k[0])).filter(k => k.some(q => q.ok)); const far = usable.flat().filter(q => q.ok).reduce((a, b) => (!a || b.r > a.r ? b : a), null)
   const Ab = Math.PI * c.db ** 2 / 4; const share = shareBars(usable.map(k => k.reduce((m, q, n) => (q.ok ? m | (1 << n) : m), 0)), rods.length); const As = share.n * Ab
   // Every anchor has a bar near it that crosses the breakout surface: enough for supplementary reinforcement, which needs no full development beyond it.
   const supplementary = rods.every(([a, b]) => rows.some(k => k.top > 0 && Math.hypot(k.x - a, k.y - b) <= 0.5 * hef))
   const served = usable.length > 0 && share.n > 0; const byCorner = !served && !tied && pairs.some(k => corner(k[0]) && k.some(q => q.ok))
   const steps = far ? [given('r', far.r, 'mm', 'ACI 318-19 R17.5.2.1(a)', ['khoảng cách lớn nhất từ neo đến thép dọc được tính', 'largest distance from an anchor to a bar counted for it']), step('0.5h_{ef}', '', '0.5 · [h]', { h: hef }, 0.5 * hef, 'mm', 'ACI 318-19 R17.5.2.1(a)'),
-    step('l_{top}', 'h_{ef} − r/1.5 − c_{c}', '[h] − [r] / 1.5 − [c]', { h: hef, r: far.r, c: c.cover }, far.top, 'mm', 'DG1 Example 4.7-15'), hooked ? d.hook : d.straight,
+    step('l_{top}', paired(i) ? 'h_{ef} − r/1.5 − c_{top}' : 'h_{ef} − r/1.5 − c_{c}', '[h] − [r] / 1.5 − [c]', { h: hef, r: far.r, c: far.level }, far.top, 'mm', 'DG1 Example 4.7-15'), hooked ? d.hook : d.straight,
     step('l_{bot}', 'h_{a} − h_{ef} + r/1.5 + l_{f}', '[a] − [h] + [r] / 1.5 + [f]', { a: conc.h, h: hef, r: far.r, f: c.down }, far.bottom, 'mm', 'DG1 Example 4.7-15'), ...(hooked ? [d.straight] : []),
     given('n', usable.length, '', 'ACI 318-19 R17.5.2.1(a)', ['số thép dọc trong 0,5h_{ef} và neo đủ chiều dài', 'bars within 0.5h_{ef} and fully developed']),
     step('n_{s}', 'n_{a}·n_{i}/a_{i}', '[a] · [b] / [c]', { a: rods.length, b: share.bars, c: share.anchors }, share.n, '', 'ACI 318-19 R17.5.2.1(a)'), step('A_{s}', 'n_{s}·πd_{bar}^{2}/4', '[n] · π · [d]^{2} / 4', { n: share.n, d: c.db }, As, 'mm²', 'ACI 318-19 17.5.2.1')] : []
-  return { n: share.n, As, tied, byCorner, fy, supplementary, served, rows, pairs, usable, corner, share, hooked, clear, spacing, d, need, steps, state: limit(['Thép dọc quanh neo chịu kéo thay chóp bê tông', 'Bars around the anchors in place of concrete breakout'], As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [...steps, step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: As, f: c.fy }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]) }
+  return { n: share.n, As, tied, paired: paired(i), top: above(g.X, g.Y), byCorner, fy, supplementary, served, rows, pairs, usable, corner, share, hooked, clear, spacing, d, need, steps, state: limit(['Thép dọc quanh neo chịu kéo thay chóp bê tông', 'Bars around the anchors in place of concrete breakout'], As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [...steps, step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: As, f: c.fy }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]) }
+}
+/** As shareBars for bars of different strength: good[b] = { near, F, leg }. Returns the governing set with its ties, top legs and the force of the group. */
+function shareForce(good, rods) {
+  let best = null
+  for (let set = 1; set < 2 ** rods; set++) { const k = { anchors: 0, ties: 0, legs: 0, F: 0 }; for (const g of good) if (g.near & set) { k.F += g.F; k[g.leg ? 'legs' : 'ties']++ } for (let v = set; v; v &= v - 1) k.anchors++; k.Rn = rods * k.F / k.anchors; if (!best || k.Rn < best.Rn - 1e-6) best = k }
+  return best
+}
+/** Lengths the top legs of one direction need: hook at the bend, straight at the tip (ψ_t = 1.3, more than 300 mm of concrete below), lap. */
+export function legLengths(i, d) {
+  const { cage: c, conc } = i; const g = cageLayout(i); const along = d.dir === 'N'; const vs = d.legs.map(l => l.v).sort((a, b) => a - b); const gap = Math.min(along ? g.sy : g.sx, ...vs.slice(1).map((v, k) => v - vs[k])); const half = (along ? conc.B : conc.N) / 2
+  const inner = d.legs.filter(l => !l.corner).map(l => half - Math.abs(l.v) - c.db / 2); const side = Math.min(...inner, Infinity)
+  // ψ_o = 1 with 6d_b of concrete normal to the plane of the hook; the legs of corner bars have only the cover of the bar.
+  const make = (cover, cb) => development({ db: c.db, fy: c.fy, fc: conc.fc, cb: Math.min(d.z, gap / 2, cb), spacing: gap, cover: cover >= 6 * c.db - 1e-9 ? 63.5 : cover, cast: conc.h - d.z > 300 ? 1.3 : 1 })
+  const cs = c.cover + c.dt; const middle = make(side, Infinity); const corner = make(cs, cs + c.db / 2); const lst = Math.max(300, 1.3 * (d.legs.some(l => l.corner) ? corner : middle).raw)
+  return { middle, corner, gap, lst, joined: c.join === 'WELD' || (c.join === 'LAP' && c.lap >= lst - 1e-9) }
 }
 /** A tie leg along V and one across it cross the breakout bodies in shear of the anchors, as in Fig. R17.5.2.1(b). */
 export function tiesCross(i, rods) {
@@ -135,19 +204,20 @@ const TOP = 127 // 5 in, the depth in which 10.7.6.1.5 wants the top ties
  * side: the breakout body of a side edge, with the legs across V. `loaded`: rows along N that take
  * shear, counted from the edge ahead of it. Where an anchor has no such leg the result only says why: reach or length.
  */
-export function tieAnchors(i, grid, ca1, side, loaded = grid.m) {
+export function tieAnchors(i, grid, ca1, side, loaded = grid.m, withLegs = false) {
   const { cage: c, conc } = i; const g = cageLayout(i); const at = side ? grid.xs.slice(-loaded) : grid.ys; const lines = side ? g.xs : g.ys; const outer = side ? g.along : g.lateral
   const width = side ? conc.N : conc.B; const length = side ? conc.B : conc.N; const ca2 = width / 2 - Math.max(...at.map(Math.abs)); const near = Math.min(0.5 * ca1, 0.3 * ca2)
-  const legs = [[-outer, true], [outer, true], ...(c.cross ? lines.slice(1, -1).map(v => [v, false]) : [])]; const gaps = g.ties.slice(1).map((z, k) => z - g.ties[k]); const across = legs.map(l => l[0]).sort((a, b) => a - b); const fyt = i.tie.fy
+  const legs = [[-outer, true], [outer, true], ...(c.cross ? lines.slice(1, -1).map(v => [v, false]) : [])]; const gaps = g.ties.slice(1).map((z, k) => z - g.ties[k]); const across = legs.map(l => l[0]).sort((a, b) => a - b); const fyt = i.tie.fy; const hold = holds(i, g); const layers = g.ties.filter(z => z <= TOP); const held = (z, edge) => hold(z, edge ? 'corner' : side ? 'B' : 'N')
   const spacing = Math.min(...gaps, ...across.slice(1).map((v, k) => v - across[k])) // of hooked bars, Table 25.4.3.2 [1]: between layers and within one
-  const pairs = g.ties.filter(z => z <= TOP).flatMap(z => {
+  const pairs = layers.flatMap(z => {
     const above = z - c.dt / 2; const d = development({ db: c.dt, fy: fyt, fc: conc.fc, cb: c.dt, spacing, cover: above >= 6 * c.dt ? 63.5 : 0, tie: true }) // ψ_o = 1 with 6d_b normal to the plane of the hook
-    return legs.map(([v, edge]) => at.map(a => { const off = Math.abs(v - a); const front = ca1 - Math.hypot(off, z) / 1.5 - c.cover; const back = length - 2 * c.cover - front
+    return legs.filter(l => held(z, l[1])).map(([v, edge]) => at.map(a => { const off = Math.abs(v - a); const front = ca1 - Math.hypot(off, z) / 1.5 - c.cover; const back = length - 2 * c.cover - front
       // A bend with less than 63.5 mm of cover both beside and above would need the ties of 25.4.3.4 around it.
       return { v, a, edge, above, z, off, front, back, d, ok: off <= near + 1e-9 && front >= d.ldh - 1e-9 && back >= d.ldh - 1e-9 && (!edge || c.cover >= 63.5 || above >= 63.5) } }))
   })
+  const legged = withLegs ? topLegs(i, grid, { ca1, side, at, near }) : null; if (legged) return tiesAndLegs(i, { pairs, legged, at, near, ca1, ca2, side, length, spacing, fyt, deep: g.ties.filter(z => z > TOP).length, high: layers.filter(z => !held(z, false)).length, top: TOP })
   const good = pairs.filter(k => k.some(q => q.ok)); const share = good.length ? shareBars(good.map(k => k.reduce((m, q, n) => (q.ok ? m | (1 << n) : m), 0)), at.length) : null
-  const reach = { pairs, at, near, ca1, ca2, side, length, spacing, fyt, deep: g.ties.filter(z => z > TOP).length, top: TOP }
+  const reach = { pairs, at, near, ca1, ca2, side, length, spacing, fyt, deep: g.ties.filter(z => z > TOP).length, high: layers.filter(z => !held(z, false)).length, top: TOP }
   if (!share || share.n <= 0) return { ...reach, none: at.every((_, n) => pairs.some(k => k[n].off <= near + 1e-9)) ? 'length' : 'reach' }
   const all = good.flat().filter(q => q.ok); const far = all.reduce((a, b) => (b.front - b.d.ldh < a.front - a.d.ldh ? b : a)); const Ab = Math.PI * c.dt ** 2 / 4; const As = share.n * Ab; const fy = Math.min(fyt, 550)
   const es = good.reduce((m, k) => m + k[0].z, 0) / good.length + conc.grout; const arm = 0.85 * Math.min(2 * i.rod.hef, 2 * ca1); const raise = 1 + es / arm
@@ -158,10 +228,55 @@ export function tieAnchors(i, grid, ca1, side, loaded = grid.m) {
   const demand = D => [step('e_{s}', 'z_{t} + t_{g}', '[z] + [t]', { z: es - conc.grout, t: conc.grout }, es, 'mm'), step('z', '0.85·min(2h_{ef}; 2c_{a1})', '0.85 · min(2 · [h] ; 2 · [c])', { h: i.rod.hef, c: ca1 }, arm, 'mm'), step('T_{r}', 'V(1 + e_{s}/z)', '[V] · (1 + [e] / [z])', { V: D, e: es, z: arm }, D * raise, 'kN', 'ACI 318-19 R17.5.2.1')]
   return { ...reach, far, raise, es, arm, steps, demand, legs: good.length, Rn: As * fy, phi: 0.75 }
 }
+/**
+ * The top legs of facing L bars as anchor reinforcement in shear: pairs of a leg and an anchor in the form of tieAnchors. A continuous U
+ * is hooked at both faces. Where the legs are not joined each L stands for itself: hooked at its own face, straight to its tip.
+ */
+function topLegs(i, grid, { ca1, side, at, near }) {
+  const d = legLayout(i, grid.rods)?.[side ? 'B' : 'N']; if (!d) return null
+  const { cage: c, conc } = i; const L = legLengths(i, d); const cs = c.cover + c.dt; if (d.z > TOP) return { d, L, cs, pairs: [] }
+  const top = d.z - c.db / 2
+  const pairs = d.legs.flatMap(({ v, from, corner, clash }) => (L.joined ? ['U'] : ['FRONT', 'REAR']).map(part => at.map(a => {
+    const off = Math.abs(v - a); const k = corner ? L.corner : L.middle; const front = ca1 - Math.hypot(off, d.z) / 1.5 - cs; const rest = d.W - front; const back = part === 'FRONT' ? d.leg - front : rest; const ahead = part === 'REAR' ? d.leg - rest : front
+    const needFront = part === 'REAR' ? k.ld : k.ldh; const needBack = part === 'FRONT' ? k.ld : k.ldh
+    // 25.4.3.4: the bend at a corner has little cover beside it; with less than 63.5 mm above as well it would need ties around the leg.
+    const bare = corner && cs < 63.5 && top < 63.5
+    return { leg: true, part, v, from, a, edge: corner, bare, clash, above: top, z: d.z, off, front: ahead, back, d: k, needFront, needBack, ok: off <= near + 1e-9 && ahead >= needFront - 1e-9 && back >= needBack - 1e-9 && !bare && !clash }
+  })))
+  return { d, L, cs, pairs }
+}
+/** Ties and top legs together in place of concrete breakout in shear: every bar with its own strength. */
+function tiesAndLegs(i, { pairs: ties, legged, ...base }) {
+  const { cage: c, conc } = i; const { at, near, ca1, ca2, length, fyt } = base; const pairs = [...ties, ...legged.pairs]; const good = pairs.filter(k => k.some(q => q.ok)); const reach = { ...base, pairs, legged }
+  const Ft = Math.PI * c.dt ** 2 / 4 * Math.min(fyt, 550); const Fl = Math.PI * c.db ** 2 / 4 * Math.min(c.fy, 550)
+  const share = good.length ? shareForce(good.map(k => ({ near: k.reduce((m, q, n) => (q.ok ? m | (1 << n) : m), 0), F: k[0].leg ? Fl : Ft, leg: k[0].leg })), at.length) : null
+  if (!share || share.Rn <= 0) return { ...reach, none: at.every((_, n) => pairs.some(k => k[n].off <= near + 1e-9)) ? 'length' : 'reach' }
+  const least = leg => good.filter(k => Boolean(k[0].leg) === leg).flat().filter(q => q.ok).reduce((a, q) => { const spare = p => Math.min(p.front - (p.needFront ?? p.d.ldh), p.back - (p.needBack ?? p.d.ldh)); return !a || spare(q) < spare(a) ? q : a }, null)
+  const t = least(false); const l = least(true); const F = good.map(k => (k[0].leg ? Fl : Ft)); const Fs = F.reduce((a, b) => a + b, 0); const zs = good.reduce((m, k, n) => m + k[0].z * F[n], 0) / Fs
+  const es = zs + conc.grout; const arm = 0.85 * Math.min(2 * i.rod.hef, 2 * ca1); const raise = 1 + es / arm; const nt = good.filter(k => !k[0].leg).length; const nl = good.length - nt; const Rn = share.Rn
+  const r = q => Math.hypot(q.off, q.z); const FIG = 'ACI 318-19 Fig. R17.5.2.1b(ii)'
+  const tieSteps = t ? [given('r_{d}', r(t), 'mm', '', ['từ neo ở mặt bê tông đến nhánh đai bất lợi nhất được tính', 'from the anchor at the surface to the least favourable tie leg counted']), step('l_{1}', 'c_{a1} − r_{d}/1.5 − c_{c}', '[a] − [r] / 1.5 − [c]', { a: ca1, r: r(t), c: c.cover }, t.front, 'mm', FIG), step('l_{2}', 'b − 2c_{c} − l_{1}', '[b] − 2 · [c] − [l]', { b: length, c: c.cover, l: t.front }, t.back, 'mm', FIG), t.d.hook] : []
+  const W = legged.d.W; const inner = l && (l.part === 'REAR' ? W - l.back : l.front) // from the outside of the bend at the edge to the surface
+  const legSteps = l ? [given('r_{d,L}', r(l), 'mm', '', ['từ neo ở mặt bê tông đến chân L bất lợi nhất được tính', 'from the anchor at the surface to the least favourable top leg counted']), given('W_{U}', W, 'mm', '', ['chiều dài chữ U, phủ bì', 'length of the U, out to out']),
+    ...(l.part === 'REAR' ? [step('l_{2,L}', 'W_{U} − (c_{a1} − r_{d,L}/1.5 − c_{out})', '[W] − ([a] − [r] / 1.5 − [c])', { W, a: ca1, r: r(l), c: legged.cs }, l.back, 'mm', FIG), step('l_{1,L}', 'L_{L} − l_{2,L}', '[L] − [l]', { L: legged.d.leg, l: l.back }, l.front, 'mm', FIG)]
+      : [step('l_{1,L}', 'c_{a1} − r_{d,L}/1.5 − c_{out}', '[a] − [r] / 1.5 − [c]', { a: ca1, r: r(l), c: legged.cs }, inner, 'mm', FIG), l.part === 'U' ? step('l_{2,L}', 'W_{U} − l_{1,L}', '[W] − [l]', { W, l: inner }, l.back, 'mm', FIG) : step('l_{2,L}', 'L_{L} − l_{1,L}', '[L] − [l]', { L: legged.d.leg, l: inner }, l.back, 'mm', FIG)]),
+    { ...l.d.hook, label: 'l_{dh,L}' }, ...(l.part === 'U' ? [] : [{ ...l.d.straight, label: 'l_{d,L}' }])] : []
+  const steps = [step('min(0.5c_{a1}; 0.3c_{a2})', '', 'min(0.5 · [a] ; 0.3 · [b])', { a: ca1, b: ca2 }, near, 'mm', 'ACI 318-19 R17.5.2.1(b)'), ...tieSteps, ...legSteps,
+    given('n_{t}', nt, '', 'ACI 318-19 R17.5.2.1(b)', ['số nhánh đai hữu hiệu', 'effective tie legs']), given('n_{L}', nl, '', 'ACI 318-19 R17.5.2.1(b)', ['số chân L hữu hiệu', 'effective top legs']), ...(nt ? [step('F_{tie}', 'πd_{tie}^{2}/4·min(f_{yt}; 550)', 'π · [d]^{2} / 4 · min([f] ; 550)', { d: c.dt, f: fyt }, Ft, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')] : []), ...(nl ? [step('F_{L}', 'πd_{bar}^{2}/4·min(f_{y}; 550)', 'π · [d]^{2} / 4 · min([f] ; 550)', { d: c.db, f: c.fy }, Fl, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')] : []),
+    step('V_{n}', 'n_{a}(n_{t,i}F_{tie} + n_{L,i}F_{L})/a_{i}', '[a] · ([t] · [T] + [l] · [L]) / [s]', { a: at.length, t: share.ties, T: Ft, l: share.legs, L: Fl, s: share.anchors }, Rn, 'kN', 'ACI 318-19 17.5.2.1(b), 17.2.1')]
+  const demand = D => [step('e_{s}', 'z_{t} + t_{g}', '[z] + [t]', { z: zs, t: conc.grout }, es, 'mm'), step('z', '0.85·min(2h_{ef}; 2c_{a1})', '0.85 · min(2 · [h] ; 2 · [c])', { h: i.rod.hef, c: ca1 }, arm, 'mm'), step('T_{r}', 'V(1 + e_{s}/z)', '[V] · (1 + [e] / [z])', { V: D, e: es, z: arm }, D * raise, 'kN', 'ACI 318-19 R17.5.2.1')]
+  return { ...reach, far: l ?? t, raise, es, arm, steps, demand, legs: good.length, topLegs: nl, share, Rn, phi: 0.75 }
+}
 /** A crosstie drawn in line with an anchor: it has to be moved aside on site. */
 export const crosstieHits = (i, rods) => { const g = cageLayout(i); const room = (i.rod.d + i.cage.dt) / 2; const hit = (lines, k) => lines.slice(1, -1).some(v => rods.some(r => Math.abs(r[k] - v) < room)); return i.cage.cross && (hit(g.ys, 1) || hit(g.xs, 0)) }
+/** Whether a crosstie meets a top leg that crosses it at the same depth. */
+export function crosstieMeetsLeg(i, rods) {
+  const U = legLayout(i, rods); if (!U || !i.cage.cross) return false
+  const g = cageLayout(i); const hold = holds(i, g); const room = (i.cage.dt + i.cage.db) / 2 - 1e-6
+  return g.ties.some(z => [['B', U.N, g.nx], ['N', U.B, g.ny]].some(([dir, d, n]) => d && n > 2 && hold(z, dir) && Math.abs(z - d.z) < room))
+}
 /** Ties within 125 mm (5 in) of the top: at least three No. 3 or two No. 4, 10.7.6.1.5. */
-export const topTies = i => { const n = cageLayout(i).ties.filter(z => z <= 127).length; return { n, need: i.cage.dt >= 12.7 ? 2 : 3, ok: i.cage.dt >= 9.5 && n >= (i.cage.dt >= 12.7 ? 2 : 3) } }
+export const topTies = i => { const g = cageLayout(i); const hold = holds(i, g); const n = g.ties.filter(z => z <= 127 && hold(z, 'corner')).length; return { n, need: i.cage.dt >= 12.7 ? 2 : 3, ok: i.cage.dt >= 9.5 && n >= (i.cage.dt >= 12.7 ? 2 : 3) } }
 
 /**
  * Tensile stress of the pedestal at the depth of the anchor heads, elastic and uncracked section, against the modulus of rupture.
@@ -216,13 +331,18 @@ export function sectionMoment(i, Pu) {
     step('φP_{n}', '= P_{u}', '[p] · [P]', { p: phi, P: Pn }, phi * Pn, 'kN'), given('ΣF_{si}y_{i}', K, 'kN·m', '', ['mô men của các lớp thép quanh tâm tiết diện', 'moment of the bar layers about the centre of the section']), step('M_{n}', 'C_{c}(b_{x} − a)/2 + ΣF_{si}y_{i}', '[C] · ([h] − [a]) / 2 + [K]', { C: Cc, h, a, K }, Mn, 'kN·m', 'ACI 318-19 22.3, 22.4')] }
 }
 /**
- * The bars that replace concrete breakout also bend with the pedestal: at the depth of the heads the two uses are added.
- * T: rod tension, Vu: shear, both at strength level. The help of compression is left out.
+ * The bars that replace concrete breakout also bend with the pedestal, and their top legs may work in shear: at the depth of the heads
+ * the uses are added. T: rod tension, Vu: shear, both at strength level; legs: share of their strength the top legs use in shear.
+ * The help of compression is left out. replace: the bars stand in for breakout; if not, T only passes
+ * through all the bars of the section.
  */
-export function barsTogether(ctx, i, T, Vu, bars) {
+export function barsTogether(ctx, i, T, Vu, bars, legs = null, replace = true) {
   const H = i.rod.hef + i.conc.grout; const Mu = Vu * H; const q = sectionMoment(i, 0); if (!q || !(Mu > 0)) return
-  const R = bars.state.phi * bars.state.Rn; const M = q.phi * q.Mn; const u = T / R + Mu / M
-  ctx.interaction('rebarBend', 'pedestal', ['Thép dọc vừa thay chóp bê tông vừa chịu uốn, tại đầu neo', 'Bars replacing breakout and in bending, at the anchor heads'], u, [...q.steps, given('T_{u}', T, 'kN'), given('φN_{n}', R, 'kN', 'ACI 318-19 17.5.2.1'), step('M_{u}', 'V_{u}(h_{ef} + t_{g})', '[V] · [h]', { V: Vu, h: H }, Mu, 'kN·m'), step('φM_{n}', '', '[p] · [M]', { p: q.phi, M: q.Mn }, M, 'kN·m', 'ACI 318-19 22.3, 21.2.2'), step(['Tỉ số', 'Ratio'], 'T_{u}/φN_{n} + M_{u}/φM_{n}', '[T] / [R] + [M] / [Q]', { T, R, M: Mu, Q: M }, u)], 'ACI 318-19 R17.5.2.1, DG1 4.4.1')
+  const fy = Math.min(i.cage.fy, 550); const As = cageLayout(i).As; const pulled = replace || T > 0; const R = replace ? bars.state.phi * bars.state.Rn : 0.9 * As * fy; const M = q.phi * q.Mn; const u = (pulled ? T / R : 0) + (legs ?? 0) + Mu / M
+  const tension = !pulled ? [] : [given('T_{u}', T, 'kN'), replace ? given('φN_{n}', R, 'kN', 'ACI 318-19 17.5.2.1') : step('φN_{n}', '0.9A_{st}f_{y}', '0.9 · [A] · [f]', { A: As, f: fy }, R, 'kN', 'ACI 318-19 22.4.3.1, 21.2.2')]; const top = legs === null ? [] : [given('η_{V}', legs, '', 'ACI 318-19 17.5.2.1(b)', ['tỉ số lớn nhất của các kiểm tra chịu cắt có dùng chân L', 'largest ratio of the shear checks that use the top legs'])]
+  const name = legs === null ? ['Thép dọc vừa thay chóp bê tông vừa chịu uốn, tại đầu neo', 'Bars replacing breakout and in bending, at the anchor heads'] : !pulled ? ['Thép dọc vừa chịu cắt bằng chân L vừa chịu uốn bệ', 'Bars in shear through their top legs and in pedestal bending'] : ['Thép dọc vừa chịu kéo, vừa chịu cắt bằng chân L, vừa chịu uốn bệ', 'Bars in tension, in shear through their top legs and in pedestal bending']
+  const parts = [...(!pulled ? [] : [['T_{u}/φN_{n}', '[T] / [R]']]), ...(legs === null ? [] : [['η_{V}', '[L]']]), ['M_{u}/φM_{n}', '[M] / [Q]']]
+  ctx.interaction('rebarBend', 'pedestal', name, u, [...q.steps, ...tension, ...top, step('M_{u}', 'V_{u}(h_{ef} + t_{g})', '[V] · [h]', { V: Vu, h: H }, Mu, 'kN·m'), step('φM_{n}', '', '[p] · [M]', { p: q.phi, M: q.Mn }, M, 'kN·m', 'ACI 318-19 22.3, 21.2.2'), step(['Tỉ số', 'Ratio'], parts.map(k => k[0]).join(' + '), parts.map(k => k[1]).join(' + '), { T, R, L: legs ?? 0, M: Mu, Q: M }, u)], 'ACI 318-19 R17.5.2.1, DG1 4.4.1')
 }
 /**
  * Strength of the pedestal at its base: axial force with the moment V(h_a + t_g), shear in the ties and shear friction on the footing.
@@ -267,8 +387,8 @@ export function cageStrength(ctx, i, load, k, { d, tied }) {
     ctx.rule('tieShear', high ? ['Bước đai ≤ d/4, 300 mm khi đai chịu cắt lớn', 'Tie spacing ≤ d/4, 300 mm where the ties carry a high shear'] : ['Bước đai ≤ d/2, 600 mm khi đai chịu cắt', 'Tie spacing ≤ d/2, 600 mm where the ties carry shear'], s, high ? Math.min(dd / 4, 300) : Math.min(dd / 2, 600), 'max', 'ACI 318-19 10.7.6.5.2')
   }
   ctx.checks.push(...aci.checks)
-  const hooked = c.end === 'HOOK' && tied // without the ties of 25.4.3.4 the corner hooks give nothing
-  ctx.rule('cageAbove', hooked ? ['Đoạn thép dọc trên chân bệ ≥ l_{dh}', 'Bars developed above the base of the pedestal ≥ l_{dh}'] : ['Đoạn thép dọc trên chân bệ ≥ l_{d}', 'Bars developed above the base of the pedestal ≥ l_{d}'], conc.h - c.cover, hooked ? d.ldh : d.ld, 'min', 'ACI 318-19 25.4.1.1, 22.9.5.1')
+  const hooked = c.end !== 'STRAIGHT' && tied // without the ties of 25.4.3.4 the corner hooks give nothing
+  ctx.rule('cageAbove', hooked ? ['Đoạn thép dọc trên chân bệ ≥ l_{dh}', 'Bars developed above the base of the pedestal ≥ l_{dh}'] : ['Đoạn thép dọc trên chân bệ ≥ l_{d}', 'Bars developed above the base of the pedestal ≥ l_{d}'], conc.h - (paired(i) ? c.legz + c.db * (c.legs === 'BOTH' ? 0.5 : -0.5) : c.cover), hooked ? d.ldh : d.ld, 'min', 'ACI 318-19 25.4.1.1, 22.9.5.1')
   ctx.rule('cageFoot', ['Thép dọc neo trong móng ≥ l_{dh}', 'Bars developed in the footing ≥ l_{dh}'], c.down, d.ldh, 'min', 'ACI 318-19 25.4.3.1')
 }
 /** Detailing of the cage, ACI 318-19 Chapters 10, 16, 20 and 25. */
@@ -279,6 +399,13 @@ export function cageRules(ctx, i, rods, headWidth) {
   ctx.rule('cageClear', ['Khoảng hở giữa các thép dọc ', 'Clear spacing of the longitudinal bars'], Math.min(g.sx, g.sy) - c.db, Math.max(38, 1.5 * c.db, 4 / 3 * c.agg), 'min', 'ACI 318-19 25.2.3')
   for (const [id, side, n, name] of [['barsN', conc.N, g.nx, 'N'], ['barsB', conc.B, g.ny, 'B']]) if (side > WIDE) ctx.rule(id, [`Cạnh bệ theo ${name} dài hơn 500 mm: số thép dọc ≥ 3 `, `Pedestal side along ${name} longer than 500 mm: at least 3 bars`], n, MANY, 'min', ['Cấu tạo Việt Nam', 'Vietnamese detailing'], '')
   ctx.rule('cageCover', ['Lớp bảo vệ ≥ 38 mm', 'Cover ≥ 38 mm'], c.cover, 38, 'min', 'ACI 318-19 Table 20.5.1.3.1')
+  const U = legLayout(i, rods)
+  if (U) {
+    const dirs = [U.N, U.B].filter(Boolean); const long = bend(c.db) + 13 * c.db
+    ctx.rule('legCover', ['Lớp bảo vệ trên chân L ≥ 38 mm', 'Cover above the top legs ≥ 38 mm'], c.legz - c.db / 2, 38, 'min', 'ACI 318-19 Table 20.5.1.3.1')
+    ctx.rule('legHook', [`Chân L dài đủ móc chuẩn 90°: bán kính uốn ${bend(c.db) / c.db}d_{bar} + d_{bar} + 12d_{bar}`, `Top leg long enough for a standard 90° hook: bend radius ${bend(c.db) / c.db}d_{bar} + d_{bar} + 12d_{bar}`], Math.min(...dirs.map(d => d.leg)), long, 'min', 'ACI 318-19 Table 25.3.1')
+    ctx.rule('legClear', ['Khoảng hở giữa các chân L song song', 'Clear spacing of parallel top legs'], Math.min(...dirs.map(d => { const v = d.legs.map(l => l.v).sort((a, b) => a - b); return Math.min(...v.slice(1).map((x, k) => x - v[k])) })) - c.db, Math.max(25, c.db, 4 / 3 * c.agg), 'min', 'ACI 318-19 25.2.1')
+  }
   ctx.rule('tieSize', ['Đường kính đai (No. 3)', 'Tie diameter (No. 3)'], c.dt, 9.5, 'min', 'ACI 318-19 25.7.2.2')
   if (tieStep(c) > 0) ctx.rule('tieSpacing', ['Bước đai ≤ 16d_{bar}, 48d_{tie}, cạnh nhỏ của bệ', 'Tie spacing ≤ 16d_{bar}, 48d_{tie}, least pedestal side'], tieStep(c), Math.min(16 * c.db, 48 * c.dt, least), 'max', 'ACI 318-19 25.7.2.1')
   const close = Math.min(c.nt > 0 ? c.st : Infinity, c.top > 1 ? c.st0 : Infinity); if (Number.isFinite(close)) ctx.rule('tieClear', ['Khoảng hở giữa các đai ≥ 4/3 cỡ cốt liệu', 'Clear spacing of the ties ≥ 4/3 of the aggregate size'], close - c.dt, 4 / 3 * c.agg, 'min', 'ACI 318-19 25.7.2.1(a)')
@@ -297,26 +424,43 @@ export function cageRules(ctx, i, rods, headWidth) {
 
 // ---- drawing ----
 export const BAR = '#3f6b4f'; export const TIE = '#8a5a9e'
-export const cageText = (i, vi) => { const c = i.cage; const g = cageLayout(i); const a = v => F.show(v); return [`${g.n} D${c.db} ${vi ? `dọc, mỗi cạnh ${g.nx} × ${g.ny}` : `longitudinal, ${g.nx} × ${g.ny} per face`}`, `${vi ? 'đai' : 'ties'} D${c.dt}: ${c.top}${c.top > 1 ? ` @ ${a(c.st0)}` : ''}${c.nt ? ` + ${c.nt} @ ${a(c.st)}` : ''}`] }
+export const cageText = (i, vi) => { const c = i.cage; const g = cageLayout(i); const a = v => F.show(v); return [`${g.n} D${c.db} ${vi ? `dọc, mỗi cạnh ${g.nx} × ${g.ny}` : `longitudinal, ${g.nx} × ${g.ny} per face`}${paired(i) ? (vi ? ', đầu chữ U' : ', U tops') : ''}`, `${vi ? 'đai' : 'ties'} D${c.dt}: ${c.top}${c.top > 1 ? ` @ ${a(c.st0)}` : ''}${c.nt ? ` + ${c.nt} @ ${a(c.st)}` : ''}`] }
+const WELD = '#b0673a'
+/** Drawn length of the weld between the two legs: the overlap, or a fixed length where the weld is only stated. */
+const weldOf = (i, d) => (i.cage.join === 'WELD' ? Math.min(10 * i.cage.db, 0.5 * d.W) : i.cage.join === 'TACK' ? 2 * i.cage.db : 0)
+/** Whether the bar at x, y ends in one of the top legs of U. */
+const turned = (U, g, x, y) => { if (!U) return false; const X = Math.abs(Math.abs(x) - g.X) < 1e-6; const Y = Math.abs(Math.abs(y) - g.Y) < 1e-6; return X && Y ? true : Boolean(X ? U.N : U.B) }
+/** Axes of the top legs in plan as [from, to, kind, depth]; a leg beside an anchor leaves the line of its bar before the first anchor. */
+function legLines(i, rods) {
+  const U = legLayout(i, rods); if (!U) return []
+  const g = cageLayout(i)
+  return [U.N, U.B].filter(Boolean).flatMap(d => { const along = d.dir === 'N'; const end = along ? g.X : g.Y; const first = Math.min(0.98 * end, Math.max(...rods.map(r => Math.abs(r[along ? 0 : 1])))); const at = (u, v) => (along ? [u, v] : [v, u]); const w = weldOf(i, d) / 2
+    return d.legs.flatMap(l => [...(Math.abs(l.v - l.from) > 1e-6 ? [[at(-end, l.from), at(-first, l.v)], [at(-first, l.v), at(first, l.v)], [at(first, l.v), at(end, l.from)]] : [[at(-end, l.v), at(end, l.v)]]).map(k => [...k, 'bar', d.z]), ...(w ? [[at(-w, l.v), at(w, l.v), 'weld', d.z]] : [])]) })
+}
 /** Elevation: z0 is the level of the pedestal top in the view. */
-export function cageElevation(v, i, z0) {
+export function cageElevation(v, i, z0, rods) {
   const g = cageLayout(i); const { cage: c, conc } = i
   for (const z of g.ties.filter(k => k < conc.h)) v.line(-g.along, z0 + z, g.along, z0 + z, TIE, 1.6)
-  for (const x of g.xs) { v.line(x, z0 + c.cover + c.db / 2, x, z0 + conc.h, BAR, 2.4); if (c.end === 'HOOK' && Math.abs(x) > 1e-6) v.line(x, z0 + c.cover + c.db / 2, x - Math.sign(x) * Math.min(12 * c.db, 0.8 * g.X), z0 + c.cover + c.db / 2, BAR, 2.4) }
+const U = legLayout(i, rods); const up = topOf(i, g)
+  for (const x of g.xs) { const z = z0 + (U ? up(x, Math.abs(Math.abs(x) - g.X) < 1e-6 ? 0 : g.Y) : c.cover) + c.db / 2; v.line(x, z, x, z0 + conc.h, BAR, 2.4); if (c.end !== 'STRAIGHT' && !U && Math.abs(x) > 1e-6) v.line(x, z, x - Math.sign(x) * Math.min(12 * c.db, 0.8 * g.X), z, BAR, 2.4) }
+  if (U?.N) { v.line(-g.X, z0 + U.N.z, g.X, z0 + U.N.z, BAR, 2.4); if (c.join !== 'LAP') v.line(-weldOf(i, U.N) / 2, z0 + U.N.z, weldOf(i, U.N) / 2, z0 + U.N.z, WELD, 4) }
+  if (U?.B) for (const l of U.B.legs) v.circle(l.v, z0 + U.B.z, Math.max(c.db / 2, 2.4 / v.k), BAR)
 }
-export function cagePlan(q, i) {
+export function cagePlan(q, i, rods) {
   const g = cageLayout(i); const ring = [[-g.along, -g.lateral], [g.along, -g.lateral], [g.along, g.lateral], [-g.along, g.lateral]]; ring.forEach((p, k) => q.line(...p, ...ring[(k + 1) % 4], TIE, 1.8))
   if (i.cage.cross) { for (const x of g.xs.slice(1, -1)) q.line(x, -g.lateral, x, g.lateral, TIE, 1); for (const y of g.ys.slice(1, -1)) q.line(-g.along, y, g.along, y, TIE, 1) }
   for (const [x, y] of g.bars) q.circle(x, y, Math.max(i.cage.db / 2, 2.6 / q.k), BAR)
+  for (const [p, r, kind] of legLines(i, rods)) q.line(...p, ...r, kind === 'weld' ? WELD : BAR, kind === 'weld' ? 4 : 2)
 }
 /** Bars and ties in the 3D scene; top of the pedestal at z = 0, cut at `depth`. */
-export function drawCage(s, i, depth) {
-  const { cage: c } = i; const g = cageLayout(i); const end = -depth; const hook = Math.min(12 * c.db, 0.8 * Math.min(g.X, g.Y)); const z0 = -c.cover - c.db / 2
-  for (const [x, y] of g.bars) { s.line([x, y, end], [x, y, z0], { color: BAR, w: 3.2 }); if (c.end === 'HOOK') { const side = Math.abs(Math.abs(y) - g.Y) < 1e-6; s.line([x, y, z0], side ? [x, y - Math.sign(y) * hook, z0] : [x - Math.sign(x) * hook, y, z0], { color: BAR, w: 3.2 }) } }
-  const a = g.along; const b = g.lateral
+export function drawCage(s, i, depth, rods) {
+  const { cage: c } = i; const g = cageLayout(i); const end = -depth; const hook = Math.min(12 * c.db, 0.8 * Math.min(g.X, g.Y)); const up = topOf(i, g); const U = legLayout(i, rods)
+  for (const [x, y] of g.bars) { const z0 = -up(x, y) - c.db / 2; s.line([x, y, end], [x, y, z0], { color: BAR, w: 3.2 }); if (c.end !== 'STRAIGHT' && !turned(U, g, x, y)) { const side = Math.abs(Math.abs(y) - g.Y) < 1e-6; s.line([x, y, z0], side ? [x, y - Math.sign(y) * hook, z0] : [x - Math.sign(x) * hook, y, z0], { color: BAR, w: 3.2 }) } }
+  for (const [p, r, kind, z] of legLines(i, rods)) s.line([...p, -z], [...r, -z], kind === 'weld' ? { color: WELD, w: 5 } : { color: BAR, w: 3.2 })
+  const a = g.along; const b = g.lateral; const hold = holds(i, g)
   for (const z of g.ties.filter(k => k < depth)) {
     const ring = [[-a, -b], [a, -b], [a, b], [-a, b]]; ring.forEach((p, k) => s.line([...p, -z], [...ring[(k + 1) % 4], -z], { color: TIE, w: 2 }))
-    if (c.cross) { for (const x of g.xs.slice(1, -1)) s.line([x, -b, -z], [x, b, -z], { color: TIE, w: 1.2 }); for (const y of g.ys.slice(1, -1)) s.line([-a, y, -z], [a, y, -z], { color: TIE, w: 1.2 }) }
+    if (c.cross) { if (hold(z, 'B')) for (const x of g.xs.slice(1, -1)) s.line([x, -b, -z], [x, b, -z], { color: TIE, w: 1.2 }); if (hold(z, 'N')) for (const y of g.ys.slice(1, -1)) s.line([-a, y, -z], [a, y, -z], { color: TIE, w: 1.2 }) }
   }
   return g
 }

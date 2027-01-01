@@ -10,6 +10,16 @@ const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻ�
     page.on('dialog', d => d.accept())
     const shot = async (name, target = page) => { if (shots) await target.screenshot({ path: path.join(shots, `${name}.png`), ...(target === page ? { fullPage: true } : {}) }) }
     // The launcher opens the hosted panel with the private code after '#'; the panel hands it to the workspace.
+    // The page that asked for the launch stays and takes the connection: first from the tab an older connector opens, then with its own code.
+    const asking = await context.newPage(); await asking.goto(base + '#/modules/steel/sap2000-design'); const go = asking.locator('[data-action=launch]')
+    assert.ok(!(await go.getAttribute('href')).includes('pair=')); await go.click(); await asking.locator('[data-waiting]').waitFor()
+    const url = new URL(`sap2000-api/26.2.0/index.html?design=vi#token=${token}`, base).href // opened fresh, as Windows does: a tab with one history entry may close itself
+    const [tab] = await Promise.all([context.waitForEvent('page'), asking.evaluate(u => { window.open(u, '_blank', 'noopener') }, url)]); if (!tab.isClosed()) await tab.waitForEvent('close')
+    await asking.locator('[data-model]').waitFor(); assert.equal(await asking.locator('[data-waiting]').count(), 0); await asking.close()
+    const paired = await context.newPage(); await paired.goto(base + '#/modules/steel/sap2000-design'); const link = paired.locator('[data-action=launch]'); const code = /&pair=([0-9a-f]{32})$/.exec(await link.getAttribute('href'))[1]; await link.click(); await paired.locator('[data-waiting]').waitFor()
+    if (shots) await paired.screenshot({ path: `${shots}/waiting.png` })
+    const tabs = context.pages().length; const sent = await fetch('http://127.0.0.1:8010/API_IF_SAP26.2.0_V2/pair', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }); assert.equal(sent.status, 200)
+    await paired.locator('[data-model]').waitFor(); assert.equal(context.pages().length, tabs, 'no tab opens'); await paired.close()
     await page.goto(new URL(`sap2000-api/26.2.0/index.html?design=vi#token=${token}`, base).href); await page.waitForURL(/#\/modules\/steel\/sap2000-design/)
     await page.locator('[data-model]').waitFor(); assert.match(await page.locator('[data-model]').innerText(), /Portal\.sdb · 8 /); assert.ok(!page.url().includes(token))
     assert.deepEqual(await page.locator('[data-role]').allInnerTexts(), ['Cột thép 3', 'Kèo thép 2', 'Tường chắn mái 1', 'Canopy 1', 'Khác 1']); // Frames 1 and 3 are selected in the synthetic SAP2000: they are taken on reading, and again on request.

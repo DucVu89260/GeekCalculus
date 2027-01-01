@@ -27,7 +27,7 @@ def main():
     except OSError as error:
         raise SystemExit('Port8010 is occupied. Finish active reads and stop the V1/V2 connector with Ctrl+C first; do not close SAP2000.') from error
     token=os.environ.get('SAP2000_V2_TOKEN') or secrets.token_urlsafe(32)
-    app=create_app(token)
+    app=create_app(token,pair=os.environ.pop('SAP2000_V2_PAIR',None))
     if not args.no_browser:
         timer=threading.Timer(1,lambda:webbrowser.open((args.web_url or 'http://127.0.0.1:'+str(PORT)+'/?lang=vi')+'#token='+quote(token,safe='')))
         timer.daemon=True;timer.start()

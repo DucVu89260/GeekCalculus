@@ -2,10 +2,12 @@
 import os
 import json
 from pathlib import Path
+import re
 import secrets
 import threading
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+import time
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.cors import CORSMiddleware
@@ -16,11 +18,13 @@ from ..member_forces.sap2000 import SapError, ExtractionRequest
 from ..member_forces.api import execute as process, extremes, position_samples, export_connections
 from ..member_forces.models import ExtremeRequest, PositionRequest, ExportRequest
 from .contract import API_NAME, API_PREFIX, BUILD_ID, GROUPS, DEFAULT_GROUPS
-from .models import SnapshotRequest, TableRequest
+from .models import PairRequest, SnapshotRequest, TableRequest
 from .worker import run_worker
 
+PAIR_SECONDS=600
 
-def create_app(token=None,operation_runner=None,instance_scanner=None):
+
+def create_app(token=None,operation_runner=None,instance_scanner=None,pair=None):
     token=token if token is not None else os.environ.get('SAP2000_V2_TOKEN','')
     if len(token)<32:raise RuntimeError('V2 requires a random bearer token of at least32 characters')
     bearer=HTTPBearer(auto_error=False)
@@ -39,6 +43,21 @@ def create_app(token=None,operation_runner=None,instance_scanner=None):
             try:return runner(command,settings,payload)
             except SapError as error:raise HTTPException(503,str(error)) from error
     auth=[Depends(authenticate)]
+    # The page that asked for the launch collects the token once, with the one-time code it made itself. No browser tab is opened.
+    waiting={'code':None,'until':0.0};pair_lock=threading.Lock()
+    def wait_for(code):
+        with pair_lock:waiting.update(code=code,until=time.monotonic()+PAIR_SECONDS)
+    if pair and re.fullmatch('[0-9a-f]{32}',pair):wait_for(pair)
+    @app.post(API_PREFIX+'/pair',dependencies=auth)
+    def allow_pair(payload:PairRequest):wait_for(payload.code);return {'waiting':True}
+    @app.get(API_PREFIX+'/pair/{code}')
+    def collect_pair(code:str,origin:str|None=Header(default=None)):
+        if origin not in WEB_ORIGINS:raise HTTPException(403,'Only the GeekCalculus page can collect the connection')
+        with pair_lock:
+            known=waiting['code'] and time.monotonic()<waiting['until'] and secrets.compare_digest(waiting['code'].encode(),code.encode())
+            if not known:raise HTTPException(404,'No connection is waiting for this page')
+            waiting['code']=None
+        return JSONResponse({'token':token},headers={'Cache-Control':'no-store'})
     @app.get('/',include_in_schema=False)
     def panel():
         return FileResponse(Path(__file__).with_name('panel.html'),headers={
@@ -58,13 +77,13 @@ def create_app(token=None,operation_runner=None,instance_scanner=None):
     def handoff_module():return FileResponse(Path(__file__).with_name('design_handoff.mjs'),media_type='text/javascript',headers={'Cache-Control':'no-store'})
     @app.get(API_PREFIX+'/connection',dependencies=auth)
     def connection():
-        with lock:return {'api_name':API_NAME,'build_id':BUILD_ID,'transport':'dotnet','web_panel_supported':True,'pid':settings.pid,'dll_path':settings.dll_path,'expected_model':settings.expected_model}
+        with lock:return {'api_name':API_NAME,'build_id':BUILD_ID,'transport':'dotnet','web_panel_supported':True,'pairing':True,'pid':settings.pid,'dll_path':settings.dll_path,'expected_model':settings.expected_model}
     @app.put(API_PREFIX+'/connection',dependencies=auth)
     def configure(payload:ConnectionRequest):
         nonlocal settings
         with lock:
             settings=ConnectionSettings(pid=payload.pid,dll_path=payload.dll_path,expected_model=payload.expected_model)
-            return {'api_name':API_NAME,'build_id':BUILD_ID,'transport':'dotnet','web_panel_supported':True,'pid':settings.pid,'dll_path':settings.dll_path,'expected_model':settings.expected_model}
+            return {'api_name':API_NAME,'build_id':BUILD_ID,'transport':'dotnet','web_panel_supported':True,'pairing':True,'pid':settings.pid,'dll_path':settings.dll_path,'expected_model':settings.expected_model}
     @app.get(API_PREFIX+'/instances',dependencies=auth)
     def instances():
         with lock:

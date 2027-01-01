@@ -56,3 +56,13 @@ test('report of a beam with overhangs: places from support 1, doubled length, li
   const c = result.ASD.governing.flexure; if (c.K) assert.ok(lines.some(l => l.kind === 'calc' && l.value.startsWith('2 × 2,400 = 4,800 mm')))
   assert.ok(all.includes('-2,400 – 0')); assert.equal(c.K, 2)
 })
+test('every governing check carries its ratio for the ring, in the summary and in its own part', () => {
+  for (const [name, edit] of Object.entries({ start: () => {}, ...variants })) for (const method of ['LRFD', 'ASD']) {
+    const form = F.defaultForm(); edit(form); const result = F.calculate(form)
+    const governing = [...Object.values(result[method].governing), ...(result.deflection.worst ? [result.deflection.worst] : [])].map(c => c.ratio).sort()
+    const lines = buildReport({ form, result, method, locale: 'vi' }).blocks.flatMap(b => b.lines)
+    assert.deepEqual(lines.filter(l => l.kind === 'table').flatMap(l => l.rows.flat()).filter(c => c?.ratio != null).map(c => c.ratio).sort(), governing, name)
+    const own = lines.filter(l => l.kind === 'calc' && l.ratio != null).map(l => l.ratio).sort()
+    assert.equal(own.length, governing.length, name); own.forEach((r, i) => assert.ok(Math.abs(r - governing[i]) < 1e-9 * Math.max(1, r), `${name} ${r} ${governing[i]}`))
+  }
+})

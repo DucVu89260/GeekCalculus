@@ -45,7 +45,9 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const factor = f => (lrfd ? `φ = ${n(f.phi)}` : `Ω = ${n(f.omega)}`)
   const design = (symbol, nominal, f, show) => calc(lrfd ? `φ${symbol}_{n}` : `${symbol}_{n}/Ω`, factor(f), show(available(nominal, f, method)), lrfd ? 'B3.2.2' : 'B3.2.1', lrfd ? `${n(f.phi)} × ${show(nominal)}` : `${show(nominal)} / ${n(f.omega)}`)
   const cm3 = v => `${n(v / 1e3, 2)}·10³`
-  const share = (demand, capacity, show, clause) => { const ratio = Math.abs(demand / capacity); return calc(m('Tỉ số', 'Ratio'), m('yêu cầu / khả năng', 'required / available'), verdict(ratio), clause, `${show(demand)} / ${show(capacity)}`) }
+  /** A line of the ratio itself; the report draws its ring. */
+  const ratioLine = (ratio, formula, clause, numbers) => ({ ratio, ...calc(m('Tỉ số', 'Ratio'), formula, verdict(ratio), clause, numbers) })
+  const share = (demand, capacity, show, clause) => { const ratio = Math.abs(demand / capacity); return ratioLine(ratio, m('yêu cầu / khả năng', 'required / available'), clause, `${show(demand)} / ${show(capacity)}`) }
   const verdict = ratio => `${n(ratio, 3)} ${ratio <= 1 ? '≤ 1' : '> 1'} → ${ratio <= 1 ? m('đạt', 'OK') : m('không đạt', 'not OK')}`
   const place = c => (c.support !== undefined ? `${m('gối', 'support')} ${c.support + 1}` : `x = ${metres(c.x)} m`)
   const at = c => text(`${m('Tổ hợp', 'Combination')} ${c.combination}; ${place(c)}${c.member === undefined ? '' : `; ${m('thanh của nhịp', 'member of span')} ${c.member + 1}, ${nameOf(c.member)}`}.`)
@@ -130,7 +132,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     diagramFigure({ geometry, curves: [{ points: shears.max }, { points: shears.min, color: '#b0673a' }], n, divisor: 1e3, unit: 'kN', flip: -1, peaksAtSupports: true, title: m(`Biểu đồ bao lực cắt V của ${runs.length} tổ hợp ${method}`, `Shear V envelope of ${runs.length} ${method} combinations`) }),
     result.weakAnalysis && (() => { const e = envelopePoints(result.weakAnalysis[method].combinations, 'M'); return diagramFigure({ geometry, curves: [{ points: e.max }, { points: e.min, color: '#b0673a' }], n, divisor: 1e6, digits: 3, unit: 'kN·m', title: m('Biểu đồ bao M_{y}', 'M_{y} envelope') }) })())
   if (run) add(m('Tổ hợp bất lợi nhất', 'Worst combination'),
-    text(m(`Tổ hợp ${run.id} cho tỉ số lớn nhất ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} tại ${place(worst)}. Nét đứt đỏ là vị trí này.`, `Combination ${run.id} gives the largest ratio, ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} at ${place(worst)}. The dashed red line marks it.`)),
+    { ratio: worst.ratio, ...text(m(`Tổ hợp ${run.id} cho tỉ số lớn nhất ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} tại ${place(worst)}. Nét đứt đỏ là vị trí này.`, `Combination ${run.id} gives the largest ratio, ${n(worst.ratio, 3)}: ${checkName().toLowerCase()} at ${place(worst)}. The dashed red line marks it.`)) },
     loadFigure({ geometry, rows: ['WEB', 'ACROSS'].filter(d => d === 'WEB' || result.weakAnalysis).map(direction => { const c = form.combinations.filter(q => q.method === method)[runs.indexOf(run)]; const { method: _, ...factors } = c; return loadRows({ form, factors, direction, own, name: `${run.id}${sides[direction]}` }) }), n, dimensions: true, title: m('Tải trọng đã nhân hệ số của tổ hợp này, gồm trọng lượng bản thân nếu có', 'Factored loads of this combination, including self weight if used') }),
     diagramFigure({ geometry, curves: [{ points: stationPoints(run, 'M') }], n, divisor: 1e6, unit: 'kN·m', at: worst.x, title: m(`Mô men M_{x}, tổ hợp ${run.id}`, `Moment M_{x}, combination ${run.id}`) }),
     diagramFigure({ geometry, curves: [{ points: stationPoints(run, 'V'), color: '#b0673a' }], n, divisor: 1e3, unit: 'kN', at: worst.x, flip: -1, peaksAtSupports: true, title: m(`Lực cắt V, tổ hợp ${run.id}`, `Shear V, combination ${run.id}`) }),
@@ -191,7 +193,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   if (g.bendingShear) {
     const c = g.bendingShear
     recomputed.bendingShear = Math.hypot(c.demand.M / c.capacity.M, c.demand.V / c.capacity.V)
-    add(m('Uốn và cắt đồng thời', 'Combined bending and shear'), at(c), calc('M; V', m('từ phân tích nội lực', 'from the analysis'), `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', m('M_{a,o} lấy tại F_{n} = F_{y}', 'M_{a,o} at F_{n} = F_{y}'), `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), calc(m('Tỉ số', 'Ratio'), '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', verdict(c.ratio), 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
+    add(m('Uốn và cắt đồng thời', 'Combined bending and shear'), at(c), calc('M; V', m('từ phân tích nội lực', 'from the analysis'), `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', m('M_{a,o} lấy tại F_{n} = F_{y}', 'M_{a,o} at F_{n} = F_{y}'), `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), ratioLine(c.ratio, '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
   }
   if (g.webCrippling) {
     const c = g.webCrippling
@@ -212,7 +214,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     const [a, b] = c.clause === 'H3-3' ? [0.86, 1.65] : [0.91, 1.33]
     recomputed.bendingCrippling = a * Math.abs(c.demand.P) / c.nominal.Pn + Math.abs(c.demand.M) / c.nominal.Mno
     add(m('Uốn và bẹp bụng đồng thời', 'Combined bending and web crippling'), at(c), calc('P; M', '', `${kN(c.demand.P)}; ${kNm(c.demand.M)}`), calc('P_{n}; M_{no}', c.clause === 'H3-3' ? m('tổng của hai thanh Z', 'total of both Z members') : '', `${kN(c.nominal.Pn)}; ${kNm(c.nominal.Mno)}`, 'G5; F3'),
-      calc(m('Vế trái', 'Left side'), `${a} P/P_{n} + M/M_{no}`, n(c.value, 3), c.clause, `${n(a)} × ${n(Math.abs(c.demand.P) / c.nominal.Pn, 3)} + ${n(Math.abs(c.demand.M) / c.nominal.Mno, 3)}`), calc(m('Giới hạn', 'Limit'), lrfd ? `${b} φ; φ = 0.90` : `${b} / Ω; Ω = 1.70`, n(c.limit, 3), c.clause), calc(m('Tỉ số', 'Ratio'), m('vế trái / giới hạn', 'left side / limit'), verdict(c.ratio), c.clause, `${n(c.value, 3)} / ${n(c.limit, 3)}`))
+      calc(m('Vế trái', 'Left side'), `${a} P/P_{n} + M/M_{no}`, n(c.value, 3), c.clause, `${n(a)} × ${n(Math.abs(c.demand.P) / c.nominal.Pn, 3)} + ${n(Math.abs(c.demand.M) / c.nominal.Mno, 3)}`), calc(m('Giới hạn', 'Limit'), lrfd ? `${b} φ; φ = 0.90` : `${b} / Ω; Ω = 1.70`, n(c.limit, 3), c.clause), ratioLine(c.ratio, m('vế trái / giới hạn', 'left side / limit'), c.clause, `${n(c.value, 3)} / ${n(c.limit, 3)}`))
   }
   const weakOf = c => weakAxisStrength(sections[c.member], material, c.optionsY)
   const face = c => text(m(`Mặt chịu nén: ${c.optionsY.sign === 'positive' ? 'trái' : 'phải'}.`, `Compression face: ${c.optionsY.sign === 'positive' ? 'left' : 'right'}.`))
@@ -245,7 +247,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   if (g.bendingShearY) {
     const c = g.bendingShearY
     recomputed.bendingShearY = Math.hypot(c.demand.M / c.capacity.M, c.demand.V / c.capacity.V)
-    add(m('Uốn và cắt, trục y', 'Bending and shear, y axis'), at(c), calc('M; V', m('từ phân tích nội lực', 'from the analysis'), `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', '', `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), calc(m('Tỉ số', 'Ratio'), '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', verdict(c.ratio), 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
+    add(m('Uốn và cắt, trục y', 'Bending and shear, y axis'), at(c), calc('M; V', m('từ phân tích nội lực', 'from the analysis'), `${kNm(c.demand.M)}; ${kN(c.demand.V)}`), calc('M_{a,o}; V_{a}', '', `${kNm(c.capacity.M)}; ${kN(c.capacity.V)}`, 'F3; G2'), ratioLine(c.ratio, '√[(M/M_{a,o})^{2} + (V/V_{a})^{2}]', 'H2-1', `√(${n(Math.abs(c.demand.M / c.capacity.M), 3)}² + ${n(Math.abs(c.demand.V / c.capacity.V), 3)}²)`))
   }
   if (g.biaxial) {
     const c = g.biaxial
@@ -260,7 +262,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
       calc('M_{nx}', m('tính như phần uốn, tại vị trí này', 'as in the flexure part, at this place') + (c.Lb ? `; L_{b} = ${n(c.Lb, 0)} mm; C_{b} = ${n(c.Cb, 3)}` : ''), kNm(Mnx), 'F1', c.governing.x === 'uplift' ? '' : `min(${[x.global.Mne, x.local.Mnl, ...(x.distortional.status === 'COMPUTED' ? [x.distortional.Mnd] : [])].map(v => n(v / 1e6, 3)).join('; ')})`),
       calc('M_{ny}', m('tính như phần uốn quanh trục y', 'as in the y-axis part'), kNm(y.Mn), 'F1', `min(${y.states.map(v => n(v.Mn / 1e6, 3)).join('; ')})`),
       calc('M_{ax}; M_{ay}', factor(FACTORS.flexure), `${kNm(Max)}; ${kNm(May)}`, lrfd ? 'B3.2.2' : 'B3.2.1'),
-      calc(m('Tỉ số', 'Ratio'), 'M_{x}/M_{ax} + M_{y}/M_{ay}', verdict(c.ratio), 'H1.2-1', `${n(Math.abs(c.demand.Mx) / Max, 3)} + ${n(Math.abs(c.demand.My) / May, 3)}`))
+      ratioLine(c.ratio, 'M_{x}/M_{ax} + M_{y}/M_{ay}', 'H1.2-1', `${n(Math.abs(c.demand.Mx) / Max, 3)} + ${n(Math.abs(c.demand.My) / May, 3)}`))
   }
   const d = result.deflection.worst
   if (d) add(m('Độ võng', 'Deflection'), text(`${m('Tổ hợp', 'Combination')} ${d.combination}; ${zone(d.zone)}.`), calc('I', m('mô men quán tính hữu hiệu ở mức sử dụng', 'effective moment of inertia at service level'), `${n(result.deflectionInertia.values[{ overhangLeft: 0, overhangRight: sections.length - 1 }[d.zone] ?? d.zone] / 1e4, 2)} cm⁴`, 'L1'), calc('δ', m('lớn nhất trong đoạn này, từ phân tích với I trên', 'largest in this part of the beam, from the analysis with I above'), `${n(d.demand, 1)} mm`), calc(m('Giới hạn', 'Limit'), `${typeof d.zone === 'number' ? '' : '2'}L/${n(form.deflectionLimit, 0)}`, `${n(d.capacity, 1)} mm`, m('theo dự án', 'by project')), share(d.demand, d.capacity, v => `${n(v, 1)} mm`, ''))
@@ -268,7 +270,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
   const open = [...group.notComputed, ...(result.deflection.notComputed ?? [])]
   const verdicts = [group.verdict, result.deflection.verdict]
   const overall = verdicts.includes('FAIL') ? 'FAIL' : verdicts.every(v => v === 'PASS') ? 'PASS' : 'INCOMPLETE'
-  add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? zone(c.zone) : place(c), n(c.ratio, 3), c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
+  add(m('Tổng hợp', 'Summary'), table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Vị trí', 'Location'), m('Tỉ số', 'Ratio'), m('Điều khoản', 'Clause')], [...Object.values(g), ...(d ? [d] : [])].map(c => [labels[c.check], c.combination, c.check === 'deflection' ? zone(c.zone) : place(c), { ratio: c.ratio, value: n(c.ratio, 3) }, c.check === 'deflection' ? m('theo dự án', 'by project') : m(c.clause.replace('Table', 'Bảng'), c.clause)])),
     text({ PASS: m('Kết luận: đạt mọi kiểm tra nêu trên.', 'Conclusion: every check above is satisfied.'), FAIL: m('Kết luận: không đạt.', 'Conclusion: not satisfied.'), INCOMPLETE: m('Kết luận: chưa đủ kiểm tra nên chưa thể kết luận đạt.', 'Conclusion: some checks are missing, so the beam cannot be reported as satisfactory.') }[overall]),
     text(m('Chưa kiểm tra trong thuyết minh này:', 'Not checked in this report:')), uncheckedItems(result, form).map(id => text(`– ${uncheckedText(id, locale === 'vi')}`)),
     open.map(c => text(`${m('Chưa tính được', 'Not computed')} – ${labels[c.check]}: ${reasonText(c.reason, locale === 'vi')}`)),

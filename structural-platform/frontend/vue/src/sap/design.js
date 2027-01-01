@@ -51,7 +51,7 @@ export function sapDesign(results, code = null) {
 }
 
 // ---- positions ----
-export const defaultPositions = () => ({ start: true, middle: true, end: true, custom: '', all: true })
+export const defaultPositions = () => ({ start: true, offsetI: false, middle: true, offsetJ: false, end: true, custom: '', all: true })
 /** "0.25L; 3.2": fractions of the length or metres from End I. Null for text that cannot be read or lies outside the member. */
 export function parsePositions(text, L) {
   const parts = String(text ?? '').split(/[;\s]+/).filter(Boolean)
@@ -60,12 +60,16 @@ export function parsePositions(text, L) {
 }
 /** Station of an end: the joint itself at a base, otherwise the face of the rigid end offset when SAP2000 has one. */
 export const endStation = (end, L, faces, base) => (end === 'I' ? (base ? 0 : faces?.i ?? 0) : base ? L : faces?.end ?? L)
+/** `start` and `end` are the design ends (endStation); `offsetI` and `offsetJ` are always the faces. Marks at one station are merged and a real face gives the name. */
 export function positionMarks(settings, L, faces, bases = {}) {
   const marks = []
-  if (settings.start) marks.push(['start', endStation('I', L, faces, bases.I)])
-  if (settings.middle) marks.push(['middle', L / 2])
-  for (const x of parsePositions(settings.custom, L) ?? []) marks.push(['custom', x])
-  if (settings.end) marks.push(['end', endStation('J', L, faces, bases.J)])
+  const add = (name, x) => { const same = marks.find(k => Math.abs(k[1] - x) <= 1e-6); if (!same) marks.push([name, x]); else if ((name === 'offsetI' && faces?.i > 0) || (name === 'offsetJ' && faces?.j > 0)) same[0] = name }
+  if (settings.start) add('start', endStation('I', L, faces, bases.I))
+  if (settings.offsetI) add('offsetI', endStation('I', L, faces, false))
+  if (settings.middle) add('middle', L / 2)
+  for (const x of parsePositions(settings.custom, L) ?? []) add('custom', x)
+  if (settings.end) add('end', endStation('J', L, faces, bases.J))
+  if (settings.offsetJ) add('offsetJ', endStation('J', L, faces, false))
   return marks
 }
 /** Force vectors at the marks (interpolated only between neighbouring stations of one element), plus the other stations when asked. */

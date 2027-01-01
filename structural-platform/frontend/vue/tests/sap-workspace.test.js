@@ -11,7 +11,8 @@ import { designActions } from '../public/hi-design-steps.mjs'
 import * as handoff from '../../../engineering/structural_engine/sap2000_v2/design_handoff.mjs'
 import { classifyFrames, directionOf, roleOfName } from '../src/sap/roles.js'
 import { endContext, kindText } from '../src/sap/joints.js'
-import { defaultPositions, designMember, parsePositions, prepareMembers, rowsAt, segmentLayout } from '../src/sap/design.js'
+import { shiftPicker } from '../src/sap/shift-pick.js'
+import { defaultPositions, designMember, parsePositions, positionMarks, prepareMembers, rowsAt, segmentLayout } from '../src/sap/design.js'
 import { stationBlock } from '../src/sap/ih-design.js'
 import { CONNECTIONS, checkForm, endData, fillForm, judge, refreshForm, sectionAt, sizeForm } from '../src/sap/fit.js'
 import { blockedReason, codesOf } from '../src/sap/combos.js'
@@ -38,6 +39,21 @@ test('names give the member type and the axis direction is checked', () => {
 })
 test('positions: fractions, metres and unreadable text', () => {
   assert.deepEqual(parsePositions('0.25L; 3,2', 8), [2, 3.2]); assert.deepEqual(parsePositions('', 8), []); assert.equal(parsePositions('9', 8), null); assert.equal(parsePositions('abc', 8), null)
+})
+test('positions: end offsets', () => {
+  const faces = { i: 0.3, j: 0.5, end: 7.5, clear: 7.2 }; const all = { start: true, offsetI: true, offsetJ: true, end: true }
+  assert.deepEqual(positionMarks(all, 8, faces, { I: true }), [['start', 0], ['offsetI', 0.3], ['offsetJ', 7.5]], 'a base keeps its joint and its face')
+  assert.deepEqual(positionMarks({ offsetJ: true }, 8, faces), [['offsetJ', 7.5]]); assert.deepEqual(positionMarks({ offsetI: true }, 8, null), [['offsetI', 0]])
+  assert.deepEqual(positionMarks(all, 8, null), [['start', 0], ['end', 8]], 'without offsets each end is listed once')
+  const item = itemsFor('LRFD').find(i => i.frame === '3'); const f = item.ends.faces; const rows = rowsAt(item, positionMarks({ offsetI: true, offsetJ: true }, item.length_m, f))
+  assert.deepEqual([...new Set(rows.map(r => r.mark))], ['offsetI', 'offsetJ']); assert.ok(rows.every(r => r.concurrency !== 'missing' && (Math.abs(r.station_m - f.i) < 1e-6 || Math.abs(r.station_m - f.end) < 1e-6)))
+})
+test('Shift ticks the rows between two clicks', () => {
+  const pick = shiftPicker(); const keys = ['a', 'b', 'c', 'd', 'e']
+  assert.deepEqual(pick(keys, 'b', true), ['b'], 'nothing clicked before'); assert.deepEqual(pick(keys, 'd', true), ['b', 'c', 'd']); assert.deepEqual(pick(keys, 'a', true), ['a', 'b', 'c', 'd']); assert.deepEqual(pick(keys, 'e', false), ['e'])
+  assert.deepEqual(pick(['a', 'b'], 'a', true), ['a'], 'the last row is filtered out')
+  pick(keys, 'b', false); assert.deepEqual(pick(['a', 'c', 'd', 'e'], 'd', true), ['c', 'd'], 'the last row left the list by its own click')
+  pick(keys, 'd', false); assert.deepEqual(pick(['a', 'b', 'c', 'e'], 'b', true), ['b', 'c'])
 })
 test('every member calls the calculator of its own section', () => {
   assert.deepEqual(Object.fromEntries(itemsFor('LRFD').map(i => [i.frame, i.shape.family])), { 1: 'i', 2: 'i', 3: 'i', 4: 'i', 5: 'i', 6: 'tee', 7: 'shs_rhs', 8: 'chs' })

@@ -28,7 +28,11 @@ const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻ�
     await page.locator('[data-action=pick-recognised]').click(); assert.match(await page.locator('[data-chosen]').innerText(), /7$/); assert.equal((await names()).length, 8)
     await page.locator('[data-action=pick-sap]').click(); await page.locator('.notice').filter({ hasText: 'Đã lấy 2 thanh' }).waitFor(); assert.deepEqual(await names(), ['1', '3']); await shot('0-chon-tu-sap')
     await page.locator('[data-only-chosen]').uncheck(); await page.locator('[aria-label="Chọn 5"]').check(); await page.locator('[data-action=add-sap]').click(); await page.waitForFunction(() => document.querySelectorAll('.panel .tall')[0].querySelectorAll('tbody tr').length === 3); assert.deepEqual(await names(), ['1', '3', '5'])
+    // Shift sets every row between two clicks, off and on.
+    const tick = k => page.locator(`[aria-label="Chọn ${k}"]`); const count = async k => assert.match(await page.locator('[data-chosen]').innerText(), new RegExp(` ${k}$`))
+    await page.locator('[data-only-chosen]').uncheck(); await tick(1).uncheck(); await tick(5).click({ modifiers: ['Shift'] }); await count(0); await tick(2).check(); await tick(6).click({ modifiers: ['Shift'] }); await count(5); assert.ok(await tick(4).isChecked())
     await page.locator('[data-action=pick-recognised]').click(); assert.match(await page.locator('[data-chosen]').innerText(), /7$/)
+    const point = (r, k) => page.locator(`[data-set=${r}] [data-point=${k}]`); await point('column', 'offsetJ').click(); await point('canopy', 'offsetJ').click({ modifiers: ['Shift'] }); for (const r of ['column', 'rafter', 'parapet', 'canopy']) assert.ok(await point(r, 'offsetJ').isChecked(), r)
     await page.locator('[data-method=LRFD]').click(); assert.match(await page.locator('[data-picked]').innerText(), /2\/6/); await page.locator('[data-wind]').selectOption('700'); assert.match(await page.locator('[data-picked]').innerText(), /3\/6/)
     await page.locator('[data-set=column] [data-custom]').fill('0.25L; 3.2'); await shot('1-chon-cau-kien'); await page.locator('[data-action=run]').click(); await page.locator('#sap-results').waitFor()
     assert.equal(await page.locator('[data-result]').count(), 7); assert.equal(await page.locator('[data-stale]').count(), 0)

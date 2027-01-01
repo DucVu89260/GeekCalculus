@@ -18,7 +18,7 @@ const combo = ref(''); const shown = computed(() => combo.value || result.value.
 const rows = computed(() => {
   const i = item.value; if (!i || !shown.value) return []
   const base = end => contextOf(i, end).kinds[0].kind === 'base'
-  const marks = positionMarks({ ...state.positions[i.role], start: true, middle: true, end: true }, i.length_m, i.ends.faces, { I: base('I'), J: base('J') })
+  const marks = positionMarks({ ...state.positions[i.role], start: true, offsetI: true, middle: true, offsetJ: true, end: true }, i.length_m, i.ends.faces, { I: base('I'), J: base('J') })
   return forcesAt(props.frame, marks, shown.value)
 })
 const cb = computed(() => result.value.governing?.cb); const sameCombo = computed(() => result.value.combos.find(c => c.name === result.value.sap?.combo))

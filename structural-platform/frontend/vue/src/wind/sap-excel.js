@@ -27,7 +27,7 @@ function sheetXml(rows, widths, picture) {
   }
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><cols>${widths.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${Array.from(rows, (row, r) => (row ? `<row r="${r + 1}">${row.map((c, k) => cell(c, r, k)).join('')}</row>` : '')).join('')}</sheetData>${picture ? '<drawing r:id="rId1"/>' : ''}</worksheet>`
 }
-/** Sheets { name, rows, widths }; the first may hold `picture`: { png, width, height } in pixels, placed at column `column` (from 0) of line 3. */
+/** Sheets { name, rows, widths }; the first may hold `picture`: { png, width, height } in pixels, placed at column `column` (from 0) of line 5. */
 export function workbook(sheets) {
   const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'; const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'; const pack = 'http://schemas.openxmlformats.org/package/2006'; const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'; const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml'
   const picture = sheets[0].picture; const draw = 'http://schemas.openxmlformats.org/drawingml/2006'
@@ -41,16 +41,16 @@ export function workbook(sheets) {
     ...(picture && {
       'xl/worksheets/_rels/sheet1.xml.rels': `${head}<Relationships xmlns="${pack}/relationships"><Relationship Id="rId1" Type="${rel}/drawing" Target="../drawings/drawing1.xml"/></Relationships>`,
       'xl/drawings/_rels/drawing1.xml.rels': `${head}<Relationships xmlns="${pack}/relationships"><Relationship Id="rId1" Type="${rel}/image" Target="../media/image1.png"/></Relationships>`,
-      'xl/drawings/drawing1.xml': `${head}<xdr:wsDr xmlns:xdr="${draw}/spreadsheetDrawing" xmlns:a="${draw}/main"><xdr:oneCellAnchor><xdr:from><xdr:col>${picture.column}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${9525 * picture.width}" cy="${9525 * picture.height}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="SAP2000"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${rel}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${9525 * picture.width}" cy="${9525 * picture.height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`,
+      'xl/drawings/drawing1.xml': `${head}<xdr:wsDr xmlns:xdr="${draw}/spreadsheetDrawing" xmlns:a="${draw}/main"><xdr:oneCellAnchor><xdr:from><xdr:col>${picture.column}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${9525 * picture.width}" cy="${9525 * picture.height}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="SAP2000"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${rel}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${9525 * picture.width}" cy="${9525 * picture.height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`,
       'xl/media/image1.png': picture.png,
     }),
   })
 }
-/** First sheet: dead and roof live load on lines 3 and 4, the table from line 6, data from line 9. Second sheet: where each area is, its zone for each wind direction, and the notes. */
-export function sapWorkbook(loads, form, { title, vi, picture }) {
+/** First sheet: meaning of the pattern numbers on line 3, the table from line 6, data from line 9. Second sheet: where each area is, its zone for each wind direction, and the notes. */
+export function sapWorkbook(loads, { title, vi, picture }) {
   const m = (a, b) => (vi ? a : b); const say = pair => pair[vi ? 0 : 1].replace(/[_^]\{([^}]*)\}/g, '$1'); const bold = v => ({ v, s: BOLD })
-  const rows = [[bold(title)], , [m('- Tĩnh tải mái tiêu chuẩn', '- Roof dead load'), null, null, null, form.D, 'KN/m2'], [m('- Hoạt tải mái tiêu chuẩn', '- Roof live load'), null, null, null, form.Lr, 'KN/m2'], , [bold(`TABLE:  ${SAP_TABLE}`)], SAP_COLUMNS.map(bold), [null, null, null, null, 'KN/m2'], // eslint-disable-line no-sparse-arrays
-    ...sapRows(loads, form).map(r => r.map((v, k) => (k === 4 ? { v, s: NUMBER } : v)))]
+  const rows = [[bold(title)], , [say(loads.numbers)], , , [bold(`TABLE:  ${SAP_TABLE}`)], SAP_COLUMNS.map(bold), [null, null, null, null, 'KN/m2'], // eslint-disable-line no-sparse-arrays
+    ...sapRows(loads).map(r => r.map((v, k) => (k === 4 ? { v, s: NUMBER } : v)))]
   const zones = sapZones(loads)
   return workbook([{ name: SAP_TABLE, rows, picture: picture && { ...picture, column: 7 }, widths: [12, 12, 12, 10, 12, 12] }, { name: m('Tên tấm', 'Areas'), widths: [12, 60, ...zones.heads.map(() => 20)], rows: [[bold(m('Tấm', 'Area')), bold(m('Vị trí', 'Position')), ...zones.heads.map(bold)], ...zones.rows.map(r => [r.area, say(r.name), ...r.zones.map(say)]), , ...loads.notes.map(n => [say(n)])] }]) // eslint-disable-line no-sparse-arrays
 }

@@ -1,9 +1,12 @@
 <script setup>
 import { computed, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
+import { itemSections } from '../../../../standards/project/fields.mjs'
 import { CALCULATORS } from '../../../../standards/wind/index.mjs'
 import { moduleHref } from '../modules.js'
 import { safeDocument } from '../projects/documents.js'
+import { modelBasis } from '../projects/item-basis.js'
+import { SAP_MODULE } from '../projects/item-sap.js'
 import { latest, listRecords, readRecord, removeRecord, setActiveItem } from '../projects/records.js'
 import { SLOTS, calculatorsFor, differences, slotsOf, windInput } from '../projects/wind-input.js'
 
@@ -29,6 +32,10 @@ const wind = computed(() => slotsOf(props.item.data).map(slot => {
   const used = record?.module.replace('loads/wind/', '')
   return { slot, record, changed: record ? stale(record) : [], choices: used && CALCULATORS[used] && !choices.includes(used) ? [used, ...choices] : choices, used, revisions: records.value.filter(r => r.kind === 'wind' && r.slot === slot).length }
 }))
+const SHARED = { V: ['vận tốc gió V', 'wind speed V'], exposure: ['Exposure', 'Exposure'], method: ['phương pháp thiết kế', 'design method'], wind: ['bản tính gió MWFRS', 'main frame wind revision'] }
+const labels = Object.fromEntries(itemSections('steel').flatMap(s => s.fields.map(f => [f.key, s.load ? [`${s.load}: ${f.label[0]}`, `${s.load}: ${f.label[1]}`] : f.label])))
+const sap = computed(() => { const record = latest(records.value, 'sap', 'model'); return { record, changed: record ? differences(record.meta.basis, modelBasis(props.project.data, props.item.data, records.value)).map(d => plain(say(SHARED[d.key] ?? labels[d.key] ?? [d.key, d.key]))) : [] } })
+function openSap() { setActiveItem({ project: props.project.id, item: props.item.id, slot: 'model' }); window.location.hash = moduleHref(SAP_MODULE).split('#')[1] }
 const choiceOf = row => picked.value[row.slot] ?? row.used ?? row.choices[0]
 function calculate(row) { setActiveItem({ project: props.project.id, item: props.item.id, slot: row.slot }); window.location.hash = moduleHref(`loads/wind/${choiceOf(row)}`).split('#')[1] }
 const print = record => run(async () => { const found = await readRecord(props.project.id, props.item.id, record.id); printed.value = found.payload.report; if (!safeDocument(printed.value?.vi)) { printed.value = null; problem.value = m('Bản này không có thuyết minh.', 'This revision holds no report.') } })
@@ -49,6 +56,14 @@ const build = ({ stored, locale, title, author, date }) => { const d = safeDocum
         <button type="button" class="primary" :disabled="dirty" :data-wind-open="row.slot" @click="calculate(row)">{{ row.record ? m('Mở để tính lại', 'Open to calculate again') : m('Tính', 'Calculate') }}</button>
         <template v-if="row.record"><button type="button" :disabled="busy" :data-record-print="row.slot" @click="print(row.record)">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button><button type="button" class="remove" :disabled="busy" :aria-label="m('Xóa bản này', 'Delete this revision')" @click="remove(row.record)">×</button></template></div>
     </div>
+  </section>
+  <section class="panel" data-item-sap><div class="title"><h3>{{ m('Số liệu SAP2000 của hạng mục', 'SAP2000 data of the item') }}</h3><span class="state" :class="sap.record ? (sap.changed.length ? 'old' : 'done') : ''">{{ sap.record ? (sap.changed.length ? m('Cần đọc lại', 'Read again') : m('Đã lưu', 'Stored')) : m('Chưa có', 'None yet') }}</span></div>
+    <p class="hint">{{ m('Đọc model qua API ở trang SAP2000 Design, tính rồi lưu. Các module liên kết lấy nội lực từ bản mới nhất, không cần mở SAP2000. Chỉ lưu thanh và tổ hợp đã chọn.', 'Read the model through the API on the SAP2000 Design page, calculate and store it. The connection calculators take their forces from the newest revision without SAP2000. Only the chosen frames and combinations are stored.') }}</p>
+    <template v-if="sap.record"><p class="hint">{{ titleOf(sap.record) }} · {{ m('bản', 'revision') }} {{ sap.record.revision }} · {{ m('đọc lúc', 'read at') }} {{ sap.record.meta.readAt ? day(sap.record.meta.readAt) : '—' }}<template v-if="sap.record.user_name"> · {{ sap.record.user_name }}</template></p>
+      <p v-if="sap.changed.length" class="changed">{{ m('Hạng mục đã đổi sau lần đọc này', 'The item changed after this read') }}: {{ sap.changed.join('; ') }}. {{ m('Hãy sửa model SAP2000, chạy lại rồi đọc lại.', 'Update the SAP2000 model, run it and read it again.') }}</p>
+      <dl><div v-for="(k, i) in summaryOf(sap.record)" :key="i"><dt>{{ k[0] }}</dt><dd>{{ k[1] }}</dd></div></dl></template>
+    <div class="line"><button type="button" class="primary" :disabled="dirty" data-sap-open @click="openSap">{{ sap.record ? m('Mở SAP2000 Design', 'Open SAP2000 Design') : m('Đọc model', 'Read the model') }}</button>
+      <template v-if="sap.record"><button type="button" :disabled="busy" data-record-print="model" @click="print(sap.record)">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button><button type="button" class="remove" :disabled="busy" :aria-label="m('Xóa bản này', 'Delete this revision')" @click="remove(sap.record)">×</button></template></div>
     <CfsBeamReport v-if="printed" :source="{ stored: printed }" :build="build" :locale="locale" @close="printed = null" />
   </section>
 </template>

@@ -57,18 +57,18 @@ export const envelopeFull = {
     ctx.block('Lực đáy', 'Base forces')
     const forces = (name, width, wall, edge, roofMain, roofEdge, area, edgeArea, roofArea, roofEdgeArea) => {
       const w = ctx.calc([`${name[0]}: tường`, `${name[1]}: walls`], ['chênh áp vùng × diện tích', 'pressure difference × area'], '[q] · ([m] · [A] + [e] · [E])', { q, m: wall, A: area - edgeArea, e: edge, E: edgeArea }, 'kN', 'Fig. 28.4-1')
-      const r = roofArea > 0 ? ctx.calc([`${name[0]}: mái`, `${name[1]}: roof`], ['chênh áp vùng × hình chiếu đứng', 'pressure difference × vertical projection'], '[q] · ([m] · [A] + [e] · [E])', { q, m: roofMain, A: roofArea - roofEdgeArea, e: roofEdge, E: roofEdgeArea }, 'kN', 'Fig. 28.4-1') : 0
+      const r = roofArea > 0 && (roofMain || roofEdge) ? ctx.calc([`${name[0]}: mái`, `${name[1]}: roof`], ['chênh áp vùng × hình chiếu đứng', 'pressure difference × vertical projection'], '[q] · ([m] · [A] + [e] · [E])', { q, m: roofMain, A: roofArea - roofEdgeArea, e: roofEdge, E: roofEdgeArea }, 'kN', 'Fig. 28.4-1') : 0
       const p = i.hasParapet ? ctx.calc([`${name[0]}: parapet`, `${name[1]}: parapets`], '2.5q_{p}(h_{p} − h_{e})B', '[p] / 1.5 · 2.5 · ([t] − [e]) · [B]', { p: pw, t: i.hp, e: i.he, B: width }, 'kN', '28.4.2') : 0
       const min = ctx.calc([`${name[0]}: tối thiểu`, `${name[1]}: minimum`], '0.77A_{w} + 0.38A_{r}', '0.77 · [w] + 0.38 · [r]', { w: area + (i.hasParapet ? (i.hp - i.he) * width : 0), r: roofArea }, 'kN', '28.4.4')
-      const F = ctx.calc([`${name[0]}: F thiết kế`, `${name[1]}: design F`], ['lớn nhất; mái không được làm giảm tổng lực', 'largest; the roof may not reduce the total'], 'max([w] + max([r]; 0) + [p]; [m])', { w, r, p, m: min }, 'kN', ['Hình 28.4-1, chú thích 6; 28.4.4', 'Fig. 28.4-1, note 6; 28.4.4']); ctx.result([`${name[0]}: lực ngang F`, `${name[1]}: horizontal force F`], F, 'kN'); return F
+      const F = ctx.calc([`${name[0]}: F thiết kế`, `${name[1]}: design F`], ['lớn nhất; mái không được làm giảm tổng lực', 'largest; the roof may not reduce the total'], 'max([w] + max([r]; 0) + [p]; [m])', { w, r, p, m: min }, 'kN', ['Hình 28.4-1, chú thích 6; 28.4.4', 'Fig. 28.4-1, note 6; 28.4.4']); ctx.result([`${name[0]}: lực ngang F`, `${name[1]}: horizontal force F`], F, 'kN'); return { F, min }
     }
     const roofA = i.roof === 'hip' ? (2 * i.W - i.D) / 2 * rise : i.W * rise; const tan = Math.tan(theta * Math.PI / 180)
     const FY = forces(['Vuông góc đỉnh mái', 'Normal to the ridge'], i.W, A[1] - A[4], A['1E'] - A['4E'], A[2] - A[3], A['2E'] - A['3E'], i.W * i.he, 2 * a * i.he, roofA, i.roof === 'hip' ? 0 : 2 * a * rise)
     const end = i.D * i.he + (i.roof === 'gable' ? i.D * rise / 2 : 0); const endEdge = a * i.he + (i.roof === 'gable' ? a * a * tan / 2 : 0) // zones 5E, 6E are a wide, not 2a
-    const FX = forces(['Song song đỉnh mái', 'Parallel to the ridge'], i.D, CASE_B[5] - CASE_B[6], CASE_B['5E'] - CASE_B['6E'], 0, 0, end, endEdge, 0, 0)
+    const FX = forces(['Song song đỉnh mái', 'Parallel to the ridge'], i.D, CASE_B[5] - CASE_B[6], CASE_B['5E'] - CASE_B['6E'], 0, 0, end, endEdge, i.roof === 'hip' ? i.D * rise / 2 : 0, 0)
     if (i.roof === 'hip') ctx.note('Hình 28.4-1 vẽ cho mái hai dốc; mái bốn dốc áp dụng theo hướng dẫn của Hình C28.4-2. Lực ngang mái dùng hệ số vùng trong cho cả dải mép.', 'Fig. 28.4-1 is drawn for gable roofs; hip roofs follow the guidance of Fig. C28.4-2. The roof force uses the interior-zone coefficients along the whole length.')
     ctx.result(['Áp lực lớn nhất, vùng 1E', 'Largest pressure, zone 1E'], q * (A['1E'] + GCpi), 'kPa'); ctx.result(['Hút lớn nhất, vùng 2E', 'Largest suction, zone 2E'], q * (Math.min(A['2E'], CASE_B['2E']) - GCpi), 'kPa'); ctx.note(...SURFACE_NOTE)
-    return { q, A, GCpi, theta, rise, h, a, F: { X: FX, Y: FY } }
+    return { q, A, GCpi, theta, rise, h, a, F: { X: FX.F, Y: FY.F }, least: { X: FX.min, Y: FY.min } }
   },
   figure(i, { geometry: g }, vi) { return section(i, g, [[g.q * g.A[1], g.q * g.A[2], g.q * g.A[3], g.q * g.A[4]], vi ? 'Trường hợp A, vùng 1 đến 4: áp lực ngoài q_{h}GC_{pf}' : 'Load case A, zones 1 to 4: external pressure q_{h}GC_{pf}'], vi) },
 }

@@ -206,6 +206,25 @@ test('SAP2000 loads: every calculator has a table or a reason', () => {
     for (const [en, drawn] of [[false, sapModels(id, k.input, k.r.geometry, k.loads, false)], [true, sapModels(id, k.input, k.r.geometry, k.loads, true)]]) for (const d of drawn) assert.doesNotMatch(JSON.stringify(render(d.scene, { az: -55, el: 24, ...d.view }, d.size).shapes), /NaN|undefined|Infinity/, `${id} ${en}`) }
   assert.deepEqual(sapForm('solid-sign', { axis: 'X', panels: 7, bands: 2 }), { ...sapDefaults('solid-sign'), axis: 'X', bands: 2 })
 })
+test('SAP2000 loads: torsion, Case 2 and minimum loads', () => {
+  const close = (a, b) => near(a, b, 1e-9); const all = (id, more, form) => { const k = sapOf(id, more, { torsion: true, least: true, ...form }); const list = sapTotals(id, k.input, k.r.geometry, k.loads); return { ...k, g: k.r.geometry, list, F: name => list.find(t => t.name === name).F, report: name => list.find(t => t.name === name).report } }
+  /** Torsion of the walls about the centre of the building, from the side of each half. */
+  const wallTorsion = (k, name, strips) => { const n = k.loads.patterns.indexOf(name); const X = name[1] === 'X'; const B = X ? k.input.D : k.input.W; return k.loads.rows.filter(r => r.part === 'main' && (X ? [5, 6] : [1, 4]).includes(r.face)).reduce((s, r) => { const h = r.band ? r.band[1] - r.band[0] : k.input.he; const [w, x] = r.strip ? [strips, (r.strip === 1 ? -1 : 1) * (B - strips) / 2] : [B / 2 - strips, (r.side === 1 ? -1 : 1) * (B / 2 - strips) / 2]; return s + ([1, 5].includes(r.face) ? 1 : -1) * r.values[n] * w * h * x }, 0) }
+  for (const roof of ['flat', 'gable', 'hip', 'mono', 'mansard']) {
+    const k = all('directional-building', { roof, theta: 20, he: 4.57 }, { bands: 1 }); assert.equal(k.loads.patterns.length, 52); const plain = sapOf('directional-building', { roof, theta: 20, he: 4.57 }, { bands: 1 }); const base = sapTotals('directional-building', plain.input, plain.r.geometry, plain.loads)
+    for (const t of base) for (const c of [0, 1, 2]) { near(k.F(t.name)[c] + 1e3, t.F[c] + 1e3, 1e-9); for (const e of ['T1', 'T2']) near(k.F(`${t.name}${e}`)[c] + 1e3, 0.75 * t.F[c] + 1e3, 1e-9) }
+    for (const n of ['WXM+', 'WXM-', 'WYM+', 'WYM-']) { close(Math.abs(k.F(n)[n[1] === 'X' ? 0 : 1]), k.report(n)); assert.equal(k.F(n)[2], 0) }
+    if (roof !== 'mono') for (const [n, B] of [['WY1+', k.input.W], ['WY3-', k.input.W], ['WX4+', k.input.D]]) for (const [e, sign] of [['T1', -1], ['T2', 1]]) close(wallTorsion(k, n + e, 0), sign * 0.75 * k.F(n)[n[1] === 'X' ? 0 : 1] * 0.15 * B) // M_T = 0.75 F e; the gables are symmetric
+  }
+  assert.deepEqual(sapRows(all('directional-building', {}).loads).filter(r => r[1] === 'WXM-').map(r => r.slice(2)), Array(8).fill(['GLOBAL', 'X', -0.77, 'One way']))
+  for (const roof of ['flat', 'gable', 'hip']) for (const edges of ['both', 'each', 'none']) { const k = all('low-rise-envelope', { roof, hasParapet: true, hp: 10.5 }, { edges }); const { q, A, GCpi, a } = k.g
+    for (const n of ['WXM+', 'WXM-', 'WYM+', 'WYM-']) close(Math.abs(k.F(n)[n[1] === 'X' ? 0 : 1]), k.report(n))
+    close(k.at('L1A', 'WY1+T1'), q * (A[1] - GCpi)); close(k.at('L1B', 'WY1+T1'), 0.25 * q * (A[1] - GCpi)); close(k.at('L4A', 'WY2+T2'), 0.25 * q * (A[4] + GCpi)); close(k.at('L6B', 'WX1+T1'), 0.25 * q * (-0.29 - GCpi)); assert.equal(k.at('L5A', 'WY1+T1'), null); close(k.at('L2A', 'WX1+T2'), k.at('L2B', 'WX1+T2')) // side walls and roof stay whole for wind along the ridge
+    if (edges !== 'none') { close(k.at('L1E1', 'WY1+T1'), q * (A['1E'] - GCpi)); close(k.at('L1E2', 'WY1+T1'), 0.25 * q * (A[1] - GCpi)); const half = k.input.W / 2; const he = k.input.he; const hand = (c, e) => q * he * (((c * (half - 2 * a) * (half - 2 * a) / 2) + e * 2 * a * (half - a)) - 0.25 * c * half * half / 2); close(-wallTorsion(k, 'WY1+T1', 2 * a), hand(A[1] - A[4], A['1E'] - A['4E'])) }
+    if (roof === 'hip') { close(k.at('L7-1', 'WY1+T2'), 0.25 * q * (A[2] - GCpi)); close(k.at('L7-1', 'WY1+T1'), q * (A[edges === 'none' ? 2 : '2E'] - GCpi)) }
+    const text = JSON.stringify(sapModels('low-rise-envelope', k.input, k.g, k.loads, true)[0].scene.items.filter(t => t.label).map(t => t.label)); for (const r of k.loads.rows) assert.ok(text.includes(`"${r.area}"`), r.area) }
+  assert.deepEqual(sapForm('solid-sign', { torsion: true, least: true }), sapDefaults('solid-sign')); assert.equal(sapForm('low-rise-envelope', { torsion: true }).torsion, true); assert.equal(sapDefaults('low-rise-envelope').torsion, false)
+})
 test('SAP2000 loads: rows, prefixes, saved form and figures', () => {
   const { loads } = sapOf('low-rise-envelope'); const rows = sapRows(loads); assert.equal(rows.length, 120); assert.ok(rows.every(r => /^W[XY]/.test(r[1]))); assert.match(sapText(loads).split('\n')[2], /^L1\tWX1\+\tLocal\t3\t-?\d+\.\d{4}\tOne way$/)
   assert.ok(sapOf('low-rise-envelope', {}, { main: '1' }).loads.error); assert.ok(sapOf('low-rise-envelope', { hasParapet: true, hp: 10 }, { parapet: 'l' }).loads.error)

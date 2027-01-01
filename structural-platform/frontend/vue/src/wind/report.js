@@ -75,7 +75,7 @@ export function vietnamLines(basis, locale) {
   return [{ kind: 'table', head: [m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], rows: [[m('Địa điểm (tên năm 2022)', 'Place (2022 names)'), `${p.location}, ${p.province}`], [m('Vùng gió', 'Wind zone'), p.zone], [m('Nguồn', 'Source'), m(`QCVN 02:2022/BXD, Bảng 5.1, trang ${p.source.printed_page}`, `QCVN 02:2022/BXD, Table 5.1, page ${p.source.printed_page}`)], [m('Chu kỳ lặp, cấp rủi ro', 'Return period, Risk Category'), `${basis.years} ${m('năm', 'years')}, ${basis.risk} (${basis.label})`], [m('Dạng địa hình', 'Terrain'), `${basis.terrain} (TCVN 2737:2023) = Exposure ${basis.exposure} (ASCE 7)`], [m('V dùng để tính', 'V used'), f.value(basis.V, 'm/s')]] }, ...basis.items.map(f.line), ...basis.notes.map(k => text(say(k, vi)))]
 }
 
-const totalTable = (totals, f, m) => ({ kind: 'table', head: [m('Tên tải', 'Pattern'), 'ΣF_{X}', 'ΣF_{Y}', 'ΣF_{Z}', ...(totals[0].report === null ? [] : [m('F thuyết minh', 'F of the report')])], rows: totals.map(t => [t.name.replace('-', '−'), ...t.F.map(v => f.n(v, 1)), ...(t.report === null ? [] : [`${sapShort(t) ? '< ' : ''}${f.n(t.report, 1)}`])]) })
+const totalTable = (totals, f, m) => ({ kind: 'table', head: [m('Tên tải', 'Pattern'), 'ΣF_{X}', 'ΣF_{Y}', 'ΣF_{Z}', ...(totals[0].report === null ? [] : [m('F thuyết minh', 'F of the report')])], rows: totals.map(t => [t.name.replace('-', '−'), ...t.F.map(v => f.n(v, 1)), ...(totals[0].report === null ? [] : [t.report === null ? '' : `${sapShort(t) ? '< ' : ''}${f.n(t.report, 1)}`])]) })
 /** Area names, loads and notes of the SAP2000 step, or nothing when it is not used. */
 export function sapLines(calculator, form, result, sap, locale) {
   if (!sap?.on || !hasSapLoads(calculator.id)) return []

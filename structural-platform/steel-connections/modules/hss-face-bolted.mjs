@@ -108,7 +108,7 @@ function run(ctx, i, load) {
     ctx.check('plateShear', 'plate', named(PLATE, P.shearYield({ Agv, Fy: plate.Fy })), V / 2, [...half, step('A_{gv}', 'h_{p}t_{p}', '[h] · [t]', { h: plate.h, t: tp }, Agv, 'mm²')])
     ctx.check('plateRupture', 'plate', named(PLATE, P.shearRupture({ Anv, Fu: plate.Fu })), V / 2, [...half, step('A_{nv}', '(h_{p} − n_{r}d_{h}′)t_{p}', '([h] − [n] · [d]) · [t]', { h: plate.h, n: rows, d: hole, t: tp }, Anv, 'mm²', 'B4.3b')])
     const lv = plate.h - lev
-    ctx.check('plateBlock', 'plate', named(PLATE, P.blockShear({ Agv: lv * tp, Anv: (lv - (rows - 0.5) * hole) * tp, Ant: (leh - hole / 2) * tp, Ubs: 1, Fy: plate.Fy, Fu: plate.Fu })), V / 2, half)
+    ctx.check('plateBlock', 'plate', named(PLATE, P.blockShear({ Agv: lv * tp, Anv: (lv - (rows - 0.5) * hole) * tp, Ant: (leh - B.deductedAcross(b) / 2) * tp, Ubs: 1, Fy: plate.Fy, Fu: plate.Fu })), V / 2, half)
   }
 
   // ---- tension ----

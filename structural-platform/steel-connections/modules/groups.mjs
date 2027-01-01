@@ -4,7 +4,7 @@ import * as B from '../engine/bolts.mjs'
 import * as W from '../engine/welds.mjs'
 import * as P from '../engine/plates.mjs'
 import * as F from './base.mjs'
-import { leastBolt, pretensionNote, slipCheck } from './shear.mjs'
+import { leastBolt, pretensionNote, slipCheck, slotDirection } from './shear.mjs'
 const { num, any, pick, show, fit } = F
 
 export const boltGroup = {
@@ -24,10 +24,10 @@ export const boltGroup = {
     if (R > 0) {
       const one = leastBolt(ctx, b, i.planes, [{ tag: 'p', lc, t: plate.t, Fu: plate.Fu }])
       const g = B.eccentricBolts(ctx, pts, { Px: H, Py: -V, M: -Mz }, one, i.analysis, Mz ? undefined : ['Nhóm bu lông chịu cắt', 'Bolt group in shear'])
-      ctx.check('group', 'bolts', g, R, [step('R', '√(V^{2} + H^{2})', '√([V]^{2} + [H]^{2})', { V, H }, R, 'kN')]); slipCheck(ctx, b, 'slip', 'bolts', R, n, i.planes, g.C)
+      ctx.check('group', 'bolts', g, R, [step('R', '√(V^{2} + H^{2})', '√([V]^{2} + [H]^{2})', { V, H }, R, 'kN')]); slipCheck(ctx, b, 'slip', 'bolts', R, n, i.planes, g.C, H > 0); slotDirection(ctx, b, V, H)
       const dn = B.deducted(b); const depth = 2 * plate.lev + (rows - 1) * pitch; const lv = plate.lev + (rows - 1) * pitch; const wide = plate.leh + (columns - 1) * gauge
       ctx.check('plateYield', 'plate', P.shearYield({ Agv: depth * plate.t, Fy: plate.Fy }), V); ctx.check('plateRupture', 'plate', P.shearRupture({ Anv: (depth - rows * dn) * plate.t, Fu: plate.Fu }), V)
-      ctx.check('plateBlock', 'plate', P.blockShear({ Agv: lv * plate.t, Anv: (lv - (rows - 0.5) * dn) * plate.t, Ant: (wide - (columns - 0.5) * dn) * plate.t, Ubs: columns > 1 ? 0.5 : 1, Fy: plate.Fy, Fu: plate.Fu }), V)
+      ctx.check('plateBlock', 'plate', P.blockShear({ Agv: lv * plate.t, Anv: (lv - (rows - 0.5) * dn) * plate.t, Ant: (wide - (columns - 0.5) * B.deductedAcross(b)) * plate.t, Ubs: columns > 1 ? 0.5 : 1, Fy: plate.Fy, Fu: plate.Fu }), V)
       if (Mz) ctx.check('plateFlexure', 'plate', P.plateFlexure({ t: plate.t, d: depth, Fy: plate.Fy }), Math.abs(Mz), [step('M', 'V·e', '[V] · [e]', { V, e: Math.abs(i.e) }, Math.abs(Mz), 'kN·m')])
     }
     const T = Math.max(0, load.T); const M = Math.abs(load.M)

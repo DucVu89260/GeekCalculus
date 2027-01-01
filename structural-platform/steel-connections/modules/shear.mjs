@@ -36,7 +36,7 @@ export function boltedBeamEnd(ctx, i, b, V, { reach, columns = 1, gauge = 0 }) {
   if (beam.dct > 0) {
     const lv = beam.top - beam.dct + (rows - 1) * pitch
     const wide = beam.leh - 6 + (columns - 1) * gauge
-    ctx.check('webBlock', 'beam', named(T.web, P.blockShear({ Agv: lv * beam.tw, Anv: (lv - (rows - 0.5) * dn) * beam.tw, Ant: (wide - (columns - 0.5) * dn) * beam.tw, Ubs: columns > 1 ? 0.5 : 1, Fy: beam.Fy, Fu: beam.Fu })), V)
+    ctx.check('webBlock', 'beam', named(T.web, P.blockShear({ Agv: lv * beam.tw, Anv: (lv - (rows - 0.5) * dn) * beam.tw, Ant: (wide - (columns - 0.5) * B.deductedAcross(b)) * beam.tw, Ubs: columns > 1 ? 0.5 : 1, Fy: beam.Fy, Fu: beam.Fu })), V)
     ctx.note('Khoảng cách mép ngang ở bụng dầm được trừ 6 mm khi tính phá hoại khối, xét dung sai chiều dài dầm.', 'The horizontal edge distance in the beam web is reduced by 6 mm in block shear to allow for beam length tolerance.')
     const M = V * (reach + beam.c)
     ctx.check('cope', 'beam', P.copedBeam({ ...beam }), M, [step(ctx.lrfd ? 'M_{u}' : 'M_{a}', 'V(a_{0} + c)', '[V] · ([a] + [c])', { V, a: reach, c: beam.c }, M, 'kN·m', 'AISC Manual Part 9')])
@@ -51,11 +51,19 @@ export function leastBolt(ctx, b, planes, plies) {
   const least = all.reduce((a, c) => (c.Rn < a.Rn ? c : a))
   return { ...limit(['Bu lông', 'Bolt'], least.Rn, 0.75, 'kN', 'J3.6, J3.10', [...all.flatMap(a => a.steps), given('r_{n}', least.Rn, 'kN', 'J3.6', ['giá trị nhỏ nhất của một bu lông', 'least value of one bolt'])]) }
 }
-export function slipCheck(ctx, b, id, group, R, n, planes = 1, C = n) {
+export function slipCheck(ctx, b, id, group, R, n, planes = 1, C = n, along = false) {
   if (b.type !== 'SLIP') return
-  const s = B.boltSlip(ctx, b, planes)
+  const s = B.boltSlip(ctx, b, planes, 0, along)
   if (!s) { ctx.review(id, group, ['Trượt', 'Slip'], ['Cấp bu lông này không có lực siết trước theo Table J3.1M.', 'This bolt grade has no pretension in Table J3.1M.']); return }
   ctx.check(id, group, limit(['Trượt của nhóm bu lông', 'Slip of the bolt group'], s.Rn * C, s.phi, 'kN', 'J3.8', [...s.steps, step('R_{n}', 'C·r_{n}', '[C] · [r]', { C, r: s.Rn }, s.Rn * C, 'kN', 'J3.8')]), R)
+}
+/**
+ * The slots lie across V, so a force H has a part along them. J3.8 then gives φ = 0.85 for slip (the caller passes `along`), and J3.2
+ * wants the slot normal to the load in bearing: 80° to 100° is taken as normal.
+ */
+export function slotDirection(ctx, b, V, H) {
+  if (b.hole !== 'SSL' || !(Math.abs(H) > 0) || b.type === 'SLIP') return
+  ctx.rule('slotAngle', ['Góc giữa lỗ ô van và lực (độ), liên kết ép mặt: lỗ vuông góc với lực', 'Angle between slot and force (degrees), bearing joint: slot normal to the force'], Math.atan2(Math.abs(V), Math.abs(H)) * 180 / Math.PI, 80, 'min', 'J3.2', '°')
 }
 export const pretensionNote = (ctx, b) => { if (B.isIso(b.grade) && !['8.8', '10.9'].includes(b.grade)) ctx.note(`Bu lông cấp ${b.grade}: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). AISC 360 không liệt kê cấp này; cần được bên thẩm tra chấp nhận.`, `Class ${b.grade} bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). AISC 360 does not list this class; the reviewer has to accept it.`)
   if (['8.8', '10.9'].includes(b.grade)) ctx.note('Bu lông 8.8 và 10.9: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). Cần được bên thẩm tra chấp nhận.', '8.8 and 10.9 bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). The reviewer has to accept this.') }
@@ -111,20 +119,20 @@ export const shearTab = {
     const group = B.eccentricBolts(ctx, pts, { Px: N, Py: -V, M: V * e }, one, i.analysis)
     const eStep = given('e', e, 'mm', 'AISC Manual Part 10', conventional ? (e < plate.a ? 'a/2' : 'a') : columns > 1 ? 'a + (n_{c} − 1)g/2' : 'a')
     ctx.check('bolts', 'bolts', group, R, [eStep, ...(N ? [step('R', '√(V^{2} + N^{2})', '√([V]^{2} + [N]^{2})', { V, N }, R, 'kN')] : [])], ['Nhóm bu lông lệch tâm: cắt, ép mặt, xé rách', 'Eccentric bolt group: shear, bearing, tearout'])
-    slipCheck(ctx, b, 'slip', 'bolts', R, rows * columns, 1, group.C)
+    slipCheck(ctx, b, 'slip', 'bolts', R, rows * columns, 1, group.C, N > 0); slotDirection(ctx, b, V, N)
 
     const Ag = plate.L * plate.t; const An = (plate.L - rows * dn) * plate.t
     const yieldV = P.shearYield({ Agv: Ag, Fy: plate.Fy })
     ctx.check('plateYield', 'plate', named(T.plate, yieldV), V)
     ctx.check('plateRupture', 'plate', named(T.plate, P.shearRupture({ Anv: An, Fu: plate.Fu })), V)
     const lv = plate.L - lev; const wide = plate.leh + (columns - 1) * gauge
-    ctx.check('plateBlock', 'plate', named(T.plate, P.blockShear({ Agv: lv * plate.t, Anv: (lv - (rows - 0.5) * dn) * plate.t, Ant: (wide - (columns - 0.5) * dn) * plate.t, Ubs: columns > 1 ? 0.5 : 1, Fy: plate.Fy, Fu: plate.Fu })), V)
+    ctx.check('plateBlock', 'plate', named(T.plate, P.blockShear({ Agv: lv * plate.t, Anv: (lv - (rows - 0.5) * dn) * plate.t, Ant: (wide - (columns - 0.5) * B.deductedAcross(b)) * plate.t, Ubs: columns > 1 ? 0.5 : 1, Fy: plate.Fy, Fu: plate.Fu })), V)
     if (load.N > 0) {
       ctx.check('plateTension', 'plate', named(T.plate, P.tensionYield({ Ag, Fy: plate.Fy })), N)
       ctx.check('plateNet', 'plate', named(T.plate, P.tensionRupture({ An, Fu: plate.Fu })), N)
       for (const [id, part, t, edge, Fy, Fu] of [['plateBlockN', T.plate, plate.t, plate.leh, plate.Fy, plate.Fu], ['webBlockN', T.web, beam.tw, beam.leh - 6, beam.Fy, beam.Fu]]) {
         const l = edge + (columns - 1) * gauge
-        ctx.check(id, id === 'webBlockN' ? 'beam' : 'plate', named(part, P.blockShear({ Agv: 2 * l * t, Anv: 2 * (l - (columns - 0.5) * dn) * t, Ant: ((rows - 1) * pitch - (rows - 1) * dn) * t, Fy, Fu }, ['Phá hoại khối do lực kéo dọc trục', 'Block shear under axial tension'])), N)
+        ctx.check(id, id === 'webBlockN' ? 'beam' : 'plate', named(part, P.blockShear({ Agv: 2 * l * t, Anv: 2 * (l - (columns - 0.5) * B.deductedAcross(b)) * t, Ant: ((rows - 1) * pitch - (rows - 1) * dn) * t, Fy, Fu }, ['Phá hoại khối do lực kéo dọc trục', 'Block shear under axial tension'])), N)
       }
     } else if (load.N < 0) ctx.check('plateCompression', 'plate', named(T.plate, P.compression({ t: plate.t, width: plate.L, L: plate.a, K: 1.2, Fy: plate.Fy })), N)
     if (!conventional || N) {
@@ -181,11 +189,11 @@ export const shearTab = {
 }
 
 /** Angle sections per angle: checks of the leg in shear, for legs with one bolt column or a weld. */
-function angleShear(ctx, id, V, { L, t, Fy, Fu, rows, pitch, lev, leh, dn, bolted }) {
+function angleShear(ctx, id, V, { L, t, Fy, Fu, rows, pitch, lev, leh, dn, da, bolted }) {
   ctx.check(`${id}Yield`, 'plate', named(T.angle, P.shearYield({ Agv: L * t, Fy })), V)
   if (bolted) {
     ctx.check(`${id}Rupture`, 'plate', named(T.angle, P.shearRupture({ Anv: (L - rows * dn) * t, Fu })), V)
-    ctx.check(`${id}Block`, 'plate', named(T.angle, P.blockShear({ Agv: (L - lev) * t, Anv: (L - lev - (rows - 0.5) * dn) * t, Ant: (leh - 0.5 * dn) * t, Fy, Fu })), V)
+    ctx.check(`${id}Block`, 'plate', named(T.angle, P.blockShear({ Agv: (L - lev) * t, Anv: (L - lev - (rows - 0.5) * dn) * t, Ant: (leh - 0.5 * da) * t, Fy, Fu })), V)
   }
 }
 const angleFields = (more = []) => [num('angle.L', 'Chiều dài thép góc L', 'Angle length L', 300), num('angle.t', 'Dày t', 'Thickness t', 10), num('angle.b1', 'Cánh vào bụng dầm', 'Leg on the beam web', 90), num('angle.b2', 'Cánh vào gối', 'Leg on the support', 90), num('angle.g1', 'Gờ g_{1}: lưng góc đến bu lông, cánh dầm', 'Gage g_{1}: heel to bolts, beam leg', 50), num('angle.g2', 'Gờ g_{2}: lưng góc đến bu lông, cánh gối', 'Gage g_{2}: heel to bolts, support leg', 55), num('angle.gap', 'Khe hở đầu dầm', 'Beam setback', 12), ...F.steelFields('angle', { Fy: 245, Fu: 400 }), ...more]
@@ -216,12 +224,12 @@ function angleRun(ctx, i, load, count) {
       slipCheck(ctx, b, 'beamSlip', 'bolts', V, rows, 2)
       ctx.rule('gage1', ['g_{1} trong giới hạn bỏ qua lệch tâm', 'g_{1} within the limit for neglecting eccentricity'], angle.g1, 76.5, 'max', 'AISC Manual Part 10')
     } else {
-      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev, angle.b1 - angle.g1, pitch - b.dh / 2) - b.dh / 2, t: angle.t, Fu: angle.Fu }, { tag: 'w', lc: Math.min(webEnd, beam.leh, pitch - b.dh / 2) - b.dh / 2, t: beam.tw, Fu: beam.Fu }])
+      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev - b.dh / 2, angle.b1 - angle.g1 - b.dl / 2, pitch - b.dh), t: angle.t, Fu: angle.Fu }, { tag: 'w', lc: Math.min(webEnd - b.dh / 2, beam.leh - b.dl / 2, pitch - b.dh), t: beam.tw, Fu: beam.Fu }])
       const g = B.eccentricBolts(ctx, B.pattern({ rows, pitch }), { Py: -V, M: V * e }, one, i.analysis)
       ctx.check('beamBolts', 'bolts', g, V, [], ['Bu lông vào bụng dầm, lệch tâm g_{1}', 'Bolts to the beam web, eccentricity g_{1}'])
       slipCheck(ctx, b, 'beamSlip', 'bolts', V, rows, 1, g.C)
     }
-    angleShear(ctx, 'beamLeg', each, { ...angle, rows, pitch, lev, leh: angle.b1 - angle.g1, dn, bolted: true })
+    angleShear(ctx, 'beamLeg', each, { ...angle, rows, pitch, lev, leh: angle.b1 - angle.g1, dn, da: B.deductedAcross(b), bolted: true })
     boltedBeamEnd(ctx, i, b, V, { reach: angle.gap })
   } else {
     // C-shaped weld: vertical line at the heel side of the web, horizontal returns towards the toe
@@ -249,12 +257,12 @@ function angleRun(ctx, i, load, count) {
       slipCheck(ctx, b, 'supportSlip', 'bolts', V, 2 * rows, 1)
     } else {
       const e = angle.g2 + beam.tw / 2
-      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev, angle.b2 - angle.g2, pitch - b.dh / 2) - b.dh / 2, t: angle.t, Fu: angle.Fu }, { tag: 's', lc: pitch - b.dh, t: i.support.t, Fu: i.support.Fu }])
+      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev - b.dh / 2, angle.b2 - angle.g2 - b.dl / 2, pitch - b.dh), t: angle.t, Fu: angle.Fu }, { tag: 's', lc: pitch - b.dh, t: i.support.t, Fu: i.support.Fu }])
       const g = B.eccentricBolts(ctx, B.pattern({ rows, pitch }), { Py: -V, M: V * e }, one, i.analysis)
       ctx.check('supportBolts', 'bolts', g, V, [], ['Bu lông vào cấu kiện đỡ, lệch tâm g_{2} + t_{w}/2', 'Bolts to the support, eccentricity g_{2} + t_{w}/2'])
       slipCheck(ctx, b, 'supportSlip', 'bolts', V, rows, 1, g.C)
     }
-    angleShear(ctx, 'supportLeg', each, { ...angle, rows, pitch, lev, leh: angle.b2 - angle.g2, dn, bolted: true })
+    angleShear(ctx, 'supportLeg', each, { ...angle, rows, pitch, lev, leh: angle.b2 - angle.g2, dn, da: B.deductedAcross(b), bolted: true })
   } else {
     if (count === 2) ctx.check('supportWeld', 'welds', W.returnedAngleWeld({ ...i.weld, L: angle.L, e: angle.b2 }), V)
     else {
@@ -316,7 +324,7 @@ export const shearEndPlate = {
     pretensionNote(ctx, i.bolt)
     ctx.check('bolts', 'bolts', B.boltLine(ctx, b, { rows, columns: 2, pitch, plies: [{ t: plate.t, Fu: plate.Fu, edge: lev }, { t: i.support.t, Fu: i.support.Fu, edge: Infinity }] }), V)
     slipCheck(ctx, b, 'slip', 'bolts', V, 2 * rows)
-    angleShear(ctx, 'plate', V / 2, { L: plate.L, t: plate.t, Fy: plate.Fy, Fu: plate.Fu, rows, pitch, lev, leh, dn, bolted: true })
+    angleShear(ctx, 'plate', V / 2, { L: plate.L, t: plate.t, Fy: plate.Fy, Fu: plate.Fu, rows, pitch, lev, leh, dn, da: B.deductedAcross(b), bolted: true })
     for (const c of ctx.checks) if (c.group === 'plate') c.label = [c.label[0].replace('Thép góc', 'Nửa bản đầu dầm'), c.label[1].replace('Angles', 'Half of the end plate')]
     const Lw = plate.L - 2 * i.weld.w
     ctx.check('weld', 'welds', W.fillet({ w: i.weld.w, L: Lw, Fexx: i.weld.Fexx, lines: 2 }, ['Hàn bản vào bụng dầm', 'Plate to beam web weld']), V, [step('L_{w}', 'L − 2w', '[L] − 2 · [w]', { L: plate.L, w: i.weld.w }, Lw, 'mm', 'AISC Manual Part 10')])

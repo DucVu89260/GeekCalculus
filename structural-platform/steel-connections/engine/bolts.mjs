@@ -45,6 +45,12 @@ export function bolt(given, edition = '360-10') {
 }
 /** Width deducted for a hole in net areas: B4.3b, 2 mm more than the hole. */
 export const deducted = b => b.dh + (b.extra ?? 2)
+/** The same across the force: short slots lie across it, so their length is deducted from sections at right angles to the force. */
+export const deductedAcross = b => b.dl + (b.extra ?? 2)
+/** Table J3.5M: more edge distance at the ends of short slots. */
+const slotEdge = b => (b.hole !== 'SSL' ? 0 : b.d >= 27 ? 5 : 3)
+/** Edges the ends of short slots face: side edges of flanges and flange plates, horizontal edges of webs and web plates. */
+const SIDES = ['ps', 'fs', 'wh', 'bw', 'h', 'ph', 'h1', 'h2', 'w']
 
 export const boltShear = (b, planes = 1, clause = 'J3.6') => limit(['Bu lông chịu cắt, một bu lông', 'Bolt shear, one bolt'], planes * b.Fnv * b.Ab, 0.75, 'kN', clause,
   [step('r_{nv}', 'n_{s}F_{nv}A_{b}', '[n] · [Fnv] · [Ab]', { n: planes, Fnv: b.Fnv, Ab: b.Ab }, planes * b.Fnv * b.Ab, 'kN', 'Eq. J3-1')])
@@ -91,8 +97,8 @@ export function boltLine(ctx, b, { rows, columns = 1, pitch, planes = 1, plies, 
     const tag = plies.length > 1 ? `${i + 1}` : ''
     // Without an edge ahead of the end bolt, its strength is that of an inner bolt.
     let free = Infinity
-    if (Number.isFinite(p.edge) || rows < 2) { const one = boltBearing(ctx, b, { lc: Number.isFinite(p.edge) ? p.edge - b.dl / 2 : 2 * b.d, t: p.t, Fu: p.Fu }, `r_{ne${tag}}`); free = one.Rn / (p.share ?? 1); edge = Math.min(edge, free); steps.push(...one.steps) }
-    if (rows > 1) { const two = boltBearing(ctx, b, { lc: pitch - b.dl, t: p.t, Fu: p.Fu }, `r_{ni${tag}}`); inner = Math.min(inner, two.Rn / (p.share ?? 1)); if (!Number.isFinite(p.edge)) edge = Math.min(edge, two.Rn / (p.share ?? 1)); steps.push(...two.steps); if (!Number.isFinite(free)) free = two.Rn / (p.share ?? 1); near = Math.min(near, i < last ? free : two.Rn / (p.share ?? 1)); far = Math.min(far, i < last ? two.Rn / (p.share ?? 1) : free) }
+    if (Number.isFinite(p.edge) || rows < 2) { const one = boltBearing(ctx, b, { lc: Number.isFinite(p.edge) ? p.edge - b.dh / 2 : 2 * b.d, t: p.t, Fu: p.Fu }, `r_{ne${tag}}`); free = one.Rn / (p.share ?? 1); edge = Math.min(edge, free); steps.push(...one.steps) }
+    if (rows > 1) { const two = boltBearing(ctx, b, { lc: pitch - b.dh, t: p.t, Fu: p.Fu }, `r_{ni${tag}}`); inner = Math.min(inner, two.Rn / (p.share ?? 1)); if (!Number.isFinite(p.edge)) edge = Math.min(edge, two.Rn / (p.share ?? 1)); steps.push(...two.steps); if (!Number.isFinite(free)) free = two.Rn / (p.share ?? 1); near = Math.min(near, i < last ? free : two.Rn / (p.share ?? 1)); far = Math.min(far, i < last ? two.Rn / (p.share ?? 1) : free) }
   })
   const Rn = lap ? columns * (near + far + (rows - 2) * inner) : columns * (edge + (rows - 1) * inner)
   if (lap) steps.push(step('R_{n}', 'n_{c}[r_{a} + r_{o} + (n_{r} − 2)r_{i}]', '[c] · ([a] + [o] + ([r] − 2) · [i])', { c: columns, a: near, o: far, r: rows, i: inner }, Rn, 'kN', 'J3.6, J3.10'))
@@ -199,7 +205,7 @@ export function eccentricBolts(ctx, points, load, one, analysis = 'ICR', label =
 export function boltRules(ctx, b, { pitch, gauge, edges = {}, t }) {
   if (pitch) ctx.rule('pitch', ['Bước bu lông', 'Bolt pitch'], pitch, 8 / 3 * b.d, 'min', 'J3.3')
   if (gauge) ctx.rule('gauge', ['Khoảng cách ngang giữa các cột bu lông', 'Bolt gage'], gauge, 8 / 3 * b.d, 'min', 'J3.3')
-  for (const [key, [label, value]] of Object.entries(edges)) ctx.rule(`edge-${key}`, label, value, minEdge(b.d), 'min', 'Table J3.4M')
+  for (const [key, [label, value]] of Object.entries(edges)) { const more = SIDES.includes(key) ? slotEdge(b) : 0; ctx.rule(`edge-${key}`, label, value, minEdge(b.d) + more, 'min', more ? 'Table J3.4M, J3.5M' : 'Table J3.4M') }
   const values = Object.values(edges).map(v => v[1])
   if (t && values.length) ctx.rule('edgeMax', ['Khoảng cách mép lớn nhất', 'Largest edge distance'], Math.max(...values), Math.min(12 * t, 150), 'max', 'J3.5')
   if (t && pitch) ctx.rule('pitchMax', ['Bước bu lông lớn nhất', 'Largest pitch'], pitch, Math.min(24 * t, 305), 'max', 'J3.5')

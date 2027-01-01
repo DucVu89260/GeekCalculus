@@ -22,7 +22,7 @@ import * as P from '../engine/plates.mjs'
 import { scene } from '../../standards/wind/scene.mjs'
 import * as F from './base.mjs'
 import { named, pretensionNote, slipCheck } from './shear.mjs'
-import { columnExtra, columnLoads, columnSide, netFlange, tabFields, webTab } from './moment.mjs'
+import { columnExtra, columnLoads, columnSide, netFlange, netFlangeAxial, tabFields, webTab } from './moment.mjs'
 import { beam as beam3d, beamDim, bolt as bolt3d, column as column3d, lengthOf, section, weld as weld3d } from './models3d.mjs'
 const { num, tick, show } = F
 
@@ -54,26 +54,6 @@ export function teeForce(ctx, load, arm, sign) {
   const M = Math.abs(load.M); const N = Math.max(0, sign * load.N); const Pf = M / (arm.d + arm.t) + N / 2
   const name = `${ctx.lrfd ? 'F_{u' : 'F_{a'}${sign > 0 ? ',t}' : ',c}'}`
   return { Pf, step: step(name, sign > 0 ? '|M|/(d + t_{st}) + N_{t}/2' : '|M|/(d + t_{st}) + N_{c}/2', '[M] / ([d] + [t]) + [N] / 2', { M, d: arm.d, t: arm.t, N }, Pf, 'kN', '') }
-}
-
-/**
- * Rupture of the beam flange with holes under M and a tensile N, H4. All of N enters the beam through the two flanges, so the net
- * section (two holes in each flange) carries the shear lag factor of Table D3.1: Case 2, not below the area ratio of D3, or Case 7.
- */
-function netTension(ctx, beam, t, dn, L, load) {
-  const Af = beam.bf * beam.tf; const h = beam.d / 2 - beam.tf; const A = 2 * Af + 2 * h * beam.tw; const An = A - 4 * dn * beam.tf
-  const x = (Af * beam.tf / 2 + h * beam.tw * (beam.tf + h / 2)) / (A / 2)
-  const seven = t.rows < 3 ? 0 : beam.bf >= 2 / 3 * beam.d ? 0.9 : 0.85
-  const U = Math.max(1 - x / L, 2 * Af / A, seven); const Pn = beam.Fu * U * An; const Pc = ctx.available(Pn, 0.75)
-  const M = Math.abs(load.M); const Mc = ctx.checks.find(k => k.id === 'beamFlexure').capacity; const ratio = load.N / Pc + M / Mc
-  ctx.interaction('beamFlangeNet', 'beam', ['Dầm tại lỗ bu lông cánh: phá hoại cánh kéo do M và N kéo', 'Beam at the flange holes: rupture of the tension flange under M and tensile N'], ratio, [
-    step('A_{n}', 'A_{g} − 4d_{h}t_{f}', '[A] − 4 · [dh] · [tf]', { A, dh: dn, tf: beam.tf }, An, 'mm²', 'B4.3b'),
-    step('x̄', ['trọng tâm nửa tiết diện dầm đến mặt cánh', 'centroid of half the beam section to the face of the flange'], '([Af] · [tf] / 2 + [h] · [tw] · ([tf] + [h] / 2)) / ([A] / 2)', { Af, tf: beam.tf, h, tw: beam.tw, A }, x, 'mm', 'Table D3.1'),
-    step('U', seven ? ['max(1 − x̄/L_{vb}; 2A_{f}/A_{g}; U theo Case 7)', 'max(1 − x̄/L_{vb}; 2A_{f}/A_{g}; U of Case 7)'] : 'max(1 − x̄/L_{vb}; 2A_{f}/A_{g})', `max(1 − [x] / [L] ; 2 · [Af] / [A]${seven ? ' ; [u]' : ''})`, { x, L, Af, A, ...(seven ? { u: seven } : {}) }, U, '', seven ? 'D3, Table D3.1 (Cases 2, 7)' : 'D3, Table D3.1 (Case 2)'),
-    step('P_{n}', 'F_{u}UA_{n}', '[Fu] · [U] · [An]', { Fu: beam.Fu, U, An }, Pn, 'kN', 'Eq. D2-2'), { ...ctx.design(Pn, 0.75, 'kN', 'D2'), label: 'P_{c}', formula: ctx.lrfd ? 'φP_{n}' : 'P_{n}/Ω' },
-    given('M_{c}', Mc, 'kN·m', 'F13.1', ['khả năng chịu uốn tại lỗ bu lông cánh, xem kiểm tra trên', 'available flexural strength at the flange holes, see the check above']),
-    step(['Tỉ số', 'Ratio'], 'P_{r}/P_{c} + M_{r}/M_{c}', '[P] / [Pc] + [M] / [Mc]', { P: load.N, Pc, M, Mc }, ratio, '', 'Eq. H4-1')], 'H4')
-  ctx.note('Lực dọc kéo N đi vào dầm qua hai cánh: tiết diện thực tại lỗ bu lông được kiểm tra với M theo AISC 360-10 H4. Chảy dẻo và ổn định của dầm dưới M và N (AISC 360-10 H1) thuộc phần thiết kế cấu kiện.', 'A tensile axial force N enters the beam through both flanges: the net section at the bolt holes is checked together with M to AISC 360-10 H4. Yielding and stability of the beam under M and N (AISC 360-10 H1) belong to the member design.')
 }
 
 /** The bolt rules of the web plate and of the flanges share their ids in the engine: tell them apart so that the report prints both. */
@@ -168,7 +148,7 @@ export const doubleTeeMoment = {
 
     // ---- beam flange and the stem bolted to it ----
     netFlange(ctx, beam, b, 2, load, 'beam')
-    if (load.N > 0) netTension(ctx, beam, t, dn, g.Lvb, load)
+    if (load.N > 0) netFlangeAxial(ctx, beam, b, load, { rows: t.rows, L: g.Lvb, symbol: 'L_{vb}', group: 'beam', web: i.web })
     const factor = g.Lvb > 965 ? 0.833 : 1
     ctx.check('flangeBolts', 'flange', B.boltLine(ctx, b, { rows, columns: 2, pitch: t.pitch, lengthFactor: factor, plies: [{ t: t.ts, Fu: t.Fu, edge: g.endS }, { t: beam.tf, Fu: beam.Fu, edge: g.endF }] }), F0, lead0, ['Bu lông thân T vào cánh dầm', 'T-stem bolts to the beam flange'])
     slipCheck(ctx, b, 'flangeSlip', 'flange', F0, 2 * rows)

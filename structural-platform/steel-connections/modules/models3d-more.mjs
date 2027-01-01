@@ -271,7 +271,7 @@ function seismic(i, vi, rbs) {
   const L = rbs ? r.a + r.b + Math.max(380, 0.6 * b.d) : lengthOf(b.d)
   column(s, c, 0, top ? zTop : b.d + 2 * margin)
   if (i.cp.t > 0) for (const z of [zTop - b.tf / 2, zTop - b.d + b.tf / 2]) for (const m of [-1, 1]) { const w = Math.min(i.cp.b, (c.bf - c.tw) / 2); s.box(-c.d + c.tf, m > 0 ? c.tw / 2 : -c.tw / 2 - w, Math.min(z - i.cp.t / 2, zTop - i.cp.t), c.d - 2 * c.tf, w, i.cp.t, PLATE) }
-  if (i.dp.t > 0) for (const m of [-1, 1]) s.box(-c.d + c.tf, m > 0 ? c.tw / 2 : -c.tw / 2 - i.dp.t / 2, zTop - b.d + b.tf, c.d - 2 * c.tf, i.dp.t / 2, b.d - 2 * b.tf, PLATE)
+  if (i.dp.t > 0) for (const m of i.dp.n === '2' ? [-1, 1] : [1]) s.box(-c.d + c.tf, m > 0 ? c.tw / 2 : -c.tw / 2 - i.dp.t / 2, zTop - b.d + b.tf, c.d - 2 * c.tf, i.dp.t / Number(i.dp.n), b.d - 2 * b.tf, PLATE)
   const R = rbs ? (4 * r.c ** 2 + r.b ** 2) / (8 * r.c) : 0; const half = x => b.bf / 2 - (rbs && x > r.a && x < r.a + r.b ? Math.max(r.c - (R - Math.sqrt(Math.max(R * R - (x - r.a - r.b / 2) ** 2, 0))), 0) : 0)
   const xs = rbs ? [0, ...Array.from({ length: 15 }, (_, k) => r.a + r.b * k / 14), L] : [0, L]
   for (const side of Number(i.sides) === 2 ? [1, -1] : [1]) {

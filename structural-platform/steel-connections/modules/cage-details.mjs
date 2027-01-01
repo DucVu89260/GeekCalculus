@@ -182,7 +182,16 @@ function tensionFigure(i, grid, b, groups, { m, n }) {
   for (const [x, y] of grid.rods) q.bolt(x, y, i.rod.d)
   // Marks stand off the face the bar is at, so that neighbours do not meet; a corner mark goes inwards both ways.
   const X = Math.max(...b.pairs.map(p => Math.abs(p[0].x))); const Y = Math.max(...b.pairs.map(p => Math.abs(p[0].y))); const gap = (size * K / 2 + 8) / K
-  for (const g of groups) for (const p of g.bars) q.text(p.x - (same(Math.abs(p.x), X) ? Math.sign(p.x) * gap : 0), p.y - (same(Math.abs(p.y), Y) ? Math.sign(p.y) * gap : 0) + 4.5 / K, g.mark, { fill: g.counted ? YES : NO, 'font-weight': 700 })
+  const lined = g => g.counted || g.mark === groups[0].mark // the group has a dashed line from one bar to its anchor
+  const place = p => [p.x - (same(Math.abs(p.x), X) ? Math.sign(p.x) * gap : 0), p.y - (same(Math.abs(p.y), Y) ? Math.sign(p.y) * gap : 0)]
+  const marks = groups.flatMap(g => g.bars.map(p => ({ g, p, at: place(p), line: lined(g) && p.x === g.best.x && p.y === g.best.y })))
+  const lines = marks.filter(k => k.line).map(({ g: { best: o } }) => [o.x, o.y, o.a, o.b]); const clear = at => Math.min(...lines.map(([x, y, u, w]) => { const t = Math.max(0, Math.min(1, ((at[0] - x) * (u - x) + (at[1] - y) * (w - y)) / ((u - x) ** 2 + (w - y) ** 2 || 1))); return Math.hypot(at[0] - x - t * (u - x), at[1] - y - t * (w - y)) }))
+  // A mark on a dashed line moves round its bar to the freest place.
+  for (const k of marks) if (clear(k.at) * K < 9) {
+    const free = at => Math.min(clear(at), ...marks.filter(o => o !== k).flatMap(o => [Math.hypot(at[0] - o.at[0], at[1] - o.at[1]), Math.hypot(at[0] - o.p.x, at[1] - o.p.y)]), ...grid.rods.map(([x, y]) => Math.hypot(at[0] - x, at[1] - y)), a - Math.abs(at[0]), w - Math.abs(at[1]))
+    k.at = Array.from({ length: 16 }, (_, n16) => n16 * Math.PI / 8).map(t => [k.p.x + 1.15 * gap * Math.cos(t), k.p.y + 1.15 * gap * Math.sin(t)]).reduce((m0, at) => (free(at) > free(m0) + 1e-6 ? at : m0), k.at)
+  }
+  for (const { g, at } of marks) q.text(at[0], at[1] + 4.5 / K, g.mark, { fill: g.counted ? YES : NO, 'font-weight': 700 })
   f.text(180, 20, m('Mặt bằng đỉnh bệ', 'Plan of the pedestal')); legend(f, 30, Math.max(400, 2 * w * K + 70), [[YES, m('thanh được tính', 'bar that counts')], [NO, m('thanh không được tính', 'bar that does not count')], [ZONE, m(`phạm vi 0,5h_{ef} = ${n(0.5 * hef)} quanh neo`, `0.5h_{ef} = ${n(0.5 * hef)} around the anchors`), dash], [SURFACE, m('mặt vỡ 1:1,5', 'surface 1 in 1.5'), dash]])
   // Section through one bar and its anchor: the counted bar farthest from its anchor, else the nearest bar.
   const g = groups.filter(k => k.counted).at(-1) ?? groups[0]; const p = g.best; const end = conc.h + c.down; const left = 0.3 * hef; const right = Math.max(p.r + 0.18 * hef, 0.75 * hef); const k = F.fit(left + right, end, 195, 370); const v = f.view(430 + left * k, 45, k); const color = g.counted ? YES : NO

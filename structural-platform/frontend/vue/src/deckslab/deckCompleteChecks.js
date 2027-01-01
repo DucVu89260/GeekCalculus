@@ -264,8 +264,10 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  else if(negatives.some(n=>finite(n.details?.epsilonT)&&n.details.epsilonT<n.details.epsY+.003))
 {
   const w=negatives.reduce((a,b)=>b.MuKnMPerM>a.MuKnMPerM?b:a),d=w.details
-  rows[2]={...finish(rows[2],{demand:w.MuKnMPerM,capacity:d.reducedPhi*d.reducedNominalKnMPerM,support:w.support,comboId:w.comboId,caseId:w.caseId,
-   data:{...d,phi:d.reducedPhi,designation,fyBar:form.rebarFyMPa}}),status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}
+  // Required over actual bar strain is a D/C of its own, so the failed limit shows as a ratio above 1.
+  const capacity=d.reducedPhi*d.reducedNominalKnMPerM,strengthRatio=w.MuKnMPerM/capacity,strainRatio=(d.epsY+.003)/Math.max(d.epsilonT,1e-5)
+  rows[2]={...finish(rows[2],{demand:w.MuKnMPerM,capacity,ratio:Math.max(strengthRatio,strainRatio),support:w.support,comboId:w.comboId,caseId:w.caseId,
+   data:{...d,phi:d.reducedPhi,strengthRatio,strainRatio,designation,fyBar:form.rebarFyMPa}}),status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}
  }
  else if(negatives.some(n=>!pos(n.phiMnKnMPerM)))rows[2]=stop(rows[2],'REVIEW_REQUIRED','NEGATIVE_SECTION')
  else{
@@ -376,7 +378,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   if(!flexure)rows[12]=stop(rows[12],'INPUT_REQUIRED','WEAK_AXIS_INPUT')
   else{
    const m=weakAxisMoment({spansM,PuKn,b3Mm,...shape}),AsMin=.0018*1000*hcMm,sMax=Math.min(3*hcMm,450)
-   const items={moment:m.MwaKnM/flexure.phiMnKnM,area:AsMin/temp.AsMm2M,spacing:temp.spacingMm/sMax}
+   const items={moment:m.MwaKnM/flexure.phiMnKnM,area:AsMin/temp.AsMm2M,spacing:temp.spacingMm/sMax,...(flexure.tensionControlled?{}:{strain:flexure.limit/Math.max(flexure.epsilonT,1e-5)})}
    rows[12]=finish({...rows[12],basis:[...fcBasis,'DISTRIBUTION_LEVEL']},{demand:Math.max(...Object.values(items)),capacity:1,span:m.span,
     data:{...load,...m,...flexure,items,AsMin,sMax,auto,dMm,As:temp.AsMm2M,s:temp.spacingMm,designation:temp.normalized,fy:form.rebarFyMPa,fc:sdiStrengthFc(fc)}})
    if(!flexure.tensionControlled)rows[12]={...rows[12],status:'NG',reasonCode:'NOT_TENSION_CONTROLLED'}

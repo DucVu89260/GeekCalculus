@@ -77,7 +77,7 @@ test('blocked branches stay blocked',()=>{
  const low=byId(deckCompleteChecks(example({service:{K:.8,fcMPa:18}})),'S1')
  assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'OK');assert.ok(low.conditions.includes('MECHANICS_S1'));assert.ok(low.ratio>0)
  const heavy=byId(deckCompleteChecks(example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}})),'S3')
- assert.equal(heavy.status,'NG');assert.ok(heavy.ratio>0);assert.ok(heavy.data.phi<.9);assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
+ assert.equal(heavy.status,'NG');assert.ok(heavy.data.strengthRatio<1);near(heavy.ratio,(heavy.data.epsY+.003)/heavy.data.epsilonT);assert.ok(heavy.ratio>1);assert.ok(heavy.data.phi<.9);assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
  assert.equal(byId(deckCompleteChecks(example({service:{compositeMethod:'testedShearBond'}})),'S2').reasonCode,'VT')
 })
 test('overload is NG and lowered load factors are flagged',()=>{

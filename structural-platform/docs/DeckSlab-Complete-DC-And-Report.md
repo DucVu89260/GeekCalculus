@@ -30,7 +30,7 @@ Every applicable check shows a D/C:
 
 - No embossment data and no K: S1 uses the smallest K that Eqs. A2-10 to A2-14 give for the deck with any permitted embossment, and asks for the data.
 - The page starts with an assumed embossment (type 1, ph 1.5, S 35, le 35 mm for 50 mm decks and 52.5 mm for 75 mm decks, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 lists them as an assumption until the supplier drawing is confirmed.
-- Topping below 50 mm (S9) or negative flexure that is not tension controlled (S3): NG, whatever the ratio.
+- Topping below 50 mm (S9) or negative flexure that is not tension controlled (S3): NG. For S3 and S14 the ratio then includes required over actual bar strain, (εy + 0.003)/εt, so it is above 1.
 - Outside a formula limit: strength of materials, see below.
 - Support wider than the Table G5-5 limits: only N = min(210t, 3h) counts.
 - Not applicable: S2 with the K method; C2, C5, C7, S3, S8 on a simple span.

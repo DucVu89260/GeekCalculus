@@ -45,7 +45,7 @@ const REASONS={
  NO_STUDS:['Chưa nhập đinh chống cắt ở mục 01.','No shear studs entered in Section 01.'],
  VT:['Nhập Vt từ báo cáo thí nghiệm.','Enter Vt from the test report.'],
  TOP_BAR:['Nhập đường kính và bước thép lớp trên.','Enter the top bar diameter and spacing.'],
- NOT_TENSION_CONTROLLED:['Tiết diện không khống chế kéo (εt < εy + 0.003), vi phạm ACI 318-19 §7.3.3.1. Giảm thép hoặc tăng chiều dày sàn.','The section is not tension-controlled (εt < εy + 0.003), contrary to ACI 318-19 §7.3.3.1. Reduce the steel or thicken the slab.'],
+ NOT_TENSION_CONTROLLED:['Tiết diện không khống chế kéo (εt < εy + 0.003), vi phạm ACI 318-19 §7.3.3.1. D/C gồm cả tỷ số biến dạng (εy + 0.003)/εt. Giảm thép lớp trên, tăng chiều dày sàn hoặc tăng cấp bê tông.','The section is not tension-controlled (εt < εy + 0.003), contrary to ACI 318-19 §7.3.3.1. The D/C includes the strain ratio (εy + 0.003)/εt. Reduce the top steel, thicken the slab or use stronger concrete.'],
  NEGATIVE_SECTION:['Không tính được sức kháng uốn âm với số liệu này.','Negative flexural strength is unavailable for these inputs.'],
  DEFLECTION_INPUT:['Kiểm tra giới hạn võng, hệ số ξ và tỷ lệ hoạt tải dài hạn.','Check the deflection limits, ξ and the sustained live-load share.'],
  TEMP_BAR:['Nhập đường kính và bước thép phân bố.','Enter the distribution bar diameter and spacing.'],

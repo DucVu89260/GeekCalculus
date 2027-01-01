@@ -17,7 +17,7 @@ const CHECKS={
  S15:['Chọc thủng','Punching shear'],
 }
 const STATUS={
- OK:['Đạt','OK'],OK_CONDITIONAL:['Đạt, còn chờ hồ sơ','OK, documents pending'],NG:['Không đạt','Not OK'],
+ OK:['Đạt','OK'],NG:['Không đạt','Not OK'],
  INPUT_REQUIRED:['Thiếu số liệu','Input required'],REVIEW_REQUIRED:['Ngoài phạm vi công thức','Outside the formula limits'],
  NOT_APPLICABLE:['Không áp dụng','Not applicable'],INCOMPLETE:['Chưa đủ kiểm tra','Incomplete'],
 }
@@ -32,6 +32,7 @@ const REASONS={
  FC:["Nhập f'c của bê tông.","Enter the concrete f'c."],
  FC_BELOW_SDI:["f'c nhỏ hơn mức tối thiểu 21 MPa của SDI C-2017. Sức kháng tính theo sức bền vật liệu.","f'c is below the SDI C-2017 minimum of 21 MPa. The strength follows from strength of materials."],
  FY_BELOW_SDI:['Fy của tôn nhỏ hơn mức tối thiểu 230 MPa của SDI C-2017 §2.1.C. Sức kháng tính theo sức bền vật liệu.','The deck Fy is below the 230 MPa minimum of SDI C-2017 §2.1.C. The strength follows from strength of materials.'],
+ SHEAR_BELOW_SDI:["Vật liệu dưới mức tối thiểu của SDI C-2017 (f'c 21 MPa, Fy 230 MPa). Công thức cắt của SDI được dùng với giá trị thực tế.","Materials are below the SDI C-2017 minimum (f'c 21 MPa, Fy 230 MPa). The SDI shear equations are used with the actual values."],
  APP2_LIMITS:['Ngoài phạm vi Phụ lục 2 của SDI C-2017: góc bụng 55° đến 90°, chiều cao sóng ≤ 76 mm. Sức kháng tính theo sức bền vật liệu.','Outside SDI C-2017 Appendix 2: web angle 55° to 90°, deck depth ≤ 76 mm. The strength follows from strength of materials.'],
  TOPPING:['Bê tông trên đỉnh sóng < 50 mm, ngoài phạm vi SDI C-2017 (xem S9). Sức kháng tính theo sức bền vật liệu.','Concrete above the deck < 50 mm, outside SDI C-2017 (see S9). The strength follows from strength of materials.'],
  OVER_REINFORCED_YIELDS:['Tiết diện quá nhiều thép nhưng một phần tôn đã chảy, ngoài điều kiện của pt. A3-6a. Sức kháng tính theo cân bằng lực và tương thích biến dạng. Có thể tăng chiều dày sàn, tăng f\'c hoặc giảm chiều dày tôn.','Over-reinforced section with part of the deck yielding, outside Eq. A3-6a. The strength follows from equilibrium and strain compatibility. Options: a thicker slab, a higher f\'c or a thinner deck.'],
@@ -54,26 +55,27 @@ const REASONS={
  WEAK_AXIS_INPUT:['Kiểm tra thép phân bố và vị trí của nó. Thép phải nằm trong lớp bê tông trên đỉnh sóng.','Check the distribution bars and their level. The bars must lie in the concrete above the deck.'],
  COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
 }
+/** Assumptions about data that is not confirmed. */
 const CONDITIONS={
- STUD_MATERIAL:['Dùng đinh hàn có mũ theo AWS D1.1 Type B. Cấp đang chọn là cấp bu lông.','Use AWS D1.1 Type B headed studs. The selected grade is a bolt grade.'],
- STUD_DIAMETER:['Dùng đinh đường kính 19 hoặc 22 mm. Phụ lục 4 của SDI C-2017 chỉ áp dụng cho hai cỡ này.','Use 19 or 22 mm studs. SDI C-2017 Appendix 4 covers these two sizes only.'],
- MECHANICS_S11:['Đơn vị thẩm tra chấp thuận sức kháng uốn có đinh S11, do vật liệu hoặc chiều dày bê tông nằm ngoài giới hạn của SDI C-2017.','The reviewer accepts the S11 strength with studs, because the materials or the concrete thickness are outside the SDI C-2017 limits.'],
- EMBOSSMENT_ASSUMED:['Đối chiếu gân dập với bản vẽ tôn của nhà cung cấp. Giá trị nhập sẵn là giả thiết ở mức tối thiểu của Bảng A2-1, vì nhà cung cấp không công bố kích thước gân.','Check the embossments against the supplier deck drawing. The preset is an assumption at the Table A2-1 minimum, because suppliers do not publish embossment dimensions.'],
- MECHANICS_S1:['Đơn vị thẩm tra chấp thuận sức kháng uốn dương S1 tính theo sức bền vật liệu, do thông số nằm ngoài giới hạn công thức của SDI C-2017.','The reviewer accepts the positive flexural strength S1 from strength of materials, because the data is outside the SDI C-2017 formula limits.'],
- MECHANICS_S4:["Đơn vị thẩm tra chấp thuận vật liệu dưới mức tối thiểu của SDI C-2017 (f'c 21 MPa, Fy 230 MPa) trong kiểm tra cắt S4.","The reviewer accepts materials below the SDI C-2017 minimum (f'c 21 MPa, Fy 230 MPa) in the shear check S4."],
- BOND_STRESS:['Chứng minh liên kết giữa tôn và bê tông chịu được ứng suất trượt τ ghi ở mục S1 bằng thí nghiệm hoặc hồ sơ nhà cung cấp. Tính theo sức bền vật liệu coi hai lớp không trượt.','Show by test or supplier documents that the deck-to-concrete bond carries the shear stress τ given in check S1. The strength-of-materials calculation assumes no slip.'],
- RATIONAL_DECK:['Đơn vị thẩm tra chấp thuận sức kháng tôn tính theo AISI S100 §A1.2(c), do tôn ngoài Bảng B4.1-1.','The reviewer accepts deck strengths per AISI S100 §A1.2(c), because the deck is outside Table B4.1-1.'],
- WEB_STRIP:['Đơn vị thẩm tra chấp thuận sức kháng ép bụng tính theo sức bền vật liệu, do ngoài Bảng G5-5.','The reviewer accepts the web crippling strength from strength of materials, because it is outside Table G5-5.'],
- ENTERED_STRENGTH:['Kèm tài liệu nguồn của sức kháng tôn do kỹ sư nhập thay cho giá trị tự tính.','Attach the source of the deck strengths entered in place of the calculated values.'],
- K_MINIMUM:['Bổ sung kích thước gân dập (hoặc K của nhà sản xuất). Hiện S1 dùng K nhỏ nhất mà Phụ lục 2 của SDI C-2017 cho với tôn này, chỉ đúng khi gân dập đạt giới hạn của Phụ lục 2 (ph từ 0.89 đến 2.67 mm và ps theo Bảng A2-1).','Provide the embossment dimensions (or the manufacturer K). S1 now uses the smallest K that SDI C-2017 Appendix 2 gives for this deck. It holds only if the embossments meet the Appendix 2 limits (ph 0.89 to 2.67 mm and ps per Table A2-1).'],
- K_CERT:['Xác nhận hệ số K và kiểu, chiều cao gân dập (SDI C-2017 Phụ lục 2) bằng hồ sơ nhà sản xuất và ghi nguồn.','Confirm K and the embossment type and height (SDI C-2017 Appendix 2) with manufacturer documents and record the source.'],
- PROFILE_MATCH:['Xác nhận gân dập, hình dạng và chiều dày tôn trùng với hồ sơ.','Confirm that embossments, shape and thickness match the documents.'],
- TEST_REPORT:['Xác nhận báo cáo thí nghiệm liên kết trượt và ghi nguồn.','Confirm the shear-bond test report and record the source.'],
- TEST_MATERIAL:['Xác nhận vật liệu trùng với thí nghiệm.','Confirm that the materials match the test.'],
- TEST_SPAN:['Xác nhận nhịp cắt và cách đặt tải trùng với thí nghiệm.','Confirm that shear span and loading match the test.'],
- TEST_ANCHORAGE:['Xác nhận neo đầu tôn trùng với thí nghiệm.','Confirm that end anchorage matches the test.'],
- SHEAR_AREA:['Xác nhận diện tích cắt Ac tự nhập theo Hình 2-1 của SDI C-2017.','Confirm the entered shear area Ac against SDI C-2017 Figure 2-1.'],
- DECK_ELONGATION:['Xác nhận độ giãn dài của thép tôn trên 50 mm bằng chứng chỉ vật liệu (SDI C-2017 §2.1.C.2). Hiện đang tính với giả thiết ≥ 10%.','Confirm the deck steel elongation over 50 mm from the mill certificate (SDI C-2017 §2.1.C.2). The calculation currently assumes ≥ 10%.'],
+ STUD_MATERIAL:['Đinh là loại hàn có mũ AWS D1.1 Type B, có Fu không nhỏ hơn cấp đã chọn.','Studs are AWS D1.1 Type B headed studs with Fu not below the selected grade.'],
+ STUD_DIAMETER:['Công thức Phụ lục 4 của SDI C-2017 (đinh 19 và 22 mm) được dùng cho đường kính đinh đã nhập.','The SDI C-2017 Appendix 4 equations (19 and 22 mm studs) are used for the entered stud diameter.'],
+ MECHANICS_S11:['Sức kháng uốn có đinh S11 dùng vật liệu hoặc chiều dày bê tông ngoài giới hạn của SDI C-2017.','The S11 strength with studs uses materials or a concrete thickness outside the SDI C-2017 limits.'],
+ EMBOSSMENT_ASSUMED:['Kích thước gân dập là giá trị giả thiết ở mức tối thiểu của Bảng A2-1 (SDI C-2017 Phụ lục 2).','The embossment dimensions are assumed at the Table A2-1 minimum (SDI C-2017 Appendix 2).'],
+ MECHANICS_S1:['Sức kháng uốn dương S1 tính theo sức bền vật liệu: tiết diện nứt quy đổi, ứng suất đàn hồi trong tôn và bê tông.','The positive flexural strength S1 follows from strength of materials: cracked transformed section, elastic stresses in deck and concrete.'],
+ MECHANICS_S4:["Công thức cắt của SDI C-2017 được dùng với f'c hoặc Fy thực tế, dù thấp hơn mức tối thiểu 21 MPa và 230 MPa.","The SDI C-2017 shear equations are used with the actual f'c or Fy, although below the 21 MPa and 230 MPa minimum."],
+ BOND_STRESS:['Tôn và bê tông làm việc cùng nhau, gân dập truyền được ứng suất trượt τ ghi ở mục S1. Hệ số K đã giảm sức kháng theo liên kết này.','Deck and concrete act together and the embossments carry the shear stress τ given in check S1. The factor K reduces the strength for this bond.'],
+ RATIONAL_DECK:['Sức kháng tôn tính theo AISI S100 §A1.2(c) với φ = 0.80, do tôn ngoài Bảng B4.1-1.','Deck strengths follow AISI S100 §A1.2(c) with φ = 0.80, because the deck is outside Table B4.1-1.'],
+ WEB_STRIP:['Sức kháng ép bụng tính theo sức bền vật liệu, do ngoài Bảng G5-5.','The web crippling strength follows from strength of materials, because it is outside Table G5-5.'],
+ ENTERED_STRENGTH:['Sức kháng tôn lấy theo giá trị kỹ sư nhập thay cho giá trị tự tính.','Deck strengths are the values entered by the engineer in place of the calculated ones.'],
+ K_MINIMUM:['S1 dùng K nhỏ nhất mà Phụ lục 2 của SDI C-2017 cho với tôn này, với gân dập cao từ 0.89 đến 2.67 mm và ps theo Bảng A2-1.','S1 uses the smallest K that SDI C-2017 Appendix 2 gives for this deck, for embossments 0.89 to 2.67 mm high with ps per Table A2-1.'],
+ K_CERT:['Hệ số K lấy theo giá trị kỹ sư nhập.','K is the value entered by the engineer.'],
+ PROFILE_MATCH:['Gân dập, hình dạng và chiều dày tôn trùng với loại tôn của số liệu đã nhập.','Embossments, shape and thickness match the deck of the entered data.'],
+ TEST_REPORT:['Vt lấy theo giá trị kỹ sư nhập.','Vt is the value entered by the engineer.'],
+ TEST_MATERIAL:['Vật liệu trùng với mẫu thí nghiệm Vt.','Materials match the Vt test specimens.'],
+ TEST_SPAN:['Nhịp cắt và cách đặt tải trùng với thí nghiệm Vt.','Shear span and loading match the Vt test.'],
+ TEST_ANCHORAGE:['Neo đầu tôn trùng với thí nghiệm Vt.','End anchorage matches the Vt test.'],
+ SHEAR_AREA:['Diện tích cắt Ac lấy theo giá trị kỹ sư nhập.','The shear area Ac is the value entered by the engineer.'],
+ DECK_ELONGATION:['Thép tôn có độ giãn dài trên 50 mm ≥ 10% (SDI C-2017 §2.1.C.2).','The deck steel has an elongation over 50 mm of at least 10% (SDI C-2017 §2.1.C.2).'],
 }
 /** Assumptions of the calculation that the drawings must state. */
 const BASIS={

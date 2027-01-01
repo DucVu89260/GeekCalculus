@@ -339,15 +339,14 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
  }
  sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Nhu cầu','Demand'),L('Khả năng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
   checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
- const o=checks.overall,used=o.conditions.map(x=>completeCondition(locale,x))
+ const o=checks.overall,assumed=[...o.conditions.map(x=>completeCondition(locale,x)),...o.basis.map(x=>completeBasis(locale,x))]
  const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))
  const failed=checks.rows.filter(r=>r.status==='NG')
  sec(L('Kết luận','Conclusion'),
   para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Kết quả: ${completeStatusLabel(locale,o.status)}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Result: ${completeStatusLabel(locale,o.status)}.`):completeStatusLabel(locale,o.status)),
   failed.length?para(L('Kiểm tra không đạt: ','Checks not satisfied: ')+failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)})`).join(', ')+'.'):null,
   blocked.length?para(L('Kiểm tra chưa đủ điều kiện kết luận:','Checks that cannot be concluded yet:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
-  used.length?para(L('Hồ sơ cần bổ sung trước khi nộp:','Documents needed before submission:')):null,used.length?list(used):null,
-  o.basis.length?para(L('Giả thiết tính toán phải ghi trên bản vẽ:','Design basis to be stated on the drawings:')):null,o.basis.length?list(o.basis.map(x=>completeBasis(locale,x))):null,
+  assumed.length?para(L('Giả thiết tính toán:','Design assumptions:')):null,assumed.length?list(assumed):null,
   para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
  return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
   meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),

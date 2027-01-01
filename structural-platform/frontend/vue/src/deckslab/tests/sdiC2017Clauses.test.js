@@ -27,7 +27,7 @@ test('§2.1.C.2 does not reduce the deck as a form (AISI governs)',()=>{
 })
 test('§2.1.C and Appendix 2 limits stop the calculation',()=>{
  assert.equal(byId(service({},{profile:{steelFyMPa:220}}),'S1').reasonCode,'FY_BELOW_SDI')
- assert.equal(byId(service({},{profile:{steelFyMPa:220}}),'S4').reasonCode,'FY_BELOW_SDI')
+ assert.equal(byId(service({},{profile:{steelFyMPa:220}}),'S4').reasonCode,'SHEAR_BELOW_SDI')
  // offset 41.67 mm over 50 mm: 50.2 degrees
  const flat={profile:{topFlatMm:125,bottomFlatMm:125}}
  assert.equal(byId(service({},flat),'S1').reasonCode,'APP2_LIMITS')

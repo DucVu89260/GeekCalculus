@@ -38,7 +38,7 @@ test('deflections: simple span 5wL^4/384EI and unloaded-neighbour pattern govern
 })
 test('without K the smallest Appendix 2 K gives a D/C and the missing data is requested',()=>{
  const r=deckCompleteChecks(example()),s1=byId(r,'S1')
- assert.equal(s1.status,'OK_CONDITIONAL');assert.ok(s1.conditions.includes('K_MINIMUM'))
+ assert.equal(s1.status,'OK');assert.ok(s1.conditions.includes('K_MINIMUM'))
  near(s1.capacity,.85*s1.data.K*s1.data.MyKnMPerM);assert.ok(s1.data.K<=1.4/1.55)
  // An entered K above 1 is not used either.
  assert.equal(byId(deckCompleteChecks(example({service:{K:1.2}})),'S1').capacity,s1.capacity)
@@ -46,7 +46,7 @@ test('without K the smallest Appendix 2 K gives a D/C and the missing data is re
 test('every in-scope check gets a ratio once K is entered; open confirmations stay visible',()=>{
  const r=deckCompleteChecks(example({service:{K:.8}}))
  for(const x of r.rows)assert.ok(x.status==='NOT_APPLICABLE'||Number.isFinite(x.ratio),`${x.id} ${x.status} ${x.reasonCode}`)
- assert.equal(byId(r,'S1').status,'OK_CONDITIONAL')
+ assert.equal(byId(r,'S1').status,'OK')
  for(const c of ['K_CERT','PROFILE_MATCH'])assert.ok(byId(r,'S1').conditions.includes(c))
  // Construction needs no confirmation; the assumptions go to the design basis.
  assert.deepEqual(r.construction.summary.conditions,[]);assert.ok(r.overall.basis.includes('FC_SPECIFIED'))
@@ -75,7 +75,7 @@ test('total deflection adds creep on sustained load only',()=>{
 })
 test('blocked branches stay blocked',()=>{
  const low=byId(deckCompleteChecks(example({service:{K:.8,fcMPa:18}})),'S1')
- assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'OK_CONDITIONAL');assert.ok(low.conditions.includes('MECHANICS_S1'));assert.ok(low.ratio>0)
+ assert.equal(low.reasonCode,'FC_BELOW_SDI');assert.equal(low.status,'OK');assert.ok(low.conditions.includes('MECHANICS_S1'));assert.ok(low.ratio>0)
  const heavy=byId(deckCompleteChecks(example({service:{K:.8,topBarDiameterMm:16,topBarSpacingMm:75}})),'S3')
  assert.equal(heavy.status,'NG');assert.ok(heavy.ratio>0);assert.ok(heavy.data.phi<.9);assert.equal(heavy.reasonCode,'NOT_TENSION_CONTROLLED')
  assert.equal(byId(deckCompleteChecks(example({service:{compositeMethod:'testedShearBond'}})),'S2').reasonCode,'VT')

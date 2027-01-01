@@ -37,7 +37,7 @@ test('report states standards, exclusions, clauses and the D/C from the engine',
  for(const s of ['pt. 2.4.5','C-POINT','2.19'])assert.ok(html(input,'vi').includes(s),s)
  for(const locale of ['vi','en'])assert.doesNotMatch(html(input,locale),/gián tiếp|indirect source/)
  for(const r of c.rows.filter(x=>Number.isFinite(x.ratio))){assert.ok(out.includes(r.clause));assert.ok(out.includes(r.ratio.toFixed(3)),r.id)}
- assert.match(out,/Documents needed before submission/);assert.match(out,/Design basis to be stated on the drawings/)
+ assert.match(out,/Design assumptions:/);assert.doesNotMatch(out,/Documents needed|documents pending/)
 })
 test('user text is escaped',()=>{
  const input=full();input.forms.service.positiveSource='<img src=x onerror=alert(1)>'

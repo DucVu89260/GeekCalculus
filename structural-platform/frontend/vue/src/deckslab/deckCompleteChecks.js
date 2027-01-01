@@ -1,13 +1,13 @@
 /**
  * One complete set of construction and service D/C values for the calculation
  * report. Resistances come from the existing AISI/SDI/ACI routines.
- * - `conditions`: data the engineer still has to supply (K source, test records,
- *   steel elongation). A ratio <= 1 with open conditions is OK_CONDITIONAL.
+ * - `conditions`: assumptions about data that is not confirmed (K source, test
+ *   records, steel elongation). They are listed and do not change the status.
  * - `basis`: assumptions of a complete calculation that belong on the drawings
- *   (specified f'c, fastening, bar continuity). They do not hold the result back.
+ *   (specified f'c, fastening, bar continuity). Also listed only.
  * A minimum required by the standard and not met is NG. Outside the limits of a
  * SDI or AISI formula the strength follows from strength of materials
- * (mechanicsStrength.js), and the condition list says what must be accepted.
+ * (mechanicsStrength.js), and the condition list names the assumption.
  *
  * Not in scope: see SCOPE_EXCLUSIONS.
  */
@@ -52,12 +52,12 @@ const row=(stage,id,key,unit,clause,extra={})=>({stage,id,key,unit,clause,demand
 function finish(r,{demand,capacity,ratio=demand/capacity,...rest}){
  if(!finite(ratio)||ratio<0)return {...r,...rest,status:'REVIEW_REQUIRED'}
  const out={...r,...rest,demand,capacity,ratio}
- out.status=ratio>1?'NG':out.conditions.length?'OK_CONDITIONAL':'OK'
+ out.status=ratio>1?'NG':'OK'
  return out
 }
 const stop=(r,status,reasonCode,extra={})=>({...r,...extra,status,reasonCode})
-/** Outside a code limit: keep the D/C, state the reason and ask for the listed document. */
-const outside=(r,reasonCode,condition)=>({...r,reasonCode,conditions:[...new Set([...r.conditions,condition])],status:r.ratio>1?'NG':'OK_CONDITIONAL'})
+/** Outside a code limit: keep the D/C and state the reason and the assumption. */
+const outside=(r,reasonCode,condition)=>({...r,reasonCode,conditions:[...new Set([...r.conditions,condition])],status:r.ratio>1?'NG':'OK'})
 const at=g=>g?{span:g.span,xM:g.globalXM,comboId:g.comboId,caseId:g.caseId}:{}
 const need=(...pairs)=>pairs.filter(([ok])=>!ok).map(([,code])=>code)
 
@@ -287,8 +287,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   rows[3]=finish({...rows[3],basis:fcBasis,conditions:[...steelConfirm,...need([autoAc||form.shearAreaVerified,'SHEAR_AREA'])]},
    {demand:Math.abs(g.Vabs.value),capacity:Math.min(sum,cap),...at(g.Vabs),
     data:{Ac,autoAc,area,H,h,wb:Number(profile.bottomFlatMm),FyDesign,pitch,lambda,fc:sdiStrengthFc(fc),phiC,phiS,Vc,VD,sum,cap}})
-  if(!sdiConcrete)rows[3]=outside(rows[3],'FC_BELOW_SDI','MECHANICS_S4')
-  else if(!sdiSteel)rows[3]=outside(rows[3],'FY_BELOW_SDI','MECHANICS_S4')
+  if(!sdiConcrete||!sdiSteel)rows[3]=outside(rows[3],'SHEAR_BELOW_SDI','MECHANICS_S4')
  }
  // S5/S6: deflection on the composite section only.
  const stiffness=compositeSlabStiffness(geometry,profile,{fcMPa:fc})
@@ -411,7 +410,7 @@ export function deckCompleteChecks(input){
   const active=list.filter(r=>r.status!=='NOT_APPLICABLE')
   const status=active.some(r=>r.status==='NG')?'NG'
    :active.some(r=>r.status==='INPUT_REQUIRED'||r.status==='REVIEW_REQUIRED')?'INCOMPLETE'
-   :active.some(r=>r.status==='OK_CONDITIONAL')?'OK_CONDITIONAL':active.length?'OK':'NOT_APPLICABLE'
+   :active.length?'OK':'NOT_APPLICABLE'
   return {status,governing:governing(active),maxRatio:governing(active)?.ratio??null,
    checked:active.filter(r=>finite(r.ratio)).length,total:active.length,
    conditions:[...new Set(active.flatMap(r=>r.conditions))],basis:[...new Set(active.flatMap(r=>r.basis))]}

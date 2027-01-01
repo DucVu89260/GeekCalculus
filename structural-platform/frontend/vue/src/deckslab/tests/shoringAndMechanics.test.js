@@ -76,7 +76,7 @@ test('outside SDI limits S1 keeps a D/C from mechanics, never above the SDI-type
  const base=run({});
  for(const [r,code] of [[run({},{fcMPa:18}),'FC_BELOW_SDI'],[run({steelFyMPa:220}),'FY_BELOW_SDI'],[run({topFlatMm:125,bottomFlatMm:125}),'APP2_LIMITS'],[run({slabTotalDepthMm:95}),'TOPPING'],
   [run({},{kMethod:'embossment',...H50W1000_EMBOSSMENT,embossmentL1Mm:25}),'EMBOSSMENT_FACTOR']]){
-  assert.equal(r.reasonCode,code);assert.ok(r.data.mech&&r.data.interface.tauMPa>0);assert.ok(['OK_CONDITIONAL','NG'].includes(r.status))
+  assert.equal(r.reasonCode,code);assert.ok(r.data.mech&&r.data.interface.tauMPa>0);assert.ok(['OK','NG'].includes(r.status))
   for(const c of ['MECHANICS_S1','BOND_STRESS'])assert.ok(r.conditions.includes(c),code)
   assert.ok(r.capacity<=base.capacity*1.02,`${code} ${r.capacity} ${base.capacity}`)
  }

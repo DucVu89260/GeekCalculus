@@ -17,7 +17,7 @@ const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
 const stage=ref('construction')
 const t=k=>deckText(props.locale,k)
-const tone=s=>s==='NG'?'fail':s==='OK'?'pass':s==='OK_CONDITIONAL'?'near':'unknown'
+const tone=s=>s==='NG'?'fail':s==='OK'?'pass':'unknown'
 const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,deckPositionCapacity(props.calculation,stage.value)))
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
 const color=r=>r===null?'unknown':r>1?'fail':r>0.9?'near':'screen'
@@ -65,13 +65,9 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
         <td>{{s.name}}</td><td>{{fmt(s.xM)}}</td><td>{{fmt(s.RuKn)}}</td><td>{{fmt(s.slabKn)}}</td><td>{{s.caseId}}</td>
       </tr></tbody></table></div>
     </section>
-    <details v-if="calculation.overall.conditions.length" class="input-readiness" open>
-      <summary>{{L('Hồ sơ cần bổ sung','Documents needed')}} ({{calculation.overall.conditions.length}})</summary>
-      <ul><li v-for="c in calculation.overall.conditions" :key="c">{{completeCondition(locale,c)}}</li></ul>
-    </details>
-    <details v-if="calculation.overall.basis.length" class="input-readiness">
-      <summary>{{L('Giả thiết tính toán phải ghi trên bản vẽ','Design basis to be stated on the drawings')}} ({{calculation.overall.basis.length}})</summary>
-      <ul><li v-for="c in calculation.overall.basis" :key="c">{{completeBasis(locale,c)}}</li></ul>
+    <details v-if="calculation.overall.conditions.length+calculation.overall.basis.length" class="input-readiness">
+      <summary>{{L('Giả thiết tính toán','Design assumptions')}} ({{calculation.overall.conditions.length+calculation.overall.basis.length}})</summary>
+      <ul><li v-for="c in calculation.overall.conditions" :key="c">{{completeCondition(locale,c)}}</li><li v-for="c in calculation.overall.basis" :key="c">{{completeBasis(locale,c)}}</li></ul>
     </details>
   </template>
   <div class="stage-selector">

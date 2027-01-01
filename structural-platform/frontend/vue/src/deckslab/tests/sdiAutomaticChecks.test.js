@@ -30,7 +30,7 @@ test('embossments outside Appendix 2 give no K',()=>{
  assert.equal(factor({...type1,embossmentS1Mm:null}).reasonCode,'EMBOSSMENT_INPUT')
  assert.deepEqual([38,51,60,75,76.2,90].map(d=>minimumEmbossmentFactor(1,d)),[5.5,12,18,18,18,null])
  const r=byId(deckCompleteChecks(example({service:{...type1,embossmentHeightMm:.8}})),'S1')
- assert.notEqual(r.status,'OK');assert.equal(r.reasonCode,'EMBOSSMENT_HEIGHT');assert.ok(r.ratio>0)
+ assert.ok(r.conditions.includes('MECHANICS_S1'));assert.equal(r.reasonCode,'EMBOSSMENT_HEIGHT');assert.ok(r.ratio>0)
 })
 test('K from embossment dimensions needs no manufacturer certificate',()=>{
  const r=deckCompleteChecks(example({spansM:[1.5,1.5,1.5],profile:{shearStudMaterialCode:'AWS_TYPE_B'},service:{...type1,deckElongation:'atLeast10'}})),s=byId(r,'S1')
@@ -86,7 +86,7 @@ test('the report prints K, the design basis and the lap length in one language',
  for(const locale of ['vi','en']){
   const out=deckReportHtml(buildDeckReport(input,c,{locale}),x=>x)
   assert.match(out,/K_3/);assert.match(out,/ell_\{st\}/);assert.doesNotMatch(out,/undefined|NaN/)
-  assert.match(out,locale==='vi'?/Giả thiết tính toán phải ghi trên bản vẽ/:/Design basis to be stated on the drawings/)
+  assert.match(out,locale==='vi'?/Giả thiết tính toán:/:/Design assumptions:/)
  }
 })
 test('no permitted embossment gives a K below the minimum K',()=>{

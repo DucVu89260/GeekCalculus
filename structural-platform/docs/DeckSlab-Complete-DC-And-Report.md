@@ -24,12 +24,12 @@ Editions: ANSI/SDI C-2017, AISI S100-16 (2020) w/S3-22, ACI 318-19, load combina
 | S14 | Concentrated live load: weak-axis bending of the concrete above the deck | SDI §2.4.B.11.b; ACI §7.5, §7.6.1.1, §7.7.2.3 |
 | S15 | Punching shear | SDI §2.4.B.10, Eq. 2.4.9b |
 
-`OK_CONDITIONAL` means the D/C is at most 1 but a document is still missing. `INPUT_REQUIRED` never becomes a pass.
+The status is OK or NG by the D/C. Unconfirmed data (K, embossments, elongation, tests, strength of materials outside the SDI limits) is listed as a design assumption and does not change the status. `INPUT_REQUIRED` never becomes a pass.
 
 Every applicable check shows a D/C:
 
 - No embossment data and no K: S1 uses the smallest K that Eqs. A2-10 to A2-14 give for the deck with any permitted embossment, and asks for the data.
-- The page starts with an assumed embossment (type 1, ph 1.5, S 35, le 35 mm for 50 mm decks and 52.5 mm for 75 mm decks, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 stays conditional until the supplier drawing is confirmed.
+- The page starts with an assumed embossment (type 1, ph 1.5, S 35, le 35 mm for 50 mm decks and 52.5 mm for 75 mm decks, K = 0.903). Suppliers publish the profile but no embossment dimensions, so S1 lists them as an assumption until the supplier drawing is confirmed.
 - Topping below 50 mm (S9) or negative flexure that is not tension controlled (S3): NG, whatever the ratio.
 - Outside a formula limit: strength of materials, see below.
 - Support wider than the Table G5-5 limits: only N = min(210t, 3h) counts.
@@ -61,7 +61,7 @@ Every applicable check shows a D/C:
 
 ## Outside the SDI and AISI formula limits
 
-`mechanicsStrength.js`. The status is `OK_CONDITIONAL` or `NG` by ratio, and the acceptance by the reviewer is listed as a condition.
+`mechanicsStrength.js`. The status is OK or NG by ratio, and the method is listed as an assumption.
 
 | Case | Strength |
 | --- | --- |
@@ -96,7 +96,7 @@ Assumptions that belong on the drawings (specified f'c, deck fastening, embossme
 | Over-reinforced section | Eq. A3-6a with Eqs. A3-7 to A3-9. If the deck bottom strain exceeds Fy/Es, strain compatibility gives the strength |
 | Neutral axis below the topping | ycc limited to the concrete above the deck, Eq. A5-1 |
 | Top bar continuity and anchorage | Bars assumed continuous; ld and lap length calculated (ACI 318-19 §25.4.2.3, §25.5.2) |
-| f'c below 21 MPa, deck Fy below 230 MPa | Strength of materials, conditional on the reviewer |
+| f'c below 21 MPa, deck Fy below 230 MPa | Strength of materials, listed as an assumption |
 
 ## Concentrated construction load (C-POINT)
 
@@ -151,7 +151,7 @@ Two corrections came out of it:
 
 ## Assumptions to review
 
-- The deck elongation over 50 mm is not on the drawings. Until it is confirmed, S1 and S4 assume at least 10 % and stay conditional. Below 10 %, the design yield stress becomes min(345, 0.75Fy).
+- The deck elongation over 50 mm is not on the drawings. Until it is confirmed, S1 and S4 assume at least 10 % and list it. Below 10 %, the design yield stress becomes min(345, 0.75Fy).
 - Figure 2-1 gives no dimension for the upper sides of the shear block. They are drawn as the continuation of the deck web, and the code follows that.
 - SDI C-2017 refers to AISI S100-16 and ACI 318-14. This module uses S100-16 with supplement S3-22 for AISI G2 (lower web shear strength) and ACI 318-19, as chosen for the project.
 - Service stiffness is the average of cracked and uncracked inertia. The long-term factor defaults to 2.0.

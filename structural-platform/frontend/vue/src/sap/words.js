@@ -5,7 +5,7 @@ export const CHECKS = {
   Vx: ['Cắt theo trục 3', 'Shear along axis 3'], Vy: ['Cắt theo trục 2', 'Shear along axis 2'], T: ['Xoắn', 'Torsion'],
 }
 export const STATUS = { PASS: ['Đạt', 'OK'], FAIL: ['Không đạt', 'Not OK'], REVIEW: ['Cần xem lại', 'Needs review'], INPUT: ['Chưa tính được', 'Not calculated'], UNSUPPORTED: ['Chưa hỗ trợ', 'Not supported'] }
-export const MARKS = { start: ['Đầu (I)', 'Start (I)'], middle: ['Giữa', 'Middle'], end: ['Cuối (J)', 'End (J)'], custom: ['Tùy chọn', 'Custom'], station: ['Các station còn lại', 'Other stations'] }
+export const MARKS = { start: ['Đầu (I)', 'Start (I)'], offsetI: ['End-offset I', 'End-offset I'], middle: ['Giữa', 'Middle'], offsetJ: ['End-offset J', 'End-offset J'], end: ['Cuối (J)', 'End (J)'], custom: ['Tùy chọn', 'Custom'], station: ['Các station còn lại', 'Other stations'] }
 export const DIRECTIONS = {
   OK: ['Đúng', 'As expected'], REVERSED: ['Ngược chiều quy ước', 'Drawn the other way'], LEVEL: ['Chưa xác định được', 'Cannot be told'], SHAPE: ['Phương không giống loại này', 'Does not look like this type'],
 }

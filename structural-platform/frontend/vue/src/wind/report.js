@@ -1,5 +1,5 @@
 /** Display and VI/EN report of the wind calculators. Report lines have the shape used by CfsBeamReport.vue. */
-import { SAP_TABLE, hasSapLoads, sapLoads } from '../../../../standards/wind/sap-loads.mjs'
+import { SAP_TABLE, hasSapLoads, sapLoads, sapZones } from '../../../../standards/wind/sap-loads.mjs'
 import { vietnamBasis } from '../../../../standards/wind/vietnam-basis.mjs'
 import { sapModels } from '../../../../standards/wind/models.mjs'
 import { MODELS } from '../../../../standards/wind/models.mjs'
@@ -78,10 +78,11 @@ export function vietnamLines(basis, locale) {
 /** Area names, loads and notes of the SAP2000 step, or nothing when it is not used. */
 export function sapLines(calculator, form, result, sap, locale) {
   if (!sap?.on || !hasSapLoads(calculator.id)) return []
-  const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const input = toInput(calculator, form); const loads = sapLoads(calculator.id, input, result.geometry, sap); if (loads.error) return []
+  const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const input = toInput(calculator, form); const loads = sapLoads(calculator.id, input, result.geometry, sap); if (loads.error) return []; const zones = sapZones(loads)
   const given = [['D', sap.D], ['Lr', sap.Lr]].filter(k => k[1] > 0)
   return [{ kind: 'text', value: m(`Bảng ${SAP_TABLE}, kN/m².`, `Table ${SAP_TABLE}, kN/m².`) }, ...loads.notes.map(k => ({ kind: 'text', value: say(k, vi) })),
-    ...sapModels(calculator.id, input, result.geometry, loads, vi).map(k => ({ kind: 'figure', ...render(k.scene, { ...VIEW, ...k.view }), title: k.title })),
+    ...sapModels(calculator.id, input, result.geometry, loads, vi).slice(0, 1).map(k => ({ kind: 'figure', ...render(k.scene, { ...VIEW, ...k.view }, k.size), title: k.title })),
+    { kind: 'text', value: m('Vùng gió của từng tấm theo hướng gió:', 'Wind zone of each area by wind direction:') }, { kind: 'table', head: [m('Tấm', 'Area'), ...zones.heads], rows: zones.rows.map(r => [r.area, ...r.zones.map(z => say(z, vi))]) },
     ...(given.length ? [{ kind: 'text', value: `${m('Tải trên các tấm mái', 'Loads on the roof areas')}: ${given.map(([n, v]) => `${n} = ${f.n(v, 3)} kN/m²`).join('; ')}.` }] : []),
     ...Array.from({ length: Math.ceil(loads.patterns.length / 8) }, (_, k) => ({ kind: 'table', head: [m('Tấm', 'Area'), m('Vị trí', 'Position'), ...loads.patterns.slice(8 * k, 8 * k + 8).map(p => p.replace('-', '−'))], rows: loads.rows.map(r => [r.area, say(r.name, vi), ...r.values.slice(8 * k, 8 * k + 8).map(v => (v === null ? '' : f.n(v)))]) }))]
 }

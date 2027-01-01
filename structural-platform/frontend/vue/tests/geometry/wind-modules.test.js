@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CALCULATORS, GROUPS, compute, defaults, fieldsOf, sapDefaults, sapForm, sapLoads, sapModels, sapRows, sapText, toInput } from '../../../../standards/wind/index.mjs'
+import { CALCULATORS, GROUPS, compute, defaults, fieldsOf, sapDefaults, sapForm, sapLoads, sapModels, sapRows, sapText, sapZones, toInput } from '../../../../standards/wind/index.mjs'
 import { gust, velocityQuiet } from '../../../../standards/wind/common.mjs'
 import { evaluate } from '../../../../standards/wind/expression.mjs'
 import { GCp, HIGH, LOW_ROOFS, LOW_WALL } from '../../../../standards/wind/cladding-data.mjs'
@@ -175,7 +175,7 @@ test('SAP2000 loads: rows, prefixes, saved form and figures', () => {
   const { loads } = sapOf('low-rise-envelope'); const rows = sapRows(loads, { D: 0.3742, Lr: 0.3 }); assert.equal(rows.length, 132); assert.equal(sapRows(loads, {}).length, 120); assert.deepEqual(rows.find(r => r[0] === 'L2'), ['L2', 'D', 'GLOBAL', 'Gravity', 0.3742, 'One way']); assert.match(sapText(rows).split('\n')[2], /^L1\tWX1\+\tLocal\t3\t-?\d+\.\d{4}\tOne way$/)
   assert.ok(sapOf('low-rise-envelope', {}, { main: '1' }).loads.error); assert.ok(sapOf('low-rise-envelope', { hasParapet: true, hp: 10 }, { parapet: 'l' }).loads.error)
   assert.deepEqual(sapForm('free-roof', { on: 1, main: '<b>', edges: 'x', bands: 99, tops: 'a', D: -1 }), sapDefaults('free-roof')); const kept = { ...sapDefaults('free-roof'), on: true, main: 'CN2_', tops: [2, null], Lr: 0.3 }; assert.deepEqual(sapForm('free-roof', JSON.parse(JSON.stringify(kept))), kept)
-  for (const [id, more] of [['low-rise-envelope', { overhang: true }], ['low-rise-envelope', { roof: 'flat', hasParapet: true, hp: 10 }], ['directional-building', { roof: 'mono', overhang: true }], ['directional-building', { roof: 'flat', hasParapet: true }], ['free-roof', { roof: 'trough' }]]) { const k = sapOf(id, more); const drawn = sapModels(id, k.input, k.r.geometry, k.loads, true); assert.equal(drawn.length, 2); const text = JSON.stringify(drawn.map(d => d.scene.items.filter(t => t.label).map(t => t.label))); for (const r of k.loads.rows) assert.ok(text.includes(`"${r.area}"`), `${id} ${r.area}`) }
+  for (const [id, more] of [['low-rise-envelope', { overhang: true }], ['low-rise-envelope', { roof: 'flat', hasParapet: true, hp: 10 }], ['directional-building', { roof: 'mono', overhang: true }], ['directional-building', { roof: 'flat', hasParapet: true }], ['free-roof', { roof: 'trough' }]]) { const k = sapOf(id, more); const drawn = sapModels(id, k.input, k.r.geometry, k.loads, true); assert.equal(drawn.length, id === 'free-roof' ? 2 : 3); const all = JSON.stringify(drawn[0].scene.items.filter(t => t.label).map(t => t.label)); for (const r of k.loads.rows) assert.ok(all.includes(`"${r.area}"`), `${id} ${r.area} in the diagram`); const text = JSON.stringify(drawn.map(d => d.scene.items.filter(t => t.label).map(t => t.label))); for (const r of k.loads.rows) assert.ok(text.includes(`"${r.area}"`), `${id} ${r.area}`) }
 })
 test('3D figures: every shape option in both languages gives finite drawings to scale from any side', () => {
   for (const c of Object.values(CALCULATORS)) {
@@ -213,4 +213,12 @@ test('dome: Cp interpolated by angle or by arc length', () => {
   const half = { D: 30, f: 15 }; near(value(run('domed-roof', { ...half, interpolation: 'arc' }), 'Case A: uplift'), value(run('domed-roof', half), 'Case A: uplift'), 1e-9)
   const flat = { D: 40, f: 3, hD: 12 }; assert.ok(value(run('domed-roof', { ...flat, interpolation: 'arc' }), 'Case A: uplift') < value(run('domed-roof', flat), 'Case A: uplift')); assert.match(notes(run('domed-roof', { ...flat, interpolation: 'arc' })), /WARNING/)
   for (let f = 0.2; f < 0.501; f += 0.05) for (const h of [0.02, 0.1, 0.25, 0.5, 0.8, 1.2]) for (const load of ['A', 'B']) { const form = { D: 30, f: Math.min(30 * f, 15), hD: 30 * h }; assert.ok(value(run('domed-roof', { ...form, interpolation: 'arc' }), `Case ${load}: uplift`) >= value(run('domed-roof', form), `Case ${load}: uplift`) * (1 - 1e-4), JSON.stringify(form)) }
+})
+test('SAP2000 loads: one name per area for every wind direction, and the letter names', () => {
+  const low = sapOf('low-rise-envelope', {}, { scheme: 'sample', main: '' }); assert.deepEqual(low.loads.rows.slice(0, 8).map(r => r.area), ['B', 'M2', 'M1', 'D', 'A', 'C', '1E1', '2E1'])
+  const plain = sapOf('low-rise-envelope'); assert.deepEqual(low.loads.rows.map(r => r.values), plain.loads.rows.map(r => r.values))
+  const z = sapZones(low.loads); assert.deepEqual(z.heads, ['WX+', 'WX-', 'WY+', 'WY-']); const of = a => z.rows.find(r => r.area === a).zones.map(k => k[0]); assert.deepEqual(of('B'), ['1', '4', '1', '4']); assert.deepEqual(of('M2'), ['2', '3', '2', '3']); assert.deepEqual(of('D'), ['4', '1', '4', '1']); assert.deepEqual(of('A'), ['5', '6', '', '']); assert.deepEqual(of('1E1'), ['1E', '4', '1E', '4E'])
+  assert.deepEqual(sapZones(sapOf('low-rise-envelope', {}, { edges: 'each' }).loads).heads.length, 8)
+  const high = sapOf('directional-building', {}, { scheme: 'sample', main: '', cases: 'both' }); assert.deepEqual(high.loads.rows.map(r => r.area), ['B1', 'B2', 'B3', 'D1', 'D2', 'D3', 'A1', 'A2', 'A3', 'A4', 'C1', 'C2', 'C3', 'C4', 'M2', 'M1']); assert.deepEqual(sapZones(high.loads).rows[0].zones.map(k => k[1]), ['side', 'side', 'windward', 'leeward'])
+  assert.deepEqual(sapForm('low-rise-envelope', { scheme: 'sample', main: '' }), { ...sapDefaults('low-rise-envelope'), scheme: 'sample', main: '' }); assert.equal(sapForm('low-rise-envelope', { main: '' }).main, 'L'); assert.ok(sapOf('low-rise-envelope', {}, { main: '' }).loads.error)
 })

@@ -76,6 +76,7 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
         await page.locator('[data-figure="2d"]').click(); await page.locator('.drawing figure svg').waitFor()
         await mode3d.click()
       }
+      const ringsOnPage = await page.locator('#cm-results [data-ring]').count(); assert.ok(ringsOnPage > 0, `${entry.id}: ratio rings`)
       await page.locator('#cm-results .primary').click()
       for (const code of ['VI', 'EN']) {
         await page.locator('.cfs-report-bar').getByRole('button', { name: code, exact: true }).click()
@@ -83,6 +84,7 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
         const text = await page.locator('.cfs-report-page').innerText() // the symbols N_{a}N_{ba} of adhesive anchors read "NaNba"
         assert.ok(!/undefined|NaN(?![a-z])|\[object|Infinity/.test(text), `${entry.id} ${code}`)
         if (code === 'EN') { const found = text.match(/.{0,40}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].{0,40}/i); assert.equal(found, null, `${entry.id}: Vietnamese in the English report: ${found}`) }
+        assert.ok(await page.locator('.cfs-report-page table [data-ring]').count() >= ringsOnPage, `${entry.id} ${code}: ratio rings in the report`)
         if (out) await page.pdf({ path: path.join(out, `${entry.id}-${code.toLowerCase()}.pdf`), preferCSSPageSize: true })
       }
       await page.keyboard.press('Escape')

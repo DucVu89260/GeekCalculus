@@ -159,9 +159,9 @@ export function buildReport({ form, locale = 'vi', title = '', author = '', date
   const { beam, column, plate, stiffener, weld } = form
 
   add(m('Kết luận', 'Summary'),
-    text(`${m('Kết quả', 'Result')}: ${state(result.verdict)}. ${m('Kiểm tra chi phối', 'Governing check')}: ${pick(CHECK_TEXT[result.governing.id], vi)}, ${m('tỉ số', 'ratio')} ${n(result.governing.ratio, 3)}.`),
+    { ratio: result.governing.ratio, ...text(`${m('Kết quả', 'Result')}: ${state(result.verdict)}. ${m('Kiểm tra chi phối', 'Governing check')}: ${pick(CHECK_TEXT[result.governing.id], vi)}, ${m('tỉ số', 'ratio')} ${n(result.governing.ratio, 3)}.`) },
     table([m('Kiểm tra', 'Check'), m('Tổ hợp', 'Combination'), m('Yêu cầu', 'Required'), m('Khả năng', 'Available'), m('Tỉ số', 'Ratio'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')],
-      result.checks.map(k => [pick(CHECK_TEXT[k.id], vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? '—' : n(k.ratio, 3), state(k.status), k.clause ?? '—'])),
+      result.checks.map(k => [pick(CHECK_TEXT[k.id], vi), k.case ?? '—', k.ratio === null ? '—' : value(k.demand, k.unit), k.ratio === null ? '—' : value(k.capacity, k.unit), k.ratio === null ? '—' : { ratio: k.ratio, value: n(k.ratio, 3) }, state(k.status), k.clause ?? '—'])),
     result.detail.some(d => d.status === 'FAIL') && text(`${m('Cấu tạo không đạt', 'Detailing not met')}: ${result.detail.filter(d => d.status === 'FAIL').map(d => pick(DETAIL_TEXT[d.id], vi)).join('; ')}.`))
   add(m('Cơ sở tính toán', 'Basis'),
     text(m(`Quy trình theo AISC Design Guide 39 (2023), ký hiệu DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'bản mã dày, bu lông không có lực bẩy' : 'bản mã mỏng, bu lông có lực bẩy'}. Các trạng thái giới hạn khác theo AISC 360-10 (Chương G, J). Phương pháp ${form.method}.`, `Procedure of AISC Design Guide 39 (2023), cited as DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'thick end plate, bolts without prying' : 'thin end plate, bolts with prying'}. Other limit states follow AISC 360-10 (Chapters G and J). Method: ${form.method}.`)),
@@ -193,7 +193,7 @@ export function buildReport({ form, locale = 'vi', title = '', author = '', date
     add(pick(GROUP_TEXT[group], vi), group === 'bolts' && text(`${m('Khoảng cách từ tâm cánh nén đến các hàng bu lông', 'Distances from the centre of the compression flange to the bolt rows')}: ${h.map((v, i) => `h_{${i + 1}} = ${n(v, 1)}`).join('; ')} mm.`),
       group === 'welds' && weld.flange === 'CJP' && text(m('Cánh dầm hàn đối đầu ngấu hoàn toàn: cường độ bằng thép cơ bản, không cần tính đường hàn (Table J2.5).', 'Beam flange with complete joint penetration welds: the strength is that of the base metal and no weld calculation is needed (Table J2.5).')),
       result.checks.filter(k => k.group === group).flatMap(k => [{ kind: 'heading', value: `${pick(CHECK_TEXT[k.id], vi)}${k.case ? ` · ${m('tổ hợp', 'combination')} ${k.case}` : ''}` },
-        ...(k.ratio === null ? [text(pick(REASON_TEXT[k.reason], vi))] : [...k.steps.map(line), { kind: 'calc', label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}`, value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: k.clause }])]))
+        ...(k.ratio === null ? [text(pick(REASON_TEXT[k.reason], vi))] : [...k.steps.map(line), { kind: 'calc', ratio: k.ratio, label: m('Tỉ số', 'Ratio'), formula: m('yêu cầu / khả năng', 'required / available'), numbers: `= ${value(k.demand, k.unit)} / ${value(k.capacity, k.unit)}`, value: `${n(k.ratio, 3)} → ${state(k.status)}`, clause: k.clause }])]))
   }
   return { title: title || m('Thuyết minh liên kết bản mã mở rộng', 'Extended end-plate connection'), author, date, method: form.method, blocks }
 }

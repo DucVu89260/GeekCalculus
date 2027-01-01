@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Ratio rings, 2027-01-01
+
+`RatioRing.vue` draws the ratio of required to available strength as a ring (blue up to 1.0, full and red above; rule in `connections/ratio-ring.js`) on every connection page and in both reports. In a report, a table cell may be `{ ratio, value, note }`, and a text or calc line may carry `ratio`; `CfsBeamReport.vue` draws the ring. It is inline SVG, so it prints without background colours.
+
 ## Simple column base: 4, 6 or 8 bolts and the bars of the pedestal, 2027-01-01
 
 `simple_base` of an I or H column has `plate.bolts` (4, 6, 8) in two lines about the web at gauge `plate.g` and pitch `plate.p`, all between the flanges (detailing rules `insideFlange`, `insideWeb`, `insideWidth`). `rodGrid` in `modules/bases.mjs` gives the rod positions of every base; HSS columns and the other bases keep two rows (`plate.rods`, `plate.s`, `plate.edge`). Older project files are converted by the calculator's own `upgrade`, called in `openProject`.

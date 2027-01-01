@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import HssDesign from './HssDesign.vue'
 import RichText from './RichText.vue'
 import { CONNECTIONS } from '../sap/fit.js'
@@ -10,7 +10,7 @@ import { contextOf, copyLink, endOf, forcesAt, itemOf, judgeEnd, openLink, setLi
 import { moduleHref } from '../modules.js'
 
 /** Everything about one calculated member: governing case, combinations, forces, lengths and the connections at both ends. */
-const props = defineProps({ frame: { type: String, required: true }, locale: { type: String, required: true }, user: { type: Object, required: true } })
+const props = defineProps({ frame: { type: String, required: true }, locale: { type: String, required: true }, user: { type: Object, required: true }, /** a new number opens the report */ report: { type: Number, default: 0 } })
 const vi = computed(() => props.locale === 'vi'); const m = (a, b) => (vi.value ? a : b); const say = v => (Array.isArray(v) ? v[vi.value ? 0 : 1] : v ?? '')
 const n = (v, k = 2) => (Number.isFinite(v) ? v.toLocaleString(vi.value ? 'vi-VN' : 'en-US', { maximumFractionDigits: k, minimumFractionDigits: k }) : '—')
 const result = computed(() => state.results[props.frame]); const item = computed(() => (result.value, itemOf(props.frame)))
@@ -34,6 +34,7 @@ function visit(end) { const route = openLink(`${props.frame}:${end}`, props.user
 const verdict = r => (r.status !== 'COMPUTED' ? ['Thiếu số liệu', 'Input missing'] : { PASS: ['Đạt', 'OK'], FAIL: ['Không đạt, cần chỉnh trong module', 'Not OK, adjust it in the calculator'], REVIEW: ['Còn mục cần kiểm tra riêng', 'Some items need a separate check'] }[r.verdict])
 const tone = r => (r.status === 'COMPUTED' ? r.verdict.toLowerCase() : 'review')
 const sheet = ref(false); const reportError = ref('')
+watch(() => props.report, value => { if (value) report() }); onMounted(() => { if (props.report) report() })
 async function report() { reportError.value = ''; if (result.value.detail.kind === 'other') { sheet.value = true; return } try { await showReport(props.frame, props.locale) } catch (error) { reportError.value = error.message } }
 </script>
 
@@ -62,7 +63,7 @@ async function report() { reportError.value = ''; if (result.value.detail.kind =
     </div>
 
     <h4>{{ m('Chiều dài tính toán (m)', 'Design lengths (m)') }}</h4>
-    <div class="fields"><label v-for="k in ['Lx', 'Ly', 'Lb', 'Lz']" :key="k">{{ k }}: {{ n(item.lengths[k].value) }} ({{ say(lengthSourceText[item.lengths[k].source]) }}<template v-if="item.lengths[k].ratio"> {{ n(item.lengths[k].ratio, 3) }} × {{ n(item.length_m, 3) }}</template>)<input :value="own(k)" type="number" min="0" step="any" :placeholder="m('nhập riêng', 'own value')" :data-own="k" @change="setOwn(k, $event.target.value)"></label></div>
+    <div class="fields"><label v-for="k in ['Lx', 'Ly', 'Lb', 'Lz']" :key="k">{{ k }}: {{ n(item.lengths[k].value) }} ({{ say(lengthSourceText[item.lengths[k].source]) }}<template v-if="item.lengths[k].ratio"> {{ n(item.lengths[k].ratio, 3) }} × {{ n(item.lengths[k].of, 3) }}</template>)<input :value="own(k)" type="number" min="0" step="any" :placeholder="m('nhập riêng', 'own value')" :data-own="k" @change="setOwn(k, $event.target.value)"></label></div>
     <p v-if="cb" class="hint" data-cb>K = 1. Cb = {{ n(cb.value, 3) }} {{ cb.basis === 'F11' ? m(`theo F1-1 từ biểu đồ M3 của tổ hợp, đoạn giằng x = ${n(cb.start)} đến ${n(cb.start + cb.lb)} m`, `by F1-1 from the M3 diagram of the combination, brace interval x = ${n(cb.start)} to ${n(cb.start + cb.lb)} m`) : m('(thiên về an toàn)', '(conservative)') }}<template v-if="cb.reason">: {{ reasonText(say(cb.reason), vi) }}</template>.</p>
 
     <div class="pair ends"><section v-for="end in ['I', 'J']" :key="end" :data-end="end"><h4>{{ m('Liên kết đầu', 'Connection at end') }} {{ end }} · {{ [...new Set(context(end).kinds.map(k => say(kindText[k.kind])))].join(', ') }}</h4>

@@ -47,6 +47,13 @@ const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻ�
     await page.locator('[data-result="1"] .open').click(); assert.notEqual(await J.locator('.badge').innerText(), before, 'the saved form comes back')
     // I/H report, and the calculator of another section type.
     await page.locator('[data-action=report]').click(); await page.locator('dialog[open] iframe').contentFrame().getByText('THUYẾT MINH TÍNH TOÁN').first().waitFor(); await page.locator('dialog[open] iframe').contentFrame().getByRole('button', { name: /Đóng/ }).click()
+    // From the results table: one member, all members in one document, and a section type with its own calculator.
+    const paper = () => page.locator('dialog[open] iframe').contentFrame(); const pages = async () => Number(await paper().locator('nav output').textContent()); const shut = () => paper().locator('#close').click()
+    await page.locator('[data-report="3"]').click(); await paper().getByText('THUYẾT MINH TÍNH TOÁN').first().waitFor(); assert.equal(await paper().locator('#member').count(), 0); await shut()
+    await page.locator('[data-action=report-all]').click(); await paper().locator('#member').waitFor(); const one = await pages(); assert.equal(await paper().locator('#member option').count(), 6); await shot('6-thuyet-minh-nhieu-thanh')
+    await paper().locator('#member').selectOption('all'); await page.waitForFunction(k => Number(document.querySelector('dialog[open] iframe').contentDocument.querySelector('nav output').value) > 3 * k, one); assert.equal(await paper().getByText('THUYẾT MINH TÍNH TOÁN').count(), 5)
+    await paper().locator('[data-lang=en]').click(); await paper().getByText('CALCULATION REPORT').nth(4).waitFor({ state: 'attached' }); assert.equal(await paper().locator('#member').inputValue(), 'all'); await shut()
+    await page.locator('[data-report="7"]').click(); await page.locator('.sap-sheet .hss').waitFor(); await page.locator('.sap-sheet .bar button').click(); await page.locator('[data-result="7"] .open').click()
     await page.locator('[data-result="7"] .open').click(); await page.locator('[data-action=report]').click(); await page.locator('.sap-sheet .hss').waitFor(); await shot('3-module-hop'); await page.locator('.sap-sheet .bar button').click()
     // Working file: everything again without SAP2000.
     const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=save]').click()]); const file = await saved.path(); const table = await page.locator('[data-result]').allInnerTexts(); assert.ok(!fs.readFileSync(file, 'utf8').includes(token))
@@ -67,7 +74,7 @@ const VIETNAMESE = /.{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻ�
           out.push(verifiedResult?.member_compliance.utilization ?? document.getElementById('aisc-review-status').textContent)
         }
         return out
-      }, { work, frame, combo: cells[6], station: number(cells[7]), own: frame === '3' ? {} : { major: number(lengths[0].match(/: ([\d,.]+)/)[1]), minor: number(lengths[1].match(/: ([\d,.]+)/)[1]), ltb: number(lengths[2].match(/: ([\d,.]+)/)[1]) } })
+      }, { work, frame, combo: cells[6], station: number(cells[7].split('\n')[0]), own: frame === '3' ? {} : { major: number(lengths[0].match(/: ([\d,.]+)/)[1]), minor: number(lengths[1].match(/: ([\d,.]+)/)[1]), ltb: number(lengths[2].match(/: ([\d,.]+)/)[1]) } })
       console.log('I/H Symmetric page', frame, cells[6], cells[7], cells[3], old.map(v => typeof v === 'number' ? v.toFixed(3) : v)); assert.ok(old.some(v => typeof v === 'number' && Math.abs(v - number(cells[3])) < 0.0015), `frame ${frame}`)
     }
     await ih.close()

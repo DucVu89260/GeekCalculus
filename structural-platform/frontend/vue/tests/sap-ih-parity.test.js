@@ -19,6 +19,7 @@ test('lengths: SAP2000 ratios first, Lz = Ly, a missing ratio is an assumption',
   assert.deepEqual(of(ratios([1, 0.25, 0.5], false)), [[8, 'sap'], [2, 'sap'], [4, 'sap'], [2, 'minor']])
   assert.deepEqual(of(ratios([1, 0.25, 0.5], true))[1], [8, 'run'], 'not designed in SAP2000 yet'); assert.deepEqual(of(ratios([1, 0.25, 0.5], true), { designed: true })[1], [2, 'sap_auto'])
   assert.deepEqual(of(ratios([0, 0, 0], false))[2], [8, 'run'])
+  assert.deepEqual(of(ratios([1, 0.25, 0.5], false), { clear: 7 }), [[7, 'sap'], [1.75, 'sap'], [3.5, 'sap'], [1.75, 'minor']], 'ratios on the clear length')
 })
 test('result of the SAP2000 steel design', () => {
   const summary = { status: 'ok', data: { NumberItems: 1, Ratio: [0.87], RatioType: [1], Location: [2.5], ComboName: ['ULS'], ErrorSummary: [''], WarningSummary: [''] } }

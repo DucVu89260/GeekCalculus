@@ -64,7 +64,7 @@ function figure({h_mm:d,bf_mm:b,tw_mm:w,tf_mm:t}){
   ${label(12,y+D/2,'d = '+d,`text-anchor="middle" transform="rotate(-90 12 ${y+D/2})"`)}${label(c,y+D+19,'bf = '+b,'text-anchor="middle"')}${label(x+B+4,y+T+3,'tf = '+t)}${label(c+W/2+4,y+D/2+3,'tw = '+w)}</svg>`
 }
 
-/** data: {input,result,section,source,changes,elastic}; lang is the first version shown. */
+/** data: {input,result,section,source,changes,elastic}, or a list of them with one report shown at a time or all as one document. lang is the first version shown. */
 export function showAiscReport(data,lang='en'){
   const dialog=document.createElement('dialog')
   dialog.className='calculation-report'
@@ -74,22 +74,26 @@ export function showAiscReport(data,lang='en'){
   dialog.append(frame);document.body.append(dialog)
   dialog.onclose=()=>dialog.remove()
   dialog.showModal()
-  return render(lang)
+  const list=Array.isArray(data)?data:[data]
+  let run=0
+  return render(lang,0)
 
-  async function render(lang){
-    const doc=frame.contentDocument,report=buildAiscReport({...data,lang}),t=(en,vi)=>lang==='vi'?vi:en
+  async function render(lang,which){
+    const turn=++run,shown=which==='all'?list:[list[which]]
+    const doc=frame.contentDocument,t=(en,vi)=>lang==='vi'?vi:en
+    let report=buildAiscReport({...shown[0],lang})
     frame.title=t('Calculation report','Thuyết minh tính toán')
     doc.documentElement.lang=lang
-    const fileName=t('Calculation-report','Thuyet-minh')+'-IH-AISC360-10-'+report.method+'-'+lang.toUpperCase()
+    const fileName=t('Calculation-report','Thuyet-minh')+'-IH-AISC360-10-'+report.method+(list.length>1&&which!=='all'&&shown[0].source?.frame?'-'+String(shown[0].source.frame).replace(/[^\w-]+/g,'_'):'')+'-'+lang.toUpperCase()
     doc.title=fileName
     doc.head.querySelectorAll('style').forEach(x=>x.remove())
     const style=doc.createElement('style');style.textContent=CSS;doc.head.append(style)
     // Row heights depend on the math font, so pagination starts after it is available.
     await doc.fonts.load('14px "GeekCalculus Math"','√').catch(()=>{})
-    if(!dialog.isConnected)return
+    if(!dialog.isConnected||turn!==run)return
     doc.body.innerHTML=`<nav>
       <button data-lang="vi" lang="vi" aria-pressed="${lang==='vi'}">Tiếng Việt</button><button data-lang="en" lang="en" aria-pressed="${lang==='en'}">English</button>
-      <select aria-label="Zoom"><option value="fit">${t('Fit width','Vừa chiều rộng')}</option>${[50,75,100,125,150,200].map(n=>`<option value="${n}">${n}%</option>`).join('')}</select>
+      ${list.length>1?`<select id="member" aria-label="${t('Member','Cấu kiện')}"></select>`:''}<select id="zoom" aria-label="Zoom"><option value="fit">${t('Fit width','Vừa chiều rộng')}</option>${[50,75,100,125,150,200].map(n=>`<option value="${n}">${n}%</option>`).join('')}</select>
       <button id="prev">${t('Back','Trước')}</button><input type="number" min="1" aria-label="${t('Page','Trang')}"> / <output></output><button id="next">${t('Next','Sau')}</button>
       <button id="load">${t('Inputs','Số liệu đầu vào')}</button><button id="summary">${t('Summary','Tổng hợp kết quả')}</button><button id="symbols">${t('Symbols','Ký hiệu')}</button>
       <button id="print">${t('Print / Save PDF','In / Lưu PDF')}</button><button id="close">${t('Close','Đóng')} ×</button></nav><main></main>`
@@ -116,6 +120,26 @@ export function showAiscReport(data,lang='en'){
       if(full()&&sheet.childElementCount>nodes.length){nodes.forEach(n=>n.remove());page();sheet.append(...nodes)}
       return pages.length
     }
+    if(list.length>1){
+      const pick=get('#member'),option=(value,text)=>{const o=el('option',text);o.value=value;pick.append(o)}
+      option('all',t('All members in one document','Tất cả cấu kiện, một tập')+' ('+list.length+')')
+      list.forEach((x,i)=>option(i,x.label??String(x.source?.frame??i+1)))
+      pick.value=which;pick.onchange=()=>render(lang,pick.value==='all'?'all':+pick.value)
+    }
+    get('#close').onclick=()=>dialog.close()
+    let loadPage,summaryPage,symbolsPage
+    for(const [n,item] of shown.entries()){
+      if(n){
+        // Let the browser show the progress of a long document and answer Close.
+        get('output').value='… '+n+' / '+shown.length
+        await new Promise(resolve=>setTimeout(resolve))
+        if(!dialog.isConnected||turn!==run)return
+        report=buildAiscReport({...item,lang})
+      }
+      const at=write(item)
+      loadPage??=at.loadPage;summaryPage??=at.summaryPage;symbolsPage??=at.symbolsPage
+    }
+    function write(data){
     let counter=0
     const heading=text=>el('h2',(++counter)+'. '+text)
     /** Repeat heading and header row on every sheet, never leave a heading or band row alone. */
@@ -219,6 +243,8 @@ export function showAiscReport(data,lang='en'){
     const symbolRows=report.symbols.map(x=>{const tr=doc.createElement('tr'),a=el('td');a.innerHTML=mathml(x.tex);tr.append(a,el('td',x.meaning),el('td',x.unit||'—'));return tr})
     const symbolsPage=table(heading(t('Symbols','Ký hiệu')),'symbols',[t('Symbol','Ký hiệu'),t('Meaning','Ý nghĩa'),t('Unit','Đơn vị')],symbolRows)
     place(el('p',t('Calculated quantities are defined in the row where they are calculated.','Các đại lượng tính toán được giải thích ngay tại dòng tính tương ứng.')))
+    return {loadPage,summaryPage,symbolsPage}
+    }
     pages.forEach((a,i)=>a.querySelector('[data-page]').textContent=t('Sheet ','Trang ')+(i+1)+' / '+pages.length)
     // Wide substitutions shrink to their column instead of being clipped.
     for(const m of doc.querySelectorAll('.expr math')){
@@ -233,18 +259,17 @@ export function showAiscReport(data,lang='en'){
       field.value=current;get('#prev').disabled=current===1;get('#next').disabled=current===pages.length
       frame.contentWindow.scrollTo(0,0)
     }
-    const zoom=get('nav select'),scale=()=>{main.style.zoom=zoom.value==='fit'?Math.min(1,doc.documentElement.clientWidth/800):Number(zoom.value)/100}
+    const zoom=get('#zoom'),scale=()=>{main.style.zoom=zoom.value==='fit'?Math.min(1,doc.documentElement.clientWidth/800):Number(zoom.value)/100}
     zoom.onchange=frame.contentWindow.onresize=scale
     field.onchange=()=>go(+field.value)
     get('#prev').onclick=()=>go(+field.value-1);get('#next').onclick=()=>go(+field.value+1)
     get('#load').onclick=()=>go(loadPage);get('#summary').onclick=()=>go(summaryPage);get('#symbols').onclick=()=>go(symbolsPage)
-    get('#close').onclick=()=>dialog.close()
     get('#print').title=t('Choose Save as PDF in the print dialog','Chọn Lưu dưới dạng PDF trong hộp thoại in')
     get('#print').onclick=()=>{
       const title=document.title;document.title=fileName
       frame.contentWindow.print();document.title=title
     }
-    doc.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang!==lang)render(b.dataset.lang)})
+    doc.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang!==lang)render(b.dataset.lang,which)})
     go(1);scale()
   }
 }

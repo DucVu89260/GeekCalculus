@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculate, defaultForm, makeProject, openProject, parseProject, propose } from '../src/connections/end-plate-form.js'
+import { calculate, defaultForm, makeProject, openProject, parseProject, propose, usualLibrary } from '../src/connections/end-plate-form.js'
+import { steels } from '../../../materials/library.mjs'
 import { CHECK_TEXT, DETAIL_TEXT, NOTE_TEXT, REASON_TEXT, buildReport } from '../src/connections/end-plate-report.js'
 
 const forms = []
@@ -32,11 +33,17 @@ test('missing input gives no report', () => { const f = defaultForm(); f.plate.t
 
 test('projects survive a round trip and damaged files do not bring unknown values in', () => {
   const form = forms.at(-1)
-  assert.deepEqual(parseProject(JSON.stringify(makeProject({ name: 'A', form, savedAt: '' }))).form, JSON.parse(JSON.stringify(form)))
+  assert.deepEqual(parseProject(JSON.stringify(makeProject({ name: 'A', form, savedAt: '' }))).form, { ...JSON.parse(JSON.stringify(form)), library: { beam: '', column: '', plate: '', weld: '' } })
   const p = makeProject({ name: 'A', form, savedAt: '' }); p.form.type = 'X'; p.form.beam.d = '<b>'; p.form.bolt.d = 25; p.form.extra = 1; delete p.form.weld
   const o = openProject(p).form
   assert.equal(o.type, '4E'); assert.equal(o.beam.d, 600); assert.equal(o.bolt.d, 24); assert.equal(o.extra, undefined); assert.equal(o.weld.Fexx, 482)
   assert.equal(parseProject('{'), null); assert.equal(openProject({ ...p, format: 'other' }), null)
+})
+
+test('the chosen grades are saved and named in the report until a value is edited', () => {
+  const form = { ...defaultForm(), library: usualLibrary() }; const name = steels.find(s => s.code === form.library.beam).en; const count = f => strings(buildReport({ form: f, locale: 'en' })).filter(s => s.startsWith(`${name}; F_{y`)).length
+  const back = parseProject(JSON.stringify(makeProject({ name: 'A', form, savedAt: '' }))).form
+  assert.deepEqual(back.library, form.library); assert.equal(count(back), 3); back.plate.Fy = 300; assert.equal(count(back), 2)
 })
 
 test('the proposal keeps the units of the form', () => { const f = defaultForm(); f.cases[0].M = 450; const n = propose(f); assert.equal(n.beam.d, 600); assert.ok(n.plate.tp >= 12); assert.ok(calculate(n).checks.filter(k => ['bolts', 'plate'].includes(k.group)).every(k => k.ratio <= 1)) })

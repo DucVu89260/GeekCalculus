@@ -1,4 +1,5 @@
 /** Texts, drawing and VI/EN calculation report of the extended end-plate page. Lines have the shape used by CfsBeamReport.vue. */
+import { steels } from '../../../../materials/library.mjs'
 import { BOLT_GRADES } from '../../../../steel-connections/extended-end-plate.mjs'
 import { calculate } from './end-plate-form.js'
 
@@ -166,12 +167,14 @@ export function buildReport({ form, locale = 'vi', title = '', author = '', date
     text(m(`Quy trình theo AISC Design Guide 39 (2023), ký hiệu DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'bản mã dày, bu lông không có lực bẩy' : 'bản mã mỏng, bu lông có lực bẩy'}. Các trạng thái giới hạn khác theo AISC 360-10 (Chương G, J). Phương pháp ${form.method}.`, `Procedure of AISC Design Guide 39 (2023), cited as DG39: ${result.thick || form.plateModel !== 'PRYING' ? 'thick end plate, bolts without prying' : 'thin end plate, bolts with prying'}. Other limit states follow AISC 360-10 (Chapters G and J). Method: ${form.method}.`)),
     text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')),
     text(pick(SCOPE_TEXT, vi)), result.notes.map(k => text(pick(NOTE_TEXT[k], vi))))
+  // The grade is named only while F_y and F_u are still those of the library.
+  const steelName = part => { const q = steels.find(k => k.code === form.library?.[part]); return q && q.Fy === form[part].Fy && q.Fu === form[part].Fu ? `${vi ? q.name : q.en}; ` : '' }
   const typeName = { '4E': m('4E: 4 bu lông vùng kéo, không sườn', '4E: four tension bolts, unstiffened'), '4ES': m('4ES: 4 bu lông vùng kéo, có sườn', '4ES: four tension bolts, stiffened'), '8ES': m('8ES: 8 bu lông vùng kéo, có sườn', '8ES: eight tension bolts, stiffened') }[form.type]
   add(m('Số liệu đầu vào', 'Input'), connectionFigure({ form, result, locale }), text(`${m('Kiểu liên kết', 'Connection type')} ${typeName}.`),
     table([m('Cấu kiện', 'Part'), m('Kích thước (mm)', 'Dimensions (mm)'), m('Vật liệu (MPa)', 'Material (MPa)')], [
-      [m('Dầm', 'Beam'), `d = ${free(beam.d)}; b_{f} = ${free(beam.bf)}; t_{f} = ${free(beam.tf)}; t_{w} = ${free(beam.tw)}`, `F_{yb} = ${free(beam.Fy)}; F_{ub} = ${free(beam.Fu)}`],
-      [m('Cột', 'Column'), `d_{c} = ${free(column.d)}; b_{cf} = ${free(column.bf)}; t_{cf} = ${free(column.tf)}; t_{cw} = ${free(column.tw)}; k_{c} = ${free(column.k)}`, `F_{yc} = ${free(column.Fy)}; F_{uc} = ${free(column.Fu)}`],
-      [m('Bản mã', 'End plate'), `b_{p} = ${free(plate.bp)}; t_{p} = ${free(plate.tp)}; g = ${free(plate.g)}; p_{fi} = ${free(plate.pfi)}; p_{fo} = ${free(plate.pfo)}; d_{e} = ${free(plate.de)}${form.type === '8ES' ? `; p_{b} = ${free(plate.pb)}` : ''}`, `F_{yp} = ${free(plate.Fy)}; F_{up} = ${free(plate.Fu)}`],
+      [m('Dầm', 'Beam'), `d = ${free(beam.d)}; b_{f} = ${free(beam.bf)}; t_{f} = ${free(beam.tf)}; t_{w} = ${free(beam.tw)}`, `${steelName('beam')}F_{yb} = ${free(beam.Fy)}; F_{ub} = ${free(beam.Fu)}`],
+      [m('Cột', 'Column'), `d_{c} = ${free(column.d)}; b_{cf} = ${free(column.bf)}; t_{cf} = ${free(column.tf)}; t_{cw} = ${free(column.tw)}; k_{c} = ${free(column.k)}`, `${steelName('column')}F_{yc} = ${free(column.Fy)}; F_{uc} = ${free(column.Fu)}`],
+      [m('Bản mã', 'End plate'), `b_{p} = ${free(plate.bp)}; t_{p} = ${free(plate.tp)}; g = ${free(plate.g)}; p_{fi} = ${free(plate.pfi)}; p_{fo} = ${free(plate.pfo)}; d_{e} = ${free(plate.de)}${form.type === '8ES' ? `; p_{b} = ${free(plate.pb)}` : ''}`, `${steelName('plate')}F_{yp} = ${free(plate.Fy)}; F_{up} = ${free(plate.Fu)}`],
       ...(form.type === '4E' ? [] : [[m('Sườn bản mã', 'End-plate stiffener'), `t_{s} = ${free(stiffener.ts)}; L_{st} = ${free(stiffener.L)}; h_{st} = ${free(result.geometry.outerExtension)}`, `F_{ys} = ${free(stiffener.Fy)}`]]),
       ...(column.continuity ? [[m('Sườn ngang của cột', 'Continuity plates'), `b_{s} = ${free(column.bs)}; t_{s} = ${free(column.ts)}; clip = ${free(column.clip || column.k - column.tf)}; ${column.Ls ? `L_{s} = ${free(column.Ls)}` : m('hết chiều cao bụng cột', 'full depth of the column web')}`, `F_{ys} = ${free(column.Fys)}`]] : []),
       [m('Bu lông', 'Bolts'), `M${form.bolt.d}, ${form.bolt.grade}, ${form.bolt.threads === 'N' ? m('ren nằm trong mặt cắt', 'threads in the shear plane') : m('ren nằm ngoài mặt cắt', 'threads excluded from the shear plane')}, ${form.bolt.tightening === 'SNUG' ? m('xiết vừa chặt', 'snug-tight') : m('xiết đủ lực', 'pretensioned')}`, `F_{nt} = ${free(grade.Fnt)}; F_{nv} = ${free(form.bolt.threads === 'X' ? grade.X : grade.N)}`],

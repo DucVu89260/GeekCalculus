@@ -88,15 +88,30 @@ const entries = registry.connections.filter(c => c.status === 'calculation_avail
         const apply = page.locator('[data-action=apply-size]')
         if (await apply.count()) { await apply.click(); await page.locator('.proposal').waitFor({ state: 'detached' }); assert.equal(await verdict.innerText(), 'Đạt', `${entry.id}: sized`) }
       }
+      // Every choice keeps showing its item, fills the fields beside it, and reads "own input" once a value is edited.
+      const choices = page.locator('[data-library]'); const kept = new Map()
+      for (let i = 0; i < await choices.count(); i++) {
+        const select = choices.nth(i); const id = await select.getAttribute('data-library'); const values = await select.locator('option').evaluateAll(list => list.map(o => o.value)); assert.ok(values.length > 1, `${entry.id} ${id}: empty library`)
+        const value = values[Math.min(values.length - 1, 4)]; await select.selectOption(value); assert.equal(await select.inputValue(), value, `${entry.id} ${id}: the choice is shown`); kept.set(id, value)
+        const warning = page.locator(`[data-band="${id}"]`); if (await warning.count()) { await warning.click(); await warning.waitFor({ state: 'detached' }); assert.notEqual(await select.inputValue(), '', `${entry.id} ${id}: band`); kept.set(id, await select.inputValue()) }
+      }
+      for (const [id, value] of kept) assert.equal(await page.locator(`[data-library="${id}"]`).inputValue(), value, `${entry.id} ${id}: kept`)
+      if (out) await page.locator('.inputs').screenshot({ path: path.join(out, `${entry.id}-inputs.png`) })
       await page.setViewportSize({ width: 390, height: 844 })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${entry.id}: no horizontal scroll on a phone`)
       await page.setViewportSize({ width: 1440, height: 1000 })
     }
     const library = page.locator('[data-library$=".shape"]').first()
-    if (await library.count()) { await library.selectOption('H400x200x8x13'); assert.equal(await library.inputValue(), ''); assert.equal(await page.locator(`[data-field="${(await library.getAttribute('data-library')).replace('.shape', '.d')}"]`).inputValue(), '400') }
+    if (await library.count()) { await library.selectOption('H400x200x8x13'); assert.equal(await library.inputValue(), 'H400x200x8x13'); assert.equal(await page.locator(`[data-field="${(await library.getAttribute('data-library')).replace('.shape', '.d')}"]`).inputValue(), '400') }
     await page.locator('#cm-project input[type=text]').fill('Joint A')
     await page.getByRole('button', { name: 'Lưu', exact: true }).click()
     await page.locator('.saved').getByRole('button', { name: 'Joint A', exact: true }).waitFor()
+    const steel = page.locator('[data-library$=".steel"]').first()
+    if (await steel.count()) {
+      const saved = await steel.inputValue(); await steel.selectOption('vn_s275_t16'); const field = page.locator(`[data-field="${(await steel.getAttribute('data-library')).replace('.steel', '.Fy')}"]`)
+      if (await field.count()) { assert.equal(await field.inputValue(), '275'); await field.fill('270'); assert.equal(await steel.inputValue(), '', 'an edited value is own input') }
+      await page.locator('.saved').getByRole('button', { name: 'Joint A', exact: true }).click(); assert.equal(await steel.inputValue(), saved, 'the saved project keeps the choice')
+    }
     assert.deepEqual(errors, [])
     console.log(`connection modules smoke passed: ${entries.map(e => e.id).join(', ')}`)
   } finally { await browser.close() }

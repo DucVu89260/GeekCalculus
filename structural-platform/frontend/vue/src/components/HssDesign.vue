@@ -415,7 +415,7 @@ function download() {
           <div class="fields">
             <label v-if="g.items.some(([key]) => key === 'fy')"
               ><span>{{ tr('Fill from steel grade', 'Lấy từ mác thép') }}</span>
-              <MaterialSelect data-library="member" :groups="steelGroups" :locale="locale" @pick="takeSteel"
+              <MaterialSelect data-library="member" :groups="steelGroups" :locale="locale" :current="{ Fy: form.fy, Fu: form.fu }" @pick="takeSteel"
             /></label>
             <label v-for="[key, s, u, title] in g.items" :key="key"
               ><span

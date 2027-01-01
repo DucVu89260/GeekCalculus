@@ -1,5 +1,7 @@
 /** VI/EN calculation report of the connection modules, built from the calculator's own description. Lines have the shape used by CfsBeamReport.vue. */
+import { concreteNotes } from '../../../../steel-connections/modules/anchor-products.mjs'
 import { compute, read, toInput } from '../../../../steel-connections/modules/base.mjs'
+import { chosenItem, pickersIn } from '../../../../steel-connections/modules/library.mjs'
 import { MODELS, draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { formats as baseFormats } from './end-plate-report.js'
 
@@ -60,6 +62,10 @@ export function fieldValue(field, form, { free }, vi) {
   if (field.kind === 'select') { const o = field.options.find(k => k[0] === v); return o ? o[vi ? 1 : 2] : String(v) }
   return free(Number(v))
 }
+/** Library items that the input of a section still stands for; a value edited by hand drops its item. */
+const chosenIn = (section, form) => pickersIn(section).filter(p => Object.values(p.targets).some(k => visible(section.fields.find(q => q.key === k), form))).map(p => ({ p, item: chosenItem(form, p) })).filter(r => r.item)
+/** How f'_c follows from a chosen class B or grade M. */
+function conversionNotes(calculator, form) { const list = []; for (const s of calculator.sections) for (const { item } of chosenIn(s, form)) if (item.converted) concreteNotes({ note: (...k) => list.push(k) }, { conc: { class: item.code, fc: item.fc } }); return list }
 export const visible = (field, form) => !field.show || field.show(form)
 
 export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', title = '', author = '', date = '' }) {
@@ -78,7 +84,7 @@ export function buildModuleReport({ calculator, form, view = {}, locale = 'vi', 
   add(m('Cơ sở tính toán', 'Basis'), text(`${say(calculator.basis, vi)} ${m('Phương pháp', 'Method')}: ${form.method}.`), text(say(calculator.scope, vi)),
     text(m('Khi thế số, lực tính bằng N, chiều dài mm, ứng suất MPa; kết quả ghi kN và kN·m.', 'In the substituted numbers forces are in N, lengths in mm and stresses in MPa; results are given in kN and kN·m.')), result.notes.map(k => text(say(k, vi))))
   add(m('Số liệu đầu vào', 'Input'), figureOf(calculator, form, result, locale), modelFigures(calculator, form, locale, view), text(m('Kích thước mm, ứng suất MPa.', 'Dimensions in mm, stresses in MPa.')),
-    table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => s.fields.filter(k => visible(k, form)).map((k, i) => [i ? '' : say(s.title, vi), say(k.label, vi), fieldValue(k, form, f, vi)]))))
+    table([m('Phần', 'Part'), m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], calculator.sections.flatMap(s => [...chosenIn(s, form).map(({ p, item }) => [say(p.label, vi), vi ? item.name : item.en]), ...s.fields.filter(k => visible(k, form)).map(k => [say(k.label, vi), fieldValue(k, form, f, vi)])].map((row, i) => [i ? '' : say(s.title, vi), ...row]))), conversionNotes(calculator, form).map(k => text(say(k, vi))))
   add(m('Nội lực tính toán', 'Required strengths'), text(m(`Tổ hợp ${form.method}. Lực dọc dương là kéo.`, `${form.method} combinations. Positive axial force is tension.`)),
     table([m('Tổ hợp', 'Combination'), ...calculator.loads.map(([, label, unit]) => `${say(label, vi)} (${unit})`)], result.demands.map(r => [r.id, ...calculator.loads.map(([k, , unit]) => n(r[k] / (unit === 'kN·m' ? 1e6 : unit === 'kN' ? 1e3 : 1)))])))
   if (result.detail.length) add(m('Cấu tạo', 'Detailing'), table([m('Yêu cầu', 'Requirement'), m('Giá trị', 'Value'), m('Giới hạn', 'Limit'), m('Kết quả', 'Result'), m('Điều khoản', 'Clause')], result.detail.map(d => [say(d.label, vi), n(d.value, d.unit ? 1 : 3), `${d.kind === 'min' ? '≥' : '≤'} ${n(d.limit, d.unit ? 1 : 3)}`, state(d.status), d.clause ? say(d.clause, vi) : m('hình học', 'geometry')])))

@@ -84,7 +84,7 @@ function webAngles(ctx, i, b, V, g) {
     const part = [`${WA[0]}, ${vi}`, `${WA[1]}, ${en}`]
     ctx.check(`${id}Yield`, 'web', named(part, P.shearYield({ Agv: wa.L * wa.t, Fy: wa.Fy })), each, lead)
     ctx.check(`${id}Rupture`, 'web', named(part, P.shearRupture({ Anv: (wa.L - rows * dn) * wa.t, Fu: wa.Fu })), each, lead)
-    ctx.check(`${id}Block`, 'web', named(part, P.blockShear({ Agv: (wa.L - g.lev) * wa.t, Anv: (wa.L - g.lev - (rows - 0.5) * dn) * wa.t, Ant: (leh - 0.5 * dn) * wa.t, Fy: wa.Fy, Fu: wa.Fu })), each, lead)
+    ctx.check(`${id}Block`, 'web', named(part, P.blockShear({ Agv: (wa.L - g.lev) * wa.t, Anv: (wa.L - g.lev - (rows - 0.5) * dn) * wa.t, Ant: (leh - 0.5 * B.deductedAcross(b)) * wa.t, Fy: wa.Fy, Fu: wa.Fu })), each, lead)
   }
   ctx.check('webShear', 'beam', named(T.web, P.webShear({ d: beam.d, tw: beam.tw, h: beam.d - 2 * beam.tf, Fy: beam.Fy }, ['Chảy dẻo do cắt', 'Shear yielding'])), V)
   ctx.check('webNet', 'beam', named(T.web, P.shearRupture({ Anv: (beam.d - rows * dn) * beam.tw, Fu: beam.Fu })), V)

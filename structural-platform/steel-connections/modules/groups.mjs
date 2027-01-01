@@ -27,7 +27,7 @@ export const boltGroup = {
       ctx.check('group', 'bolts', g, R, [step('R', '√(V^{2} + H^{2})', '√([V]^{2} + [H]^{2})', { V, H }, R, 'kN')]); slipCheck(ctx, b, 'slip', 'bolts', R, n, i.planes, g.C)
       const dn = B.deducted(b); const depth = 2 * plate.lev + (rows - 1) * pitch; const lv = plate.lev + (rows - 1) * pitch; const wide = plate.leh + (columns - 1) * gauge
       ctx.check('plateYield', 'plate', P.shearYield({ Agv: depth * plate.t, Fy: plate.Fy }), V); ctx.check('plateRupture', 'plate', P.shearRupture({ Anv: (depth - rows * dn) * plate.t, Fu: plate.Fu }), V)
-      ctx.check('plateBlock', 'plate', P.blockShear({ Agv: lv * plate.t, Anv: (lv - (rows - 0.5) * dn) * plate.t, Ant: (wide - (columns - 0.5) * dn) * plate.t, Ubs: columns > 1 ? 0.5 : 1, Fy: plate.Fy, Fu: plate.Fu }), V)
+      ctx.check('plateBlock', 'plate', P.blockShear({ Agv: lv * plate.t, Anv: (lv - (rows - 0.5) * dn) * plate.t, Ant: (wide - (columns - 0.5) * B.deductedAcross(b)) * plate.t, Ubs: columns > 1 ? 0.5 : 1, Fy: plate.Fy, Fu: plate.Fu }), V)
       if (Mz) ctx.check('plateFlexure', 'plate', P.plateFlexure({ t: plate.t, d: depth, Fy: plate.Fy }), Math.abs(Mz), [step('M', 'V·e', '[V] · [e]', { V, e: Math.abs(i.e) }, Math.abs(Mz), 'kN·m')])
     }
     const T = Math.max(0, load.T); const M = Math.abs(load.M)

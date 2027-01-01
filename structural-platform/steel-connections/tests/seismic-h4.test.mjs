@@ -60,3 +60,19 @@ test('H4, beam and column splices: whole section, web holes deducted', () => {
   const zero = at(0).ratio; near(at(-300).ratio, zero - 300e3 / (0.75 * column.b.Fu * column.An), 'compression relieves'); near(at(300).ratio, zero + 300e3 / (0.75 * column.b.Fu * column.An), 'tension adds')
   assert.equal(check(run('bolted_column_splice', {}, { M: 150, V: 60, N: -1200 }), 'beamFlangeNet'), undefined)
 })
+
+test('short slots across the force: their length is deducted', () => {
+  // M22 SSL: 24 x 30, Table J3.3M. Flange: 200·16 − 2·32·16 = 2176; section 11080 − 4·32·16 − 4·26·10 = 7992; plate 200 wide, 2 x 32 out.
+  const set = { 'bolt.hole': 'SSL' }; const r = run('bolted_flange_plate', set, { M: 250, V: 150, N: 300 }); const plate = defaults(CALCULATORS.bolted_flange_plate).plate
+  near(value(check(r, 'beamFlexure'), 'F_{u}A_{fn}'), 450 * 2176, 'Fu Afn'); near(value(check(r, 'beamFlangeNet'), 'A_{n}'), 7992, 'An')
+  const std = run('bolted_flange_plate', {}, { M: 250, V: 150, N: 300 }); near(check(r, 'plateRupture').capacity / check(std, 'plateRupture').capacity, (plate.b - 64) / (plate.b - 52), 'plate rupture')
+  near(rule(r, 'edge-ps').limit, 28 + 3, 'side edge, C2'); near(rule(r, 'edge-pe').limit, 28, 'end edge')
+  // Block shear of a shear tab: only the tension plane changes, by half of 6 mm.
+  const tab = h => check(run('bolted_flange_plate', { 'bolt.hole': h }, { M: 250, V: 150, N: 0 }), 'webBlock').capacity; const web = defaults(CALCULATORS.bolted_flange_plate).web; near(tab('STD') - tab('SSL'), 0.75 * web.Fu * 3 * web.t, 'web block shear')
+})
+test('continuity plates wider than the column flange: contact width only', () => {
+  const r = run('wuf_w', { 'beam.bf': 300, 'column.bf': 250, 'column.tf': 30, 'column.tw': 20, 'column.k': 45, 'cp.b': 140, 'cp.t': 20 }); near(check(r, 'continuity').capacity, 0.9 * 345 * 2 * (115 - 25) * 20, 'contact width')
+})
+test('without doubler plates their hidden inputs do not enter', () => {
+  const f = defaults(CALCULATORS.rbs); f.dp.t = 0; f.dp.Fy = null; near(check(compute(CALCULATORS.rbs, f), 'panel').capacity, 0.6 * 345 * 399 * 22.6, 'column web alone')
+})

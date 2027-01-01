@@ -62,3 +62,9 @@ test('a saved expansion anchor project without the library fields opens as manua
   assert.equal(openProject(calculator, { ...old, form: { ...old.form, rod: { ...old.form.rod, product: 'UNKNOWN' } } }).form.rod.product, '')
   const kept = openProject(calculator, makeProject({ calculator, name: 'new', form: defaults(calculator) })).form; assert.equal(kept.rod.product, 'HSL3-M16'); assert.equal(kept.rod.Nsa, 125.4)
 })
+
+test('a file saved before the number of doubler plates was an input opens with two plates', () => {
+  const calculator = CALCULATORS.rbs; const project = makeProject({ calculator, name: 'old', form: defaults(calculator), savedAt: '' })
+  assert.equal(openProject(calculator, project).form.dp.n, '1')
+  delete project.form.dp.n; assert.equal(openProject(calculator, project).form.dp.n, '2')
+})

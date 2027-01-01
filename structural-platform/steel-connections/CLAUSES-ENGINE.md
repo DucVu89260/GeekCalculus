@@ -56,6 +56,10 @@ Not covered: bolted web of an IMF RBS, welds of continuity and doubler plates, d
 
 `netFlangeAxial` in `modules/moment.mjs` checks AISC 360-10 Eq. H4-1 at the flange bolt holes. Bolted flange plate and double tee: N tension, all through the flanges, U from Table D3.1. Beam splice: N tension, U = 1. The web holes are deducted in every case; the double tee left them out before. Column splice: whenever a flange is in tension, N signed (compression negative). F13.1 alone was used before, with a note; a column splice had neither.
 
+## Short slots across the force (2027-01-01)
+
+Sections at right angles to the force deducted the width of the slot instead of its length, 6 to 9 % on the unsafe side for the net flange. `deductedAcross` is now used for F13.1, H4, flange plates and the tension plane of block shear in every module with a slot choice, and Table J3.5M adds to the edge distance at the slot ends. Standard holes are not affected.
+
 ## From general knowledge, document not available
 
 | Item | Where | Check before relying on it |

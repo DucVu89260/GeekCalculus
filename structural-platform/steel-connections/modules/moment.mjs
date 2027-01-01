@@ -53,7 +53,7 @@ export function webTab(ctx, i, V) {
   ctx.check('webBolts', 'web', B.boltLine(ctx, b, { rows: web.rows, pitch: web.pitch, plies: [{ t: web.t, Fu: web.Fu, edge: lev }, { t: beam.tw, Fu: beam.Fu, edge: Infinity }] }, ['Bu lông bụng', 'Web bolts']), V, [], ['Bu lông ở bản bụng', 'Bolts of the web plate'])
   slipCheck(ctx, b, 'webSlip', 'web', V, web.rows)
   ctx.check('webYield', 'web', named(WP, P.shearYield({ Agv: web.L * web.t, Fy: web.Fy })), V); ctx.check('webRupture', 'web', named(WP, P.shearRupture({ Anv: (web.L - web.rows * dn) * web.t, Fu: web.Fu })), V)
-  ctx.check('webBlock', 'web', named(WP, P.blockShear({ Agv: (web.L - lev) * web.t, Anv: (web.L - lev - (web.rows - 0.5) * dn) * web.t, Ant: (web.leh - 0.5 * dn) * web.t, Fy: web.Fy, Fu: web.Fu })), V)
+  ctx.check('webBlock', 'web', named(WP, P.blockShear({ Agv: (web.L - lev) * web.t, Anv: (web.L - lev - (web.rows - 0.5) * dn) * web.t, Ant: (web.leh - 0.5 * B.deductedAcross(b)) * web.t, Fy: web.Fy, Fu: web.Fu })), V)
   ctx.check('webWeld', 'web', W.fillet({ w: web.w, L: web.L, Fexx: i.weld.Fexx, lines: 2 }, ['Hàn bản bụng vào cột', 'Web plate to column weld']), V)
   ctx.check('beamShear', 'web', named(T.web, P.webShear({ d: beam.d, tw: beam.tw, h: beam.d - 2 * beam.tf, Fy: beam.Fy }, ['Chảy dẻo do cắt', 'Shear yielding'])), V); ctx.check('beamNet', 'web', named(T.web, P.shearRupture({ Anv: (beam.d - web.rows * dn) * beam.tw, Fu: beam.Fu })), V)
   ctx.note('Lệch tâm của bản bụng được bỏ qua vì liên kết cánh giữ góc xoay (AISC Manual Part 12).', 'The eccentricity of the web plate is neglected because the flange connection prevents rotation (AISC Manual Part 12).')
@@ -62,7 +62,7 @@ export function webTab(ctx, i, V) {
 }
 /** Flexural strength of an I member at bolted flanges, F13.1. */
 function netFlexure(beam, b, columns) {
-  const dn = B.deducted(b); const Afg = beam.bf * beam.tf; const Afn = Afg - columns * dn * beam.tf; const Yt = beam.Fy / beam.Fu <= 0.8 ? 1 : 1.1
+  const dn = B.deductedAcross(b); const Afg = beam.bf * beam.tf; const Afn = Afg - columns * dn * beam.tf; const Yt = beam.Fy / beam.Fu <= 0.8 ? 1 : 1.1
   const I = beam.bf * beam.d ** 3 / 12 - (beam.bf - beam.tw) * (beam.d - 2 * beam.tf) ** 3 / 12; const S = 2 * I / beam.d
   const Z = beam.bf * beam.tf * (beam.d - beam.tf) + beam.tw * (beam.d - 2 * beam.tf) ** 2 / 4
   const rupture = beam.Fu * Afn < Yt * beam.Fy * Afg
@@ -78,14 +78,14 @@ export const netFlange = (ctx, beam, b, columns, load, group = 'flange') => ctx.
  * the area ratio of D3, or Case 7. With `splice` flanges and web pass N in proportion to their areas: U = 1.
  */
 export function netFlangeAxial(ctx, beam, b, load, { rows = 0, L = 0, symbol = 'L', group = 'flange', web, splice = false, column = false }) {
-  const dn = B.deducted(b); const Af = beam.bf * beam.tf; const h = beam.d / 2 - beam.tf; const A = 2 * Af + 2 * h * beam.tw; const An = A - 4 * dn * beam.tf - web.rows * dn * beam.tw
+  const dn = B.deductedAcross(b); const Af = beam.bf * beam.tf; const h = beam.d / 2 - beam.tf; const A = 2 * Af + 2 * h * beam.tw; const dw = B.deducted(b); const An = A - 4 * dn * beam.tf - web.rows * dw * beam.tw
   const x = (Af * beam.tf / 2 + h * beam.tw * (beam.tf + h / 2)) / (A / 2)
   const seven = rows < 3 ? 0 : beam.bf >= 2 / 3 * beam.d ? 0.9 : 0.85
   const U = splice ? 1 : Math.max(1 - x / L, 2 * Af / A, seven); const Pn = beam.Fu * U * An; const Pc = ctx.available(Pn, 0.75)
   const state = netFlexure(beam, b, 2); const M = Math.abs(load.M); const Mc = ctx.available(state.Rn, state.phi); const ratio = Math.max(0, load.N / Pc + M / Mc)
   const part = column ? ['Cột', 'Column'] : ['Dầm', 'Beam']
   ctx.interaction('beamFlangeNet', group, [`${part[0]} tại lỗ bu lông cánh: phá hoại cánh kéo do M và N`, `${part[1]} at the flange holes: rupture of the tension flange under M and N`], ratio, [
-    step('A_{n}', 'A_{g} − 4d_{h}t_{f} − n_{w}d_{h}t_{w}', '[A] − 4 · [dh] · [tf] − [n] · [dh] · [tw]', { A, dh: dn, tf: beam.tf, n: web.rows, tw: beam.tw }, An, 'mm²', 'B4.3b'),
+    step('A_{n}', 'A_{g} − 4d_{h}t_{f} − n_{w}d_{hw}t_{w}', '[A] − 4 · [dh] · [tf] − [n] · [dw] · [tw]', { A, dh: dn, dw, tf: beam.tf, n: web.rows, tw: beam.tw }, An, 'mm²', 'B4.3b'),
     ...(splice ? [given('U', 1, '', 'Table D3.1 (Case 1)', ['cánh và bụng cùng truyền lực dọc', 'flanges and web both pass the axial force'])] : [
       step('x̄', ['trọng tâm nửa tiết diện dầm đến mặt cánh', 'centroid of half the beam section to the face of the flange'], '([Af] · [tf] / 2 + [h] · [tw] · ([tf] + [h] / 2)) / ([A] / 2)', { Af, tf: beam.tf, h, tw: beam.tw, A }, x, 'mm', 'Table D3.1'),
       step('U', seven ? [`max(1 − x̄/${symbol}; 2A_{f}/A_{g}; U theo Case 7)`, `max(1 − x̄/${symbol}; 2A_{f}/A_{g}; U of Case 7)`] : `max(1 − x̄/${symbol}; 2A_{f}/A_{g})`, `max(1 − [x] / [L] ; 2 · [Af] / [A]${seven ? ' ; [u]' : ''})`, { x, L, Af, A, ...(seven ? { u: seven } : {}) }, U, '', seven ? 'D3, Table D3.1 (Cases 2, 7)' : 'D3, Table D3.1 (Case 2)')]),
@@ -96,25 +96,25 @@ export function netFlangeAxial(ctx, beam, b, load, { rows = 0, L = 0, symbol = '
 }
 /** Bolted plate on one flange. p: { t, b, L..., Fy, Fu, rows, pitch, gauge, end (plate edge), flangeEnd, gap }; planes = 2 with inner plates. */
 export function boltedFlange(ctx, i, b, { Ft, Fc, leadT, leadC, planes = 1, inner = null, free, group = 'flange', K = 0.65 }) {
-  const { beam, plate: p } = i; const dn = B.deducted(b); const columns = p.columns ?? 2
+  const { beam, plate: p } = i; const dn = B.deducted(b); const da = B.deductedAcross(b); const columns = p.columns ?? 2
   const share = planes === 2 ? 0.5 : 1
   const F0 = Math.max(Ft, Fc); const lead = Ft >= Fc ? leadT : leadC
   const factor = (p.rows - 1) * p.pitch > 965 ? 0.833 : 1
   ctx.check('flangeBolts', group, B.boltLine(ctx, b, { rows: p.rows, columns, pitch: p.pitch, planes, lengthFactor: factor, plies: [{ t: p.t, Fu: p.Fu, edge: p.end, share }, ...(inner ? [{ t: inner.t, Fu: p.Fu, edge: p.end, share }] : []), { t: beam.tf, Fu: beam.Fu, edge: p.flangeEnd }] }), F0, lead, ['Bu lông ở bản nối cánh', 'Bolts of the flange plate'])
   slipCheck(ctx, b, 'flangeSlip', group, F0, p.rows * columns, planes)
   const outer = planes === 2 ? 0.5 : 1 // inner plates take half of the force
-  const Ag = p.b * p.t; const An = (p.b - columns * dn) * p.t
+  const Ag = p.b * p.t; const An = (p.b - columns * da) * p.t
   const more = outer < 1 ? [step('P', 'P_{f}/2', '[P] / 2', { P: Ft }, Ft / 2, 'kN')] : []
   ctx.check('plateYield', group, named(FP, P.tensionYield({ Ag, Fy: p.Fy })), Ft * outer, [...leadT, ...more]); ctx.check('plateRupture', group, named(FP, P.tensionRupture({ An, Fu: p.Fu, cap: ctx.edition === '360-10' ? Ag : null })), Ft * outer, [...leadT, ...more])
   const l = p.end + (p.rows - 1) * p.pitch
-  const block = (t, side, Fy, Fu, end) => { const q = end + (p.rows - 1) * p.pitch; return P.blockShear({ Agv: 2 * q * t, Anv: 2 * (q - (p.rows - 0.5) * dn) * t, Ant: 2 * (side - 0.5 * dn) * t, Fy, Fu }) }
-  const between = P.blockShear({ Agv: 2 * l * p.t, Anv: 2 * (l - (p.rows - 0.5) * dn) * p.t, Ant: (p.gauge - dn) * p.t, Fy: p.Fy, Fu: p.Fu })
+  const block = (t, side, Fy, Fu, end) => { const q = end + (p.rows - 1) * p.pitch; return P.blockShear({ Agv: 2 * q * t, Anv: 2 * (q - (p.rows - 0.5) * dn) * t, Ant: 2 * (side - 0.5 * da) * t, Fy, Fu }) }
+  const between = P.blockShear({ Agv: 2 * l * p.t, Anv: 2 * (l - (p.rows - 0.5) * dn) * p.t, Ant: (p.gauge - da) * p.t, Fy: p.Fy, Fu: p.Fu })
   const outside = block(p.t, (p.b - p.gauge) / 2, p.Fy, p.Fu, p.end)
   if (columns === 2) ctx.check('plateBlock', group, named(FP, between.Rn < outside.Rn ? between : outside), Ft * outer, [...leadT, ...more])
   if (columns === 2) ctx.check('flangeBlock', group, named(FL, block(beam.tf, (beam.bf - p.gauge) / 2, beam.Fy, beam.Fu, p.flangeEnd)), Ft, leadT)
   if (Fc > 0) ctx.check('plateCompression', group, named(FP, P.compression({ t: p.t, width: p.b, L: free, K, Fy: p.Fy })), Fc * outer, leadC)
   if (inner) {
-    const Ai = 2 * inner.b * inner.t; const Ani = Ai - columns * dn * inner.t
+    const Ai = 2 * inner.b * inner.t; const Ani = Ai - columns * da * inner.t
     ctx.check('innerYield', group, named(['Bản nối phía trong', 'Inner plates'], P.tensionYield({ Ag: Ai, Fy: p.Fy })), Ft / 2); ctx.check('innerRupture', group, named(['Bản nối phía trong', 'Inner plates'], P.tensionRupture({ An: Ani, Fu: p.Fu, cap: ctx.edition === '360-10' ? Ai : null })), Ft / 2)
     ctx.rule('innerFit', ['Bản trong nằm gọn bên cạnh bụng', 'Inner plates fit beside the web'], 2 * inner.b + beam.tw, beam.bf, 'max', 'J3')
   }
@@ -218,7 +218,7 @@ function webSplice(ctx, i, V, H) {
   ctx.check('webBolts', 'web', group, R, lead, ['Bu lông ở bản nối bụng, lệch tâm', 'Bolts of the web splice plates, eccentric']); slipCheck(ctx, b, 'webSlip', 'web', R, web.rows * web.columns, 2, group.C)
   const t = 2 * web.t; const Ag = web.L * t
   ctx.check('webYield', 'web', named(WP, P.shearYield({ Agv: Ag, Fy: web.Fy })), V); ctx.check('webRupture', 'web', named(WP, P.shearRupture({ Anv: (web.L - web.rows * dn) * t, Fu: web.Fu })), V)
-  ctx.check('webBlock', 'web', named(WP, P.blockShear({ Agv: (web.L - lev) * t, Anv: (web.L - lev - (web.rows - 0.5) * dn) * t, Ant: (web.end + (web.columns - 1) * g - (web.columns - 0.5) * dn) * t, Ubs: web.columns > 1 ? 0.5 : 1, Fy: web.Fy, Fu: web.Fu })), V)
+  ctx.check('webBlock', 'web', named(WP, P.blockShear({ Agv: (web.L - lev) * t, Anv: (web.L - lev - (web.rows - 0.5) * dn) * t, Ant: (web.end + (web.columns - 1) * g - (web.columns - 0.5) * B.deductedAcross(b)) * t, Ubs: web.columns > 1 ? 0.5 : 1, Fy: web.Fy, Fu: web.Fu })), V)
   ctx.check('webFlexure', 'web', named(WP, P.plateFlexure({ t, d: web.L, Fy: web.Fy })), V * e, [step('M', 'V·e', '[V] · [e]', { V, e }, V * e, 'kN·m')]); ctx.check('webFlexRupture', 'web', P.flexuralRupture({ t, d: web.L, n: web.rows, s: web.pitch, dh: dn, Fu: web.Fu }, ['Bản nối bụng: phá hoại do uốn tại tiết diện thực', 'Web plate: flexural rupture of the net section']), V * e)
   ctx.check('beamShear', 'web', named(T.web, P.webShear({ d: beam.d, tw: beam.tw, h: beam.d - 2 * beam.tf, Fy: beam.Fy }, ['Chảy dẻo do cắt', 'Shear yielding'])), V)
   if (H) ctx.check('webAxial', 'web', named(WP, P.tensionRupture({ An: (web.L - web.rows * dn) * t, Fu: web.Fu, cap: ctx.edition === '360-10' ? Ag : null })), H)

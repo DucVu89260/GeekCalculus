@@ -9,7 +9,7 @@ import { compute, defaults, fieldsOf, read, write } from '../../../../steel-conn
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
 import { applies, bandProblem, choose as fillFrom, pickersIn, ryProblem, usualChoices } from '../../../../steel-connections/modules/library.mjs'
 import { draw } from '../../../../steel-connections/modules/models3d.mjs'
-import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
+import { buildModuleReport, figureOf, formats, groupText, groupsOf, loadsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
 import { CONNECTION_TYPES } from '../connections/catalog.js'
@@ -86,8 +86,10 @@ function download() {
 }
 async function pickFile(event) { const [file] = event.target.files; event.target.value = ''; if (file) use(file.size > 2e6 ? null : parseProject(calculator, await file.text())) }
 
+// Sections with a visible field; a joint shows the sections of the chosen connections only.
+const parts = computed(() => calculator.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.fields.some(f => visible(f, form))))
 const index = i => String(i + 1).padStart(2, '0')
-const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...calculator.sections.map((s, i) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
+const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...parts.value.map(({ s, i }) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const report = { calculator, form, view, method: 'LRFD' }
 // Forces from a SAP2000 Excel export replace the rows of the table; they stay editable.
@@ -119,7 +121,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <ul v-if="projects.length" class="saved"><li v-for="row in projects" :key="row.name"><button type="button" @click="use(openProject(calculator, row))">{{ row.name }}</button><button type="button" class="remove" :aria-label="`${m('Xóa', 'Delete')} ${row.name}`" @click="remove(row)">×</button></li></ul>
         <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
 
-      <div class="inputs"><section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
+      <div class="inputs"><section v-for="({ s, i }, place) in parts" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(place + 1) }} · {{ say(s.title) }} (mm)</h3>
         <div v-if="pickers(i).length" class="line library">
           <label v-for="p in pickers(i)" :key="p.id">{{ say(p.label) }}<MaterialSelect :data-library="p.id" :groups="p.groups" :locale="locale" :code="form.library?.[p.id] ?? ''" :current="currentOf(p)" @pick="fillFrom(calculator, form, p, $event?.code ?? '')" /></label></div>
         <p v-for="b in bands(i)" :key="`${b.p.id}.band`" class="hint band" role="status">{{ m(`Chiều dày ${show.n(b.t, 1)} mm nằm ngoài dải của ${b.item.name}, Fy và Fu có thể sai.`, `A thickness of ${show.n(b.t, 1)} mm is outside the band of ${b.item.en}; Fy and Fu may be wrong.`) }} <button v-if="b.better" type="button" :data-band="b.p.id" @click="fillFrom(calculator, form, b.p, b.better.code)">{{ m(`Dùng ${b.better.name}`, `Use ${b.better.en}`) }}</button></p>
@@ -134,20 +136,20 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <WindFigure3d v-if="models && figureMode === '3d'" :models="models" :view="view" :locale="locale" :stale="!done" :draw="draw" />
         <figure v-else-if="figure"><svg :viewBox="`0 0 ${figure.width} ${figure.height}`" role="img" :aria-label="figure.title"><component :is="tag" v-for="([tag, attributes, content], k) in figure.shapes" :key="k" v-bind="attributes">{{ content }}</component></svg><figcaption>{{ figure.title }}</figcaption></figure></section>
 
-      <section id="cm-loads" class="panel"><h3>{{ index(calculator.sections.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
+      <section id="cm-loads" class="panel"><h3>{{ index(parts.length + 1) }} · {{ m('Nội lực', 'Forces') }}</h3>
         <p class="hint">{{ m(`Nhập nội lực của các tổ hợp ${form.method}. Lực dọc dương là kéo.`, `Enter forces of ${form.method} combinations. Positive axial force is tension.`) }}</p>
         <SapExcelForces v-if="takesOneFrame(calculator)" :calculator="calculator" :method="form.method" :locale="locale" @use="useForces" />
-        <div class="table-wrap"><table><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in calculator.loads" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>
-          <tbody><tr v-for="(row, i) in form.cases" :key="i"><td><input v-model="row.name" class="case" :title="row.name" type="text" maxlength="60" :aria-label="m('Tên tổ hợp', 'Combination name')"></td><td v-for="[k] in calculator.loads" :key="k"><input v-model.number="row[k]" type="number" step="any" :data-load="k" :aria-label="`${k} ${row.name}`"></td><td><button type="button" class="remove" :disabled="form.cases.length < 2" :aria-label="`${m('Xóa tổ hợp', 'Delete combination')} ${row.name}`" @click="form.cases.splice(i, 1)">×</button></td></tr></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>{{ m('Tổ hợp', 'Combination') }}</th><th v-for="[k, label, unit] in loadsOf(calculator, form)" :key="k"><RichText :value="say(label)" /> ({{ unit }})</th><th></th></tr></thead>
+          <tbody><tr v-for="(row, i) in form.cases" :key="i"><td><input v-model="row.name" class="case" :title="row.name" type="text" maxlength="60" :aria-label="m('Tên tổ hợp', 'Combination name')"></td><td v-for="[k] in loadsOf(calculator, form)" :key="k"><input v-model.number="row[k]" type="number" step="any" :data-load="k" :aria-label="`${k} ${row.name}`"></td><td><button type="button" class="remove" :disabled="form.cases.length < 2" :aria-label="`${m('Xóa tổ hợp', 'Delete combination')} ${row.name}`" @click="form.cases.splice(i, 1)">×</button></td></tr></tbody></table></div>
         <button type="button" @click="form.cases.push(newCase(calculator, String(form.cases.length + 1)))">+ {{ m('Thêm tổ hợp', 'Add combination') }}</button></section>
 
-      <section id="cm-results" class="panel"><h3>{{ index(calculator.sections.length + 2) }} · {{ m('Kết quả', 'Results') }}</h3>
+      <section id="cm-results" class="panel"><h3>{{ index(parts.length + 2) }} · {{ m('Kết quả', 'Results') }}</h3>
         <p v-if="!done" class="alert" role="alert">{{ m('Còn thiếu hoặc sai số liệu', 'Missing or invalid input') }}: <RichText :value="missingText.join('; ')" />.</p>
         <template v-else>
           <p class="verdict" :class="result.verdict.toLowerCase()" role="status">{{ verdict }}</p>
           <p v-if="badDetail.length" class="alert">{{ m('Cấu tạo không đạt', 'Detailing not met') }}: <template v-for="(d, i) in badDetail" :key="d.id">{{ i ? '; ' : '' }}<RichText :value="say(d.label)" /> ({{ show.n(d.value, d.unit ? 1 : 3) }} {{ d.kind === 'min' ? '<' : '>' }} {{ show.n(d.limit, d.unit ? 1 : 3) }})</template>.</p>
           <div class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th></th></tr></thead>
-            <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(GROUP_TEXT[group.id]) || group.id }}</th></tr>
+            <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(groupText(group.id)) }}</th></tr>
               <template v-for="k in group.checks" :key="k.id"><tr :class="k.status.toLowerCase()" :data-check="k.id"><td><RichText :value="say(k.label)" /><small>{{ say(k.clause) }}</small></td><td>{{ k.case ?? '—' }}</td>
                 <template v-if="k.ratio !== null"><td>{{ show.value(k.demand, k.unit) }}</td><td>{{ show.value(k.capacity, k.unit) }}</td><td><strong>{{ show.n(k.ratio, 3) }}</strong> {{ state(k.status) }}</td><td><button type="button" :aria-expanded="opened === k.id" @click="opened = opened === k.id ? '' : k.id">{{ m('Công thức', 'Formulas') }}</button></td></template>
                 <td v-else colspan="4"><RichText :value="say(k.reason)" /></td></tr>

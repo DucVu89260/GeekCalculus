@@ -21,6 +21,7 @@ import { model3d as trussNode } from './truss-node.mjs'
 import { model3d as crossBrace } from './cross-brace.mjs'
 import { model3d as craneRail } from './crane-rail.mjs'
 import { model3d as facadeAttachment } from './facade.mjs'
+import { SIDES, active, part } from './joint.mjs'
 
 const GROUT = '#f3efe4'; const FONT = 14
 const AXES = { x: p => p, y: ([a, b, c]) => [c, a, b], z: ([a, b, c]) => [b, c, a] }
@@ -57,6 +58,7 @@ const mm = v => show(v)
 
 // ---- simple shear connections: the support is known by its thickness only ----
 function support(s, i, zTop, vi) {
+  s.zTop = zTop; if (i.alone) return { w: 0, lo: 0, H: 0 } // the joint draws its own column
   const { d, bf } = i.beam; const t = i.support.t; const w = Math.max(bf + 160, 300); const lo = zTop - d - 150; const H = d + 300
   s.box(-t, -w / 2, lo, t, w, H, LIGHT)
   s.legend.push(`${vi ? 'Cấu kiện đỡ dày' : 'Support thickness'} ${mm(t)}`)
@@ -104,9 +106,9 @@ function stiffenedSeat(i, vi) {
 const section = b => `${mm(b.d)} × ${mm(b.bf)} × ${mm(b.tf)} × ${mm(b.tw)}`
 function beamDim(s, b, x0, zTop) { const x = x0 + lengthOf(b.d); s.dim([x, -b.bf / 2, zTop - b.d], [x, -b.bf / 2, zTop], [70, 0, 0], `d = ${mm(b.d)}`) }
 function frame(s, i, vi) {
-  const { beam: b, column: c } = i; const margin = Math.max(220, 0.5 * b.d); const zTop = b.d + margin; const x0 = 10
-  column(s, c, 0, b.d + 2 * margin)
-  if (c.stiff) for (const z of [zTop - b.tf / 2, zTop - b.d + b.tf / 2]) for (const m of [-1, 1]) { const w = Math.min(c.bs, (c.bf - c.tw) / 2); s.box(-c.d + c.tf, m > 0 ? c.tw / 2 : -c.tw / 2 - w, z - c.ts / 2, c.d - 2 * c.tf, w, c.ts, PLATE) }
+  const { beam: b, column: c } = i; const margin = Math.max(220, 0.5 * b.d); const zTop = b.d + margin; const x0 = 10; s.zTop = zTop
+  if (!i.alone) column(s, c, 0, b.d + 2 * margin)
+  if (c.stiff && !i.alone) for (const z of [zTop - b.tf / 2, zTop - b.d + b.tf / 2]) for (const m of [-1, 1]) { const w = Math.min(c.bs, (c.bf - c.tw) / 2); s.box(-c.d + c.tf, m > 0 ? c.tw / 2 : -c.tw / 2 - w, z - c.ts / 2, c.d - 2 * c.tf, w, c.ts, PLATE) }
   beam(s, b, x0, lengthOf(b.d), zTop)
   if (i.web) {
     const w = i.web; const top = zTop - (b.d - w.L) / 2; const first = top - (w.L - (w.rows - 1) * w.pitch) / 2
@@ -168,7 +170,27 @@ function columnBase(i, vi) {
   return [{ title: vi ? 'Mô hình 3D của chân cột, mm' : '3D model of the column base, mm', scene: s, view: { az: -55, el: 22 } }]
 }
 
-const ALL = { shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE,
+// ---- joint of several beams on one column: each connection is drawn by its own model and turned into place ----
+function beamColumnJoint(i, vi) {
+  const s = scene(); const c = i.column; const on = SIDES.filter(k => active(i, k)); const moment = k => i[k.id].type.includes('moment') || i[k.id].type.endsWith('flange_plate')
+  const high = Math.max(0, ...on.map(k => -i[k.id].drop)) + 200; const low = Math.max(...on.map(k => i[k.id].drop + i[k.id].beam.d)) + 200
+  const own = scene(); column(own, c, -low, high + low); const shift = ([x, y, z]) => [x + c.d / 2, y, z]
+  const put = (from, at, turn) => { for (const k of from.items) { if (k.label) continue; s.items.push({ ...k, points: k.points.map(at), ...(k.normal && { normal: turn(k.normal) }) }) } }
+  put(own, shift, v => v)
+  const levels = new Set(c.stiff ? on.filter(k => k.flange && moment(k)).flatMap(k => [i[k.id].drop + i[k.id].beam.tf / 2, i[k.id].drop + i[k.id].beam.d - i[k.id].beam.tf / 2]) : []); const drawn = []
+  for (const y of [...levels].sort((a, b) => a - b)) { if (drawn.some(q => Math.abs(q - y) <= 50)) continue; drawn.push(y); const w = Math.min(c.bs, (c.bf - c.tw) / 2); for (const m of [-1, 1]) s.box(-c.d / 2 + c.tf, m > 0 ? c.tw / 2 : -c.tw / 2 - w, -y - c.ts / 2, c.d - 2 * c.tf, w, c.ts, PLATE) }
+  const turns = { right: ([x, y, z]) => [x, y, z], left: ([x, y, z]) => [-x, -y, z], front: ([x, y, z]) => [y, -x, z], back: ([x, y, z]) => [-y, x, z] }
+  for (const k of on) {
+    const t = k.flange ? c.tf : c.tw; const face = (k.flange ? c.d : c.tw) / 2; const sub = MODELS[i[k.id].type]({ ...part(i, k), support: { t, Fy: c.Fy, Fu: c.Fu }, alone: true }, vi)[0].scene; const turn = turns[k.id]
+    put(sub, ([x, y, z]) => turn([x + face, y, z - sub.zTop - i[k.id].drop]), turn)
+    s.legend.push(`${vi ? k.name[0] : k.name[1]} ${section(i[k.id].beam)}`)
+  }
+  s.legend.unshift(`${vi ? 'Cột' : 'Column'} ${section(c)}`); if (c.td > 0) s.legend.push(`${vi ? 'Bản ốp bụng cột (không vẽ)' : 'Web doubler (not drawn)'} ${mm(c.td)}`)
+  const r = on.find(k => k.flange); if (r) { const b = i[r.id].beam; const x = (r.id === 'right' ? 1 : -1) * (c.d / 2 + lengthOf(b.d)); const z = -i[r.id].drop; s.dim([x, -b.bf / 2, z - b.d], [x, -b.bf / 2, z], [x > 0 ? 70 : -70, 0, 0], `d = ${mm(b.d)}`) }
+  return [{ title: vi ? 'Mô hình 3D của nút, mm' : '3D model of the joint, mm', scene: s, view: { az: -50, el: 24 } }]
+}
+
+const ALL = { beam_column_joint: beamColumnJoint, shear_tab: shearTab, shear_end_plate: shearEndPlate, stiffened_seat: stiffenedSeat, bolted_flange_plate: boltedFlangePlate, welded_flange_plate: weldedFlangePlate, simple_base: columnBase, moment_base: columnBase, shear_lug: columnBase, ...MORE,
   adhesive_anchor: adhesiveAnchor, stiffened_base: stiffenedBase, embedded_plate: embeddedPlate, flush_end_plate: flushEndPlate, flange_angle_moment: flangeAngleMoment, partially_restrained: partiallyRestrained, double_tee_moment: doubleTeeMoment, haunched_frame_joint: haunchedKnee, hss_splice: hssSplice, hss_through_plate: hssThroughPlate, hss_face_bolted: hssFaceBolted, truss_node: trussNode, cross_brace: crossBrace, crane_rail_attachment: craneRail, facade_attachment: facadeAttachment }
 /** A field hidden by another choice can be empty: it counts as 0 so the figure never holds an invalid number. */
 const clean = v => (v === null || (typeof v === 'number' && !Number.isFinite(v)) ? 0 : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, clean(w)])) : v)

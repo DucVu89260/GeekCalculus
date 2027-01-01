@@ -63,7 +63,8 @@ export function missingFields(calculator, input) {
     if (f.kind === 'select' && !f.options.some(o => o[0] === v)) out.push(f.key)
   }
   if (!input.cases.length || input.cases.some(c => calculator.loads.some(([k]) => !Number.isFinite(c[k])))) out.push('cases')
-  else if (input.cases.every(c => calculator.loads.every(([k]) => c[k] === 0))) out.push('cases')
+  // Forces of a part that is switched off do not count as entered.
+  else if (input.cases.every(c => calculator.loads.every(([k, , , shown]) => c[k] === 0 || (shown && !shown(input))))) out.push('cases')
   return out.length ? out : calculator.geometryErrors?.(input) ?? []
 }
 export const compute = (calculator, form) => envelope({ missing: i => missingFields(calculator, i), run: calculator.run }, toInput(calculator, form))

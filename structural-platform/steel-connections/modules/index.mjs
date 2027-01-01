@@ -23,6 +23,7 @@ import { trussNode } from './truss-node.mjs'
 import { crossBrace } from './cross-brace.mjs'
 import { craneRail } from './crane-rail.mjs'
 import { facadeAttachment } from './facade.mjs'
+import { beamColumnJoint } from './joint.mjs'
 
 export const CALCULATORS = Object.fromEntries([boltGroup, weldGroup, shearTab, doubleAngle, singleAngle, shearEndPlate, unstiffenedSeat, stiffenedSeat,
   boltedFlangePlate, weldedFlangePlate, directWelded, beamSplice, columnSplice, weldedBeamSplice, weldedColumnSplice,
@@ -31,4 +32,4 @@ export const CALCULATORS = Object.fromEntries([boltGroup, weldGroup, shearTab, d
   braceGusset, hssGusset, clevisPin, rbs, wufw, supportBracket, hanger, purlinCleat,
   undercutAnchor, screwAnchor, adhesiveAnchor, stiffenedBase, embeddedPlate,
   flushEndPlate, flangeAngleMoment, partiallyRestrained, doubleTeeMoment, haunchedKnee,
-  hssSplice, hssThroughPlate, hssFaceBolted, trussNode, crossBrace, craneRail, facadeAttachment].map(c => [c.id, c]))
+  hssSplice, hssThroughPlate, hssFaceBolted, trussNode, crossBrace, craneRail, facadeAttachment, beamColumnJoint].map(c => [c.id, c]))

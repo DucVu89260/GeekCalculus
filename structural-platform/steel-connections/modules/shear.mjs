@@ -164,7 +164,7 @@ export const shearTab = {
     ctx.rule('weldDuctile', ['Chân hàn không nhỏ hơn 5t_{p}/8', 'Fillet leg at least 5t_{p}/8'], i.weld.w, 0.625 * plate.t, 'min', 'AISC Manual Part 10')
     ctx.rule('plateDepth', ['Chiều cao bản không nhỏ hơn nửa chiều cao phần bụng phẳng', 'Plate depth at least half of the clear web depth'], plate.L, (beam.d - 2 * beam.tf) / 2, 'min', 'AISC Manual Part 10')
     B.boltRules(ctx, b, { pitch, gauge, t: Math.min(plate.t, beam.tw), edges: { pv: [['Mép đứng của bản', 'Vertical edge, plate'], lev], ph: [['Mép ngang của bản', 'Horizontal edge, plate'], plate.leh], wh: [['Mép ngang của bụng dầm', 'Horizontal edge, beam web'], beam.leh] } })
-    W.filletRules(ctx, 'weld', ['Hàn bản vào gối', 'Plate to support'], { w: i.weld.w, thinner: Math.min(plate.t, i.support.t) })
+    W.filletRules(ctx, 'weld', ['Hàn bản vào gối', 'Plate to support'], { w: i.weld.w, thinner: Math.min(plate.t, i.support.full ?? i.support.t) })
 
     const theta = Math.atan2(N, V) * 180 / Math.PI
     ctx.check('weld', 'welds', W.fillet({ w: i.weld.w, L: plate.L, Fexx: i.weld.Fexx, theta, lines: 2 }, ['Đường hàn bản vào cấu kiện đỡ', 'Plate to support weld']), R, [step('R', '√(V^{2} + N^{2})', '√([V]^{2} + [N]^{2})', { V, N }, R, 'kN')])
@@ -272,7 +272,7 @@ function angleRun(ctx, i, load, count) {
       ctx.check('supportWeld', 'welds', W.eccentricWeld(seg, { Py: -V, M: V * e }, i.weld, i.analysis, ['Hàn chữ L vào cấu kiện đỡ', 'L-shaped weld to the support']), V)
     }
     ctx.check('supportBase', 'support', named(T.support, W.weldBase({ t: i.support.t, Fu: i.support.Fu, L: count * angle.L })), V)
-    W.filletRules(ctx, 'supportWeld', ['Hàn vào gối', 'Weld to the support'], { w: i.weld.w, thinner: Math.min(angle.t, i.support.t), edge: angle.t })
+    W.filletRules(ctx, 'supportWeld', ['Hàn vào gối', 'Weld to the support'], { w: i.weld.w, thinner: Math.min(angle.t, i.support.full ?? i.support.t), edge: angle.t })
     ctx.check('supportLegYield', 'plate', named(T.angle, P.shearYield({ Agv: angle.L * angle.t, Fy: angle.Fy }, ['Cánh vào gối, chảy dẻo do cắt', 'Support leg, shear yielding'])), each)
   }
   if (count === 1) {
@@ -396,7 +396,7 @@ export const unstiffenedSeat = {
       const r = W.elasticWeld(seg, { Py: V, Mx: V * arm })
       ctx.check('weld', 'welds', W.filletUnit(i.weld, ['Hai đường hàn đứng vào gối, lệch tâm', 'Two vertical welds at the support, eccentric']), r.f, [given('e', arm, 'mm', '', 'a_{0} + l_{b}/2'), ...W.elasticSteps(r)])
       ctx.check('supportBase', 'support', named(T.support, W.weldBase({ t: i.support.t, Fu: i.support.Fu, L: 1 }, ['Phá hoại do cắt tại đường hàn, trên đơn vị chiều dài', 'Shear rupture at the weld, per unit length'])), r.f)
-      W.filletRules(ctx, 'weld', ['Hàn vào gối', 'Weld to the support'], { w: i.weld.w, thinner: Math.min(angle.t, i.support.t), edge: angle.t })
+      W.filletRules(ctx, 'weld', ['Hàn vào gối', 'Weld to the support'], { w: i.weld.w, thinner: Math.min(angle.t, i.support.full ?? i.support.t), edge: angle.t })
     }
     ctx.note('Cần thép góc ổn định ở cánh trên hoặc phần trên bụng dầm, liên kết vào gối.', 'A stabilising angle is required at the top flange or the upper part of the web, attached to the support.')
     return { lb }
@@ -435,7 +435,7 @@ export const stiffenedSeat = {
     ctx.rule('stiffSlender', ['Độ mảnh sườn W/t', 'Stiffener slenderness W/t'], seat.W / seat.t, 0.56 * Math.sqrt(E / seat.Fy), 'max', 'Table B4.1a', '')
     ctx.rule('stiffT2', ['Dày sườn không nhỏ hơn 2w (F_{y} 250) hoặc 1,5w (F_{y} 345)', 'Stiffener thickness at least 2w (F_{y} 250) or 1.5w (F_{y} 345)'], seat.t, (seat.Fy >= 340 ? 1.5 : 2) * i.weld.w, 'min', 'AISC Manual Part 10')
     ctx.rule('room', ['Chiều dài tựa có sẵn', 'Bearing length available'], room, lb, 'min', 'J10.2, J10.3')
-    W.filletRules(ctx, 'weld', ['Hàn vào gối', 'Weld to the support'], { w: i.weld.w, thinner: Math.min(seat.t, i.support.t) })
+    W.filletRules(ctx, 'weld', ['Hàn vào gối', 'Weld to the support'], { w: i.weld.w, thinner: Math.min(seat.t, i.support.full ?? i.support.t) })
     ctx.note('Đường hàn vòng 0,2L ở mỗi phía dưới bản ngang được tính vào nhóm hàn.', 'Returns of 0.2L on each side under the seat plate are part of the weld group.')
     ctx.note('Cần thép góc ổn định ở cánh trên hoặc phần trên bụng dầm, liên kết vào gối.', 'A stabilising angle is required at the top flange or the upper part of the web, attached to the support.')
     return { lb, e }

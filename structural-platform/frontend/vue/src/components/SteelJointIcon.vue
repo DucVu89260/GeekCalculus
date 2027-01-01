@@ -67,6 +67,16 @@ const tube = '#' + uid + '-tube'
       </template>
     </g>
 
+    <g v-else-if="kind === 'beam_column_joint'">
+      <path d="M71 5H109V107H71Z"/>
+      <path d="M71 5H78V107H71ZM102 5H109V107H102Z" fill="#7397ba"/>
+      <path d="M8 34H71V82H8ZM109 34H172V82H109Z"/>
+      <path d="M8 34H71V41H8ZM8 75H71V82H8ZM109 34H172V41H109ZM109 75H172V82H109Z" fill="#7495b6"/>
+      <path d="M38 27H71V34H38ZM38 82H71V89H38ZM109 27H142V34H109ZM109 82H142V89H109Z" :fill="plate"/>
+      <path d="M52 46H71V70H52ZM109 46H128V70H109Z" :fill="plate"/>
+      <path d="M81 40H99V46H93V70H99V76H81V70H87V46H81Z" :fill="plate"/>
+      <g v-for="x in [60,120]" :key="x"><use :href="bolt" :x="x" y="52"/><use :href="bolt" :x="x" y="64"/></g>
+    </g>
     <g v-else-if="kind === 'clevis_pin'">
       <path d="M10 46H64V66H10ZM109 46H169V66H109Z"/>
       <path d="M48 36H94A20 20 0 0 1 94 76H48Z" :fill="plate"/>

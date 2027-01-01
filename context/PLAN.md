@@ -367,4 +367,4 @@ One web window (`#/modules/steel/sap2000-design`): recognise columns, rafters, p
 - Symmetric I/H members reuse the I/H Symmetric calculator through one shared block (`public/ih-sap-station.js`), including the SAP2000 preparation. Lengths from the SAP2000 Unbraced Length Ratios.
 
 ## Steel connections: open after the AISC 358-16 comparison
-Welds of continuity and doubler plates, bolted web of an IMF RBS, E3.4a exemption; section libraries for angles and HSS; combined shear and moment of one joint, several joints in one report, SAP2000 forces into the connection modules.
+Welds of continuity and doubler plates, bolted web of an IMF RBS, E3.4a exemption; section libraries for angles and HSS; end-plate and double-tee beams in the combined joint (`beam_column_joint`, done for flange plates, direct welds and shear types), several joints in one report, SAP2000 forces into the connection modules.

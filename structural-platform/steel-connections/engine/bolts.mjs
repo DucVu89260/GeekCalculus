@@ -1,5 +1,5 @@
 /** Bolts and bolt groups: AISC 360 J3. Units: N, mm, MPa. */
-import { limit, step } from './core.mjs'
+import { given, limit, step } from './core.mjs'
 import { aiscBolts, isoClasses, live } from '../../materials/library.mjs'
 
 const AREA = { 16: 157, 20: 245, 22: 303, 24: 353, 27: 459, 30: 561, 36: 817 } // tensile stress area
@@ -194,11 +194,11 @@ export function eccentricCoefficient(points, load, analysis = 'ICR') {
   return boltCoefficient(points, load) ?? { ...eccentricCoefficient(points, load, 'ELASTIC'), fallback: true }
 }
 export function eccentricBolts(ctx, points, load, one, analysis = 'ICR', label = ['Nhóm bu lông lệch tâm', 'Eccentric bolt group']) {
-  const r = eccentricCoefficient(points, load, analysis)
   const P = Math.hypot(load.Px ?? 0, load.Py ?? 0)
+  const r = eccentricCoefficient(points, P || load.M ? load : { Py: -1 }, analysis) // no force: the coefficient of a concentric one
   const clause = analysis === 'ICR' && !r.fallback ? 'AISC Manual Part 7' : 'J3.6'
   const e = P ? Math.abs(load.M ?? 0) / P : 0
-  return { ...limit(label, r.C * one.Rn, one.phi, 'kN', one.clause, [...one.steps, step('e', 'M/P', '[M] / [P]', { M: Math.abs(load.M ?? 0), P }, e, 'mm', ''), step('C', analysis === 'ICR' ? ['phương pháp tâm quay tức thời', 'instantaneous centre method'] : 'P/r_{max}', '[C]', { C: r.C }, r.C, '', clause),
+  return { ...limit(label, r.C * one.Rn, one.phi, 'kN', one.clause, [...one.steps, P > 0 ? step('e', 'M/P', '[M] / [P]', { M: Math.abs(load.M ?? 0), P }, e, 'mm', '') : given('e', 0, 'mm'), step('C', analysis === 'ICR' ? ['phương pháp tâm quay tức thời', 'instantaneous centre method'] : 'P/r_{max}', '[C]', { C: r.C }, r.C, '', clause),
     step('R_{n}', 'C·r_{n}', '[C] · [r]', { C: r.C, r: one.Rn }, r.C * one.Rn, 'kN', clause)]), C: r.C }
 }
 /** Spacing, edge distances of J3.3 to J3.5. */

@@ -1437,6 +1437,26 @@
       "reference_review": "pending_primary_sources"
     },
     {
+      "id": "beam_column_joint",
+      "group": "steel",
+      "family": "moment",
+      "name_vi": "Nút dầm – cột, tính gộp mô men và lực cắt",
+      "name_en": "Beam-to-column joint, moment and shear together",
+      "thumbnail": "beam_column_joint",
+      "source_ids": [
+        "aisc360",
+        "aisc_dg13",
+        "aisc_manual"
+      ],
+      "variants": [
+        "Beams on both column flanges, moment or shear connections",
+        "Shear connections on the column web",
+        "Beams of different depth or level"
+      ],
+      "status": "calculation_available",
+      "reference_review": "pending_primary_sources"
+    },
+    {
       "id": "hanger_connection",
       "group": "steel",
       "family": "secondary",

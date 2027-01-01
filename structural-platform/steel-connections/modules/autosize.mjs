@@ -17,7 +17,7 @@ export function sizable(calculator) {
     const parts = f.key.split('.'); const last = parts.at(-1); const member = parts.length > 1 && MEMBERS.has(parts[0])
     if (member || f.kind === 'check') return []
     if (last === 'rows') return [{ ...f, steps: ROWS.filter(v => v >= (f.min ?? 1) && v <= (f.max ?? 12)) }]
-    if (f.key === 'bolt.d') return [{ ...f, steps: DIAMETERS }]
+    if (last === 'd' && parts.at(-2) === 'bolt') return [{ ...f, steps: DIAMETERS }]
     if (last === 't' && f.kind === 'num' && f.rule === 'pos') return [{ ...f, steps: THICKNESS }]
     if (last === 'w' && f.kind === 'num') return [{ ...f, steps: WELD }]
     return []
@@ -39,7 +39,7 @@ function moved(calculator, form, field, direction) {
   const out = structuredClone(form); write(out, field.key, next)
   if (field.key.endsWith('rows')) {
     const prefix = field.key.slice(0, -4); const pitch = read(form, `${prefix}pitch`)
-    for (const key of prefix ? [`${prefix}L`] : ['plate.L', 'angle.L', 'tee.L']) { const L = read(form, key); if (number(L) && number(pitch)) write(out, key, L + (next - now) * pitch) }
+    for (const key of ['L', 'plate.L', 'angle.L', 'tee.L'].map(k => prefix + k)) { const L = read(form, key); if (number(L) && number(pitch)) write(out, key, L + (next - now) * pitch) }
   }
   return out
 }

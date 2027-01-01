@@ -60,6 +60,20 @@ Not covered: bolted web of an IMF RBS, welds of continuity and doubler plates, d
 
 Sections at right angles to the force deducted the width of the slot instead of its length, 6 to 9 % on the unsafe side for the net flange. `deductedAcross` is now used for F13.1, H4, flange plates and the tension plane of block shear in every module with a slot choice, and Table J3.5M adds to the edge distance at the slot ends. Single angles use the slot length for the side edge; tear-out along the force uses the width. With a force along the slots (N or H of the shear tab, bolt group and web splice) slip takes φ = 0.85 (J3.8) and a bearing joint fails the rule of J3.2 when the force is less than 80° from the slot. Standard holes are not affected.
 
+## Joint of several beams on one column (2027-01-01)
+
+`modules/joint.mjs`, catalogue id `beam_column_joint`. Every connection runs in its own calculator with the column as its support; the column is checked once per combination.
+
+| Item | Source |
+|---|---|
+| Flange force M/a ± N/2, local flange and web checks at each flange | AISC 360-10 J10.1 to J10.3; same force convention as the single pages, a relieving N is not used |
+| Web compression buckling for a pair of opposite compression flanges only, with the smaller force | J10.5; Design Guide 13, 2.2 |
+| Web shear between the flange levels: signed sum of the flange forces above, less V_c; regions for different depths or levels | J10.6; Design Guide 13, 2.1.2 and 5.1 |
+| Continuity plates: force beyond the column strength, shear along the web edges | J10.8; Design Guide 13, 4.3 |
+| One pair of plates for flanges up to 50 mm apart, strength reduced to 65% at 50.8 mm | Design Guide 13, 5.1 |
+| Column web shared by connections on both faces in proportion to the beam shears | Choice; exact for coinciding bolts or welds |
+| Beam connected through a doubler plate | Not calculated, shown for a separate check; Design Guide 13, 5.5 |
+
 ## From general knowledge, document not available
 
 | Item | Where | Check before relying on it |

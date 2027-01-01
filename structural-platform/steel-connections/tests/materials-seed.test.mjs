@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { STEELS } from '../modules/library.mjs'
 
 const root = new URL('../../', import.meta.url)
@@ -11,7 +12,7 @@ const schema = read('engineering-schema.json')
 const byCode = new Map(materials.map(row => [row.code, row]))
 
 test('the committed material seed is what the generator writes', () => {
-  execFileSync(process.execPath, [new URL('scripts/build-materials-seed.mjs', root).pathname, '--check'])
+  execFileSync(process.execPath, [fileURLToPath(new URL('scripts/build-materials-seed.mjs', root)), '--check'])
 })
 
 test('steel grades and the E70 electrode equal the values used by the connection modules', () => {
@@ -32,15 +33,31 @@ test('the requested grades are present', () => {
 })
 
 test('design equivalents are Vietnamese, of the same kind and not stronger than the source', () => {
-  const strength = { steel: 'yield_strength', rebar: 'yield_strength', concrete: 'cube_strength', bolt: 'ultimate_strength', anchor_rod: 'ultimate_strength' }
+  const strength = { steel: 'yield_strength', rebar: 'yield_strength', concrete: 'cube_strength', bolt: 'ultimate_strength', anchor_rod: 'yield_strength', weld: 'weld_strength' }
   for (const row of materials) for (const item of row.equivalents) {
     const target = byCode.get(item.code)
     assert.ok(target, `${row.code}: ${item.code}`)
-    assert.equal(target.design_code, 'VN'); assert.equal(target.category, row.category === 'anchor_rod' ? 'bolt' : row.category) // TCVN lists bolt classes only
+    assert.equal(target.design_code, 'VN')
+    // TCVN 5575:2024 has no rod grades: bolt classes, or steel S235 for anchor bolts (Table C.3).
+    assert.ok(target.category === row.category || (row.category === 'anchor_rod' && ['bolt', 'steel'].includes(target.category)), row.code)
+    if (target.category === 'bolt' && row.grade.endsWith(target.grade)) continue // the same class: TCVN 1916 prints higher minimum values
     const key = strength[row.category], own = row.properties[key], other = target.properties[key]
     if (key && own !== undefined) assert.ok(item.purpose === 'design' ? other <= own : other >= own, `${row.code} ${item.purpose} ${item.code}: ${other} / ${own}`)
   }
   for (const row of materials) if (['concrete', 'rebar'].includes(row.category) && row.design_code !== 'VN') assert.ok(row.equivalents.length || row.note_vi, row.code)
+})
+
+test('Vietnamese steel, bolts and electrodes follow TCVN 5575:2024', () => {
+  const p = code => byCode.get(code).properties
+  assert.deepEqual([16, 40, 63, 80, 100].map(t => p(`vn_s355_t${t}`).yield_strength), [355, 345, 335, 325, 315]) // Table B.2
+  assert.equal(p('vn_s275_t16').design_yield_strength, 261.9); assert.equal(p('vn_s355j0h_t16').design_yield_strength, 322.7) // γ_M 1.05 and 1.10, Table 3
+  const factors = { 5.6: [0.42, 0.45], 5.8: [0.41, 0.41], 8.8: [0.4, 0.54], '10.9': [0.4, 0.7], 12.9: [0.35, 0.7] } // Table 5
+  for (const [grade, [shear, tension]] of Object.entries(factors)) {
+    const row = materials.find(item => item.category === 'bolt' && item.design_code === 'VN' && item.grade === grade).properties
+    assert.ok(Math.abs(row.design_shear_strength - shear * row.ultimate_strength) < 5.1, grade); assert.ok(Math.abs(row.design_bolt_tension - tension * row.ultimate_strength) < (grade === '5.8' ? 5.1 : 1), grade) // Table C.4 prints 210 MPa for 0.41·500 = 205 MPa
+  }
+  for (const grade of ['e43', 'e51']) assert.ok(Math.abs(p(`vn_weld_${grade}`).design_weld_strength - 0.55 * p(`vn_weld_${grade}`).weld_strength / 1.25) < 10, grade) // Table 4, rounded in Table C.1
+  assert.ok(!materials.some(row => JSON.stringify(row).includes('5575:2012')))
 })
 
 test('rows use only fields and lists of the library schema', () => {

@@ -1,5 +1,10 @@
 # Repository handoff
 
+## CFS beam optimiser: passing sections reported as missing, 2027-01-01
+- `searchBeam` stopped a shape when the failing span was already at the thickest section, although thicker neighbours relieve it. The other spans now grow too, then each thickness is tried for the whole beam.
+- A beam that passes only with the entered laps, outside the lap limits of the search, got "no arrangement". When nothing passes within the limits the entered laps are now tried with every shape (`source: 'ENTERED_LAPS'`). The entered arrangement is checked as well and listed when it is lighter (`source: 'ENTERED'`).
+- `NO_SOLUTION` carries `closest`, shown in the panel with its ratio and governing check. The search is still a descent, not a proof of the lightest arrangement.
+
 ## Material library, 2027-01-01
 
 `scripts/build-materials-seed.mjs` writes `database/seeds/materials.json` (222 rows); never edit the JSON by hand. `MaterialsSeeder` loads it once per `SEED_VERSION`, keeps edited records, and updates a row that a later seed changed only while it equals its earlier version (`materials-superseded.json`: add the old rows and the list of codes there when a released row changes); `demo-api.js` does the same in the browser. New `materials` columns: `standard`, `grade`, `status` (`original`, `published`, `review`), notes and `equivalents` (by material code; a record used as an equivalent cannot be deleted or renamed). Bolts, anchors and electrodes are not offered as project materials. `App\Services\LibraryArchive` serves the admin export and import and the `library:backup` and `library:restore` commands; archive version stays 1 and older files still load.

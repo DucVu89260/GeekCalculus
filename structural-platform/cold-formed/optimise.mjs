@@ -14,12 +14,16 @@
  *   laps       {min, max, step} mm each side of a support; min and max are numbers or (span length, depth) => mm
  *   sameSides  true (default) keeps the left and right lap of a support equal
  *   fixedLaps  [{left, right}] per interior support: keep these laps and search the sections only
+ *   entered    {sections: [id per span], laps}: arrangement the user has now. It is checked too and listed when it passes
+ *              and is lighter than what was found. When nothing passes within the lap limits, its laps are tried with
+ *              every family, so a section that passes as entered is never reported as missing.
  *   unitWeight N/mm3
  * })
  * is a generator: it yields {family, families, runs, best} after every checkBeam run and returns
  *   {status: 'COMPUTED', selected, options, runs} with the best arrangement of each family, lightest first, or
- *   {status: 'NO_SOLUTION', reason, runs}.
- * An arrangement is {family, sections: [id per span], laps, weight (N), maxRatio, governing}.
+ *   {status: 'NO_SOLUTION', reason, closest, runs}; closest is the failing arrangement with the smallest ratio, or null.
+ * An arrangement is {family, sections: [id per span], laps, weight (N), maxRatio, governing}, plus source 'ENTERED' (the
+ * arrangement of the user) or 'ENTERED_LAPS' (found with the laps of the user, outside the lap limits).
  */
 import { grossProperties } from './geometry.mjs';
 import { checkBeam } from './beam-check.mjs';
@@ -46,7 +50,7 @@ function outcome(result, method, spanCount) {
   return { ok, failing, worst, reason: bad.find((c) => c.status !== 'COMPUTED')?.reason ?? null };
 }
 
-export function* searchBeam(input, { families, method, groups, lapGroups, laps: lapRule, sameSides = true, fixedLaps = null, unitWeight = 7.7e-5 }) {
+export function* searchBeam(input, { families, method, groups, lapGroups, laps: lapRule, sameSides = true, fixedLaps = null, entered = null, unitWeight = 7.7e-5 }) {
   if (!['LRFD', 'ASD'].includes(method)) return fail('INPUT_REQUIRED', 'method must be LRFD or ASD');
   const { spans, scheme } = input.beam;
   const lapped = scheme === 'CONTINUOUS_LAPPED';
@@ -64,6 +68,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
   let runs = 0;
   let best = null;
   let blocked = null;
+  let closest = null;
   const options = [];
 
   // Light families first, so heavier ones can stop early.
@@ -100,6 +105,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
       runs += 1;
       if (out.worst && out.worst.check !== 'deflection') critical = out.worst.combination;
       known.set(key, out);
+      if (!trial && !out.ok && !out.blocked && !out.reason && out.worst && !(closest?.maxRatio <= out.worst.ratio)) closest = { family: family.id, sections: chosen.map((c) => c.id), laps, weight, maxRatio: out.worst.ratio, governing: out.worst };
       if (out.ok && !(own?.weight <= weight)) own = { family: family.id, sections: chosen.map((c) => c.id), laps, weight, maxRatio: out.worst.ratio, governing: out.worst };
       if (out.ok && !(best?.weight <= weight)) best = own;
       yield { family: index + 1, families: usable.length, runs, best };
@@ -114,11 +120,20 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
         if (best && describe(state).weight >= best.weight * 1.15) { current = null; break; }
         current = yield* evaluate(state);
         if (current.ok) break;
-        if (current.blocked) { blocked = current.blocked; current = null; break; }
+        if (current.blocked) blocked ??= current.blocked;
         // Only the worst span grows: a stiffer span takes moment from its neighbours, which may then pass as they are.
-        const raise = current.failing.map((i) => sets.findIndex((s) => s.includes(i))).find((g) => state.pick[g] < family.sections.length - 1);
+        // When the failing spans are already at the thickest section the others grow, thinnest first, to relieve them.
+        const room = (g) => state.pick[g] < family.sections.length - 1;
+        const raise = current.failing.map((i) => sets.findIndex((s) => s.includes(i))).find(room) ?? sets.map((_, g) => g).filter(room).sort((a, b) => state.pick[a] - state.pick[b])[0];
         if (raise === undefined) { blocked ??= current.reason; current = null; break; }
         state = { ...state, pick: state.pick.map((p, g) => (g === raise ? p + 1 : p)) };
+      }
+      // The climb can walk past an arrangement that passes, as stiffness moves moment about: one thickness throughout is tried too.
+      if (!current && !own) for (let k = 0; k < family.sections.length && !current; k += 1) {
+        const even = { pick: sets.map(() => k), lap: lapsAt(ratio) };
+        if (best && describe(even).weight >= best.weight * 1.15) break;
+        const out = yield* evaluate(even, true);
+        if (out.ok) current = out;
       }
       // A move that failed is not tried again until a section changes; one last round tries everything once more.
       let failed = new Set();
@@ -164,8 +179,27 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
     }
     if (own) options.push(own);
   }
+  if (free && !options.length && entered?.laps?.length === spans.length - 1) {
+    const again = yield* searchBeam(input, { families, method, groups, fixedLaps: entered.laps, unitWeight });
+    runs += again.runs ?? 0;
+    if (again.status === 'COMPUTED') options.push(...again.options.map((o) => ({ ...o, source: 'ENTERED_LAPS' })));
+    else if (again.closest && !(closest?.maxRatio <= again.closest.maxRatio)) closest = again.closest;
+  }
+  const all = usable.flatMap((f) => f.sections);
+  const mine = entered?.sections?.map((id) => all.find((q) => q.id === id)) ?? [];
+  if (mine.length === spans.length && mine.every(Boolean)) {
+    const laps = lapped ? (fixedLaps ?? entered.laps).map(({ left, right }, i) => ({ support: i + 1, left, right })) : [];
+    const areas = mine.map((q) => q.area);
+    const weight = arrangementWeight(spans, laps, areas, unitWeight, [input.beam.overhangLeft ?? 0, input.beam.overhangRight ?? 0]);
+    if (!options.some((o) => o.weight <= weight + 1e-6)) {
+      const beam = { ...base.beam, ...(lapped && { laps }), ...(base.beam.selfWeight && { selfWeight: { area: areas, unitWeight } }) };
+      const out = outcome(checkBeam({ ...base, beam, members: mine.map((q) => ({ section: q.section })) }), method, spans.length);
+      runs += 1;
+      if (out.ok) options.push({ family: 'ENTERED', source: 'ENTERED', sections: mine.map((q) => q.id), laps, weight, maxRatio: out.worst.ratio, governing: out.worst });
+    }
+  }
   options.sort((a, b) => a.weight - b.weight);
-  return options.length ? { status: 'COMPUTED', selected: options[0], options, runs } : { ...fail('NO_SOLUTION', blocked ?? 'no arrangement of the candidate sections passes every check'), runs };
+  return options.length ? { status: 'COMPUTED', selected: options[0], options, runs } : { ...fail('NO_SOLUTION', blocked ?? 'no arrangement of the candidate sections passes every check'), closest, runs };
 }
 
 /** Runs the search to the end without pausing. */

@@ -114,7 +114,7 @@ export function gust(ctx, i, { h, B, L }) {
     require(n === null || n >= 1 || lowRise, 'n_{1} < 1 Hz: công trình mềm, phải tính G_{f} theo 26.9.5.', 'n_{1} < 1 Hz: the building is flexible, calculate G_{f} by 26.9.5.')
     if (n === null) ctx.note('Công trình được coi là cứng (n_{1} ≥ 1 Hz); người thiết kế phải xác nhận theo 26.9.2.', 'The structure is taken as rigid (n_{1} ≥ 1 Hz); the designer must confirm it under 26.9.2.')
     else if (n < 1) ctx.note('n_{1} < 1 Hz nhưng nhà thấp tầng được phép coi là cứng (26.9.2).', 'n_{1} < 1 Hz, but a low-rise building may be taken as rigid (26.9.2).')
-    if (i.gust === 'rigid') return { G: ctx.given('G', 0.85, '', '26.9.1'), flexible: false }
+    if (i.gust === 'rigid') return { G: ctx.given('G', 0.85, '', '26.9.1', ['công trình cứng', 'rigid structure']), flexible: false }
   }
   const t = TERRAIN[i.exposure]
   const z = ctx.calc('z̄', 'max(0.6h; z_{min})', 'max(0.6 · [h]; [m])', { h, m: t.zmin }, 'm', '26.9.4')

@@ -11,14 +11,12 @@ const SECOND = [[-0.18, 0, 0.2, 0.3, 0.3, 0.4, 0.4, 0.6], [-0.18, -0.18, 0, 0.2,
 const LEEWARD = [[-0.3, -0.5, -0.6], [-0.5, -0.5, -0.6], [-0.7, -0.6, -0.6]]
 
 export const leewardWall = ratio => linear([[1, -0.5], [2, -0.3], [4, -0.2]], ratio)
-/** Cp values of the windward slope. Interpolation stays within one sign; a missing sign counts as zero (note 2). */
-export function windwardRoof(theta, ratio) {
-  const suction = bilinear(RATIOS, ANGLES, SUCTION.map(row => row.map(v => v ?? 0)), ratio, theta)
-  const plus = theta > 80 ? 0.8 : theta >= 60 ? 0.01 * theta : bilinear(RATIOS, ANGLES, SECOND.map(row => row.map(v => Math.max(v, 0))), ratio, theta)
-  const minus = bilinear(RATIOS, ANGLES, SECOND.map(row => row.map(v => Math.min(v, 0))), ratio, theta)
-  const second = plus > 1e-9 ? plus : minus
-  return suction < -1e-9 ? [suction, second] : [second]
-}
+const suction = (theta, ratio) => bilinear(RATIOS, ANGLES, SUCTION.map(row => row.map(v => v ?? 0)), ratio, theta)
+const plus = (theta, ratio) => (theta > 80 ? 0.8 : theta >= 60 ? 0.01 * theta : bilinear(RATIOS, ANGLES, SECOND.map(row => row.map(v => Math.max(v, 0))), ratio, theta))
+const minus = (theta, ratio) => bilinear(RATIOS, ANGLES, SECOND.map(row => row.map(v => Math.min(v, 0))), ratio, theta)
+/** Rows of Fig. 27.4-1 that give the windward slope, one or two. Interpolation stays within one sign; a missing sign counts as zero (note 2). */
+const windwardRows = (theta, ratio) => [...(suction(theta, ratio) < -1e-9 ? [suction] : []), plus(theta, ratio) > 1e-9 ? plus : minus]
+export const windwardRoof = (theta, ratio) => windwardRows(theta, ratio).map(row => row(theta, ratio))
 export const leewardRoof = (theta, ratio) => bilinear(RATIOS, [10, 15, 20], LEEWARD, ratio, theta)
 /** Strips of a roof with θ < 10° or with wind parallel to the ridge. `factor` is the area reduction of the −1.3 value. */
 export function flatRoof(h, L, factor = 1) {
@@ -27,6 +25,15 @@ export function flatRoof(h, L, factor = 1) {
     .map(([a, b, low, high]) => ({ from: a * h, to: Math.min(b * h, L), Cp: low + t * (high - low) }))
 }
 export const areaReduction = area => linear([[9.3, 1], [23.2, 0.9], [92.9, 0.8]], area)
+
+const around = (xs, x) => { const k = xs.findIndex(v => v >= x - 1e-9); return k < 1 || Math.abs(xs[k] - x) < 1e-9 ? null : [xs[k - 1], xs[k]] }
+/** Prints the interpolation of a roof coefficient in h/L; the two end values are already taken at θ. */
+function roofCp(ctx, label, row, theta, ratio, angles) {
+  const r = around(RATIOS, ratio); const t = around(angles, theta); const words = [[], []]; const say = (vi, en) => { words[0].push(vi); words[1].push(en) }
+  if (t) say(`giữa θ = ${t[0]}° và ${t[1]}°`, `between θ = ${t[0]}° and ${t[1]}°`)
+  if (r) say(`giữa h/L = ${r[0]} và ${r[1]}`, `between h/L = ${r[0]} and ${r[1]}`)
+  ctx.calc(label, words[0].length ? [`nội suy ${words[0].join(', ')}`, `interpolated ${words[1].join(', ')}`] : ['đọc trực tiếp từ hình', 'read from the figure'], r ? `[a] + ([b] − [a]) · ([r] − ${r[0]}) / ${r[1] - r[0]}` : '[a]', r ? { a: row(theta, r[0]), b: row(theta, r[1]), r: ratio } : { a: row(theta, ratio) }, '', 'Fig. 27.4-1')
+}
 
 const NAMES = { normal: ['Gió vuông góc đỉnh mái', 'Wind normal to the ridge'], parallel: ['Gió song song đỉnh mái', 'Wind parallel to the ridge'], low: ['Gió thổi vào phía mái thấp', 'Wind toward the low eave'], high: ['Gió thổi vào phía mái cao', 'Wind toward the high eave'], x: ['Gió theo phương D', 'Wind along D'], y: ['Gió theo phương W', 'Wind along W'] }
 const DIRECTIONS = { gable: ['normal', 'parallel'], hip: ['normal', 'parallel'], mono: ['low', 'high', 'parallel'], flat: ['x', 'y'], mansard: ['x', 'y'] }
@@ -113,15 +120,17 @@ export const directional = {
       const lee = surface(['Tường khuất gió', 'Leeward wall'], '', qh, leewardWall(LB))
       surface(['Tường bên', 'Side walls'], '', qh, -0.7)
       const sloped = s.theta >= 10 && !['parallel'].includes(d)
-      let up = 0; let roofPush = 0
+      let up = 0; let lift = []; let roofPush = 0
       if (sloped) {
         const ww = i.roof === 'mono' && d === 'high' ? [] : windwardRoof(s.theta, hL); const lw = leewardRoof(s.theta, hL)
         const area = i.roof === 'mansard' ? { ww: s.run * (B - s.run), top: L * B - 2 * s.run * (B - s.run), lw: s.run * (B - s.run) } : i.roof === 'mono' ? { ww: d === 'low' ? L * B : 0, top: 0, lw: d === 'high' ? L * B : 0 } : { ww: L * B / 2, top: 0, lw: L * B / 2 }
+        ww.forEach((Cp, k) => roofCp(ctx, [`C_{p}, mái đón gió${ww.length > 1 ? `, trường hợp ${k + 1}` : ''}`, `C_{p}, windward roof${ww.length > 1 ? `, case ${k + 1}` : ''}`], windwardRows(s.theta, hL)[k], s.theta, hL, ANGLES))
+        if (i.roof !== 'mono' || d === 'high') roofCp(ctx, ['C_{p}, mái khuất gió', 'C_{p}, leeward roof'], leewardRoof, s.theta, hL, [10, 15, 20])
         ww.forEach((Cp, k) => surface(k ? ['', ''] : ['Mái đón gió', 'Windward roof'], ww.length > 1 ? [`trường hợp ${k + 1}`, `case ${k + 1}`] : '', qh, Cp))
         let pl = 0
         if (i.roof !== 'mono' || d === 'high') { if (i.roof === 'mansard') surface(['Mái phẳng phía trên', 'Flat top'], '', qh, lw); pl = surface(['Mái khuất gió', 'Leeward roof'], '', qh, lw) }
         const pw = ww.map(Cp => qh * G * Cp)
-        up = Math.max(...(pw.length ? pw : [0]).map(p => -(p - qi) * area.ww - (pl - qi) * (area.top + area.lw)))
+        lift = [[Math.min(...pw), area.ww], [pl, area.top + area.lw]].filter(k => k[1] > 0)
         // Horizontal component: vertical projection of a slope × its pressure. Suction on the leeward slope acts along the wind.
         roofPush = i.roof === 'mono' && d === 'high' ? -pl * B * s.rise : (Math.max(...pw) - pl) * v.roofArea
         drawn[d] = { ww: pw[0], lw: pl }
@@ -130,7 +139,7 @@ export const directional = {
         const zones = flatRoof(s.h, L, factor)
         zones.forEach((z, k) => surface(k ? ['', ''] : ['Mái, cách mép đón gió', 'Roof, distance from the windward edge'], ['', z.from, '–', z.to, ' m'], qh, z.Cp))
         surface(['', ''], ['toàn mái, trường hợp 2', 'whole roof, case 2'], qh, -0.18)
-        up = zones.reduce((a, z) => a - (qh * G * z.Cp - qi) * (z.to - z.from) * B, 0)
+        lift = zones.map(z => [qh * G * z.Cp, (z.to - z.from) * B]); if (hL > 0.5 && hL < 1) ctx.text('C_{p} của các dải mái nội suy tuyến tính giữa h/L = 0.5 và 1.', 'C_{p} of the roof strips is interpolated between h/L = 0.5 and 1.')
         drawn[d] = { flat: qh * G * zones[0].Cp }
       }
       if (i.overhang) rows.push([['Mặt dưới mái đua đón gió', 'Underside of the windward overhang'], 'C_{p} = 0.8, 27.4.4', qh, 0.8, qh * G * 0.8, null, null])
@@ -147,9 +156,9 @@ export const directional = {
       const Aw = B * Math.max(v.windward.H, v.leeward.H) + (v.windward.gable ? B * v.windward.gable / 2 : 0) - (i.roof === 'mono' && d === 'low' ? B * s.rise : 0) + (parapet ? B * (i.hp - i.he) : 0)
       const F3 = ctx.calc(['F tối thiểu', 'F, minimum'], '0.77A_{w} + 0.38A_{r}', '0.77 · [w] + 0.38 · [r]', { w: Aw, r: v.roofArea }, 'kN', '27.4.7')
       const F = ctx.calc(['F thiết kế', 'F, design'], ['giá trị lớn nhất', 'largest value'], 'max([a]; [b]; [c])', { a: F1, b: F2, c: F3 }, 'kN')
-      const M1 = lever(ws) + lever(ls) + Math.max(0, roofPush) * zr + Fp * zp
-      const M = ctx.calc(['M tại chân', 'M at the base'], ['lực ngang × cánh tay đòn, theo tỉ lệ F thiết kế', 'horizontal forces × height, scaled to the design F'], '[m] · [F] / [s]', { m: M1, F, s: Fw + Fl + Math.max(0, roofPush) + Fp }, 'kN·m')
-      const U = ctx.given(['Lực nâng mái', 'Roof uplift'], up, 'kN', 'Eq. 27.4-1', ['tổng (−p) × diện tích bằng, áp lực trong dương', 'sum of (−p) × plan area, +GC_{pi}'])
+      const arms = [[Fw, lever(ws) / Fw], [Fl, lever(ls) / Fl], ...(roofPush > 0 ? [[roofPush, zr]] : []), ...(Fp ? [[Fp, zp]] : [])]
+      const M = ctx.calc(['M tại chân', 'M at the base'], ['ΣF_{i}z_{i}, nhân tỉ lệ F thiết kế / ΣF_{i}', 'ΣF_{i}z_{i}, scaled by design F / ΣF_{i}'], `(${arms.map((_, k) => `[f${k}] · [z${k}]`).join(' + ')}) · [F] / [s]`, { ...Object.fromEntries(arms.flatMap(([f, z], k) => [[`f${k}`, f], [`z${k}`, z]])), F, s: Fw + Fl + Math.max(0, roofPush) + Fp }, 'kN·m')
+      up = ctx.calc(['Lực nâng mái', 'Roof uplift'], ['Σ(q_{h}GC_{pi} − q_{h}GC_{p}) × diện tích bằng, áp lực trong dương', 'Σ(q_{h}GC_{pi} − q_{h}GC_{p}) × plan area, +GC_{pi}'], lift.map((_, k) => `([i] − [p${k}]) · [A${k}]`).join(' + '), { i: qi, ...Object.fromEntries(lift.flatMap(([p, A], k) => [[`p${k}`, p], [`A${k}`, A]])) }, 'kN', 'Eq. 27.4-1'); const U = up
       totals[d] = { F, M, U, B, L, g, least: F3 }
       ctx.result([`${NAMES[d][0]}: F`, `${NAMES[d][1]}: F`], F, 'kN'); ctx.result([`${NAMES[d][0]}: M`, `${NAMES[d][1]}: M`], M, 'kN·m'); ctx.result([`${NAMES[d][0]}: lực nâng`, `${NAMES[d][1]}: uplift`], U, 'kN')
     }
@@ -160,10 +169,10 @@ export const directional = {
       if (!t.g.flexible) return e
       return ctx.calc(`e_{${name}}`, ['công trình mềm, theo e_{Q}, e_{R}', 'flexible building, from e_{Q} and e_{R}'], '([e] + 1.7 · [I] · √((3.4 · [Q] · [e])^{2} + ([g] · [R] · [r])^{2})) / (1 + 1.7 · [I] · √((3.4 · [Q])^{2} + ([g] · [R])^{2}))', { e, I: t.g.I, Q: t.g.Q, g: t.g.gR, R: t.g.R, r: Math.abs(i.eR) }, 'm', 'Eq. 27.4-5')
     }
-    const X = totals[first]; const Y = totals[other]; const ex = eccentric(X, 'X'); const ey = eccentric(Y, 'Y')
-    ctx.text(`Trục X: ${NAMES[first][0]}. Trục Y: ${NAMES[other][0]}. M_{T} đổi dấu theo dấu của e; mỗi trường hợp xét cả hai chiều gió.`, `X axis: ${NAMES[first][1]}. Y axis: ${NAMES[other][1]}. M_{T} takes the sign of e; reverse the wind in every case.`)
+    const low = t => t[0].toLowerCase() + t.slice(1); const X = totals[first]; const Y = totals[other]; const ex = eccentric(X, 'Y'); const ey = eccentric(Y, 'X')
+    ctx.text(`Gió X: ${low(NAMES[other][0])}. Gió Y: ${low(NAMES[first][0])}. Trục X dọc theo W, trục Y dọc theo D, như bảng tải SAP2000. M_{T} đổi dấu theo dấu của e; mỗi trường hợp xét cả hai chiều gió.`, `Wind X: ${low(NAMES[other][1])}. Wind Y: ${low(NAMES[first][1])}. X runs along W and Y along D, as in the SAP2000 loads. M_{T} takes the sign of e; reverse the wind in every case.`)
     ctx.table(['Lực đáy của các trường hợp tải', 'Base forces of the load cases'], [['Trường hợp', 'Case'], 'F_{X} (kN)', 'F_{Y} (kN)', 'M_{T} (kN·m)'], [
-      ['1, X', X.F, 0, 0], ['1, Y', 0, Y.F, 0], ['2, X', 0.75 * X.F, 0, 0.75 * X.F * ex], ['2, Y', 0, 0.75 * Y.F, 0.75 * Y.F * ey], ['3', 0.75 * X.F, 0.75 * Y.F, 0], ['4', 0.563 * X.F, 0.563 * Y.F, 0.563 * (X.F * ex + Y.F * ey)]], 'Fig. 27.4-8')
+      ['1, X', Y.F, 0, 0], ['1, Y', 0, X.F, 0], ['2, X', 0.75 * Y.F, 0, 0.75 * Y.F * ey], ['2, Y', 0, 0.75 * X.F, 0.75 * X.F * ex], ['3', 0.75 * Y.F, 0.75 * X.F, 0], ['4', 0.563 * Y.F, 0.563 * X.F, 0.563 * (X.F * ex + Y.F * ey)]], 'Fig. 27.4-8', { 1: 1, 2: 1, 3: 1 })
     ctx.note('Nhà thỏa mục D1.1 của Phụ lục D chỉ cần trường hợp 1 và 3.', 'Buildings that meet Section D1.1 of Appendix D need cases 1 and 3 only.')
     ctx.note(...SURFACE_NOTE)
     if (i.roof === 'hip') ctx.note('Mái bốn dốc, gió dọc đỉnh mái: áp lực mái lấy theo dòng "song song đỉnh mái"; lực ngang trên hai mặt dốc đầu hồi ngược chiều gió nên bỏ qua, thiên về an toàn.', 'Hip roof with wind along the ridge: roof pressures follow the "parallel to ridge" rows; the net horizontal force on the two hip ends acts against the wind and is neglected, which is conservative.')

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
+import ItemBar from './ItemBar.vue'
 import MaterialSelect from './MaterialSelect.vue'
 import RichText from './RichText.vue'
 import WindFigure3d from './WindFigure3d.vue'
@@ -18,7 +19,9 @@ import ReportLines from './ReportLines.vue'
 import { CONNECTION_TYPES, nameOf } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
+import { calcRecord } from '../projects/calc-record.js'
 import { itemBook } from '../projects/item-sap.js'
+import { latest } from '../projects/records.js'
 import { takesOneFrame } from '../sap/member-forces.js'
 import SapExcelForces from './SapExcelForces.vue'
 import SapJointForces from './SapJointForces.vue'
@@ -101,7 +104,14 @@ const report = { calculator, form, view, method: 'LRFD' }
 // The import of SAP2000 forces: one member end, or every member of a joint.
 const excelPanel = takesOneFrame(calculator) ? SapExcelForces : calculator.id === 'beam_column_joint' ? SapJointForces : null; const excelOpen = ref(Boolean(itemBook.value)); watch(itemBook, found => { if (found) excelOpen.value = true })
 // Forces from a SAP2000 Excel export replace the rows of the table; they stay editable.
-function useForces({ cases, text }) { form.cases = cases; message.value = text; problem.value = '' }
+function useForces({ cases, text }) { form.cases = cases; sapRead.value = itemBook.value?.revision ?? null; message.value = text; problem.value = '' }
+// Work for a project item: the calculation is stored under its name, with the SAP2000 read its forces come from.
+const context = shallowRef(null); const sapRead = ref(null)
+function openRecord(record) { const p = openProject(calculator, record.payload.project); use(p); if (p) sapRead.value = record.meta.basis?.sap ?? null }
+function snapshot() {
+  const sap = sapRead.value ?? (fromSap ? latest(context.value.records, 'sap', 'model')?.revision : null)
+  return calcRecord({ name: projectName.value, titles: nameOf(calculator.id), ratio: result.value.governing.ratio, verdict: result.value.verdict, basis: sap ? { sap } : {}, project: current(), build: buildModuleReport, source: { ...report, method: form.method } })
+}
 const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, form))
 </script>
 
@@ -119,6 +129,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
     <div class="content">
       <ConnectionHeading :connection="calculator.id" :locale="locale" />
       <p class="scope"><RichText :value="say(calculator.scope)" /><br><RichText :value="say(calculator.basis)" /></p>
+      <ItemBar :locale="locale" kind="calc" :module="`steel/connection/${calculator.id.replaceAll('_', '-')}`" :name="projectName" :ready="done" :snapshot="snapshot" @context="context = $event" @open="openRecord" />
       <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
 
       <section id="cm-project" class="panel"><h3>01 · {{ m('Dự án', 'Project') }}</h3>

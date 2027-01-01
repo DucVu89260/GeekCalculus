@@ -13,6 +13,10 @@ import CfsBeamReport from './CfsBeamReport.vue'
 import CfsLoadPanel from './CfsLoadPanel.vue'
 import CfsOptimisePanel from './CfsOptimisePanel.vue'
 import CfsSectionPanel from './CfsSectionPanel.vue'
+import ItemBar from './ItemBar.vue'
+import { makeProject, openProject } from '../cfs/beam-projects.js'
+import { buildReport } from '../cfs/beam-report.js'
+import { calcRecord } from '../projects/calc-record.js'
 
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, required: true } })
 const m = (vi, en) => (props.locale === 'vi' ? vi : en)
@@ -202,6 +206,9 @@ const critical = computed(() => {
   return c && { ...c, metres: c.x / 1000 }
 })
 const mostCritical = computed(() => rows.value.reduce((a, c) => (!a || c.ratio > a.ratio ? c : a), null))
+// Work for a project item: the calculation is stored under its name.
+async function openRecord(record) { const p = openProject(record.payload.project, sections.value); if (!p) { message.value = m('Không đọc được bản đã lưu.', 'The stored result cannot be read.'); return } projectName.value = p.name; applyImport(p); await nextTick(); run() }
+const snapshot = () => calcRecord({ name: projectName.value, titles: ['Dầm, xà gồ thành mỏng CFS', 'Cold-formed beam or purlin'], ratio: mostCritical.value?.ratio, verdict: verdict.value, project: makeProject({ name: projectName.value, form, library: sections.value, method: method.value, savedAt: new Date().toISOString() }), build: buildReport, source: { form, library: sections.value, result: result.value, method: method.value } })
 /** Opens the diagrams at the combination that holds the largest strength ratio. */
 function showWorst() { picked.value = null; chosen.value = Math.max(0, runs.value.findIndex(c => c.id === group.value?.worst?.combination)) }
 const picked = shallowRef(null)
@@ -228,6 +235,7 @@ const detail = c => [states.value[c.governing], c.member !== undefined && form.s
   <div class="cfs-beam">
     <p class="scope">{{ m('AISI S100-16 kèm S1-18 (Hoa Kỳ). Uốn trong mặt phẳng bản bụng; tải ngang bản bụng được tính uốn hai phương; chưa kiểm tra độ võng ngang bản bụng, lực dọc, xoắn và lỗ khoét. Đang phát triển: kỹ sư cần tự kiểm tra kết quả trước khi dùng.', 'AISI S100-16 with S1-18 (US). Bending in the plane of the web; loads across the web are checked as biaxial bending; deflection across the web, axial force, torsion and holes are not checked. In development: an engineer must verify results before use.') }}</p>
 
+    <ItemBar :locale="locale" kind="calc" module="steel/cfs/beam" :name="projectName" :ready="result?.status === 'COMPUTED' && Boolean(mostCritical)" :snapshot="snapshot" @open="openRecord" />
     <div id="cfs-project" class="target"><div id="cfs-saved" class="target"><CfsBeamProjects v-model:name="projectName" :locale="locale" :user="user" :form="form" :library="sections" :method="method" @opened="applyImport" /></div></div>
     <div id="cfs-import" class="target"><CfsBeamImport :locale="locale" :library="sections" @imported="applyImport" /></div>
 

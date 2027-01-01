@@ -47,8 +47,8 @@ export const SERVICE_DEFAULTS=Object.freeze({
  // ASCE 7-16 Table 4.3-1 (office floors, 2000 lb) on 2.5 ft x 2.5 ft, §4.4.
  concentratedKn:8.9,concentratedB2Mm:762,concentratedB3Mm:762,rigidToppingMm:0,
 })
-/** Deck length on an end support. Blank = the full flange; where two sheets butt on one beam the engineer enters about half. */
-export const endBearing=(flangeMm,form={})=>pos(form.endBearingMm)?Math.min(form.endBearingMm,flangeMm):flangeMm
+/** Deck length on an end support. Blank = half the flange: two sheets butted over one beam (engineering assumption). */
+export const endBearing=(flangeMm,form={})=>pos(form.endBearingMm)?Math.min(form.endBearingMm,flangeMm):flangeMm/2
 const row=(stage,id,key,unit,clause,extra={})=>({stage,id,key,unit,clause,demand:null,capacity:null,
  ratio:null,status:'REVIEW_REQUIRED',conditions:[],basis:[],reasonCode:null,data:null,...extra})
 function finish(r,{demand,capacity,ratio=demand/capacity,...rest}){
@@ -131,7 +131,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
  const supports=finite(radius)?deckSupportReactionEnvelope(envelope).supports.map(cripple):[]
  const connection=[fastened?'FASTENED':'UNFASTENED','SUPPORT_ATTACHMENT']
  for(const [index,type] of [[3,'END'],[4,'INTERIOR']]){
-  const basis=type==='END'?[...connection,pos(form.endBearingMm)?'END_BEARING_ENTERED':'END_BEARING_FULL']:connection
+  const basis=type==='END'?[...connection,pos(form.endBearingMm)?'END_BEARING_ENTERED':'END_BEARING_HALF']:connection
   if(type==='INTERIOR'&&spansM.length===1){rows[index]=stop(rows[index],'NOT_APPLICABLE','SIMPLE_SPAN');continue}
   const list=supports.filter(s=>s.type===type)
   if(!list.length){rows[index]=stop(rows[index],'INPUT_REQUIRED','RADIUS');continue}

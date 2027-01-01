@@ -17,7 +17,7 @@ export function example({spansM=[2.25,2.25,2.25],profile:p={},service={},constru
  const shoring=shores?shoringModel({spansM,count:shores,supportWidthMm:150}):null
  const envelopes=Object.fromEntries(['construction','service'].map(stage=>[stage,designDeckComboEnvelope({stage,dead,loads:loads[stage],factors:factors[stage],
   ...(stage==='construction'&&shoring?{spansM:shoring.segmentsM,spanNames:shoring.spanNames,supportNames:shoring.supportNames}:{spansM})})]))
- return {profile,geometry,spansM,supportWidthMm:150,shoring,dead,loads,factors,envelopes,forms:{construction,service:{...serviceForm,...service}}}
+ return {profile,geometry,spansM,supportWidthMm:150,shoring,dead,loads,factors,envelopes,forms:{construction:{endBearingMm:150,...construction},service:{...serviceForm,...service}}}
 }
 const byId=(r,id)=>r.rows.find(x=>x.id===id)
 

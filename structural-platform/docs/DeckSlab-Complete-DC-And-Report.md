@@ -33,7 +33,7 @@ Every applicable check shows a D/C:
 - Topping below 50 mm (S9): NG.
 - Steel that is not tension controlled (S3, S14): the D/C stays the strength ratio, with φ reduced per ACI 318-19 Table 21.2.2. At or below 1 the status is PROVISION (strength OK, code provision not met), never OK; above 1 it is NG.
 - Outside a formula limit: strength of materials, see below.
-- End supports (C4): the bearing length defaults to the full beam flange. Where two sheets butt on one beam, enter the actual length (about half the flange) in Section 06.1. Interior supports use the full flange.
+- End supports (C4): the bearing length defaults to half the beam flange, for two sheets butted over one beam. This is a design assumption; SDI C-2017 §2.4.A.6 refers the bearing length to AISI S100, and AISI §G5 only sets N ≥ 19 mm. Enter the flange width in Section 06.1 for full bearing. Interior supports use the full flange.
 - Support wider than the Table G5-5 limits: only N = min(210t, 3h) counts.
 - Not applicable: S2 with the K method; C2, C5, C7, S3, S8 on a simple span.
 

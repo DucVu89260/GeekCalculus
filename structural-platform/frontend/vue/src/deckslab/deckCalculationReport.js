@@ -64,6 +64,12 @@ export function checkEquations(r,input,locale){
   }
   dc('V_u','\\phi_vV_n')
  }
+ if(r.id==='C4'){
+  const half=r.basis.includes('END_BEARING_HALF')
+  add(`N_{end}=${half?`\\frac{${f(d.bearingFullMm*2,0)}}{2}=`:''}${f(d.bearingFullMm,1)}\\ \\text{mm}`,
+   L('Tiêu chuẩn yêu cầu: chiều dài tựa xác định theo AISI S100 (SDI C-2017 §2.4.A.6), N ≥ 19 mm, và phản lực gần đầu tấm tính theo trường hợp gối biên (AISI §G5). ','Required by the standards: bearing length per AISI S100 (SDI C-2017 §2.4.A.6), N ≥ 19 mm, and a reaction near the sheet end is an end reaction (AISI §G5). ')
+   +(half?L('Giả thiết thiết kế: hai tấm tôn nối đầu nhau trên một dầm, mỗi tấm tựa nửa bề rộng cánh.','Design assumption: two deck sheets butt over one beam, each bearing on half the flange width.'):L('Giá trị N do kỹ sư nhập theo cấu tạo thực tế.','N is entered by the engineer from the actual detail.')))
+ }
  if((r.id==='C4'||r.id==='C5')&&d.strip){
   const s=d.strip
   add(`P_y=\\frac{F_y\\,t\\,N}{1+6e/t}=\\frac{${f(d.Fy,0)}\\cdot${f(d.tMm)}\\cdot${f(d.bearingMm,0)}}{1+6\\cdot${f(s.e)}/${f(d.tMm)}}\\cdot10^{-3}=${f(s.yieldN/1000)}\\ \\text{kN}`,L('Dải bụng rộng N chịu nén lệch tâm e = R + t/2, không kể lực lan rộng.','Web strip of width N under compression with eccentricity e = R + t/2, no load spread.'))
@@ -298,7 +304,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
    s.compositeMethod==='testedShearBond'?[L('Vt thí nghiệm / nguồn','Tested Vt / source'),`${f(s.testedVtKnPerM)} kN/m / ${s.testSource||'—'}`,'']:s.kMethod==='embossment'?[L('Gân dập','Embossment'),L(`Loại ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`,`Type ${s.embossmentType}, ph = ${f(s.embossmentHeightMm)}, l = ${[s.embossmentL1Mm,...(s.embossmentType===1?[]:[s.embossmentL2Mm])].map(x=>f(x,1)).join(' + ')}, S = ${[s.embossmentS1Mm,...(s.embossmentType===3?[s.embossmentS2Mm]:[])].map(x=>f(x,1)).join(' / ')}`),'mm']:[L('Hệ số K / nguồn','K factor / source'),`${f(s.K,3)} / ${s.positiveSource||'—'}`,''],
    ...(p.shearStudDiameterMm&&p.shearStudHeightMm&&p.shearStudSpacingMm?[[L('Đinh chống cắt','Shear studs'),L(`D${f(p.shearStudDiameterMm,0)} cao ${f(p.shearStudHeightMm,0)}, bước ${f(p.shearStudSpacingMm,0)}, ${p.shearStudsPerRib??1} đinh mỗi sóng`,`D${f(p.shearStudDiameterMm,0)} height ${f(p.shearStudHeightMm,0)}, spacing ${f(p.shearStudSpacingMm,0)}, ${p.shearStudsPerRib??1} per rib`),'mm']]:[]),
    [L('Các nhịp','Spans'),input.spansM.map(x=>f(x)).join(' / '),'m'],[L('Bề rộng cánh dầm phụ / gối N','Beam flange / support width N'),f(input.supportWidthMm,0),'mm'],
-   [L('Chiều dài tựa tại gối biên','Bearing length at end supports'),`${f(endBearing(input.supportWidthMm,input.forms?.construction),0)} ${input.forms?.construction?.endBearingMm>0?L('(kỹ sư nhập)','(entered)'):L('(mặc định: hết bề rộng cánh)','(default: full flange width)')}`,'mm'],
+   [L('Chiều dài tựa tại gối biên','Bearing length at end supports'),`${f(endBearing(input.supportWidthMm,input.forms?.construction),0)} ${input.forms?.construction?.endBearingMm>0?L('(kỹ sư nhập)','(entered)'):L('(giả thiết: nửa bề rộng cánh)','(assumed: half the flange width)')}`,'mm'],
    [L('Chống tạm khi thi công','Temporary shoring'),input.shoring?L(`${input.shoring.count} hàng mỗi nhịp, đầu chống rộng ${f(input.shoring.shoreWidthMm,0)} mm`,`${input.shoring.count} line(s) per span, bearing width ${f(input.shoring.shoreWidthMm,0)} mm`):L('Không','No'),''],
   ],false))
  const c=input.loads.construction,v=input.loads.service,F=input.factors

@@ -5,11 +5,12 @@ const CHECKS={
  C3:['Lực cắt bụng tôn','Deck web shear'],C4:['Ép bụng tại gối biên','Web crippling, end support'],
  C5:['Ép bụng tại gối giữa','Web crippling, interior support'],C6:['Tương tác uốn và cắt','Bending and shear interaction'],
  C7:['Tương tác uốn và ép bụng','Bending and web crippling interaction'],C8:['Độ võng khi đổ bê tông','Deflection under wet concrete'],
+ C9:['Bước liên kết tôn vào gối','Deck fastener spacing at supports'],
  S1:['Uốn dương tiết diện liên hợp','Composite positive flexure'],S2:['Liên kết trượt dọc giữa tôn và bê tông','Longitudinal shear bond'],
  S3:['Uốn âm tại gối giữa','Negative flexure at interior supports'],S4:['Cắt một phương của sàn','Slab one-way shear'],
  S5:['Độ võng do hoạt tải','Live-load deflection'],S6:['Độ võng tổng có xét dài hạn','Total deflection including creep'],
  S7:['Cốt thép co ngót và nhiệt độ','Shrinkage and temperature steel'],S8:['Cốt thép lớp trên: tối thiểu và bước thép','Top steel: minimum area and spacing'],
- S9:['Chiều dày bê tông trên sóng và lớp bảo vệ','Concrete topping and cover'],
+ S9:['Chiều dày bê tông trên sóng, lớp bảo vệ và chỗ đặt thép','Concrete topping, cover and room for the bars'],
  S10:['Sàn liên hợp khi tháo cột chống','Composite slab when the shores are removed'],
  S11:['Uốn dương có kể đinh chống cắt','Positive flexure with shear studs'],S12:['Cấu tạo đinh chống cắt','Shear stud detailing'],
  S13:['Tải tập trung: uốn, cắt và độ võng','Concentrated load: flexure, shear and deflection'],
@@ -18,6 +19,7 @@ const CHECKS={
 }
 const STATUS={
  OK:['Đạt','OK'],NG:['Không đạt','Not OK'],
+ OK_LOW_FACTORS:['Đạt theo hệ số tải tự nhập, thấp hơn LRFD','OK with the entered load factors, below LRFD'],
  PROVISION:['Đủ cường độ, chưa đúng quy chuẩn','Strength OK, code provision not met'],
  INPUT_REQUIRED:['Thiếu số liệu','Input required'],REVIEW_REQUIRED:['Ngoài phạm vi công thức','Outside the formula limits'],
  NOT_APPLICABLE:['Không áp dụng','Not applicable'],INCOMPLETE:['Chưa đủ kiểm tra','Incomplete'],
@@ -56,7 +58,11 @@ const REASONS={
  CONCENTRATED_INPUT:['Nhập P, kích thước diện truyền tải b2, b3 và chiều dày lớp láng cứng.','Enter P, the loaded area b2, b3 and the rigid topping thickness.'],
  CONCENTRATED_STRENGTH:['Cần sức kháng S1, S3, S4 và độ cứng của sàn để kiểm tra tải tập trung.','The strengths S1, S3, S4 and the slab stiffness are needed for the concentrated load.'],
  WEAK_AXIS_INPUT:['Kiểm tra thép phân bố và vị trí của nó. Thép phải nằm trong lớp bê tông trên đỉnh sóng.','Check the distribution bars and their level. The bars must lie in the concrete above the deck.'],
- COVER:['Nhập lớp bê tông bảo vệ.','Enter the concrete cover.'],
+ COVER:['Nhập lớp bê tông bảo vệ và đường kính thép.','Enter the concrete cover and the bar diameters.'],
+ FASTENER_SPACING:['Nhập bước liên kết tôn vào gối.','Enter the deck fastener spacing at supports.'],
+ EARLY_INPUT:['Thiếu số liệu của S1, S3 hoặc S4 nên chưa kết luận được khi tháo cột chống.','Input for S1, S3 or S4 is missing, so the shore removal stage cannot be concluded.'],
+ EARLY_REDUCED_PHI:["Đủ cường độ khi tháo cột chống. Bê tông mới đạt 75% f'c nên thép trên có εt < εy + 0.003, vì vậy φ đã giảm theo ACI 318-19 Bảng 21.2.2. Điều kiện phá hoại dẻo §7.3.3.1 được kiểm tra ở S3 với f'c thiết kế.","Strength is sufficient when the shores are removed. At 75% of f'c the top steel has εt < εy + 0.003, so φ is reduced per ACI 318-19 Table 21.2.2. The tension-controlled provision §7.3.3.1 is checked in S3 with the specified f'c."],
+ TEMP_SPACING_ADVICE:['Khuyến nghị: bước thép phân bố nên ≤ min(5hc, 450 mm) để hạn chế nứt. SDI C-2017 §2.4.B.15 chỉ quy định diện tích thép.','Advice: keep the distribution bar spacing ≤ min(5hc, 450 mm) to limit cracking. SDI C-2017 §2.4.B.15 only sets the steel area.'],
 }
 /** Why a limit state has no strength among the properties of the deck sheet (Section 02.2, report). Keys are inventory row ids. */
 const SECTION_NOTES={
@@ -99,7 +105,7 @@ const BASIS={
  UNFASTENED:['Ép bụng lấy hệ số của trường hợp không liên kết (AISI Bảng G5-5), không kể đến liên kết tôn vào gối.','Web crippling uses the unfastened coefficients (AISI Table G5-5) and does not rely on the deck fastening.'],
  END_BEARING_HALF:['Tại gối biên, chiều dài tựa lấy bằng nửa bề rộng cánh dầm. Đây là giả thiết của người thiết kế cho trường hợp hai tấm tôn nối đầu nhau trên một dầm, không phải giá trị do tiêu chuẩn ấn định. Bản vẽ phải bảo đảm mỗi tấm tựa không ít hơn giá trị này.','At end supports the bearing length is half the beam flange width. This is a design assumption for two deck sheets butted over one beam, not a value set by the standard. The drawings must give each sheet at least this bearing.'],
  END_BEARING_ENTERED:['Tại gối biên, chiều dài tôn tựa lên dầm không nhỏ hơn giá trị đã nhập.','At end supports the deck bears on the beam over at least the entered length.'],
- SUPPORT_ATTACHMENT:['Liên kết tôn vào gối với bước trung bình ≤ 400 mm và lớn nhất ≤ 460 mm (SDI C-2017 §3.1.B).','Attach the deck to the supports at ≤ 400 mm average and ≤ 460 mm maximum spacing (SDI C-2017 §3.1.B).'],
+ SUPPORT_ATTACHMENT:['Liên kết tôn vào gối với bước không quá 400 mm (SDI C-2017 §3.1.B: trung bình ≤ 400 mm, lớn nhất ≤ 460 mm).','Attach the deck to the supports at a spacing of at most 400 mm (SDI C-2017 §3.1.B: average ≤ 400 mm, maximum ≤ 460 mm).'],
  FC_SPECIFIED:["Bê tông có f'c mẫu trụ không nhỏ hơn giá trị dùng trong bản tính.","The specified cylinder f'c is not less than the value used in this calculation."],
  EMBOSSMENT_DRAWING:['Gân dập đúng kích thước đã nhập và chiều cao thực tế ≥ 90% chiều cao thiết kế (SDI C-2017 Phụ lục 2).','Embossments follow the entered dimensions, with a measured height ≥ 90% of the design height (SDI C-2017 Appendix 2).'],
  BAR_CONTINUITY:['Thép lớp trên chạy liên tục suốt chiều dài sàn, nối chồng không nhỏ hơn chiều dài nối tính ở mục S3.','The top bars run continuously over the full slab length, lapped by at least the length calculated in check S3.'],
@@ -112,6 +118,7 @@ const EXCLUSIONS={
 }
 const WARNINGS={
  CONSTRUCTION_LOAD_LOW:['Hoạt tải thi công nhập vào nhỏ hơn mức tối thiểu của SDI (0.96 kN/m² khi đổ bê tông, 2.40 kN/m² trên tôn trần, tải tập trung 2.19 kN trên 1 m bề rộng).','The construction live load entered is below the SDI minimum (0.96 kN/m² with wet concrete, 2.40 kN/m² on bare deck, 2.19 kN per metre width concentrated load).'],
+ CONFIRMATION_STALE:['Số liệu đã thay đổi sau khi xác nhận hồ sơ K, thí nghiệm hoặc gân dập. Cần đối chiếu lại hồ sơ.','Input changed after the K document, test report or embossments were confirmed. Check the documents again.'],
  FACTOR_LOW:['Có hệ số tải trọng nhỏ hơn giá trị tiêu chuẩn.','At least one load factor is below the standard value.'],
 }
 export const DECK_LRFD_NOTE_VI='Nội lực tính toán Mu, Vu từ tổ hợp có hệ số được so với sức kháng thiết kế φMn, φVn. φ là hệ số giảm sức kháng, thay đổi theo trạng thái giới hạn, không phải hệ số tải trọng. Độ võng dùng tải tiêu chuẩn không nhân hệ số.'
@@ -124,6 +131,16 @@ export const completeBasis=lookup(BASIS)
 export const sectionNote=(locale,id)=>SECTION_NOTES[id]?pick(SECTION_NOTES[id],locale):''
 export const completeExclusion=lookup(EXCLUSIONS)
 export const completeWarning=lookup(WARNINGS)
+const DETAILING={
+ TOPPING:['Bê tông trên đỉnh sóng còn {c} mm, cần ≥ {d} mm (SDI C-2017 §2.4.B.6.a). Tăng chiều dày sàn hoặc dùng sóng thấp hơn.','Concrete above the deck is {c} mm, at least {d} mm is required (SDI C-2017 §2.4.B.6.a). Increase the slab depth or use a shallower deck.'],
+ COVER:['Lớp bảo vệ thép là {c} mm, cần ≥ {d} mm (ACI 318-19 Bảng 20.5.1.3.1).','The bar cover is {c} mm, at least {d} mm is required (ACI 318-19 Table 20.5.1.3.1).'],
+ BARS_FIT:['Lớp bảo vệ cộng các lớp thép cần {d} mm, bê tông trên đỉnh sóng chỉ có {c} mm. Giảm đường kính thép hoặc tăng chiều dày sàn.','Cover plus the bar layers need {d} mm, but only {c} mm of concrete lies above the deck. Use smaller bars or a thicker slab.'],
+ STUD_PROJECTION:['Đinh cao {c} mm, cần ≥ {d} mm để nhô lên khỏi đỉnh sóng 38 mm (AISC 360 §I3.2c).','The stud is {c} mm high, at least {d} mm is required to rise 38 mm above the deck (AISC 360 §I3.2c).'],
+ STUD_COVER:['Bê tông phủ trên đầu đinh còn {c} mm, cần ≥ {d} mm (AISC 360 §I3.2c). Dùng đinh thấp hơn hoặc tăng chiều dày sàn.','Concrete above the stud head is {c} mm, at least {d} mm is required (AISC 360 §I3.2c). Use a shorter stud or a thicker slab.'],
+ STUD_SPACING:['Bước đinh thực tế theo đáy sóng là {d} mm, vượt quy định ≤ {c} mm của dự án.','The actual stud spacing in the valleys is {d} mm, above the project limit of {c} mm.'],
+}
+const short=x=>Number.isInteger(Math.round(x*10)/10)?String(Math.round(x)):x.toFixed(1)
+export const detailingText=(locale,x)=>pick(DETAILING[x.id],locale).replace('{c}',short(x.capacity)).replace('{d}',short(x.demand))
 /** Notes on the bearing length of C4, used by the input panel and the report. */
 const END_BEARING_NOTES={
  STANDARD:['Tiêu chuẩn yêu cầu: chiều dài tựa xác định theo AISI S100 (SDI C-2017 §2.4.A.6) và N ≥ 19 mm (AISI §G5). Hai tiêu chuẩn này không ấn định nửa bề rộng cánh.','Required by the standards: bearing length per AISI S100 (SDI C-2017 §2.4.A.6) and N ≥ 19 mm (AISI §G5). Neither standard sets half the flange width.'],
@@ -136,4 +153,4 @@ const END_BEARING_NOTES={
 }
 export const endBearingNotes=(locale,{lengthMm,entered})=>(entered?['STANDARD','ENTERED','DRAWING']:['STANDARD','ASSUMED','DRAWING','FULL','NARROW']).concat(lengthMm<19?['SHORT']:[])
  .map(id=>({id,text:pick(END_BEARING_NOTES[id],locale)}))
-export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,SECTION_NOTES,BASIS,EXCLUSIONS,WARNINGS,END_BEARING_NOTES}
+export const REPORT_TEXT_TABLES={CHECKS,STATUS,REASONS,CONDITIONS,SECTION_NOTES,BASIS,EXCLUSIONS,WARNINGS,END_BEARING_NOTES,DETAILING}

@@ -16,9 +16,9 @@ export const deckProfileDefaults = Object.freeze({
   steelDensityKgM3:7850, concreteUnitWeightKnM3:24,
   meshMiscPercent:2, steelModulusMpa:203000,
   steelFyMPa:350, steelPoissonRatio:0.3,
-  insideRadiusMm:2, fastenerSpacingMm:500,
+  insideRadiusMm:2, fastenerSpacingMm:300,
   deckFastenedToSupport:false,
-  shearStudDiameterMm:19, shearStudHeightMm:120, shearStudSpacingMm:500,
+  shearStudDiameterMm:19, shearStudHeightMm:120, shearStudSpacingMm:300,
   shearStudMaterialCode:'5.6',
 });
 const finite = v => typeof v === 'number' && Number.isFinite(v);

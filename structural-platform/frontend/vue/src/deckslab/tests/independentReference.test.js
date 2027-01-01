@@ -19,7 +19,7 @@ const REFERENCE={
   S1:[4.33012,31.55145],S3:[5.52389,16.99737],S4:[13.34081,109.92634],S5:[.16414,6.25],S6:[.27438,9.375],S11:[4.33012,42.42594]},
 }
 const run=(id,service={})=>{
- const profile={...applyDeckProfile({...deckProfileDefaults,shearStudMaterialCode:'AWS_TYPE_B'},id),nominalThicknessMm:1.15}
+ const profile={...applyDeckProfile({...deckProfileDefaults,shearStudMaterialCode:'AWS_TYPE_B',shearStudSpacingMm:500},id),nominalThicknessMm:1.15}
  const input=example({spansM:Array(6).fill(2.25),profile,service:{kMethod:'embossment',...embossmentPreset(profile.deckDepthMm),...service}})
  return {input,rows:Object.fromEntries(deckCompleteChecks(input).rows.map(r=>[r.id,r]))}
 }

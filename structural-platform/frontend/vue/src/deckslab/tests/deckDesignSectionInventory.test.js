@@ -75,7 +75,7 @@ test('Optional G5 EOF sample is marked illustrative; 500 mm fasteners count as u
  const uns=deckDesignSectionInventory(geometry,profile,{supportWidthMm:150})
  assert.equal(row(uns,'webCrippling').status,'ILLUSTRATIVE_EOF_ONLY')
  assert.ok(row(uns,'webCrippling').value>0)
- const assumedFastened={...profile,deckFastenedToSupport:true}
+ const assumedFastened={...profile,deckFastenedToSupport:true,fastenerSpacingMm:500}
  const blocked=deckDesignSectionInventory(geometry,assumedFastened,{supportWidthMm:150})
  assert.equal(row(blocked,'webCrippling').value,row(uns,'webCrippling').value)
  const direct=aisiDeckWebCrippling({tMm:geometry.designThicknessMm,FyMPa:350,

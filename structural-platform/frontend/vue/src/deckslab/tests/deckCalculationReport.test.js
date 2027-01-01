@@ -75,7 +75,7 @@ test('report and calculation agree: ratios, results, conclusion and both languag
   // The conclusion lists exactly the checks that are not OK, and the verdict names them.
   for(const r of c.rows)assert.equal(end.includes(`"${r.id} (`),['NG','PROVISION'].includes(r.status),r.id)
   for(const id of c.overall.decidedBy)assert.ok(vi.verdict.text.includes(id))
-  assert.equal(c.overall.decidedBy.length===0,c.overall.status==='OK')
+  assert.equal(c.overall.decidedBy.length===0,['OK','OK_LOW_FACTORS'].includes(c.overall.status))
  }
 })
 test('C4 carries the end bearing notes, with a warning below 19 mm',()=>{

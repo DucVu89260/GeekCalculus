@@ -7,8 +7,9 @@ import {deckLibraryProfile,isLibraryShape} from './deckProfileLibrary.js'
 import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS,endBearing} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
+import {detailingWarnings} from './detailingWarnings.js'
 import {bearingIllustrationSvg} from './bearingIllustration.js'
-import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote,endBearingNotes} from './deckReportText.js'
+import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote,endBearingNotes,detailingText} from './deckReportText.js'
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const f=(x,d=2)=>finite(x)?x.toFixed(d):'—'
@@ -73,7 +74,9 @@ export function checkEquations(r,input,locale){
   const s=d.strip
   add(`P_y=\\frac{F_y\\,t\\,N}{1+6e/t}=\\frac{${f(d.Fy,0)}\\cdot${f(d.tMm)}\\cdot${f(d.bearingMm,0)}}{1+6\\cdot${f(s.e)}/${f(d.tMm)}}\\cdot10^{-3}=${f(s.yieldN/1000)}\\ \\text{kN}`,L('Dải bụng rộng N chịu nén lệch tâm e = R + t/2, không kể lực lan rộng.','Web strip of width N under compression with eccentricity e = R + t/2, no load spread.'))
   add(`P_{cr}=\\frac{\\pi^2E\\,t^3N}{12(1-\\mu^2)h^2}=${f(s.bucklingN/1000)}\\ \\text{kN}`,L(`Mất ổn định của dải bụng khớp hai đầu, h = ${f(d.webMm,1)} mm.`,`Buckling of the pin-ended web strip, h = ${f(d.webMm,1)} mm.`))
-  add(`P_n=\\min(P_y,P_{cr})\\sin\\theta=${f(d.PnPerWebN/1000)}\\ \\text{kN};\\quad\\phi_wP_n=${f(d.coefficientSet.phi)}\\cdot${f(d.PnPerWebN/1000)}\\cdot${f(d.websPerM,1)}=${f(r.capacity)}\\ \\text{kN/m}`)
+  add(`P_{strip}=\\min(P_y,P_{cr})\\sin\\theta=${f(s.stripN/1000)}\\ \\text{kN}`)
+  if(s.boundN!==null)add(`P_{G5}=${f(s.boundN/1000)}\\ \\text{kN}`,L('Pt. G5-1 ngoại suy với số liệu thực tế, chỉ dùng làm chặn trên của mô hình dải bụng.','Eq. G5-1 extrapolated with the actual input, used only as an upper bound of the strip model.'))
+  add(`P_n=${s.boundN!==null?'\\min(P_{strip},P_{G5})':'P_{strip}'}=${f(d.PnPerWebN/1000)}\\ \\text{kN};\\quad\\phi_wP_n=${f(d.coefficientSet.phi)}\\cdot${f(d.PnPerWebN/1000)}\\cdot${f(d.websPerM,1)}=${f(r.capacity)}\\ \\text{kN/m}`)
   dc('R_u','\\phi_wP_n')
  }else if(r.id==='C4'||r.id==='C5'){
   const c=d.coefficientSet
@@ -222,19 +225,27 @@ export function checkEquations(r,input,locale){
  }
  if(r.id==='S7'){
   add(`A_{s,min}=\\max(0.00075\\cdot1000\\,h_c,\\ 59.3)=\\max(0.75\\cdot${f(d.topping,0)},\\ 59.3)=${f(r.demand,1)}\\ \\text{mm}^2/\\text{m}`)
-  add(`A_s=${f(r.capacity,1)}\\ \\text{mm}^2/\\text{m}`,`${d.designation}`);dc('A_{s,min}','A_s')
+  add(`A_s=${f(r.capacity,1)}\\ \\text{mm}^2/\\text{m}`,`${d.designation}. `+L(`Bước ${f(d.s,0)} mm, khuyến nghị ≤ ${f(d.sRecommended,0)} mm.`,`Spacing ${f(d.s,0)} mm, recommended ≤ ${f(d.sRecommended,0)} mm.`));dc('A_{s,min}','A_s')
  }
  if(r.id==='S8'){
   add(`\\frac{A_{s,min}}{A_s}=\\frac{0.0018\\cdot1000\\cdot${f(d.H,0)}}{${f(d.As,0)}}=${f(d.area,3)};\\quad\\frac s{s_{max}}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.spacing,3)}`,d.designation)
   add(`s_{max}=\\min\\left(3h,\\ 450,\\ 380\\tfrac{280}{f_s}-2.5c_c,\\ 300\\tfrac{280}{f_s}\\right)=${f(d.sMax,0)}\\ \\text{mm};\\quad f_s=\\tfrac23f_y=${f(d.fs,0)}\\ \\text{MPa};\\quad c_c=${f(d.cc,0)}\\ \\text{mm}`,L('Hai số hạng sau là giới hạn kiểm soát nứt, Bảng 24.3.2.','The last two terms are the crack-control limit of Table 24.3.2.'))
   add(`D/C=${f(r.ratio,3)}`)
  }
+ if(r.id==='C9')add(`s=${f(d.s,0)}\\ \\text{mm};\\quad s_{max}=400\\ \\text{mm};\\quad D/C=\\frac{${f(d.s,0)}}{400}=${f(r.ratio,3)}`,L('SDI C-2017 §3.1.B: bước trung bình ≤ 400 mm. Các liên kết cách đều nhau, nên giới hạn này áp dụng cho từng bước.','SDI C-2017 §3.1.B: average spacing ≤ 400 mm. The spacing is uniform, so the limit applies to every fastener.'))
  if(r.id==='S10'){
-  add(`f'_{c,t}=0.75f'_c=${f(d.fcEarly,1)}\\ \\text{MPa};\\quad D=${f(d.slab,3)}\\ \\text{kN/m}^2;\\quad L=${f(d.live,3)}\\ \\text{kN/m}^2`,L('Tổ hợp 1.4D và 1.2D + 1.6L trên các nhịp chính (hệ số sử dụng). Phản lực hàng chống đặt lên sàn tương đương trọng lượng sàn phân bố đều.','Combinations 1.4D and 1.2D + 1.6L on the permanent spans (service factors). The released shore reactions are equivalent to the uniform slab weight.'))
+  add(`f'_{c,t}=0.75f'_c=${f(d.fcEarly,1)}\\ \\text{MPa};\\quad D=${f(d.slab,3)}\\ \\text{kN/m}^2;\\quad L=${f(d.live,3)}\\ \\text{kN/m}^2`,L('Tổ hợp 1.4D và 1.2D + 1.6L trên các nhịp chính (hệ số sử dụng). Phản lực hàng chống trả lại sàn cộng với moment sẵn có trong tôn bằng moment của trọng lượng sàn phân bố đều. Ứng suất có sẵn trong tôn từ lúc đổ bê tông không cộng riêng, theo cách tính của SDI C-2017.','Combinations 1.4D and 1.2D + 1.6L on the permanent spans (service factors). The released shore reactions plus the moment already in the deck equal the moment of the uniform slab weight. The stress locked in the deck since concrete placement is not added separately, as in the SDI C-2017 method.'))
   for(const x of d.parts)add(`\\text{${x.id}}:\\ D/C=\\frac{${f(x.demand)}}{${f(x.capacity)}}=${f(x.ratio,3)}`,completeCheckLabel(locale,x.id))
   add(`D/C=${f(r.ratio,3)}`)
+  if(d.reduced)add(`\\varepsilon_t=${d.reduced.epsilonT.toFixed(5)}<\\varepsilon_y+0.003=${d.reduced.limit.toFixed(5)};\\quad\\phi=${f(d.reduced.phi,3)}`,L("S3 khi tháo chống dùng φ giảm theo ACI 318-19 Bảng 21.2.2. ACI §26.11.2.1(c) yêu cầu đủ cường độ tại thời điểm tháo chống. Điều kiện §7.3.3.1 xét ở mục S3 với f'c thiết kế.","S3 at shore removal uses the reduced φ of ACI 318-19 Table 21.2.2. ACI §26.11.2.1(c) requires sufficient strength at the time of removal. Provision §7.3.3.1 is checked in S3 with the specified f'c."))
  }
- if(r.id==='S9')add(`h_c=${f(d.topping,0)}\\ \\text{mm}\\ (\\ge50)${finite(d.cover)?`;\\quad c=${f(d.cover,0)}\\ \\text{mm}\\ (\\ge20)`:''};\\quad D/C=${f(r.ratio,3)}`)
+ if(r.id==='S9'){
+  const [top,cover,fit]=d.items
+  add(`h_c=${f(top.capacity,0)}${top.ratio>1?'<':'\\ge '}50\\ \\text{mm};\\quad D/C=\\frac{50}{${f(top.capacity,0)}}=${f(top.ratio,3)}`,L('Bê tông trên đỉnh sóng (SDI C-2017 §2.4.B.6.a)','Concrete above the deck (SDI C-2017 §2.4.B.6.a)'))
+  add(`c=${f(cover.capacity,1)}\\ \\text{mm};\\quad D/C=\\frac{20}{${f(cover.capacity,1)}}=${f(cover.ratio,3)}`,L('Lớp bảo vệ nhỏ nhất (ACI 318-19 Bảng 20.5.1.3.1)','Smallest cover (ACI 318-19 Table 20.5.1.3.1)'))
+  add(`\\frac{c+\\Sigma d_b}{h_c}=\\frac{${f(fit.demand,1)}}{${f(fit.capacity,0)}}=${f(fit.ratio,3)}`,L('Các lớp thép phải nằm trong bê tông trên đỉnh sóng','The bar layers must lie in the concrete above the deck'))
+  add(`D/C=${f(r.ratio,3)}`)
+ }
  return eq
 }
 function sectionSvg(p,g,locale){
@@ -359,9 +370,14 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
  const o=checks.overall,assumed=[...o.conditions.map(x=>completeCondition(locale,x)),...o.basis.map(x=>completeBasis(locale,x))]
  const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))
  const decided=o.decidedBy.length?L(', do ',', from ')+o.decidedBy.join(', '):''
+ const lowFactors=checks.warnings.includes('FACTOR_LOW'),removal=checks.rows.find(r=>r.id==='S10'),sf=input.forms?.service??{}
+ const detailing=detailingWarnings({profile:input.profile,topCoverMm:sf.topCoverMm,topBarMm:input.spansM.length>1?sf.topBarDiameterMm:0,tempBarMm:sf.tempBarDiameterMm??SERVICE_DEFAULTS.tempBarDiameterMm,tempBarDepthMm:sf.tempBarDepthMm}).map(x=>detailingText(locale,x))
  const failed=checks.rows.filter(r=>r.status==='NG'),noted=checks.rows.filter(r=>r.status==='PROVISION')
  sec(L('Kết luận','Conclusion'),
   para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Mục này: ${completeStatusLabel(locale,o.governing.status)}. Kết quả chung của bản tính: ${completeStatusLabel(locale,o.status)}${decided}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). This check: ${completeStatusLabel(locale,o.governing.status)}. Overall result of the calculation: ${completeStatusLabel(locale,o.status)}${decided}.`):completeStatusLabel(locale,o.status)),
+  lowFactors?para(L('Kết quả trên dùng hệ số tải do người dùng nhập, có giá trị nhỏ hơn bộ hệ số LRFD của ASCE 7-16 và SDI C-2017. Không dùng làm kết luận đạt theo tiêu chuẩn.','The result uses entered load factors, at least one of which is below the LRFD factors of ASCE 7-16 and SDI C-2017. It is not a conclusion of compliance with the standards.')):null,
+  removal?para(finite(removal.ratio)?L(`Khi tháo cột chống (S10): ${completeStatusLabel(locale,removal.status)}, D/C = ${f(removal.ratio,3)}. `,`At shore removal (S10): ${completeStatusLabel(locale,removal.status)}, D/C = ${f(removal.ratio,3)}. `)+(removal.reasonCode?completeReason(locale,removal.reasonCode):''):L('Khi tháo cột chống (S10): chưa kết luận được. ','At shore removal (S10): not concluded. ')+completeReason(locale,removal.reasonCode)):null,
+  ...(detailing.length?[para(L('Cảnh báo cấu tạo:','Detailing warnings:')),list(detailing)]:[]),
   ...(failed.length?[para(L('Kiểm tra không đạt:','Checks not satisfied:')),list(failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}${['NOT_TENSION_CONTROLLED_NG','STUD_NO_ROOM'].includes(r.reasonCode)?'. '+completeReason(locale,r.reasonCode):''}`))]:[]),
   ...(noted.length?[para(L('Mục đủ cường độ nhưng chưa đúng quy chuẩn, cần điều chỉnh:','Checks with sufficient strength that do not meet a code provision and need a change:')),list(noted.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}. ${completeReason(locale,r.reasonCode)}`))]:[]),
   blocked.length?para(L('Kiểm tra chưa đủ điều kiện kết luận:','Checks that cannot be concluded yet:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
@@ -377,7 +393,7 @@ h1{font-size:18pt;line-height:1.25;margin:0 0 5mm;text-align:center}h2{font-size
 p{margin:1.5mm 0}ul{margin:1mm 0 2mm;padding-left:6mm}table{width:100%;border-collapse:collapse;margin:2mm 0 3mm;font-size:10pt}th,td{border:1px solid #888;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{background:#eef1f4}tr{break-inside:avoid}thead{display:table-header-group}
 table.n td:not(:first-child){font-variant-numeric:tabular-nums}.meta td:first-child{width:32%;font-weight:bold}.verdict{border:1.5px solid #333;padding:2.5mm 4mm;margin:4mm 0;font-weight:bold}
 .check{margin:0 0 4mm;break-inside:avoid}.clause{font-size:9.5pt;color:#444}.eq{margin:1.2mm 0 1.2mm 5mm;overflow-x:auto}.eq math{font-size:11pt;width:fit-content;margin:0}.note{display:block;font-size:9.5pt;color:#444}
-.notes{border-left:3px solid #8a5a00;padding:1mm 0 1mm 4mm;margin:2mm 0;font-size:10pt}.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
+.notes{border-left:3px solid #8a5a00;padding:1mm 0 1mm 4mm;margin:2mm 0;font-size:10pt}.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION,.OK_LOW_FACTORS{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
 @media screen and (max-width:760px){body{padding:4mm}}`
 /** renderMath(tex) must return trusted HTML/MathML (KaTeX in the app). */
 const sub=s=>s.replace(/\b([A-Za-z])_([A-Za-z]+)/g,'$1<sub>$2</sub>')

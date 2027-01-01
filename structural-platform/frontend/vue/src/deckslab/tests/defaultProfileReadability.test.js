@@ -25,10 +25,10 @@ test('Requested default H50W1000 160mm slab / 1.15 nominal deck and 350 MPa stee
 test('Support bend/fastener and stud geometry defaults are filled without auto-verification',()=>{
  const p=deckProfileDefaults
  assert.equal(p.insideRadiusMm,2)
- assert.equal(p.fastenerSpacingMm,500)
+ assert.equal(p.fastenerSpacingMm,300)
  assert.equal(p.shearStudDiameterMm,19)
  assert.equal(p.shearStudHeightMm,120)
- assert.equal(p.shearStudSpacingMm,500)
+ assert.equal(p.shearStudSpacingMm,300)
  assert.equal(p.deckFastenedToSupport,false)
 })
 test('High contrast black labels, values and placeholders apply across Section 01 / 02',()=>{

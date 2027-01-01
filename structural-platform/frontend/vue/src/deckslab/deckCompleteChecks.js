@@ -13,7 +13,7 @@
  */
 import {aisiDeckEffectivePair} from './aisiDeckEffectiveWidth.js'
 import {aisiG2UnstiffenedWebShear} from './aisiDeckShear.js'
-import {aisiDeckWebCrippling,deckSupportReactionEnvelope} from './aisiDeckWebCrippling.js'
+import {aisiDeckWebCrippling,webCripplingUpperBoundN,deckSupportReactionEnvelope} from './aisiDeckWebCrippling.js'
 import {aisiConstructionInteraction,aisiMomentWebCripplingInteraction} from './aisiConstructionInteractions.js'
 import {appendix2Geometry,classifyCompositePositiveSection,compositeNegativeSupportChecks,sdiOverReinforcedMoment} from './compositeServiceDesign.js'
 import {sdiPrequalifiedPositiveMoment} from './sdiCompositeMoment.js'
@@ -29,6 +29,7 @@ import {designDeckComboEnvelope} from './namedLoadCombos.js'
 import {SHORE_REMOVAL_STRENGTH_RATIO} from './shoring.js'
 import {sdiStudDiameter,studDetailing,studLayout,studMomentStrength} from './shearStud.js'
 import {studFromMaterialCode} from './serviceMaterialPresets.js'
+import {ATTACHMENT_SPACING_MAX_MM,coverItems} from './detailingWarnings.js'
 import {solveDeckBeam} from './beamAnalysis.js'
 import {concentratedActions,punchingStrength,toppingFlexure,weakAxisMoment} from './concentratedLoad.js'
 import {RATIONAL_PHI,elasticCompositeMoment,interfaceShearStress,webStripStrength} from './mechanicsStrength.js'
@@ -83,6 +84,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
   row(S,'C3','SHEAR','kN/m',A+' G2.1'),row(S,'C4','WEB_END','kN/m',A+' G5, Table G5-5'),
   row(S,'C5','WEB_INTERIOR','kN/m',A+' G5, Table G5-5'),row(S,'C6','M_V','—',A+' H2'),
   row(S,'C7','M_WEB','—',A+' H3'),row(S,'C8','DEFLECTION','mm','ANSI/SDI C-2017 §2.4.A.5.a'),
+  row(S,'C9','FASTENER_SPACING','mm','ANSI/SDI C-2017 §3.1.B'),
  ]
  const all=(status,code)=>({rows:rows.map(r=>stop(r,status,code)),data:null})
  if(!geometry||envelope?.status!=='ENVELOPE_ANALYSIS')return all('INPUT_REQUIRED','NO_ANALYSIS')
@@ -124,7 +126,10 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
   if(!pos(result.availableKnPerM)){
    // Outside Table G5-5: strip model of one web, phi not above that of the table.
    const strip=webStripStrength({tMm:t,FyMPa:Fy,EMPa:E,nu,webMm:geometry.webLengthMm,bearingMm:used,radiusMm:radius,webAngleDeg:angle}),phi=loadCase==='EOF'&&!fastened?.6:RATIONAL_PHI
-   if(strip){const nominalKnPerM=strip.PnPerWebN*2/pitch;result={strip,loadCase,fastened,coefficientSet:{phi},PnPerWebN:strip.PnPerWebN,websPerM:2000/pitch,nominalKnPerM,availableKnPerM:phi*nominalKnPerM}}
+   if(strip){
+    const boundN=webCripplingUpperBoundN({tMm:t,FyMPa:Fy,webFlatMm:web,bearingMm:used,insideRadiusMm:radius,webAngleDeg:angle,loadCase,fastened})
+    strip.stripN=strip.PnPerWebN;strip.boundN=boundN;if(boundN!==null)strip.PnPerWebN=Math.min(strip.stripN,boundN)
+    const nominalKnPerM=strip.PnPerWebN*2/pitch;result={strip,loadCase,fastened,coefficientSet:{phi},PnPerWebN:strip.PnPerWebN,websPerM:2000/pitch,nominalKnPerM,availableKnPerM:phi*nominalKnPerM}}
   }else if(!limits.b4Ok){const phi=rational(result.coefficientSet.phi);result={...result,coefficientSet:{...result.coefficientSet,phi},availableKnPerM:phi*result.nominalKnPerM}}
   return {...s,bearingMm:used,bearingFullMm:full,result}
  }
@@ -180,6 +185,7 @@ function deckChecks({profile,geometry,spansM,supportWidthMm,widths,dead,envelope
   rows[7]=finish({...rows[7]},{demand:w.mm,capacity:w.limit,span:w.span,
    data:{q,E,I,EI,clearMm:w.clearMm,entered:pos(form.deflectionInertiaMm4M)}})
  }else rows[7]=stop(rows[7],'REVIEW_REQUIRED','EWM_FAILED')
+ rows[8]=pos(profile.fastenerSpacingMm)?finish(rows[8],{demand:profile.fastenerSpacingMm,capacity:ATTACHMENT_SPACING_MAX_MM,data:{s:profile.fastenerSpacingMm}}):stop(rows[8],'INPUT_REQUIRED','FASTENER_SPACING')
  // The widest support shows how much of its width the web crippling check counts.
  const widest=supports.reduce((a,b)=>!a||b.bearingFullMm>a.bearingFullMm?b:a,null)
  const bearing=widest&&{support:widest.support,end:widest.type==='END',bearingMm:widest.bearingMm,bearingFullMm:widest.bearingFullMm,tMm:t,webMm:web,radiusMm:radius}
@@ -320,8 +326,10 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  // S7/S8/S9: reinforcement and detailing.
  const temp=aciSlabReinforcement({designation:`D${form.tempBarDiameterMm}A${form.tempBarSpacingMm}`,slabDepthMm:H,deckDepthMm:h,coverMm:form.topCoverMm||20})
  rows[6]=pos(temp.AsMm2M)&&pos(temp.requiredSdiTemperatureMm2M)
-  ?finish(rows[6],{demand:temp.requiredSdiTemperatureMm2M,capacity:temp.AsMm2M,data:{designation:temp.normalized,topping:H-h}})
+  ?finish(rows[6],{demand:temp.requiredSdiTemperatureMm2M,capacity:temp.AsMm2M,data:{designation:temp.normalized,topping:H-h,s:temp.spacingMm,sRecommended:Math.min(5*(H-h),450)}})
   :stop(rows[6],'INPUT_REQUIRED','TEMP_BAR')
+ // Spacing is advice only: SDI §2.4.B.15 sets the area and excludes ACI §7.6.4, which leads to §24.4.3.3.
+ if(rows[6].status==='OK'&&rows[6].data.s>rows[6].data.sRecommended)rows[6]={...rows[6],reasonCode:'TEMP_SPACING_ADVICE'}
  if(!interior)rows[7]=stop(rows[7],'NOT_APPLICABLE','SIMPLE_SPAN')
  else if(bar.status!=='PARSED')rows[7]=stop(rows[7],'INPUT_REQUIRED','TOP_BAR')
  else{
@@ -331,10 +339,10 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
   const AsMin=.0018*1000*H,sMax=Math.max(1,Math.min(3*H,450,sCrack)),area=AsMin/bar.AsMm2M,spacing=bar.spacingMm/sMax
   rows[7]=finish(rows[7],{demand:Math.max(area,spacing),capacity:1,data:{AsMin,As:bar.AsMm2M,sMax,sCrack,fs,cc,s:bar.spacingMm,H,designation,area,spacing}})
  }
- const top=50/(H-h),cover=pos(form.topCoverMm)?20/form.topCoverMm:NaN
- rows[8]=!interior?finish(rows[8],{demand:50,capacity:H-h,data:{topping:H-h,cover:null}})
-  :!finite(cover)?stop(rows[8],'INPUT_REQUIRED','COVER')
-  :finish(rows[8],top>=cover?{demand:50,capacity:H-h,data:{topping:H-h,cover:form.topCoverMm}}:{demand:20,capacity:form.topCoverMm,data:{topping:H-h,cover:form.topCoverMm}})
+ const room=coverItems({slabDepthMm:H,deckDepthMm:h,topCoverMm:form.topCoverMm,topBarMm:interior?form.topBarDiameterMm:0,tempBarMm:form.tempBarDiameterMm,tempBarDepthMm:form.tempBarDepthMm})
+ const tight=room.reduce((a,b)=>b.ratio>a.ratio?b:a)
+ rows[8]=!pos(form.topCoverMm)||!room.every(x=>finite(x.ratio))?stop(rows[8],'INPUT_REQUIRED','COVER')
+  :finish(rows[8],{demand:tight.demand,capacity:tight.capacity,ratio:tight.ratio,data:{topping:H-h,items:room,governs:tight.id}})
  // S11, S12: headed studs on the supporting beams. S1 never counts them.
  const layout=studLayout(profile),material=studFromMaterialCode(profile.shearStudMaterialCode||'AWS_TYPE_B')
  if(!layout)for(const i of [9,10])rows[i]=stop(rows[i],'NOT_APPLICABLE','NO_STUDS')
@@ -397,15 +405,19 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  * live load on the permanent spans, concrete at 75% of f'c (SDI C-2017 §3.1.A).
  */
 export function shoreRemovalCheck({profile,geometry,spansM,dead,loads,factors,form={}}){
- const r=row('service','S10','SHORE_REMOVAL','—',"ANSI/SDI C-2017 §3.1.A; §2.4.B; ACI 318-19 §22.2")
+ const r=row('service','S10','SHORE_REMOVAL','—',"ANSI/SDI C-2017 §3.1.A; §2.4.B; ACI 318-19 §22.2, §21.2.2, §26.11.2.1")
  if(!geometry||!pos(form.fcMPa))return stop(r,'INPUT_REQUIRED',geometry?'FC':'NO_ANALYSIS')
  const load={col:0,otherDead:0,mell:loads.construction.constructionLive,point:0,line:0},fcEarly=SHORE_REMOVAL_STRENGTH_RATIO*form.fcMPa
  const envelope=designDeckComboEnvelope({stage:'service',dead,loads:load,spansM,factors:factors.service})
  const checks=serviceChecks({profile,geometry,spansM,dead,loads:load,envelope,early:true,form:{...form,fcMPa:fcEarly,EcMPa:null,verifiedEIknM2:null}}).rows
- const parts=checks.filter(x=>['S1','S3','S4'].includes(x.id)&&finite(x.ratio)),w=parts.reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null)
- if(!w)return stop(r,'INPUT_REQUIRED','NO_ANALYSIS')
- return finish({...r,basis:['SHORE_REMOVAL']},{demand:w.ratio,capacity:1,span:w.span,xM:w.xM,support:w.support,comboId:w.comboId,caseId:w.caseId,
-  data:{fcEarly,slab:dead.steel+dead.concrete+dead.reinforcement,live:load.mell,parts:parts.map(({id,demand,capacity,ratio})=>({id,demand,capacity,ratio}))}})
+ const needed=checks.filter(x=>['S1','S3','S4'].includes(x.id)&&x.status!=='NOT_APPLICABLE'),missing=needed.filter(x=>!finite(x.ratio))
+ if(!needed.length||missing.length)return stop(r,'INPUT_REQUIRED',missing.length?'EARLY_INPUT':'NO_ANALYSIS',{data:{missing:missing.map(x=>x.id)}})
+ const w=needed.reduce((a,b)=>b.ratio>a.ratio?b:a),s3=needed.find(x=>x.id==='S3')
+ // ACI 318-19 §26.11.2.1(c) asks for strength at the actual concrete strength. Phi follows Table 21.2.2; §7.3.3.1 is checked in S3 with the specified f'c.
+ const reduced=s3?.reasonCode?.startsWith('NOT_TENSION_CONTROLLED')?{epsilonT:s3.data.epsilonT,limit:s3.data.epsY+.003,phi:s3.data.phi}:null
+ const out=finish({...r,basis:['SHORE_REMOVAL']},{demand:w.ratio,capacity:1,span:w.span,xM:w.xM,support:w.support,comboId:w.comboId,caseId:w.caseId,
+  data:{fcEarly,slab:dead.steel+dead.concrete+dead.reinforcement,live:load.mell,reduced,parts:needed.map(({id,demand,capacity,ratio})=>({id,demand,capacity,ratio}))}})
+ return reduced&&out.status==='OK'?{...out,reasonCode:'EARLY_REDUCED_PHI'}:out
 }
 export function deckCompleteChecks(input){
  const construction=constructionChecks({...input,envelope:input.envelopes?.construction,form:input.forms?.construction??{}})
@@ -427,7 +439,11 @@ export function deckCompleteChecks(input){
  const warnings=[]
  const c=input.loads.construction
  if((c.constructionLive<constructionDefaultLoads.constructionLive-.005||c.prePourLive<constructionDefaultLoads.prePourLive-.01||c.point<constructionDefaultLoads.point-.005))warnings.push('CONSTRUCTION_LOAD_LOW')
- if(['construction','service'].some(k=>Object.entries(defaultDesignFactors[k]).some(([f,v])=>input.factors?.[k]&&input.factors[k][f]<v)))warnings.push('FACTOR_LOW')
- return {rows,construction:{...construction,summary:summary(construction.rows)},service:{...service,summary:summary(service.rows)},
-  overall:summary(rows),warnings,exclusions:SCOPE_EXCLUSIONS}
+ const low=k=>Object.entries(defaultDesignFactors[k]).some(([f,v])=>input.factors?.[k]&&input.factors[k][f]<v),lowStages=['construction','service'].filter(low)
+ if(lowStages.length)warnings.push('FACTOR_LOW')
+ if(input.forms?.service?.staleConfirmations?.length)warnings.push('CONFIRMATION_STALE')
+ // A pass with load factors below the LRFD values is never labelled as a plain OK.
+ const label=(s,applies)=>applies&&s.status==='OK'?{...s,status:'OK_LOW_FACTORS'}:s
+ return {rows,construction:{...construction,summary:label(summary(construction.rows),lowStages.includes('construction'))},service:{...service,summary:label(summary(service.rows),lowStages.includes('service'))},
+  overall:label(summary(rows),lowStages.length>0),warnings,exclusions:SCOPE_EXCLUSIONS}
 }

@@ -20,6 +20,12 @@ const coefficients=Object.freeze({
   ITF:{C:17,CR:.10,CN:.10,Ch:.046,phi:.90,maxR:5},
  }
 });
+/** Eq. G5-1 evaluated outside the table limits: only an upper bound for other models, never a strength by itself. */
+export function webCripplingUpperBoundN({tMm:t,FyMPa,webFlatMm,bearingMm,insideRadiusMm,webAngleDeg,loadCase,fastened}){
+ const c=coefficients[fastened?'fastened':'unfastened'][loadCase]
+ const value=c.C*t*t*FyMPa*Math.sin(webAngleDeg*Math.PI/180)*(1-c.CR*Math.sqrt(insideRadiusMm/t))*(1+c.CN*Math.sqrt(bearingMm/t))*(1-c.Ch*Math.sqrt(webFlatMm/t))
+ return value>0?value:null
+}
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 export function aisiDeckWebCrippling({
  tMm,FyMPa,webFlatMm,bearingMm,insideRadiusMm,webAngleDeg,

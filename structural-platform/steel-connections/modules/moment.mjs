@@ -4,7 +4,7 @@ import * as B from '../engine/bolts.mjs'
 import * as W from '../engine/welds.mjs'
 import * as P from '../engine/plates.mjs'
 import * as F from './base.mjs'
-import { named, pretensionNote, slipCheck, T } from './shear.mjs'
+import { named, pretensionNote, slipCheck, slotDirection, T } from './shear.mjs'
 const { num, zero, pick, tick, show, fit } = F
 
 const FL = ['Cánh dầm', 'Beam flange']; const FP = ['Bản nối cánh', 'Flange plate']; const WP = ['Bản nối bụng', 'Web plate']; const CO = ['Cột', 'Column']
@@ -215,7 +215,7 @@ function webSplice(ctx, i, V, H) {
   const one = leastOf(ctx, b, web, beam, lev, g)
   const group = B.eccentricBolts(ctx, B.pattern({ rows: web.rows, columns: web.columns, pitch: web.pitch, gauge: g }), { Px: H, Py: -V, M: V * e }, one, i.analysis)
   const lead = [step('e', 'gap/2 + l_{eh} + (n_{c} − 1)g/2', '[a] / 2 + [l] + ([n] − 1) · [g] / 2', { a: gap, l: web.beamEnd, n: web.columns, g }, e, 'mm'), step('R', '√(V^{2} + N_{w}^{2})', '√([V]^{2} + [H]^{2})', { V, H }, R, 'kN')]
-  ctx.check('webBolts', 'web', group, R, lead, ['Bu lông ở bản nối bụng, lệch tâm', 'Bolts of the web splice plates, eccentric']); slipCheck(ctx, b, 'webSlip', 'web', R, web.rows * web.columns, 2, group.C)
+  ctx.check('webBolts', 'web', group, R, lead, ['Bu lông ở bản nối bụng, lệch tâm', 'Bolts of the web splice plates, eccentric']); slipCheck(ctx, b, 'webSlip', 'web', R, web.rows * web.columns, 2, group.C, Math.abs(H) > 0); slotDirection(ctx, b, V, H)
   const t = 2 * web.t; const Ag = web.L * t
   ctx.check('webYield', 'web', named(WP, P.shearYield({ Agv: Ag, Fy: web.Fy })), V); ctx.check('webRupture', 'web', named(WP, P.shearRupture({ Anv: (web.L - web.rows * dn) * t, Fu: web.Fu })), V)
   ctx.check('webBlock', 'web', named(WP, P.blockShear({ Agv: (web.L - lev) * t, Anv: (web.L - lev - (web.rows - 0.5) * dn) * t, Ant: (web.end + (web.columns - 1) * g - (web.columns - 0.5) * B.deductedAcross(b)) * t, Ubs: web.columns > 1 ? 0.5 : 1, Fy: web.Fy, Fu: web.Fu })), V)

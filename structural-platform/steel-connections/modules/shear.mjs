@@ -51,11 +51,19 @@ export function leastBolt(ctx, b, planes, plies) {
   const least = all.reduce((a, c) => (c.Rn < a.Rn ? c : a))
   return { ...limit(['Bu lông', 'Bolt'], least.Rn, 0.75, 'kN', 'J3.6, J3.10', [...all.flatMap(a => a.steps), given('r_{n}', least.Rn, 'kN', 'J3.6', ['giá trị nhỏ nhất của một bu lông', 'least value of one bolt'])]) }
 }
-export function slipCheck(ctx, b, id, group, R, n, planes = 1, C = n) {
+export function slipCheck(ctx, b, id, group, R, n, planes = 1, C = n, along = false) {
   if (b.type !== 'SLIP') return
-  const s = B.boltSlip(ctx, b, planes)
+  const s = B.boltSlip(ctx, b, planes, 0, along)
   if (!s) { ctx.review(id, group, ['Trượt', 'Slip'], ['Cấp bu lông này không có lực siết trước theo Table J3.1M.', 'This bolt grade has no pretension in Table J3.1M.']); return }
   ctx.check(id, group, limit(['Trượt của nhóm bu lông', 'Slip of the bolt group'], s.Rn * C, s.phi, 'kN', 'J3.8', [...s.steps, step('R_{n}', 'C·r_{n}', '[C] · [r]', { C, r: s.Rn }, s.Rn * C, 'kN', 'J3.8')]), R)
+}
+/**
+ * The slots lie across V, so a force H has a part along them. J3.8 then gives φ = 0.85 for slip (the caller passes `along`), and J3.2
+ * wants the slot normal to the load in bearing: 80° to 100° is taken as normal.
+ */
+export function slotDirection(ctx, b, V, H) {
+  if (b.hole !== 'SSL' || !(Math.abs(H) > 0) || b.type === 'SLIP') return
+  ctx.rule('slotAngle', ['Góc giữa lỗ ô van và lực (độ), liên kết ép mặt: lỗ vuông góc với lực', 'Angle between slot and force (degrees), bearing joint: slot normal to the force'], Math.atan2(Math.abs(V), Math.abs(H)) * 180 / Math.PI, 80, 'min', 'J3.2', '°')
 }
 export const pretensionNote = (ctx, b) => { if (B.isIso(b.grade) && !['8.8', '10.9'].includes(b.grade)) ctx.note(`Bu lông cấp ${b.grade}: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). AISC 360 không liệt kê cấp này; cần được bên thẩm tra chấp nhận.`, `Class ${b.grade} bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). AISC 360 does not list this class; the reviewer has to accept it.`)
   if (['8.8', '10.9'].includes(b.grade)) ctx.note('Bu lông 8.8 và 10.9: cường độ lấy theo dòng vật liệu tổng quát của Table J3.2 (0,75F_{ub}; 0,450F_{ub}; 0,563F_{ub}). Cần được bên thẩm tra chấp nhận.', '8.8 and 10.9 bolts: stresses follow the general material rows of Table J3.2 (0.75F_{ub}; 0.450F_{ub}; 0.563F_{ub}). The reviewer has to accept this.') }
@@ -111,7 +119,7 @@ export const shearTab = {
     const group = B.eccentricBolts(ctx, pts, { Px: N, Py: -V, M: V * e }, one, i.analysis)
     const eStep = given('e', e, 'mm', 'AISC Manual Part 10', conventional ? (e < plate.a ? 'a/2' : 'a') : columns > 1 ? 'a + (n_{c} − 1)g/2' : 'a')
     ctx.check('bolts', 'bolts', group, R, [eStep, ...(N ? [step('R', '√(V^{2} + N^{2})', '√([V]^{2} + [N]^{2})', { V, N }, R, 'kN')] : [])], ['Nhóm bu lông lệch tâm: cắt, ép mặt, xé rách', 'Eccentric bolt group: shear, bearing, tearout'])
-    slipCheck(ctx, b, 'slip', 'bolts', R, rows * columns, 1, group.C)
+    slipCheck(ctx, b, 'slip', 'bolts', R, rows * columns, 1, group.C, N > 0); slotDirection(ctx, b, V, N)
 
     const Ag = plate.L * plate.t; const An = (plate.L - rows * dn) * plate.t
     const yieldV = P.shearYield({ Agv: Ag, Fy: plate.Fy })
@@ -216,7 +224,7 @@ function angleRun(ctx, i, load, count) {
       slipCheck(ctx, b, 'beamSlip', 'bolts', V, rows, 2)
       ctx.rule('gage1', ['g_{1} trong giới hạn bỏ qua lệch tâm', 'g_{1} within the limit for neglecting eccentricity'], angle.g1, 76.5, 'max', 'AISC Manual Part 10')
     } else {
-      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev, angle.b1 - angle.g1, pitch - b.dh / 2) - b.dh / 2, t: angle.t, Fu: angle.Fu }, { tag: 'w', lc: Math.min(webEnd, beam.leh, pitch - b.dh / 2) - b.dh / 2, t: beam.tw, Fu: beam.Fu }])
+      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev - b.dh / 2, angle.b1 - angle.g1 - b.dl / 2, pitch - b.dh), t: angle.t, Fu: angle.Fu }, { tag: 'w', lc: Math.min(webEnd - b.dh / 2, beam.leh - b.dl / 2, pitch - b.dh), t: beam.tw, Fu: beam.Fu }])
       const g = B.eccentricBolts(ctx, B.pattern({ rows, pitch }), { Py: -V, M: V * e }, one, i.analysis)
       ctx.check('beamBolts', 'bolts', g, V, [], ['Bu lông vào bụng dầm, lệch tâm g_{1}', 'Bolts to the beam web, eccentricity g_{1}'])
       slipCheck(ctx, b, 'beamSlip', 'bolts', V, rows, 1, g.C)
@@ -249,7 +257,7 @@ function angleRun(ctx, i, load, count) {
       slipCheck(ctx, b, 'supportSlip', 'bolts', V, 2 * rows, 1)
     } else {
       const e = angle.g2 + beam.tw / 2
-      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev, angle.b2 - angle.g2, pitch - b.dh / 2) - b.dh / 2, t: angle.t, Fu: angle.Fu }, { tag: 's', lc: pitch - b.dh, t: i.support.t, Fu: i.support.Fu }])
+      const one = leastBolt(ctx, b, 1, [{ tag: 'a', lc: Math.min(lev - b.dh / 2, angle.b2 - angle.g2 - b.dl / 2, pitch - b.dh), t: angle.t, Fu: angle.Fu }, { tag: 's', lc: pitch - b.dh, t: i.support.t, Fu: i.support.Fu }])
       const g = B.eccentricBolts(ctx, B.pattern({ rows, pitch }), { Py: -V, M: V * e }, one, i.analysis)
       ctx.check('supportBolts', 'bolts', g, V, [], ['Bu lông vào cấu kiện đỡ, lệch tâm g_{2} + t_{w}/2', 'Bolts to the support, eccentricity g_{2} + t_{w}/2'])
       slipCheck(ctx, b, 'supportSlip', 'bolts', V, rows, 1, g.C)

@@ -76,3 +76,10 @@ test('continuity plates wider than the column flange: contact width only', () =>
 test('without doubler plates their hidden inputs do not enter', () => {
   const f = defaults(CALCULATORS.rbs); f.dp.t = 0; f.dp.Fy = null; near(check(compute(CALCULATORS.rbs, f), 'panel').capacity, 0.6 * 345 * 399 * 22.6, 'column web alone')
 })
+test('slots and the direction of the force', () => {
+  // Single angle, M20 SSL 22 x 26, side edge 90 − 55 = 35: l_c = 22 instead of 24, so the tear-out value falls by 22/24.
+  const set = { 'bolt.grade': '10.9' }; const sup = h => check(run('single_angle_shear', { ...set, 'bolt.hole': h }), 'supportBolts').capacity; near(sup('SSL') / sup('STD'), 22 / 24, 'side edge')
+  const line = h => check(run('bolted_flange_plate', { 'bolt.hole': h }, { M: 250, V: 150, N: 0 }), 'webBolts').capacity; near(line('SSL'), line('STD'), 'tear-out along the force')
+  const tab = (h, type, load) => run('shear_tab', { 'bolt.hole': h, 'bolt.type': type }, load); const N = { V: 0, N: 80 }
+  near(check(tab('SSL', 'SLIP', N), 'slip').capacity / check(tab('STD', 'SLIP', N), 'slip').capacity, 0.85, 'J3.8'); assert.equal(rule(tab('SSL', 'BEARING', N), 'slotAngle').status, 'FAIL'); assert.equal(rule(tab('SSL', 'BEARING', { V: 100, N: 0 }), 'slotAngle'), undefined)
+})

@@ -97,8 +97,8 @@ export function boltLine(ctx, b, { rows, columns = 1, pitch, planes = 1, plies, 
     const tag = plies.length > 1 ? `${i + 1}` : ''
     // Without an edge ahead of the end bolt, its strength is that of an inner bolt.
     let free = Infinity
-    if (Number.isFinite(p.edge) || rows < 2) { const one = boltBearing(ctx, b, { lc: Number.isFinite(p.edge) ? p.edge - b.dl / 2 : 2 * b.d, t: p.t, Fu: p.Fu }, `r_{ne${tag}}`); free = one.Rn / (p.share ?? 1); edge = Math.min(edge, free); steps.push(...one.steps) }
-    if (rows > 1) { const two = boltBearing(ctx, b, { lc: pitch - b.dl, t: p.t, Fu: p.Fu }, `r_{ni${tag}}`); inner = Math.min(inner, two.Rn / (p.share ?? 1)); if (!Number.isFinite(p.edge)) edge = Math.min(edge, two.Rn / (p.share ?? 1)); steps.push(...two.steps); if (!Number.isFinite(free)) free = two.Rn / (p.share ?? 1); near = Math.min(near, i < last ? free : two.Rn / (p.share ?? 1)); far = Math.min(far, i < last ? two.Rn / (p.share ?? 1) : free) }
+    if (Number.isFinite(p.edge) || rows < 2) { const one = boltBearing(ctx, b, { lc: Number.isFinite(p.edge) ? p.edge - b.dh / 2 : 2 * b.d, t: p.t, Fu: p.Fu }, `r_{ne${tag}}`); free = one.Rn / (p.share ?? 1); edge = Math.min(edge, free); steps.push(...one.steps) }
+    if (rows > 1) { const two = boltBearing(ctx, b, { lc: pitch - b.dh, t: p.t, Fu: p.Fu }, `r_{ni${tag}}`); inner = Math.min(inner, two.Rn / (p.share ?? 1)); if (!Number.isFinite(p.edge)) edge = Math.min(edge, two.Rn / (p.share ?? 1)); steps.push(...two.steps); if (!Number.isFinite(free)) free = two.Rn / (p.share ?? 1); near = Math.min(near, i < last ? free : two.Rn / (p.share ?? 1)); far = Math.min(far, i < last ? two.Rn / (p.share ?? 1) : free) }
   })
   const Rn = lap ? columns * (near + far + (rows - 2) * inner) : columns * (edge + (rows - 1) * inner)
   if (lap) steps.push(step('R_{n}', 'n_{c}[r_{a} + r_{o} + (n_{r} − 2)r_{i}]', '[c] · ([a] + [o] + ([r] − 2) · [i])', { c: columns, a: near, o: far, r: rows, i: inner }, Rn, 'kN', 'J3.6, J3.10'))

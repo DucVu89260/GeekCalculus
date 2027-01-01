@@ -6,7 +6,7 @@
  */
 import { bandPressure, gustQuiet, velocityQuiet } from './common.mjs'
 import { areaReduction, flatRoof, leewardRoof, leewardWall, windwardRoof } from './directional.mjs'
-import { CASE_B, caseA } from './low-rise.mjs'
+import { caseA, caseB } from './low-rise.mjs'
 import { ALONG } from './roofs.mjs'
 import { hasSapOptions, withOptions } from './sap-options.mjs'
 import { arched, equipment, lattice, mast, solid, stack } from './sap-structures.mjs'
@@ -66,9 +66,9 @@ const LEE = ['khuất gió', 'leeward']; const MEET = ['đón gió', 'windward']
 const parapets = (form, list, qp) => [1, 4, 5, 6].map(face => ({ area: `${form.parapet}${face}`, part: 'parapet', face, name: more(PLACE[face], 'parapet', 'parapet'), zones: list.map(p => ((p.axis === 'X') !== (face > 4) ? NONE : faces(face, p) ? MEET : LEE)), values: list.map(p => ((p.axis === 'X') !== (face > 4) ? null : qp * (faces(face, p) ? 1.5 : -1))) }))
 
 function lowRise(i, { q, GCpi, theta, a }, form, corners = form.edges === 'each') {
-  const list = patterns({ corners }); const A = caseA(theta); const edged = form.edges !== 'none'; const hip = i.roof === 'hip'
+  const list = patterns({ corners }); const A = caseA(theta); const B = caseB(i.roof, A); const edged = form.edges !== 'none'; const hip = i.roof === 'hip'
   // Half of an end slope: zone 2 or 3 like the long slope on its side, all of it in the edge strip (Fig. C28.4-2).
-  const on = (k, p) => (k.half ? zoneOn(k.half + 1, edged ? sideOf(k.face) : undefined, p) : zoneOn(k.face, k.strip, p)); const C = (k, p) => { const z = on(k, p); return z === null ? null : (p.axis === 'Y' ? A : CASE_B)[z] }
+  const on = (k, p) => (k.half ? zoneOn(k.half + 1, edged ? sideOf(k.face) : undefined, p) : zoneOn(k.face, k.strip, p)); const C = (k, p) => { const z = on(k, p); return z === null ? null : (p.axis === 'Y' ? A : B)[z] }
   const areas = [...[1, 2, 3, 4, 5, 6].map(face => ({ face })), ...(edged ? [1, 2].flatMap(strip => [1, 2, 3, 4, 5, 6].map(face => ({ face, strip }))) : []), ...(hip ? hipEnds() : [])]
   const named = ({ face, strip, half }) => (half ? halfName({ face, half }) : strip ? more(PLACE[face], `dải mép tại ${face > 4 ? 'Y' : 'X'} = ${strip === 1 ? '0' : face > 4 ? 'D' : 'W'}`, `edge strip at ${face > 4 ? 'Y' : 'X'} = ${strip === 1 ? '0' : face > 4 ? 'D' : 'W'}`) : PLACE[face]); const tail = ({ face, strip, half }) => `${face}${strip ? `E${strip}` : half ? `-${half}` : ''}`; const label = k => (sampled(form) && !k.strip ? `${SAMPLE[k.face]}${k.half ? `-${k.half}` : ''}` : tail(k))
   const zone = (k, p) => { const z = on(k, p) ?? ''; return [z, z] }

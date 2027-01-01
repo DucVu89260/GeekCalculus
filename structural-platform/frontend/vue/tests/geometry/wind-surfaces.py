@@ -115,7 +115,7 @@ A20 = {'1': .53, '2': -.69, '3': -.48, '4': -.43, '1E': .80, '2E': -1.07, '3E': 
 CASEB = {'1': -.45, '2': -.69, '3': -.37, '4': -.45, '5': .40, '6': -.29, '1E': -.48, '2E': -1.07, '3E': -.53, '4E': -.48, '5E': .61, '6E': -.43}
 def chapter28(b, wind, sign=1):
     """Edge zones at both windward corners; the corner is at Y = 0 for +X and at Y = D for -X. Whole end slopes of a hip are edge zones at the windward end."""
-    up, down, ax, sense = WIND[wind]; qh = q(b.h); gi = -sign * GCPI; C = A20 if ax == 1 else CASEB; low = min(b.D, b.W); a = max(min(.1 * low, .4 * b.h), .04 * low, .9)
+    up, down, ax, sense = WIND[wind]; qh = q(b.h); gi = -sign * GCPI; C = A20 if ax == 1 else {**CASEB, **({z: A20[z] for z in ('2', '3', '2E', '3E')} if b.roof == 'hip' else {})}; low = min(b.D, b.W); a = max(min(.1 * low, .4 * b.h), .04 * low, .9)   # hip: Fig. C28.4-2, note 1
     F = [0, 0, 0]; near = Y0 if (ax == 1 and sense > 0) or (ax == 0 and sense > 0) else Y1
     def add(poly, p):
         if size(poly) < 1e-9: return

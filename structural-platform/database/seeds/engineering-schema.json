@@ -627,6 +627,18 @@
         ]
       },
       {
+        "key": "anchor_category",
+        "label_vi": "Cấp neo theo báo cáo (1, 2, 3)",
+        "label_en": "Anchor category of the report (1, 2, 3)",
+        "unit": "—",
+        "min": 1,
+        "required": false,
+        "categories": [
+          "adhesive"
+        ],
+        "max": 3
+      },
+      {
         "key": "weld_strength",
         "label_vi": "Cường độ bền kim loại hàn (F_EXX, f_wun)",
         "label_en": "Weld metal tensile strength (F_EXX, f_wun)",

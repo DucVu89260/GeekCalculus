@@ -5,6 +5,7 @@ import * as W from '../engine/welds.mjs'
 import * as P from '../engine/plates.mjs'
 import * as F from './base.mjs'
 import * as Cage from './pedestal.mjs'
+import { cageDetails } from './cage-details.mjs'
 const { num, zero, pick, tick, show, fit } = F
 
 const rodFields = (hook = false, hef = 450) => [pick('rod.d', 'Đường kính neo', 'Rod diameter', 24, A.ROD_DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), F.libraryPick('rod.grade', 'Cấp thép neo', 'Rod grade', 'F1554_36', () => Object.entries(A.RODS).map(([k, r]) => { const name = r.name.replace(/^ASTM /, '').replace('Gr.', 'Gr. '); return [k, name, name] })), tick('rod.ductile', 'Thép neo dẻo (giãn dài ≥ 14 %, thắt tiết diện ≥ 30 %)', 'Ductile steel element (elongation ≥ 14 %, reduction of area ≥ 30 %)', true, { show: f => f.rod.grade !== '8.8' }), tick('rod.torqued', 'Neo được xiết căng', 'Torqued anchors', false), pick('rod.threads', 'Ren trong mặt cắt', 'Threads in the shear plane', 'N', [['N', 'Có (N)', 'Yes (N)'], ['X', 'Không (X)', 'No (X)']]), num('rod.hef', 'Chiều sâu chôn hiệu quả h_{ef}', 'Effective embedment h_{ef}', hef),
@@ -45,6 +46,7 @@ function anchorTension(aci, { r, x, y, hef, conc, T, Tmax, e, lead, eh, rows, ph
     const strength = (p, q, ec) => A.breakoutTension({ x: p, y: q, hef, fc: conc.fc, cracked: conc.cracked, e: ec, hooked: eh > 0, phi: cage?.phi })
     const part = worstPart({ x, y, T, Tmax, e, critical: 3 * hef }, strength); const open = part.q.phi * part.q.Rn / part.demand; const bars = cage?.served ? cage.state.phi * cage.state.Rn / T : 0
     // 17.5.2.1: the bars may be used instead of the concrete breakout strength; the two are not added.
+    cage?.trace('tension', { T, concrete: part.q.phi * part.q.Rn, demand: part.demand, parts: part.parts, used: bars > open })
     if (bars > open) { aci.check('rebar', g, cage.state, T, [...lead, given('φN_{cbg}', part.q.phi * part.q.Rn, 'kN', 'ACI 318-19 17.6.2', ['chóp bê tông, chỉ để so sánh: thép dọc cho tỉ số nhỏ hơn', 'concrete breakout, for comparison only: the bars give the lower ratio'])]); cage.told() } else checkPart(aci, 'breakout', [...lead, ...state], part)
   }
   if (conc.As > 0) aci.note('Cốt thép neo phải được neo đủ chiều dài theo Chương 25 ở cả hai phía mặt vỡ (ACI 318-19 17.5.2.1(a)). Phần thuyết minh R17.5.2.1(a) coi là hữu hiệu các thanh cách tâm neo không quá 0,5h_{ef}; nghiên cứu làm căn cứ dùng thanh đến No. 5 (16 mm).', 'Anchor reinforcement must be developed to Chapter 25 on both sides of the breakout surface (ACI 318-19 17.5.2.1(a)). Commentary R17.5.2.1(a) counts bars within 0.5h_{ef} of the anchor centreline as effective; the research behind it used bars up to No. 5 (16 mm).')
@@ -75,8 +77,9 @@ function anchorShear(aci, { r, x, y, hef, conc, V, lead, post = null, steel, le,
       const worst = trials.map(t => { const cut = A.separate({ n: 1 }, across, 3 * t.ca1); return { ...t, cut, b: A.breakoutShear({ ...base, ca1: t.ca1, y: cut.y, parallel }, label) } }).reduce((m, t) => (t.D / t.cut.ny / t.b.Rn > m.D / m.cut.ny / m.b.Rn ? t : m))
       const { ca1, D, more, cut, b } = worst; const ties = cage?.ties(ca1, parallel, across.n)
       // 17.5.2.1(b): the ties may be used instead of the concrete; the two are not added. A cage is centred, so both side edges are alike.
+      const used = Boolean(ties && !ties.none && D * ties.raise / (ties.phi * ties.Rn) < D / cut.ny / (b.phi * b.Rn)); cage?.trace(id, { label, ca1, D, parts: cut.ny, concrete: b.phi * b.Rn * cut.ny, used, ties })
       if (ties?.none) cage.untied(ties.none, label)
-      else if (ties && D * ties.raise / (ties.phi * ties.Rn) < D / cut.ny / (b.phi * b.Rn)) { cage.tiesUsed(); aci.check(id.replace('Breakout', 'Ties'), g, limit([`Đai chịu cắt thay ${label[0].charAt(0).toLowerCase()}${label[0].slice(1)}`, `Ties in place of ${label[1].charAt(0).toLowerCase()}${label[1].slice(1)}`], ties.Rn, ties.phi, 'kN', 'ACI 318-19 17.5.2.1(b), 17.5.3', ties.steps), D * ties.raise, [...lead, ...more, ...ties.demand(D), given('φV_{cbg}', b.phi * b.Rn * cut.ny, 'kN', 'ACI 318-19 17.7.2', ['bê tông vỡ do cắt, chỉ để so sánh: đai cho tỉ số nhỏ hơn', 'concrete breakout, for comparison only: the ties give the lower ratio'])]); return }
+      else if (used) { cage.tiesUsed(); aci.check(id.replace('Breakout', 'Ties'), g, limit([`Đai chịu cắt thay ${label[0].charAt(0).toLowerCase()}${label[0].slice(1)}`, `Ties in place of ${label[1].charAt(0).toLowerCase()}${label[1].slice(1)}`], ties.Rn, ties.phi, 'kN', 'ACI 318-19 17.5.2.1(b), 17.5.3', ties.steps), D * ties.raise, [...lead, ...more, ...ties.demand(D), given('φV_{cbg}', b.phi * b.Rn * cut.ny, 'kN', 'ACI 318-19 17.7.2', ['bê tông vỡ do cắt, chỉ để so sánh: đai cho tỉ số nhỏ hơn', 'concrete breakout, for comparison only: the ties give the lower ratio'])]); return }
       aci.check(id, g, b, D / cut.ny, [...lead, ...(id === 'shearBreakout' ? state : []), ...more, ...(cut.ny > 1 ? [step('V_{ua}', 'V_{u,1}/n', '[V] / [n]', { V: D, n: cut.ny }, D / cut.ny, 'kN', 'ACI 318-19 Table 17.5.1.3.1')] : [])])
     }
     if (!welded || q.n === 1) one(near, nearLabel, edges.map(c => { const merged = q.n > 1 && q.s < c; return { ca1: c, D: merged ? V : V / q.n, more: q.n === 1 ? [] : [merged ? given('V_{u,1}', V, 'kN', 'ACI 318-19 Fig. R17.7.2.1b', ['s < c_{a1,1}, trường hợp 3: toàn bộ V', 's < c_{a1,1}, Case 3: the whole V']) : step('V_{u,1}', 'V_{u}/n_{r}', '[V] / [n]', { V, n: q.n }, V / q.n, 'kN', 'ACI 318-19 Fig. R17.7.2.1b')] } }))
@@ -158,7 +161,7 @@ function cageOf(ctx, i, grid) {
   if (!b.tied) ctx.note('Các thép góc không tính là cốt thép neo: móc ở góc có lớp bảo vệ dưới 63,5 mm, cần đai bước không quá 3d_{bar} suốt đoạn l_{dh} (ACI 318-19 25.4.3.4).', 'The corner bars do not count as anchor reinforcement: their hooks have less than 63.5 mm of cover and would need ties at no more than 3d_{bar} along l_{dh} (ACI 318-19 25.4.3.4).')
   if (Cage.crosstieHits(i, grid.rods)) ctx.note('Đai móc nằm trùng vị trí bu lông neo: cần dịch đai sang bên cạnh bu lông khi bố trí thép.', 'A crosstie lies in line with an anchor bolt: move it beside the bolt when detailing the bars.')
   if (!b.served && !b.byCorner) ctx.note('Thép dọc không được tính là cốt thép neo: có neo không có thanh nào vừa nằm trong 0,5h_{ef} vừa neo đủ chiều dài ở hai phía mặt vỡ. Bê tông vỡ chóp vẫn được kiểm tra.', 'The longitudinal bars do not count as anchor reinforcement: some anchor has no bar that is both within 0.5h_{ef} and developed on both sides of the breakout surface. Concrete breakout is still checked.')
-  return { ...b, phi: b.supplementary ? 0.75 : 0.7, phiV: ties ? 0.75 : 0.7, edgeBar, told: () => { told(); used = true }, used: () => used, ties: tieOf, tiesUsed, untied }
+  return { ...b, trace: (id, d) => ctx.trace?.set(id, d), phi: b.supplementary ? 0.75 : 0.7, phiV: ties ? 0.75 : 0.7, edgeBar, told: () => { told(); used = true }, used: () => used, ties: tieOf, tiesUsed, untied }
 }
 
 function runBase(ctx, i, load, lugged) {
@@ -284,10 +287,22 @@ const plateBase = v => [num('plate.N', 'Chiều dài N (theo phương uốn)', '
 const shearFields = [pick('shear', 'Truyền lực cắt', 'Shear transfer', 'RODS', [['RODS', 'Neo chịu cắt', 'Anchor rods'], ['FRICTION', 'Ma sát', 'Friction']]), pick('shearRows', 'Số hàng neo chịu cắt', 'Rod rows in shear', '2', [['1', 'Một hàng sát mép', 'One row, next to the edge'], ['2', 'Tất cả các hàng', 'All rows']], { show: f => f.shear === 'RODS' }), zero('washer', 'Vòng đệm bản hàn: chiều dày', 'Welded plate washer thickness', 10, { show: f => f.shear === 'RODS' })]
 const errors = i => { const q = rodGrid(i); return [...(q.between ? [...(q.f >= i.plate.N / 2 ? ['plate.p'] : []), ...(q.s >= i.plate.B || q.s <= i.column.tw ? ['plate.g'] : [])] : [...(q.f <= 0 ? ['plate.edge'] : []), ...((q.nb - 1) * q.s >= i.plate.B ? ['plate.s'] : [])]), ...(i.plate.N < i.column.d ? ['plate.N'] : []), ...(i.plate.B < i.column.bf ? ['plate.B'] : []), ...(i.conc.N < i.plate.N ? ['conc.N'] : []), ...(i.conc.B < i.plate.B ? ['conc.B'] : []), ...(i.rod.plate >= Math.min(q.nb > 1 ? q.s : Infinity, q.pitch) ? ['rod.plate'] : []), ...(i.cage ? Cage.cageErrors(i) : [])] }
 const basis = ['AISC Design Guide 1, ấn bản 3 (2024), ký hiệu DG1; AISC 360-10 J2, J3, J4, J8; phần neo trong bê tông theo ACI 318-19 Chương 17 như DG1 trình bày.', 'AISC Design Guide 1, 3rd edition (2024), cited as DG1; AISC 360-10 J2, J3, J4 and J8; anchorage to concrete by ACI 318-19 Chapter 17 as presented in DG1.']
+const anchorBarsOf = i => Cage.anchorBars(i, rodGrid(i).rods)
+/** What the anchor checks with the largest ratio used: the forces, the strength of the concrete and that of the bars or ties. */
+function traceOf(i, result, lugged) {
+  const kept = new Map(); const wanted = new Set(result.checks.filter(k => /^(rebar|breakout|shearBreakout|shearTies)/.test(k.id)).map(k => k.case))
+  for (const [n, load] of i.cases.entries()) {
+    if (!wanted.has(String(load.name || n + 1))) continue
+    const ctx = context(i); ctx.trace = new Map(); runBase(ctx, i, load, lugged)
+    for (const [id, d] of ctx.trace) if (!kept.has(id) || (d.D ?? d.T) > (kept.get(id).D ?? kept.get(id).T)) kept.set(id, { ...d, case: String(load.name || n + 1) })
+  }
+  return kept
+}
 const makeBase = ({ id, title, scope, v, loads, cases, lugged = false, conc, caged = false }) => ({
   id, title, scope, basis, loads, cases,
   sections: [{ title: ['Cột', 'Column'], fields: columnBase }, { title: ['Bản đế', 'Base plate'], fields: plateBase(v) }, { title: ['Bu lông neo', 'Anchor rods'], fields: [...rodFields(false, lugged ? 500 : caged ? 600 : 450), ...(lugged ? [] : shearFields), factorField] }, ...(lugged ? [{ title: ['Chốt chịu cắt', 'Shear lug'], fields: [num('lug.b', 'Bề rộng b_{sl}', 'Width b_{sl}', 250), num('lug.h', 'Chiều sâu trong bê tông h_{sl}', 'Depth in the concrete h_{sl}', 80), num('lug.t', 'Dày t_{sl}', 'Thickness t_{sl}', 40), F.weldField('lug.w', 'Chân hàn, hai phía', 'Fillet leg, both sides', 14), ...F.steelFields('lug')] }] : []), { title: ['Bê tông', 'Concrete'], fields: concrete(conc, caged) }, ...(caged ? [{ title: ['Cốt thép bệ móng (cổ cột) quanh neo', 'Pedestal reinforcement around the anchors'], fields: Cage.cageFields }] : [])],
   ...(caged && { upgrade }), geometryErrors: errors, run: (ctx, i, load) => runBase(ctx, i, load, lugged), figure: (i, r, vi) => baseFigure(i, r, vi, lugged),
+  ...(caged && { details: (i, r, words) => (i.cage.on ? cageDetails(i, rodGrid(i), anchorBarsOf(i), traceOf(i, r, lugged), words) : null) }),
 })
 /** Files of the simple base from before the choice of 4, 6 or 8 bolts hold the rod spacing and the edge distance instead of g and p. With other than two rods per row the number of bolts is left open, so that the page asks for it. */
 function upgrade(form) {

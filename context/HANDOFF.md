@@ -1,5 +1,9 @@
 # Repository handoff
 
+## Bars around the anchors explained one by one, 2027-01-01
+
+`modules/cage-details.mjs` explains the pedestal bars of `simple_base` on the page (section after the results) and in the report: every longitudinal bar and tie leg with its distance, development on both sides of the breakout surface, the reason when it does not count, two sketches, and a table that says which rule is ACI code, commentary, a guide or our own assumption. It decides nothing: `anchorBars` and `tieAnchors` hand out their pairs, and `traceOf` in `bases.mjs` runs the governing load cases again with `ctx.trace` to get the strengths the checks used. A calculator offers it through `details(input, result, { vi, n })`; `detailsOf` in `module-report.js` turns it into report lines, drawn by `ReportLines.vue` on the page and in every report. New assumptions in `pedestal.mjs` belong in its source table. Not built, waiting for a decision: a choice of primary or supplementary reinforcement, U bars around anchors, a share of V for a tie beam or slab.
+
 ## CFS Design ratio rings, 2027-01-01
 - The CFS beam page (results, design at a point, optimiser) and its VI/EN report show each ratio with `RatioRing.vue`, as the connection modules do. In `beam-report.js` a ratio line is made by `ratioLine`, which carries the number for the ring.
 

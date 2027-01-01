@@ -9,11 +9,12 @@ import { compute, defaults, fieldsOf, read, write } from '../../../../steel-conn
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
 import { applies, bandProblem, choose as fillFrom, pickersIn, ryProblem, usualChoices } from '../../../../steel-connections/modules/library.mjs'
 import { draw } from '../../../../steel-connections/modules/models3d.mjs'
-import { ENVELOPE_CASES, buildModuleReport, envelopeCases, figureOf, formats, groupText, groupsOf, loadsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
+import { DETAILS_TITLE, ENVELOPE_CASES, buildModuleReport, detailsOf, envelopeCases, figureOf, formats, groupText, groupsOf, loadsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
 import { moduleHref } from '../modules.js'
 import ConnectionHeading from './ConnectionHeading.vue'
 import RatioRing from './RatioRing.vue'
+import ReportLines from './ReportLines.vue'
 import { CONNECTION_TYPES, nameOf } from '../connections/catalog.js'
 import { saveMenu } from '../connections/menu-state.js'
 import { WORKSPACE, takeOpen } from '../sap/handoff.js'
@@ -41,6 +42,7 @@ const models = shallowRef(null); const view = reactive({}); const figureMode = r
 let lastValid = null // copy of the last valid input, so a change of language redraws the model even while a field is empty
 watch([result, () => props.locale], () => { if (done.value) lastValid = JSON.parse(JSON.stringify(form)); if (lastValid) try { models.value = modelsOf(calculator, lastValid, props.locale) } catch { models.value = null } }, { immediate: true })
 const groups = computed(() => (done.value ? groupsOf(result.value).map(id => ({ id, checks: result.value.checks.filter(k => k.group === id) })) : []))
+const details = computed(() => { try { return done.value ? detailsOf(calculator, form, result.value, props.locale) : null } catch { return null } })
 const badDetail = computed(() => (done.value ? result.value.detail.filter(d => d.status === 'FAIL') : []))
 const missing = key => !done.value && result.value.missing.includes(key)
 const names = Object.fromEntries(calculator.sections.flatMap(s => s.fields.map(f => [f.key, [`${s.title[0]}, ${f.label[0]}`, `${s.title[1]}, ${f.label[1]}`]])))
@@ -92,7 +94,7 @@ async function pickFile(event) { const [file] = event.target.files; event.target
 // Sections with a visible field; a joint shows the sections of the chosen connections only.
 const parts = computed(() => calculator.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.fields.some(f => visible(f, form))))
 const index = i => String(i + 1).padStart(2, '0')
-const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...parts.value.map(({ s, i }) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')]])
+const outline = computed(() => [['cm-project', m('Dự án', 'Project')], ...parts.value.map(({ s, i }) => [`cm-s${i}`, say(s.title)]), ['cm-loads', m('Nội lực', 'Forces')], ['cm-results', m('Kết quả', 'Results')], ...(details.value ? [['cm-details', m('Cốt thép quanh neo', 'Bars around anchors')]] : [])])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const report = { calculator, form, view, method: 'LRFD' }
 // The import of SAP2000 forces: one member end, or every member of a joint.
@@ -170,6 +172,8 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
               <button v-if="proposal.changes.length" type="button" class="primary" data-action="apply-size" @click="applySize">{{ m('Áp dụng', 'Apply') }}</button></div></div>
           <button type="button" class="primary" @click="showReport = true">{{ m('Thuyết minh, PDF', 'Report, PDF') }}</button>
         </template></section>
+
+      <section v-if="details" id="cm-details" class="panel details"><h3>{{ index(parts.length + 3) }} · {{ say(DETAILS_TITLE) }}</h3><ReportLines :lines="details" /></section>
     </div>
     <CfsBeamReport v-if="showReport && done" :source="report" :build="buildModuleReport" :locale="locale" :name="projectName" @close="showReport = false" />
   </section>
@@ -193,5 +197,6 @@ td .case{min-width:min(400px,50vw)}.many td .case{min-width:140px}.many th{font-
 .verdict{display:inline-block;margin:12px 0 4px;padding:7px 14px;border-radius:7px;font-size:15px;font-weight:700}.verdict small{display:block;font-weight:400}.verdict.pass{background:#dcefe2;color:#1d5b34}.verdict.fail{background:#f8dcd9;color:#8f1d16}.verdict.review{background:#f6ead0;color:#6b4b07}
 .results td{font-variant-numeric:tabular-nums}.results td button{padding:5px 9px;font-size:13px}.results small{display:block;color:var(--muted-ink)}.results tr.fail strong{color:#b3261e}.results .group th{padding-top:14px;color:#355e86;font-size:15px}
 .steps td{background:var(--soft-bg)}.step{display:grid;grid-template-columns:110px minmax(0,1fr) 130px 150px;gap:10px;padding:5px 0;border-bottom:1px dotted #c6d0db}.step>span:nth-child(3){font-weight:600}.step>span:last-child{color:var(--muted-ink);font-size:13px}
-@media(max-width:1030px){.cm-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.step{grid-template-columns:80px minmax(0,1fr)}}
+.details :deep(h3){margin:20px 0 6px;font-size:16px;color:#355e86}.details>h3{margin:0 0 10px;font-size:inherit;color:inherit}.details :deep(p){margin:8px 0}.details :deep(.cfs-report-scroll){overflow-x:auto}.details :deep(table){width:100%;margin:10px 0;border-collapse:collapse;font-size:14px}.details :deep(th),.details :deep(td){padding:6px 8px;border:1px solid #c6d0db;text-align:left;vertical-align:top;font-variant-numeric:tabular-nums}.details :deep(th){background:var(--soft-bg)}.details :deep(figure){max-width:860px;margin:14px auto}.details :deep(figcaption){color:var(--muted-ink);font-size:13px;text-align:center}.details :deep(.cfs-report-calc){grid-template-columns:120px minmax(0,1fr) 130px 170px}.details :deep(sub),.details :deep(sup){font-size:.72em;line-height:0}
+@media(max-width:1030px){.cm-page{grid-template-columns:minmax(0,1fr)}.outline{position:static;max-height:none}.outline nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.details :deep(.cfs-report-calc){grid-template-columns:80px minmax(0,1fr)}}@media(max-width:600px){.step{grid-template-columns:80px minmax(0,1fr)}}
 </style>

@@ -104,7 +104,7 @@ export function anchorBars(i, rods) {
   const { cage: c, conc } = i; const g = cageLayout(i); const hef = i.rod.hef; const fy = Math.min(c.fy, 550); const clear = c.cover + c.dt; const spacing = Math.min(g.sx, g.sy)
   const d = development({ db: c.db, fy: c.fy, fc: conc.fc, cb: Math.min(clear + c.db / 2, spacing / 2), spacing, cover: clear }); const hooked = c.end === 'HOOK'; const need = hooked ? d.ldh : d.ld
   // Each anchor has its own breakout surface, so reach and development are judged for every pair of bar and anchor.
-  const pairs = g.bars.map(([x, y]) => rods.map(([a, b]) => { const r = Math.hypot(x - a, y - b); const depth = hef - r / 1.5; const top = depth - c.cover; const bottom = conc.h - depth + c.down; return { x, y, r, depth, top, bottom, ok: r <= 0.5 * hef + 1e-9 && top >= need - 1e-9 && bottom >= d.ld - 1e-9 } }))
+  const pairs = g.bars.map(([x, y]) => rods.map(([a, b]) => { const r = Math.hypot(x - a, y - b); const depth = hef - r / 1.5; const top = depth - c.cover; const bottom = conc.h - depth + c.down; return { x, y, a, b, r, depth, top, bottom, ok: r <= 0.5 * hef + 1e-9 && top >= need - 1e-9 && bottom >= d.ld - 1e-9 } }))
   const rows = pairs.map(k => k.reduce((a, b) => (b.r < a.r ? b : a)))
   // Corner hooks lie along a face; the other hooks turn into the pedestal and have concrete on both sides.
   const tied = !hooked || hookTied(i, g.ties, d.ldh); const corner = k => Math.abs(Math.abs(k.x) - g.X) < 1e-6 && Math.abs(Math.abs(k.y) - g.Y) < 1e-6
@@ -118,7 +118,7 @@ export function anchorBars(i, rods) {
     step('l_{bot}', 'h_{a} − h_{ef} + r/1.5 + l_{f}', '[a] − [h] + [r] / 1.5 + [f]', { a: conc.h, h: hef, r: far.r, f: c.down }, far.bottom, 'mm', 'DG1 Example 4.7-15'), ...(hooked ? [d.straight] : []),
     given('n', usable.length, '', 'ACI 318-19 R17.5.2.1(a)', ['số thép dọc trong 0,5h_{ef} và neo đủ chiều dài', 'bars within 0.5h_{ef} and fully developed']),
     step('n_{s}', 'n_{a}·n_{i}/a_{i}', '[a] · [b] / [c]', { a: rods.length, b: share.bars, c: share.anchors }, share.n, '', 'ACI 318-19 R17.5.2.1(a)'), step('A_{s}', 'n_{s}·πd_{bar}^{2}/4', '[n] · π · [d]^{2} / 4', { n: share.n, d: c.db }, As, 'mm²', 'ACI 318-19 17.5.2.1')] : []
-  return { n: share.n, As, tied, byCorner, fy, supplementary, served, rows, d, need, steps, state: limit(['Thép dọc quanh neo chịu kéo thay chóp bê tông', 'Bars around the anchors in place of concrete breakout'], As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [...steps, step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: As, f: c.fy }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]) }
+  return { n: share.n, As, tied, byCorner, fy, supplementary, served, rows, pairs, usable, corner, share, hooked, clear, spacing, d, need, steps, state: limit(['Thép dọc quanh neo chịu kéo thay chóp bê tông', 'Bars around the anchors in place of concrete breakout'], As * fy, 0.75, 'kN', 'ACI 318-19 17.5.2.1, 17.5.3', [...steps, step('N_{n}', 'A_{s}·min(f_{y}; 550)', '[A] · min([f] ; 550)', { A: As, f: c.fy }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]) }
 }
 /** A tie leg along V and one across it cross the breakout bodies in shear of the anchors, as in Fig. R17.5.2.1(b). */
 export function tiesCross(i, rods) {
@@ -144,10 +144,11 @@ export function tieAnchors(i, grid, ca1, side, loaded = grid.m) {
     const above = z - c.dt / 2; const d = development({ db: c.dt, fy: fyt, fc: conc.fc, cb: c.dt, spacing, cover: above >= 6 * c.dt ? 63.5 : 0, tie: true }) // ψ_o = 1 with 6d_b normal to the plane of the hook
     return legs.map(([v, edge]) => at.map(a => { const off = Math.abs(v - a); const front = ca1 - Math.hypot(off, z) / 1.5 - c.cover; const back = length - 2 * c.cover - front
       // A bend with less than 63.5 mm of cover both beside and above would need the ties of 25.4.3.4 around it.
-      return { z, off, front, back, d, ok: off <= near + 1e-9 && front >= d.ldh - 1e-9 && back >= d.ldh - 1e-9 && (!edge || c.cover >= 63.5 || above >= 63.5) } }))
+      return { v, a, edge, above, z, off, front, back, d, ok: off <= near + 1e-9 && front >= d.ldh - 1e-9 && back >= d.ldh - 1e-9 && (!edge || c.cover >= 63.5 || above >= 63.5) } }))
   })
   const good = pairs.filter(k => k.some(q => q.ok)); const share = good.length ? shareBars(good.map(k => k.reduce((m, q, n) => (q.ok ? m | (1 << n) : m), 0)), at.length) : null
-  if (!share || share.n <= 0) return { none: at.every((_, n) => pairs.some(k => k[n].off <= near + 1e-9)) ? 'length' : 'reach' }
+  const reach = { pairs, at, near, ca1, ca2, side, length, spacing, fyt, deep: g.ties.filter(z => z > TOP).length, top: TOP }
+  if (!share || share.n <= 0) return { ...reach, none: at.every((_, n) => pairs.some(k => k[n].off <= near + 1e-9)) ? 'length' : 'reach' }
   const all = good.flat().filter(q => q.ok); const far = all.reduce((a, b) => (b.front - b.d.ldh < a.front - a.d.ldh ? b : a)); const Ab = Math.PI * c.dt ** 2 / 4; const As = share.n * Ab; const fy = Math.min(fyt, 550)
   const es = good.reduce((m, k) => m + k[0].z, 0) / good.length + conc.grout; const arm = 0.85 * Math.min(2 * i.rod.hef, 2 * ca1); const raise = 1 + es / arm
   const steps = [step('min(0.5c_{a1}; 0.3c_{a2})', '', 'min(0.5 · [a] ; 0.3 · [b])', { a: ca1, b: ca2 }, near, 'mm', 'ACI 318-19 R17.5.2.1(b)'), given('r_{d}', Math.hypot(far.off, far.z), 'mm', '', ['từ neo ở mặt bê tông đến nhánh đai bất lợi nhất được tính', 'from the anchor at the surface to the least favourable leg counted']),
@@ -155,7 +156,7 @@ export function tieAnchors(i, grid, ca1, side, loaded = grid.m) {
     given('n', good.length, '', 'ACI 318-19 R17.5.2.1(b)', ['số nhánh đai hữu hiệu, neo đủ hai phía mặt vỡ', 'effective tie legs, developed on both sides of the surface']), step('n_{s}', 'n_{a}·n_{i}/a_{i}', '[a] · [b] / [c]', { a: at.length, b: share.bars, c: share.anchors }, share.n, '', 'ACI 318-19 17.2.1'),
     step('A_{s}', 'n_{s}·πd_{tie}^{2}/4', '[n] · π · [d]^{2} / 4', { n: share.n, d: c.dt }, As, 'mm²', 'ACI 318-19 17.5.2.1(b)'), step('V_{n}', 'A_{s}·min(f_{yt}; 550)', '[A] · min([f] ; 550)', { A: As, f: fyt }, As * fy, 'kN', 'ACI 318-19 17.5.2.1, Table 20.2.2.4(a)')]
   const demand = D => [step('e_{s}', 'z_{t} + t_{g}', '[z] + [t]', { z: es - conc.grout, t: conc.grout }, es, 'mm'), step('z', '0.85·min(2h_{ef}; 2c_{a1})', '0.85 · min(2 · [h] ; 2 · [c])', { h: i.rod.hef, c: ca1 }, arm, 'mm'), step('T_{r}', 'V(1 + e_{s}/z)', '[V] · (1 + [e] / [z])', { V: D, e: es, z: arm }, D * raise, 'kN', 'ACI 318-19 R17.5.2.1')]
-  return { raise, steps, demand, legs: good.length, Rn: As * fy, phi: 0.75 }
+  return { ...reach, far, raise, es, arm, steps, demand, legs: good.length, Rn: As * fy, phi: 0.75 }
 }
 /** A crosstie drawn in line with an anchor: it has to be moved aside on site. */
 export const crosstieHits = (i, rods) => { const g = cageLayout(i); const room = (i.rod.d + i.cage.dt) / 2; const hit = (lines, k) => lines.slice(1, -1).some(v => rods.some(r => Math.abs(r[k] - v) < room)); return i.cage.cross && (hit(g.ys, 1) || hit(g.xs, 0)) }

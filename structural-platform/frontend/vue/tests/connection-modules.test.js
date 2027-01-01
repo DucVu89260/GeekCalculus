@@ -52,7 +52,7 @@ test('the report shows the 3D model in the view chosen on the page, for every ty
   const [flat, model] = figures('shear_tab', {})
   assert.equal(figures('shear_tab', {}).length, 2); assert.equal(model.title, '3D model of the connection, mm'); assert.ok(flat.shapes.length > 0 && model.shapes.length > 50)
   assert.notDeepEqual(figures('shear_tab', { az: 20, el: 40 })[1].shapes, model.shapes)
-  for (const id of Object.keys(CALCULATORS)) assert.equal(figures(id, {}).length, 2, id)
+  for (const id of Object.keys(CALCULATORS)) assert.equal(figures(id, {}).length, id === 'simple_base' ? 4 : 2, id) // and two sketches of the bars around the anchors
 })
 
 test('a saved expansion anchor project without the library fields opens as manual input', () => {
@@ -73,4 +73,11 @@ test('simple base: older files open with gauge and pitch, or ask for the number 
   const c = CALCULATORS.simple_base; const open = rods => openProject(c, { format: 'geekcalculus-connection', version: 1, connection: 'simple_base', name: 'old', form: { plate: { N: 420, edge: 150, s: 130, rods }, conc: { cracked: true }, cases: [{ name: '1', N: 50, V: 5 }] } }).form
   const f = open(2); assert.deepEqual([f.plate.bolts, f.plate.g, f.plate.p, f.conc.state, f.cage.on], [4, 130, 120, 'CRACKED', false]); assert.equal(compute(c, f).status, 'COMPUTED')
   assert.deepEqual(compute(c, open(1)).missing, ['plate.bolts'])
+})
+
+test('simple base: the report explains the bars around the anchors, other calculators do not', () => {
+  const title = /Reinforcement around the anchors/; const blocks = (id, change = () => {}) => { const form = defaults(CALCULATORS[id]); change(form); return buildModuleReport({ calculator: CALCULATORS[id], form, locale: 'en' }).blocks }
+  const lines = blocks('simple_base').find(b => title.test(b.heading)).lines; assert.deepEqual([...new Set(lines.map(l => l.kind))].sort(), ['calc', 'figure', 'heading', 'table', 'text'])
+  assert.match(JSON.stringify(lines.at(-1)), /Commentary, not mandatory.*Assumption of this software/); assert.match(JSON.stringify(blocks('simple_base').find(b => b.heading === 'Notation')), /ψ_\{r\}/)
+  assert.ok(!blocks('simple_base', f => { f.cage.on = false }).some(b => title.test(b.heading))); assert.ok(!blocks('moment_base').some(b => title.test(b.heading)))
 })

@@ -5,7 +5,7 @@ import * as A from '../engine/anchors.mjs'
 import { evaluate } from '../engine/core.mjs'
 import { compute, defaults, toInput, write } from '../modules/base.mjs'
 import { momentBase, rodGrid, simpleBase } from '../modules/bases.mjs'
-import { anchorBars, cageLayout, crackAnalysis, development, legLayout, legLengths, sectionMoment, tieAnchors } from '../modules/pedestal.mjs'
+import { anchorBars, besideLeast, cageLayout, crackAnalysis, development, legLayout, legLengths, sectionMoment, tieAnchors } from '../modules/pedestal.mjs'
 import { MODELS } from '../modules/models3d.mjs'
 
 const IN = 25.4; const KSI = 6.894757; const KIP = 4448.2216
@@ -142,7 +142,7 @@ test('faults of the second review', () => {
 })
 
 test('bars are spread evenly around the perimeter from their number alone', () => {
-  const split = (n, N, B) => { const g = cageLayout(toInput(simpleBase, form({ 'cage.n': n, 'conc.N': N, 'conc.B': B }))); assert.equal(g.bars.length, n); assert.equal(new Set(g.bars.map(b => b.map(v => v.toFixed(3)).join())).size, n); return [g.nx, g.ny] }
+  const split = (n, N, B) => { const g = cageLayout(toInput(simpleBase, form({ 'cage.n': n, 'conc.N': N, 'conc.B': B, 'cage.beside': 0 }))); assert.equal(g.bars.length, n); assert.equal(new Set(g.bars.map(b => b.map(v => v.toFixed(3)).join())).size, n); return [g.nx, g.ny] }
   assert.deepEqual(split(4, 400, 400), [2, 2]); assert.deepEqual(split(8, 600, 600), [3, 3]); assert.deepEqual(split(12, 600, 600), [4, 4]); assert.deepEqual(split(14, 600, 600), [5, 4]); assert.deepEqual(split(12, 1200, 700), [5, 3]); assert.deepEqual(split(12, 700, 1200), [3, 5])
   // Three bars on a side over 500 mm come first, also where two would give a smaller largest spacing; too few bars fail the rule.
   assert.deepEqual(split(8, 1200, 510), [3, 3]); assert.equal(rule(run({ 'cage.n': 6 }, up), 'barsB').status, 'FAIL'); assert.equal(rule(run({ 'cage.n': 8 }, up), 'barsB').status, 'PASS'); assert.ok(!rule(run({ 'conc.B': 500, 'cage.n': 8 }, up), 'barsB'))
@@ -200,7 +200,7 @@ test('faults of the fourth review', () => {
 })
 
 // Two facing L bars. 800 x 500, 6 bolts, 14 D14: four bars on each short side, two of them beside the bolt lines.
-const U = { 'column.d': 350, 'column.bf': 250, 'plate.N': 400, 'plate.B': 250, 'plate.bolts': 6, 'plate.g': 120, 'plate.p': 105, 'rod.hef': 450, 'rod.welded': true, 'conc.N': 800, 'conc.B': 500, 'conc.h': 1000, 'conc.fc': 20, 'conc.grout': 50, 'cage.db': 14, 'cage.fy': 300, 'tie.fy': 300, 'cage.dt': 8, 'cage.n': 14 }
+const U = { 'column.d': 350, 'column.bf': 250, 'plate.N': 400, 'plate.B': 250, 'plate.bolts': 6, 'plate.g': 120, 'plate.p': 105, 'rod.hef': 450, 'rod.welded': true, 'conc.N': 800, 'conc.B': 500, 'conc.h': 1000, 'conc.fc': 20, 'conc.grout': 50, 'cage.db': 14, 'cage.fy': 300, 'tie.fy': 300, 'cage.dt': 8, 'cage.n': 14, 'cage.beside': 0 }
 const both = (i, join = {}) => { const k = { ...i, cage: { ...i.cage, ...join } }; const grid = rodGrid(k); return tieAnchors(k, grid, k.conc.N / 2 - grid.xs[0], false, undefined, true) }
 test('top legs of facing L bars run beside the bolts, at no more than 1 in 6', () => {
   const i = toInput(simpleBase, form(U)); const d = legLayout(i, rodGrid(i).rods); const beside = (i.rod.d + 14) / 2
@@ -248,4 +248,28 @@ test('faults found in the review of the top legs', () => {
   for (const set of [{ 'conc.N': 700, 'conc.B': 700, 'plate.bolts': 6, 'cage.n': 40, 'cage.db': 16 }, { 'conc.N': 1200, 'conc.B': 900, 'cage.n': 58, 'cage.db': 25, 'cage.legGap': 20 }]) { const k = toInput(simpleBase, form(set)); const g = cageLayout(k); const L = legLayout(k, rodGrid(k).rods); for (const [q, s0] of [[L.N, g.sy], [L.B, g.sx]]) for (const [n, l] of q.legs.entries()) if (n) assert.ok(l.v - q.legs[n - 1].v >= Math.min(q.room, s0) - 1e-6) }
   // Uplift counts in the sum even where the concrete carries breakout.
   const r = run({ 'rod.hef': 300, 'cage.db': 16, 'cage.fy': 300, 'cage.n': 12, 'plate.g': 100, 'plate.p': 100 }, { N: 40, V: 90 }); if (has(r, 'rebarBend') && !has(r, 'rebar')) near(line(at(r, 'rebarBend'), 'φN_{n}'), 0.9 * 12 * Math.PI * 64 * 300)
+})
+
+test('bars in line with the legs beside the bolts', () => {
+  const at = (set = {}) => { const i = toInput(simpleBase, form({ ...U, 'cage.beside': 1, ...set })); const g = cageLayout(i); return { i, g, U: legLayout(i, rodGrid(i).rods) } }; const r5 = list => list.map(v => Math.round(v * 1e5) / 1e5)
+  // 8 bars: two inner bars on the short sides, 19 mm = (24 + 14)/2 from the bolt lines at 60 mm; nothing is left for the long sides.
+  const few = at({ 'cage.n': 8 }); assert.deepEqual([few.g.nx, few.g.ny, few.g.beside.N], [2, 4, true]); assert.deepEqual(r5(few.g.ys), [-195, -41, 41, 195]); assert.deepEqual(few.U.N.legs.map(l => [l.v === l.from, l.beside, l.clash]), [[true, false, false], [true, true, false], [true, true, false], [true, false, false]])
+  const ten = at({ 'cage.n': 10 }); assert.deepEqual([ten.g.nx, ten.g.ny], [3, 4]); assert.equal(both(ten.i).topLegs, 2)
+  // Two legs per line stand 52 mm = 14 + 38 apart (25.2.3), one on each side of the bolts; each new bar also has its crosstie in three layers.
+  const two = at({ 'cage.beside': 2 }); assert.deepEqual(r5(two.g.ys), [-195, -86, -34, 34, 86, 195]); assert.equal(both(two.i).topLegs, 4); near(both(two.i).Rn - both(ten.i).Rn, 300 * Math.PI * (2 * 49 + 6 * 16))
+  // The gap moves the bars as well; other bars fill the widest gaps and the layout stays symmetric.
+  assert.deepEqual(r5(at({ 'cage.legGap': 10 }).g.ys), [-195, -89, 89, 195].map(v => (Math.abs(v) < 190 ? Math.sign(v) * 31 : v)))
+  for (const n of [14, 18, 22, 30]) for (const beside of [1, 2]) for (const bolts of [4, 6, 8]) { const { g, i } = at({ 'cage.n': n, 'cage.beside': beside, 'plate.bolts': bolts, 'plate.p': 80, 'cage.nt': 5 }); assert.equal(g.bars.length, n); assert.equal(i.cage.n, 2 * (g.nx + g.ny) - 4); for (const list of [g.xs, g.ys]) { assert.ok(list.every((v, k) => Math.abs(v + list.at(-1 - k)) < 1e-4)); assert.ok(list.every((v, k) => k === 0 || v > list[k - 1])) } }
+  // Too few bars: spread evenly, and the rule says so.
+  const short = { ...U, 'cage.beside': 2, 'cage.n': 8 }; assert.equal(cageLayout(toInput(simpleBase, form(short))).beside.N, false); const fail = rule(run(short, up), 'legBeside'); assert.deepEqual([fail.status, fail.value, fail.limit], ['FAIL', 0, 2]); assert.equal(rule(run({ ...U, 'cage.beside': 1 }, up), 'legBeside').status, 'PASS'); assert.ok(!rule(run(U, up), 'legBeside'))
+  // Hooks keep the even layout whatever the input says; files without it keep theirs.
+  const hook = { ...U, 'cage.end': 'HOOK' }; assert.deepEqual(cageLayout(toInput(simpleBase, form({ ...hook, 'cage.beside': 1 }))).ys, cageLayout(toInput(simpleBase, form(hook))).ys)
+})
+test('a layout beside the bolts keeps the spacing and never runs a leg through a bolt', () => {
+  const look = set => { const i = toInput(simpleBase, form({ 'plate.N': 420, 'plate.B': 420, 'column.d': 350, 'column.bf': 250, ...set })); const g = cageLayout(i); return { i, g, L: legLayout(i, rodGrid(i).rods) } }; const least = list => Math.min(...list.slice(1).map((v, k) => v - list[k]))
+  // The split with room for all bars is taken, not the one with the smallest largest gap.
+  const many = look({ 'conc.N': 600, 'conc.B': 600, 'plate.bolts': 6, 'plate.g': 120, 'plate.p': 80, 'cage.n': 30, 'cage.db': 20, 'cage.legs': 'N' }); assert.ok(many.g.beside.N && least(many.g.ys) >= 58 - 1e-4 && least(many.g.xs) >= 58 - 1e-4)
+  // Three rows of bolts: the leg of a bar on the middle line cannot be led aside, so a bar stands on each side of it.
+  const three = look({ 'column.shape': 'HSS', 'column.d': 200, 'column.bf': 200, 'plate.rods': 3, 'plate.s': 150, 'rod.d': 24, 'cage.db': 20, 'cage.n': 20, 'conc.N': 650, 'conc.B': 650 }); assert.ok(three.g.beside.N && !three.L.N.hit && besideLeast(three.i, three.L.N) >= 1)
+  for (const n of [8, 12, 16, 24]) for (const g of [90, 120, 200]) for (const B of [400, 500, 900]) for (const beside of [1, 2]) for (const gap of [0, 40]) { const q = look({ 'conc.N': 800, 'conc.B': B, 'plate.bolts': 6, 'plate.g': g, 'cage.n': n, 'cage.db': 14, 'cage.beside': beside, 'cage.legGap': gap }); for (const [d, list] of [['N', q.g.ys], ['B', q.g.xs]]) if (q.g.beside[d]) { assert.ok(!q.L[d].hit); assert.ok(besideLeast(q.i, q.L[d]) >= beside); assert.ok(least(list) >= 52 - 1e-4) } }
 })

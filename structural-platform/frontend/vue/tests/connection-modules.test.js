@@ -52,7 +52,7 @@ test('the report shows the 3D model in the view chosen on the page, for every ty
   const [flat, model] = figures('shear_tab', {})
   assert.equal(figures('shear_tab', {}).length, 2); assert.equal(model.title, '3D model of the connection, mm'); assert.ok(flat.shapes.length > 0 && model.shapes.length > 50)
   assert.notDeepEqual(figures('shear_tab', { az: 20, el: 40 })[1].shapes, model.shapes)
-  for (const id of Object.keys(CALCULATORS)) assert.equal(figures(id, {}).length, id === 'simple_base' ? 4 : 2, id) // and two sketches of the bars around the anchors
+  for (const id of Object.keys(CALCULATORS)) assert.equal(figures(id, {}).length, id === 'simple_base' ? 5 : 2, id) // and the 3D view of the top legs, two sketches of the bars around the anchors
 })
 
 test('a saved expansion anchor project without the library fields opens as manual input', () => {

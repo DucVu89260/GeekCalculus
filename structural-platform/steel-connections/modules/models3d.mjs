@@ -150,9 +150,20 @@ function weldedFlangePlate(i, vi) {
 }
 
 // ---- column bases ----
+/** Upper part of the pedestal without the column and the plate: the top legs beside the anchors. */
+function pedestalTop(i, vi) {
+  const s = scene(); const { conc, rod, cage } = i; const { rods } = rodGrid(i); const X = conc.N / 2; const Y = conc.B / 2; const depth = Math.min(conc.h, Math.max(0.4 * Math.min(conc.N, conc.B), cage.legz + 5 * cage.db, 150)); const low = -depth
+  drawCage(s, i, depth, rods); const up = conc.grout + i.plate.t
+  const tip = Math.max(low, -rod.hef); for (const [x, y] of rods) { prism(s, 'z', hexagon(x, y, rod.d), tip, up, BOLT); if (tip > low) prism(s, 'z', hexagon(x, y, 1.6 * rod.d), tip, tip + 0.65 * rod.d, BOLT) }
+  s.box(-X, -Y, low, conc.N, conc.B, depth, CONCRETE, { opacity: 0.18 })
+  s.dim([-X, -Y, low], [X, -Y, low], [0, -0.14 * conc.B, 0], mm(conc.N)); s.dim([X, -Y, low], [X, Y, low], [0.14 * conc.N, 0, 0], mm(conc.B))
+  s.legend.push(...cageText(i, vi), ...(cage.join === 'LAP' ? [] : [vi ? 'Đoạn màu hồng: mối hàn hai chân L' : 'Pink: weld of the two top legs']), `${vi ? 'Ẩn cột và bản đế' : 'Column and plate hidden'}${depth < conc.h ? (vi ? ', cắt bớt chiều sâu bệ' : ', pedestal cut short') : ''}`)
+  return { title: vi ? 'Chân L ở đỉnh bệ và bu lông neo, mm' : 'Top legs of the pedestal bars and the anchors, mm', scene: s, view: { az: -60, el: 42 } }
+}
 function columnBase(i, vi) {
   const s = scene(); const { column: c, plate: p, conc, rod } = i; const hss = c.shape === 'HSS'; const cage = i.cage?.on ? i.cage : null; const grid = rodGrid(i); const depth = cage ? conc.h : Math.min(conc.h, Math.max(rod.hef + 120, 300))
   const z1 = conc.grout; const z2 = z1 + p.t; const H = cage ? Math.max(0.7 * c.d, 200) : Math.max(1.4 * c.d, 380)
+  const legs = cage?.end === 'PAIR'; const glass = legs ? { opacity: 0.35 } : {} // the top legs lie right below the plate
   // Rods first: the concrete is drawn translucent so the embedded length stays visible.
   if (cage) drawCage(s, i, depth, grid.rods)
   for (const [x, y] of grid.rods) {
@@ -163,8 +174,8 @@ function columnBase(i, vi) {
   s.box(-conc.N / 2, -conc.B / 2, -depth, conc.N, conc.B, depth, CONCRETE, { opacity: cage ? 0.28 : 0.55 })
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) s.line([a * conc.N / 2, b * conc.B / 2, -depth], [a * conc.N / 2, b * conc.B / 2, 0])
   ;[[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], k, ring) => { const [u, v] = ring[(k + 1) % 4]; for (const z of [0, -depth]) s.line([a * conc.N / 2, b * conc.B / 2, z], [u * conc.N / 2, v * conc.B / 2, z]) })
-  if (conc.grout > 0) s.box(-p.N / 2, -p.B / 2, 0, p.N, p.B, conc.grout, GROUT)
-  s.box(-p.N / 2, -p.B / 2, z1, p.N, p.B, p.t, PLATE)
+  if (conc.grout > 0) s.box(-p.N / 2, -p.B / 2, 0, p.N, p.B, conc.grout, GROUT, glass)
+  s.box(-p.N / 2, -p.B / 2, z1, p.N, p.B, p.t, PLATE, glass)
   if (hss) { for (const m of [-1, 1]) { s.box(m > 0 ? c.d / 2 - c.tw : -c.d / 2, -c.bf / 2, z2, c.tw, c.bf, H, STEEL); s.box(-c.d / 2 + c.tw, m > 0 ? c.bf / 2 - c.tw : -c.bf / 2, z2, c.d - 2 * c.tw, c.tw, H, STEEL) } } else { for (const m of [-1, 1]) s.box(m > 0 ? c.d / 2 - c.tf : -c.d / 2, -c.bf / 2, z2, c.tf, c.bf, H, STEEL); s.box(-c.d / 2 + c.tf, -c.tw / 2, z2, c.d - 2 * c.tf, c.tw, H, STEEL) }
   if (i.lug) s.line([-i.lug.t / 2, -i.lug.b / 2, -i.lug.h], [-i.lug.t / 2, i.lug.b / 2, -i.lug.h], { color: BOLT, w: 3 })
   if (cage) { s.dim([-conc.N / 2, -conc.B / 2, -depth], [conc.N / 2, -conc.B / 2, -depth], [0, -0.14 * conc.B, 0], mm(conc.N)); s.dim([conc.N / 2, -conc.B / 2, -depth], [conc.N / 2, conc.B / 2, -depth], [0.14 * conc.N, 0, 0], mm(conc.B)) } else {
@@ -173,7 +184,8 @@ function columnBase(i, vi) {
   }
   s.legend.push(`${vi ? 'Cột' : 'Column'} ${hss ? `HSS ${mm(c.d)} × ${mm(c.bf)} × ${mm(c.tw)}` : section(c)}`, `${vi ? 'Bản đế' : 'Base plate'} ${mm(p.N)} × ${mm(p.B)} × ${mm(p.t)}`, `${grid.n} ${vi ? 'neo' : 'rods'} M${rod.d}, h_{ef} = ${mm(rod.hef)}, ${grid.between ? `g = ${mm(p.g)}, p = ${mm(p.p)}` : `${vi ? 'hai hàng cách' : 'rows'} ${mm(2 * grid.f)}${vi ? '' : ' apart'}`}`, `${vi ? 'Bê tông' : 'Concrete'} ${mm(conc.N)} × ${mm(conc.B)}${depth < conc.h ? (vi ? ' (cắt bớt chiều sâu)' : ' (depth cut short)') : ''}`, ...(cage ? cageText(i, vi) : []))
   if (cage) cageDims(s, i)
-  return [{ title: vi ? 'Mô hình 3D của chân cột, mm' : '3D model of the column base, mm', scene: s, view: { az: -55, el: 22 } }]
+  const whole = { title: vi ? 'Mô hình 3D của chân cột, mm' : '3D model of the column base, mm', scene: s, view: { az: -55, el: legs ? 32 : 22 } }
+  return legs ? [{ ...whole, tab: vi ? 'Chân cột' : 'Column base' }, { ...pedestalTop(i, vi), tab: vi ? 'Chân L ở đỉnh bệ' : 'Top legs' }] : [whole]
 }
 
 // ---- joint of several beams on one column: each connection is drawn by its own model and turned into place ----

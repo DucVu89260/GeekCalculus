@@ -5,6 +5,8 @@ import * as W from '../engine/welds.mjs'
 import * as P from '../engine/plates.mjs'
 import * as F from './base.mjs'
 import * as Cage from './pedestal.mjs'
+import { rodGrid } from './rod-grid.mjs'
+export { rodGrid }
 import { cageDetails } from './cage-details.mjs'
 const { num, zero, pick, tick, show, fit } = F
 
@@ -130,15 +132,6 @@ export function baseForces(ctx, { N, B, f, fc, ratio }, C, M) {
   return { kind: 'HIGH', Y, fp, fpmax: fp, pn, T: [T, 0], steps, q, use }
 }
 
-/**
- * Rods of a base. A simple base of an I or H column has two lines, one on each side of the web, with 2, 3 or 4 rows along N at pitch p,
- * all between the flanges; the other bases have two rows of `nb` rods at ±f. m: rows along N, nb: rods per row, s: spacing across.
- */
-export function rodGrid({ column: c, plate: p }) {
-  const between = Boolean(p.bolts) && c.shape !== 'HSS'; const m = between ? p.bolts / 2 : 2; const nb = between ? 2 : p.rods; const s = between ? p.g : p.s; const f = between ? (m - 1) * p.p / 2 : p.N / 2 - p.edge; const pitch = between ? p.p : 2 * f
-  const ys = Array.from({ length: nb }, (_, k) => (k - (nb - 1) / 2) * s); const xs = Array.from({ length: m }, (_, k) => -f + k * pitch)
-  return { between, m, nb, s, f, pitch, n: m * nb, xs, ys, rods: xs.flatMap(x => ys.map(y => [x, y])) }
-}
 /** Bolts of a simple base that fit between the flanges of a column: the largest of M24, M20 and M16 with its gauge and pitch, or null. */
 export function boltsInside(c, p) {
   for (const d of [24, 20, 16]) {

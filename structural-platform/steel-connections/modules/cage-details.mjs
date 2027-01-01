@@ -7,7 +7,7 @@
  */
 import { given, step } from '../engine/core.mjs'
 import * as F from './base.mjs'
-import { legLayout, legLengths } from './pedestal.mjs'
+import { besideLeast, cageLayout, legLayout, legLengths } from './pedestal.mjs'
 
 const YES = '#1b7f4d'; const NO = '#b3261e'; const SURFACE = '#1f2f45'; const ZONE = '#355e86'
 const same = (a, b) => Math.abs(a - b) < 0.05
@@ -93,7 +93,12 @@ export function cageDetails(i, grid, b, trace, { vi, n: format }) {
   if (U) {
     add(head(m('Chân L ở đỉnh bệ: chân nào nằm sát neo', 'Top legs: which ones run beside an anchor')))
     const dirs = [U.N, U.B].filter(Boolean); const near = (d, v) => Math.min(...d.lines.map(a => Math.abs(a - v))); const touch = (i.rod.d + c.db) / 2
-    add(text(m('Hai thanh L ở hai mặt đối diện úp vào nhau. Chân L được dẫn sang sát bu lông neo khi độ lệch khỏi thanh đứng không quá 1:6 trên đoạn đến neo đầu tiên (mượn từ 10.7.4.1); chân không dẫn được thì chạy thẳng. Mỗi dãy neo nhận nhiều nhất một chân ở mỗi bên.', 'The two L bars on opposite faces meet. A leg is led beside an anchor where it leaves the line of its bar by no more than 1 in 6 up to the first anchor (borrowed from 10.7.4.1); otherwise it runs straight. Each line of anchors takes at most one leg on either side.')))
+    const kept = { vi: '', en: '' }; if (c.beside) for (const d of dirs) {
+      const least = besideLeast(i, d); const line = cageLayout(i).beside[d.dir]
+      kept.vi += least >= c.beside ? ` Theo phương ${d.dir}, mỗi dãy bu lông có ${c.beside} chân L sát bên${line ? ', thép dọc đặt thẳng hàng với các chân này' : ''}.` : ` Theo phương ${d.dir} không đặt được đủ ${c.beside} chân L sát mỗi dãy bu lông: số thanh hoặc khoảng trống giữa các thanh không đủ.`
+      kept.en += least >= c.beside ? ` Along ${d.dir} each anchor line has ${c.beside === 1 ? 'one leg' : 'two legs'} beside it${line ? ', and the bars stand in line with these legs' : ''}.` : ` Along ${d.dir} there is no place for ${c.beside === 1 ? 'one leg' : 'two legs'} beside each anchor line: too few bars, or too little space between them.`
+    }
+    add(text(m(`Hai thanh L ở hai mặt đối diện úp vào nhau.${kept.vi} Chân L được dẫn sang sát bu lông neo khi độ lệch khỏi thanh đứng không quá 1:6 trên đoạn đến neo đầu tiên (mượn từ 10.7.4.1); chân không dẫn được thì chạy thẳng. Mỗi dãy neo nhận nhiều nhất một chân ở mỗi bên.`, `The two L bars on opposite faces meet.${kept.en} A leg is led beside an anchor where it leaves the line of its bar by no more than 1 in 6 up to the first anchor (borrowed from 10.7.4.1); otherwise it runs straight. Each line of anchors takes at most one leg on either side.`)))
     add(table([m('Phương', 'Direction'), m('Thanh đứng tại', 'Bar at'), m('Chân L tại', 'Leg at'), m('Khe hở đến neo', 'Clear distance to the anchor'), m('Kết luận', 'Result')], dirs.flatMap(d => d.legs.filter(l => l.v >= -1e-6).map(l => [`${d.dir}, z = ${n(d.z)}`, pm(l.from), Math.abs(l.from) < 1e-6 ? n(l.v) : pm(l.v), n(near(d, l.v) - touch, 1), l.clash ? m('Trùng bu lông neo, không tính: cần dịch thanh', 'Clashes with an anchor, does not count: move the bar') : l.corner ? m('Thanh góc, chạy dọc mặt bệ', 'Corner bar, runs along the face') : l.beside ? m(`Nằm sát neo, dịch ${n(Math.abs(l.v - l.from), 1)}`, `Beside an anchor, shifted ${n(Math.abs(l.v - l.from), 1)}`) : m(`Chạy thẳng, không sát neo (dịch tối đa ${n(d.most, 1)})`, `Runs straight, not beside an anchor (shift up to ${n(d.most, 1)})`)]))))
     const joined = dirs.every(d => legLengths(i, d).joined)
     if (c.join === 'WELD') add(text(m('Hai chân L hàn chịu lực coi như một chữ U liên tục, móc ở cả hai mặt bệ. Mối hàn phải truyền được ít nhất:', 'Two legs joined by a load-bearing weld count as one continuous U, hooked at both faces. The weld has to carry at least:')), line(step('F_{w}', '1.25f_{y}·πd_{bar}^{2}/4', '1.25 · [f] · π · [d]^{2} / 4', { f: c.fy, d: c.db }, 1.25 * c.fy * Math.PI * c.db ** 2 / 4, 'kN', 'ACI 318-19 25.5.7.1')))

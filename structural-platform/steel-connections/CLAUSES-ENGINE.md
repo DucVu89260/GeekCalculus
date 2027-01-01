@@ -21,7 +21,8 @@ Every formula, factor and clause number of `engine/anchors.mjs`, `modules/bases.
 | 17.7.1.1, Fig. R17.7.2.1b | near row took V/n_r for any spacing; steel shear V/n | near row takes the whole V when s < c_a1,1 (Case 3); steel shear of one row carries V. Anchors welded to the plate: far row only |
 | 17.7.2.1.2 | reduced c'_a1 could exceed c_a1 | c'_a1 ≤ c_a1 |
 | 17.6.2.2.3 | 3.9√f'c h_ef^(5/3) for hooked bolts as well | headed anchors only |
-| Table 17.5.1.3.1 | anchors at any spacing were one group | at the critical spacing (3h_ef, 2c_Na, 3c_a1) and above, the worst single row |
+| Table 17.5.1.3.1 | anchors at any spacing were one group | at the critical spacing (3h_ef, 2c_Na, 3c_a1) and above, the worst single row with its own tension; c_Na of both bond stresses each with its own spacing |
+| 17.7.2.1(d) | side breakout at the smaller side edge only | both side edges, the worse one kept |
 | 17.6.4.1.1, 17.6.4.2 | corner reduction missing for s ≥ 6c_a1 | single corner anchor |
 | 17.3.1 | no limit for cast-in anchors | f'c ≤ 68.9 MPa in the formulas; post-installed above 55 MPa is a review item |
 | Table 17.5.3(a) | grade 8.8 counted as ductile | always brittle, and a tick for other steels |

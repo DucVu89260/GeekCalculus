@@ -92,3 +92,24 @@ test('post-installed: k_c, k_cp, grout pad, strong concrete and hole diameter', 
 test('Table 20.2.2.4(a): anchor reinforcement above 550 MPa does not count', () => {
   near(at(run(headedAnchor, { 'conc.As': 1000, 'conc.fy': 800 }), 'rebar').capacity, 0.75 * 1000 * 550)
 })
+
+test('17.7.2.1(d): both side edges are checked and the worse one is kept', () => {
+  // One row of 5 at s 160, edge ahead 200. At the 150 mm side edge V/5, at the 200 mm one (s < 200) the whole V: 48 kN on 36.63 kN.
+  const base = { nx: 1, ny: 5, sy: 160, cx1: 200, cx2: 100, 'conc.h': 2000, 'rod.hef': 200 }
+  for (const [cy1, cy2] of [[150, 200], [200, 150], [200, 200], [5000, 200]]) { const s = at(run(headedAnchor, { ...base, cy1, cy2 }, { V: 48 }), 'shearBreakoutSide'); near(s.demand, 48000); near(s.capacity, 36630) }
+})
+
+test('Table 17.5.2: a separate row is checked with its own tension', () => {
+  // Rows at 700 ≥ 3 · 200, N 60 kN and M 20 kN·m: 58.57 kN on the row 900 from its edge, 1.43 kN on the row 60 from the other edge.
+  const r = run(headedAnchor, { nx: 2, ny: 1, sx: 700, cx1: 900, cx2: 60, cy1: 900, cy2: 900, 'rod.hef': 200 }, { N: 60, M: 20 }); const b = at(r, 'breakout')
+  near(b.demand, 30000 + 20e6 / 700); near(b.capacity, 0.7 * 50 * 200 ** 1.5)
+  // Three rows of two: 120/6 + 10e6 · 700/(2 · 2 · 700²) per anchor on the outer row.
+  const t = at(run(headedAnchor, { nx: 3, ny: 2, sx: 700, cx1: 900, cx2: 900, cy1: 900, cy2: 900, 'rod.hef': 200 }, { N: 120, M: 10 }), 'breakout'); near(t.demand, 2 * (20000 + 10e6 / 2800))
+})
+
+test('Table 17.6.5.2.5: each c_Na goes with its own critical spacing', () => {
+  // d 20, h_ef 300, outdoor table, cracked, sustained: c_Na = 200 · √(4.5/7.6) = 153.9 or 97.3. At s = 200 the first makes one group:
+  // N_ag = (307.8 + 200)/307.8 · 0.4 · 1.4 · π · 20 · 300 = 17 414 N, φ 0.65, against 20 kN.
+  const r = run(adhesiveAnchor, { 'rod.product': '', 'rod.env': 'OUT', 'rod.d': 20, 'rod.hef': 300, 'rod.d0': 24, 'rod.kc': 7, nx: 2, ny: 1, sx: 200, cx1: 800, cx2: 800, cy1: 800, cy2: 800, 'conc.h': 600, sustained: 0.3 }, { N: 20, V: 5 })
+  near(at(r, 'bond').ratio, 1.767); near(at(r, 'pryout').capacity, 24380)
+})

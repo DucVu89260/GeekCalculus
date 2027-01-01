@@ -17,11 +17,20 @@ function strengthLevel(ctx, factor) { const aci = context({ edition: ctx.edition
 const raised = (sym, value, k) => (k === 1 ? [] : [step(`${sym}_{u}`, `k·${sym}`, '[k] · [v]', { k, v: value }, k * value, 'kN', '')])
 const ratioOf = (aci, id) => Math.max(0, ...aci.checks.filter(c => c.id === id).map(c => c.ratio))
 
-/** A concrete strength in tension of the group, or of the worst separate part of it at or beyond the critical spacing (Table 17.5.1.3.1). */
-function groupTension(aci, id, { x, y, T, Tmax, e, lead, critical }, strength) {
-  const p = A.separate(x, y, critical); const Tp = p.parts === 1 ? T : p.nx > 1 ? Tmax * (p.ny > 1 ? 1 : y.n) : T / p.ny; const q = strength(p.x, p.y, p.nx > 1 ? 0 : e)
-  aci.check(id, 'anchor', q, Tp, p.parts === 1 ? lead : [...lead, given('N_{ua}', Tp, 'kN', 'ACI 318-19 Table 17.5.1.3.1', ['khoảng cách neo không nhỏ hơn khoảng cách tới hạn: phần tách riêng bất lợi nhất', 'spacing not below the critical one: the worst separate part'])]); return q
+/**
+ * The group, or the worst separate part of it at or beyond the critical spacing (Table 17.5.1.3.1). Each row along x is taken with
+ * its own tension and edges: the tension falls linearly from Tmax at edge x.a and adds up to T.
+ */
+export function worstPart({ x, y, T, Tmax, e, critical }, strength) {
+  const p = A.separate(x, y, critical); const near = p.ny > 1 ? 1 : y.n
+  if (p.nx === 1) return { parts: p.parts, demand: T / p.ny, q: strength(p.x, p.y, e) }
+  const drop = 2 * (Tmax - T / (x.n * y.n)) / (x.n - 1)
+  return Array.from({ length: x.n }, (_, j) => ({ parts: p.parts, demand: near * (Tmax - j * drop), q: strength({ a: x.a + j * x.s, n: 1, s: 0, b: x.b + (x.n - 1 - j) * x.s }, p.y, 0) })).reduce((a, b) => (b.demand / b.q.Rn > a.demand / a.q.Rn ? b : a))
 }
+function checkPart(aci, id, lead, { parts, demand, q }) {
+  aci.check(id, 'anchor', q, demand, parts === 1 ? lead : [...lead, given('N_{ua}', demand, 'kN', 'ACI 318-19 Table 17.5.1.3.1', ['khoảng cách neo không nhỏ hơn khoảng cách tới hạn: phần tách riêng bất lợi nhất, với lực kéo của chính nó', 'spacing not below the critical one: the worst separate part, with its own tension'])]); return q
+}
+const groupTension = (aci, id, o, strength) => checkPart(aci, id, o.lead, worstPart(o, strength))
 /** Tension limit states of a group. T = total tension, Tmax = largest rod, in N at strength level. */
 function anchorTension(aci, { r, x, y, hef, conc, T, Tmax, e, lead, eh, rows, phi }) {
   const g = 'anchor'; const ids = ['aciSteel', 'breakout', 'pullout', 'blowout', 'blowoutSide', 'rebar']
@@ -51,17 +60,17 @@ function anchorShear(aci, { r, x, y, hef, conc, V, lead, post = null, steel, le,
   const g = 'anchor'; const rows = x.n > 1; const all = !rows || (welded && x.s < 0.6 * x.a); const nv = all ? x.n * y.n : y.n
   aci.check('aciShear', g, steel ?? A.steelShear(r, conc.grout > 0, undefined, phi), V / nv, [...lead, step('V_{u,i}', all ? 'V_{u}/n' : 'V_{u}/n_{y}', '[V] / [n]', { V, n: nv }, V / nv, 'kN', rows ? 'ACI 318-19 17.7.1.1, R17.7.2.1' : '')])
   const base = { ha: conc.h, r, hef, fc: conc.fc, cracked: conc.cracked, le }
-  const lines = (q, c, across, parallel, [near, far], [nearLabel, farLabel]) => {
-    const merged = q.n > 1 && q.s < c
-    const one = (id, label, ca1, D, more) => {
-      const cut = A.separate({ n: 1 }, across, 3 * ca1)
-      aci.check(id, g, A.breakoutShear({ ...base, ca1, y: cut.y, parallel }, label), D / cut.ny, [...lead, ...more, ...(cut.ny > 1 ? [step('V_{ua}', 'V_{u,1}/n', '[V] / [n]', { V: D, n: cut.ny }, D / cut.ny, 'kN', 'ACI 318-19 Table 17.5.1.3.1')] : [])])
+  // edges: the edge ahead of the shear, or both side edges, of which the worse one is kept (17.7.2.1(d)).
+  const lines = (q, edges, across, parallel, [near, far], [nearLabel, farLabel]) => {
+    const one = (id, label, trials) => {
+      const { ca1, D, more, cut, b } = trials.map(t => { const cut = A.separate({ n: 1 }, across, 3 * t.ca1); return { ...t, cut, b: A.breakoutShear({ ...base, ca1: t.ca1, y: cut.y, parallel }, label) } }).reduce((m, t) => (t.D / t.cut.ny / t.b.Rn > m.D / m.cut.ny / m.b.Rn ? t : m))
+      aci.check(id, g, b, D / cut.ny, [...lead, ...more, ...(cut.ny > 1 ? [step('V_{ua}', 'V_{u,1}/n', '[V] / [n]', { V: D, n: cut.ny }, D / cut.ny, 'kN', 'ACI 318-19 Table 17.5.1.3.1')] : [])])
     }
-    if (!welded || q.n === 1) one(near, nearLabel, c, merged ? V : V / q.n, q.n === 1 ? [] : [merged ? given('V_{u,1}', V, 'kN', 'ACI 318-19 Fig. R17.7.2.1b', ['s < c_{a1,1}, trường hợp 3: toàn bộ V', 's < c_{a1,1}, Case 3: the whole V']) : step('V_{u,1}', 'V_{u}/n_{r}', '[V] / [n]', { V, n: q.n }, V / q.n, 'kN', 'ACI 318-19 Fig. R17.7.2.1b')])
-    if (q.n > 1) one(far, farLabel, c + (q.n - 1) * q.s, V, [given('V_{u,1}', V, 'kN', welded ? 'ACI 318-19 17.7.2.1.4' : 'ACI 318-19 Fig. R17.7.2.1b', ['hàng xa mép chịu toàn bộ V', 'the far row takes the whole V'])])
+    if (!welded || q.n === 1) one(near, nearLabel, edges.map(c => { const merged = q.n > 1 && q.s < c; return { ca1: c, D: merged ? V : V / q.n, more: q.n === 1 ? [] : [merged ? given('V_{u,1}', V, 'kN', 'ACI 318-19 Fig. R17.7.2.1b', ['s < c_{a1,1}, trường hợp 3: toàn bộ V', 's < c_{a1,1}, Case 3: the whole V']) : step('V_{u,1}', 'V_{u}/n_{r}', '[V] / [n]', { V, n: q.n }, V / q.n, 'kN', 'ACI 318-19 Fig. R17.7.2.1b')] } }))
+    if (q.n > 1) one(far, farLabel, edges.map(c => ({ ca1: c + (q.n - 1) * q.s, D: V, more: [given('V_{u,1}', V, 'kN', welded ? 'ACI 318-19 17.7.2.1.4' : 'ACI 318-19 Fig. R17.7.2.1b', ['hàng xa mép chịu toàn bộ V', 'the far row takes the whole V'])] })))
   }
-  lines(x, x.a, y, false, ['shearBreakout', 'shearBreakoutBack'], [['Bê tông vỡ do cắt, hàng neo sát mép', 'Concrete breakout in shear, row next to the edge'], ['Bê tông vỡ do cắt, hàng neo xa mép', 'Concrete breakout in shear, far row']])
-  lines(y, Math.min(y.a, y.b), x, true, ['shearBreakoutSide', 'shearBreakoutSideBack'], [['Bê tông vỡ do cắt song song mép bên', 'Concrete breakout, shear parallel to the side edge'], ['Bê tông vỡ do cắt song song mép bên, dãy neo xa mép', 'Concrete breakout, shear parallel to the side edge, far line']])
+  lines(x, [x.a], y, false, ['shearBreakout', 'shearBreakoutBack'], [['Bê tông vỡ do cắt, hàng neo sát mép', 'Concrete breakout in shear, row next to the edge'], ['Bê tông vỡ do cắt, hàng neo xa mép', 'Concrete breakout in shear, far row']])
+  lines(y, [...new Set([y.a, y.b])], x, true, ['shearBreakoutSide', 'shearBreakoutSideBack'], [['Bê tông vỡ do cắt song song mép bên', 'Concrete breakout, shear parallel to the side edge'], ['Bê tông vỡ do cắt song song mép bên, dãy neo xa mép', 'Concrete breakout, shear parallel to the side edge, far line']])
   aci.check('pryout', g, pry ?? A.pryout(wholeGroup(x, y, 3 * hef, (p, q) => A.breakoutTension({ x: p, y: q, hef, fc: conc.fc, cracked: conc.cracked, post, hooked })), hef, undefined, kcp, x.n * y.n), V, lead)
   return () => Math.max(...['aciShear', 'shearBreakout', 'shearBreakoutBack', 'shearBreakoutSide', 'shearBreakoutSideBack', 'pryout'].map(id => ratioOf(aci, id)))
 }
@@ -82,7 +91,7 @@ function castRules(ctx, { rod, conc, spacing, edge, label, fcAbove = conc.fc > A
   ctx.note('Điều kiện áp dụng ACI 318-19 Chương 17: bê tông thường (λ_{a} = 1); lực cắt đi qua trọng tâm nhóm neo, không xoắn; mỗi neo có đai ốc hoặc bản neo riêng, không dùng chung một bản thép ở đầu chôn (17.1.5), hình dạng đầu neo hoặc móc đã được chứng minh đạt 1,4N_{p} trong bê tông không nứt (17.1.2); không có tải mỏi chu kỳ lớn hoặc va đập (17.1.4); không có neo khác ở gần hơn 3h_{ef} khi kéo hoặc 3c_{a1} khi cắt (17.2.1.1).', 'Conditions of ACI 318-19 Chapter 17: normalweight concrete (λ_{a} = 1); the shear passes through the centroid of the group, without torsion; each anchor has its own nut or plate, not one steel plate shared at the embedded end (17.1.5), and a head or hook geometry shown to reach 1.4N_{p} in uncracked concrete (17.1.2); no high-cycle fatigue or impact (17.1.4); no other anchors closer than 3h_{ef} in tension or 3c_{a1} in shear (17.2.1.1).')
 }
 /** How shear was shared between the rows. */
-const shearNote = (ctx, welded) => ctx.note(welded ? 'Lực cắt: các neo coi như hàn vào bản thép, hàng xa mép chịu toàn bộ V khi kiểm tra bê tông vỡ (ACI 318-19 17.7.2.1.4). Coi vòng đệm hàn vào bản đế tương đương neo hàn vào bản là giả thiết của người thiết kế.' : 'Lực cắt: các neo không hàn vào bản thép. Khi s < c_{a1,1} hàng sát mép chịu toàn bộ V; khi s ≥ c_{a1,1} xét cả V/n_{r} trên hàng sát mép và V trên hàng xa mép (ACI 318-19 R17.7.2.1, Fig. R17.7.2.1b). Thép neo kiểm tra với một hàng chịu toàn bộ V để phù hợp với mặt vỡ (17.7.1.1). Cách này cũng dùng cho mép bên, nơi tiêu chuẩn không nêu riêng.', welded ? 'Shear: the anchors count as welded to the plate, and the far row takes the whole V in concrete breakout (ACI 318-19 17.7.2.1.4). Treating washers welded to the base plate as anchors welded to it is an assumption of the designer.' : 'Shear: the anchors are not welded to the plate. Where s < c_{a1,1} the near row takes the whole V; where s ≥ c_{a1,1} both V/n_{r} on the near row and V on the far row are checked (ACI 318-19 R17.7.2.1, Fig. R17.7.2.1b). The anchor steel is checked with one row taking the whole V, consistent with the breakout surface (17.7.1.1). The same rule is used at a side edge, where the code gives none.')
+const shearNote = (ctx, welded) => ctx.note(welded ? 'Lực cắt: các neo coi như hàn vào bản thép, hàng xa mép chịu toàn bộ V khi kiểm tra bê tông vỡ (ACI 318-19 17.7.2.1.4). Coi vòng đệm hàn vào bản đế tương đương neo hàn vào bản là giả thiết của người thiết kế.' : 'Lực cắt: các neo không hàn vào bản thép. Khi s < c_{a1,1} hàng sát mép chịu toàn bộ V; khi s ≥ c_{a1,1} xét cả V/n_{r} trên hàng sát mép và V trên hàng xa mép (ACI 318-19 R17.7.2.1, Fig. R17.7.2.1b). Thép neo kiểm tra với một hàng vuông góc với V chịu toàn bộ V để phù hợp với mặt vỡ (17.7.1.1). Khi kiểm tra bê tông vỡ ở hai mép bên, cách chia V này được áp dụng tương tự cho các dãy neo song song mép, vì tiêu chuẩn không nêu riêng; thép neo không kiểm tra lại theo cách chia đó.', welded ? 'Shear: the anchors count as welded to the plate, and the far row takes the whole V in concrete breakout (ACI 318-19 17.7.2.1.4). Treating washers welded to the base plate as anchors welded to it is an assumption of the designer.' : 'Shear: the anchors are not welded to the plate. Where s < c_{a1,1} the near row takes the whole V; where s ≥ c_{a1,1} both V/n_{r} on the near row and V on the far row are checked (ACI 318-19 R17.7.2.1, Fig. R17.7.2.1b). The anchor steel is checked with one row across V taking the whole V, consistent with the breakout surface (17.7.1.1). For concrete breakout at the two side edges the same sharing is applied by analogy to the lines along the edge, as the code gives no rule; the anchor steel is not checked again for that sharing.')
 
 /** Bearing length and rod tension. C = axial compression (tension negative), M ≥ 0. */
 export function baseForces(ctx, { N, B, f, fc, ratio }, C, M) {
@@ -409,4 +418,4 @@ export const expansionAnchor = {
 }
 
 // Shared by the other anchorage calculators.
-export { CATEGORY_PHI, ISO_AREA, anchorShear, anchorTension, baseFigure, groupTension, groutStep, postInstalled, wholeGroup, columnBase, concrete, factorField, plateBase, raised, ratioOf, rodFields, runBase, shearFields, strengthLevel }
+export { CATEGORY_PHI, ISO_AREA, anchorShear, anchorTension, baseFigure, checkPart, groupTension, groutStep, postInstalled, wholeGroup, columnBase, concrete, factorField, plateBase, raised, ratioOf, rodFields, runBase, shearFields, strengthLevel }

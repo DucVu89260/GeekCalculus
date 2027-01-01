@@ -17,7 +17,7 @@
 import { given, limit, step } from '../engine/core.mjs'
 import * as A from '../engine/anchors.mjs'
 import * as F from './base.mjs'
-import { CATEGORY_PHI, ISO_AREA, anchorShear, factorField, groupTension, groutStep, postInstalled, raised, ratioOf, strengthLevel, wholeGroup } from './bases.mjs'
+import { CATEGORY_PHI, ISO_AREA, anchorShear, checkPart, factorField, groupTension, groutStep, postInstalled, raised, ratioOf, strengthLevel, wholeGroup, worstPart } from './bases.mjs'
 import { CONCRETE_TCVN, concreteOf } from './anchor-products.mjs'
 import { scene } from '../../standards/wind/scene.mjs'
 import { hexagon, prism } from './models3d.mjs'
@@ -148,16 +148,15 @@ export const adhesiveAnchor = {
     const xs = Array.from({ length: nx }, (_, q) => (q - (nx - 1) / 2) * sx); const I = ny * xs.reduce((a, x) => a + x * x, 0)
     if (M > 0 && !I) { ctx.review('moment', g, ['Neo chịu mô men', 'Anchors in bending'], ['Cần ít nhất hai hàng neo theo phương x để chịu mô men. Các kiểm tra còn lại chưa kể mô men này.', 'At least two rows along x are needed to carry the moment. The other checks leave this moment out.']); M = 0 }
     const all = xs.map(x => load.N / n + (I ? M * x / I : 0)); const pulled = all.filter(t => t > 1e-9); let nr = () => 0; let vr = () => 0; const y = { a: i.cy1, n: ny, s: sy, b: i.cy2 }
-    // Anchors at or beyond 2c_Na do not act as a group in bond (Table 17.5.1.3.1).
-    const bondSpacing = 20 * d * Math.sqrt((tauLow || tauU) / 7.6)
-    const bondOf = (x, e, lead = [], across = y) => {
-      const one = (u, more = []) => bondTension({ x, y: across, d, hef, tau, tauU: u, cracked, e, cac, phi: phiC, lead: [...lead, ...more] })
-      if (!tauLow) return one(tauU)
-      // Table 17.6.5.2.5 with sustained tension: c_Na from τ_uncr and from 0.4τ_uncr, the smaller strength governs.
-      const full = one(tauU).Rn; const low = one(tauLow).Rn; const [u, other, Rother] = full <= low ? [tauU, tauLow, low] : [tauLow, tauU, full]; const name = x.n * across.n > 1 ? 'N_{ag}' : 'N_{a}'
-      const b = one(u, [u === tauLow ? step('τ_{uncr}', ['0.4τ_{uncr} cho c_{Na}: giá trị cho sức kháng nhỏ hơn', '0.4τ_{uncr} for c_{Na}: the value that gives the smaller strength'], '0.4 · [t]', { t: tauU }, u, 'MPa', where) : given('τ_{uncr}', u, 'MPa', where, ['cho c_{Na}, chưa nhân 0,4: giá trị cho sức kháng nhỏ hơn', 'for c_{Na}, not multiplied by 0.4: the value that gives the smaller strength'])])
-      b.steps.push(given(`${name}'`, Rother, 'kN', where, [`với c_{Na} tính từ τ_{uncr} = ${show(other)} MPa: không nhỏ hơn, không khống chế`, `with c_{Na} from τ_{uncr} = ${show(other)} MPa: not smaller, does not govern`]))
-      return b
+    // Table 17.6.5.2.5 with sustained tension: c_Na from τ_uncr and from 0.4τ_uncr, the worse result governs. Each goes with its own
+    // critical spacing 2c_Na, at or beyond which the anchors do not act as a group in bond (Table 17.5.1.3.1).
+    const trials = tauLow ? [tauU, tauLow] : [tauU]; const bondSpacing = u => 20 * d * Math.sqrt(u / 7.6)
+    const bondOf = (u, lead = []) => (x, across, e = 0) => bondTension({ x, y: across, d, hef, tau, tauU: u, cracked, e, cac, phi: phiC, lead })
+    const bondLine = u => (!tauLow ? [] : u === tauLow ? [step('τ_{uncr}', ['0.4τ_{uncr} cho c_{Na}: giá trị cho kết quả bất lợi hơn', '0.4τ_{uncr} for c_{Na}: the value that gives the worse result'], '0.4 · [t]', { t: tauU }, u, 'MPa', where)] : [given('τ_{uncr}', u, 'MPa', where, ['cho c_{Na}, chưa nhân 0,4: giá trị cho kết quả bất lợi hơn', 'for c_{Na}, not multiplied by 0.4: the value that gives the worse result'])])
+    const worstBond = (o, lead) => {
+      const all = trials.map(u => ({ u, ...worstPart({ ...o, critical: bondSpacing(u) }, bondOf(u, [...lead, ...bondLine(u)])) })).sort((a, b) => b.demand / b.q.Rn - a.demand / a.q.Rn); const [w, other] = all
+      if (other) w.q.steps.push(given(`${o.x.n * o.y.n > other.parts ? 'N_{ag}' : 'N_{a}'}'`, other.q.Rn, 'kN', where, [`với c_{Na} tính từ τ_{uncr} = ${show(other.u)} MPa: không khống chế`, `with c_{Na} from τ_{uncr} = ${show(other.u)} MPa: does not govern`]))
+      return w
     }
     if (pulled.length) {
       const T = ny * pulled.reduce((a, b) => a + b, 0); const top = Math.max(...pulled); const m = pulled.length; const first = nx - m; const mean = xs.slice(first).reduce((a, x) => a + x, 0) / m; const e = Math.abs(ny * all.slice(first).reduce((a, t, q) => a + t * xs[first + q], 0) / T - mean)
@@ -166,7 +165,7 @@ export const adhesiveAnchor = {
       aci.check('aciSteel', g, A.steelTension(r, ['Thân neo chịu kéo, một neo', 'Anchor steel in tension, one anchor'], rod.ductile ? 0.75 : 0.65), k * top, lead)
       const pull = { x, y, T: k * T, Tmax: k * top, e }
       groupTension(aci, 'breakout', { ...pull, lead: [...lead, ...cacLead], critical: 3 * hef }, (p, q, ec) => A.breakoutTension({ x: p, y: q, hef, fc, cracked, e: ec, post }))
-      const bond = groupTension(aci, 'bond', { ...pull, lead, critical: bondSpacing }, (p, q, ec) => bondOf(p, ec, [...bondLead, ...cacLead], q))
+      const bond = checkPart(aci, 'bond', lead, worstBond(pull, [...bondLead, ...cacLead]))
       if (share > 0) {
         const Ns = share * top
         aci.check('sustained', g, limit(['Bám dính dưới lực kéo dài hạn, một neo', 'Bond under sustained tension, one anchor'], 0.55 * bond.Nba, phiC, 'kN', 'ACI 318-19 17.5.2.2', [...bondLead, step('N_{ba}', 'λ_{a}τπd_{a}h_{ef}', '1 · [t] · π · [d] · [h]', { t: tau, d, h: hef }, bond.Nba, 'kN', 'ACI 318-19 Eq. 17.6.5.2.1'), step('0.55N_{ba}', '', '0.55 · [N]', { N: bond.Nba }, 0.55 * bond.Nba, 'kN', 'ACI 318-19 17.5.2.2')]),
@@ -178,7 +177,7 @@ export const adhesiveAnchor = {
       const lead = [given('V', V, 'kN', '', load.V < 0 ? ['V âm: hướng về mép c_{x2}', 'negative V: acts towards edge c_{x2}'] : ['V dương: hướng về mép c_{x1}', 'positive V: acts towards edge c_{x1}']), ...raised('V', V, k)]; const x = { a: ahead, n: nx, s: sx, b: behind }; const Vsa = 0.6 * r.Ase * r.futa
       const steel = limit(['Thân neo chịu cắt, một neo', 'Anchor steel in shear, one anchor'], rod.grout ? 0.8 * Vsa : Vsa, rod.ductile ? 0.65 : 0.6, 'kN', 'ACI 318-19 17.7.1', [step('V_{sa}', '0.6A_{se,V}f_{uta}', '0.6 · [A] · [f]', { A: r.Ase, f: r.futa }, Vsa, 'kN', 'ACI 318-19 Eq. 17.7.1.2b'), ...groutStep(rod, Vsa)])
       // Pryout of the whole group: the smaller of the breakout and the bond strength in tension, 17.7.3.
-      const Ncb = wholeGroup(x, y, 3 * hef, (p, q) => A.breakoutTension({ x: p, y: q, hef, fc, cracked, post })); const Na = wholeGroup(x, y, bondSpacing, (p, q) => bondOf(p, 0, [], q)); const kcp = A.kcpOf(hef); const Ncp = Math.min(Ncb, Na)
+      const Ncb = wholeGroup(x, y, 3 * hef, (p, q) => A.breakoutTension({ x: p, y: q, hef, fc, cracked, post })); const Na = Math.min(...trials.map(u => wholeGroup(x, y, bondSpacing(u), bondOf(u)))); const kcp = A.kcpOf(hef); const Ncp = Math.min(Ncb, Na)
       const [cb, na, cp, vp, eqs] = n > 1 ? ['N_{cbg}', 'N_{ag}', 'N_{cpg}', 'V_{cpg}', ['17.7.3.1.2', 'Eq. 17.7.3.1b']] : ['N_{cb}', 'N_{a}', 'N_{cp}', 'V_{cp}', ['17.7.3.1.1', 'Eq. 17.7.3.1a']]
       const pry = limit(['Bê tông bật ngược do cắt (pryout)', 'Concrete pryout'], kcp * Ncp, 0.7, 'kN', 'ACI 318-19 17.7.3', [given(cb, Ncb, 'kN', 'ACI 318-19 17.6.2', ['vỡ chóp của cả nhóm', 'breakout of the whole group']), given(na, Na, 'kN', 'ACI 318-19 17.6.5', ['bám dính của cả nhóm', 'bond of the whole group']), step(cp, `min(${na}; ${cb})`, 'min([a] ; [c])', { a: Na, c: Ncb }, Ncp, 'kN', `ACI 318-19 ${eqs[0]}`), step(vp, `k_{cp}${cp}`, '[k] · [N]', { k: kcp, N: Ncp }, kcp * Ncp, 'kN', `ACI 318-19 ${eqs[1]}`)])
       vr = anchorShear(aci, { r, x, y, hef, conc, V: k * V, lead, steel, pry })

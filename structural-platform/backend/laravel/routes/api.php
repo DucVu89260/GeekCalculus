@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PersonalPdfNoteController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectRecordController;
 use App\Http\Controllers\MemberForceController;
 use App\Http\Controllers\StandardsController;
 use App\Http\Controllers\StandardsReviewController;
@@ -78,7 +79,11 @@ Route::middleware('web')->group(function () {
             Route::get('/{id}', 'show')->whereNumber('id');
             Route::get('/{id}/changes', 'changes')->whereNumber('id');
             Route::get('/{id}/export', 'export')->whereNumber('id');
+            Route::get('/{id}/items/{item}/records', [ProjectRecordController::class, 'records'])->whereNumber(['id', 'item']);
+            Route::get('/{id}/items/{item}/records/{record}', [ProjectRecordController::class, 'record'])->whereNumber(['id', 'item', 'record']);
             Route::middleware('throttle:60,1,project-write')->group(function () {
+                Route::post('/{id}/items/{item}/records', [ProjectRecordController::class, 'storeRecord'])->whereNumber(['id', 'item']);
+                Route::delete('/{id}/items/{item}/records/{record}', [ProjectRecordController::class, 'destroyRecord'])->whereNumber(['id', 'item', 'record']);
                 Route::post('/', 'store');
                 Route::post('/import', 'import');
                 Route::patch('/{id}', 'update')->whereNumber('id');

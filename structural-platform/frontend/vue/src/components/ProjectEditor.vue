@@ -53,7 +53,7 @@ const goTo = key => document.getElementById(`pe-${key}`)?.scrollIntoView({ behav
         <ProjectFields v-else :locale="locale" :fields="s.fields" :data="draft.data" :errors="fieldErrors" :placeholders="placeholders" />
         <p v-if="s.id === 'geometry' && slope" class="hint" data-slope>{{ m('Độ dốc', 'Slope') }}: {{ n(slope.theta) }}° = {{ n(slope.percent) }} %<template v-if="slope.ridge !== null"> · {{ m('đỉnh mái', 'ridge') }} {{ n(slope.ridge) }} m</template></p></section>
       <ul v-if="hasLoads" class="hint"><li v-for="note in loadNotes(locale)" :key="note">{{ note }}</li></ul>
-      <slot />
+      <slot :dirty="dirty" />
     </div>
     <CfsBeamReport v-if="showReport" :source="source" :build="buildLoadReport" :locale="locale" :name="`${project.name} · ${draft.name}`" @close="showReport = false" />
   </section>

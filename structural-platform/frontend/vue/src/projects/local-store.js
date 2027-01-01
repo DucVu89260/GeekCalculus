@@ -4,6 +4,7 @@ import { STATUSES, TYPES, changesOf, checkData, itemSections, projectSections } 
 const FORMAT = 'geekcalculus-project'
 const MAX_ITEMS = 200; const MAX_LOG = 200
 const copy = value => JSON.parse(JSON.stringify(value))
+const SHAPES = { slot: /^[a-z0-9][a-z0-9_-]{0,79}$/, module: /^[a-z0-9][a-z0-9_/-]{0,79}$/ }
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export function projectRequest({ storage, key, user, method, path, body, page, fail }) {
@@ -34,6 +35,13 @@ export function projectRequest({ storage, key, user, method, path, body, page, f
   const create = (name, status, data, items) => ({ id: newId(), user_id: user.id, name, status, data, version: 1, created_at: now, updated_at: now, items, log: [] })
   const createItem = (kind, name, status, data) => ({ id: newId(), kind, name, status, data, version: 1, created_at: now, updated_at: now })
 
+  const recordOf = r => {
+    if (!isObject(r) || !['wind', 'sap', 'calc', 'report'].includes(r.kind) || Object.entries(SHAPES).some(([k, p]) => typeof r[k] !== 'string' || !p.test(r[k])) || typeof r.title !== 'string' || !r.title.trim() || [...r.title].length > 200 || !isObject(r.meta) || !isObject(r.payload)) fail(422, 'Invalid record', { record: ['type'] })
+    return copy({ kind: r.kind, slot: r.slot, module: r.module, title: r.title.trim(), meta: r.meta, payload: r.payload })
+  }
+  const addRecord = (item, record) => { item.records ??= []; item.records.push({ ...record, id: newId(), revision: 1 + Math.max(0, ...item.records.filter(r => r.kind === record.kind && r.slot === record.slot).map(r => r.revision)), created_at: now, user_name: user.name || null }) }
+  const currentRecords = item => (item.records ?? []).filter(r => !r.deleted_at && !item.records.some(k => !k.deleted_at && k.kind === r.kind && k.slot === r.slot && k.revision > r.revision)).map(({ kind, slot, module, title, meta, payload }) => ({ kind, slot, module, title, meta, payload }))
+
   if (path === '' && method === 'GET') {
     const sorted = rows.sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
     return { data: sorted.slice((page - 1) * 50, page * 50).map(row => { const { data, ...rest } = show(row); return { ...rest, code: data.code ?? null, item_count: live(row).length } }), meta: { current_page: page, last_page: Math.max(1, Math.ceil(rows.length / 50)), total: rows.length } }
@@ -42,7 +50,26 @@ export function projectRequest({ storage, key, user, method, path, body, page, f
   if (path === '/import' && method === 'POST') {
     if (body.format !== FORMAT || body.version !== 1 || !isObject(body.project) || !Array.isArray(body.items) || body.items.length > MAX_ITEMS || !body.items.every(isObject)) fail(422, 'Not a project file', { format: ['option'] })
     const items = body.items.map((item, i) => createItem(kindOf(item.kind), nameOf(item.name), statusOf(item.status), dataOf(item.data, item.kind, `items.${i}.data`)))
+    body.items.forEach((item, i) => { if (!Array.isArray(item.records ?? [])) fail(422, 'Invalid record', { record: ['type'] }); for (const r of item.records ?? []) addRecord(items[i], recordOf(r)) })
     const project = create(nameOf(body.project.name), statusOf(body.project.status), dataOf(body.project.data, null, 'project.data'), items); log(project, null, 'imported', project.name); all.unshift(project); write(); return full(project)
+  }
+  const inItem = path.match(/^\/([A-Za-z0-9-]+)\/items\/([A-Za-z0-9-]+)\/records(?:\/([A-Za-z0-9-]+))?$/)
+  if (inItem) {
+    const project = rows.find(row => String(row.id) === inItem[1]) ?? fail(404, 'Project not found.'); const item = live(project).find(row => row.id === inItem[2]) ?? fail(404, 'Item not found.')
+    const list = () => ({ data: copy((item.records ?? []).filter(r => !r.deleted_at).sort((a, b) => (a.kind + a.slot < b.kind + b.slot ? -1 : a.kind + a.slot > b.kind + b.slot ? 1 : b.revision - a.revision)).map(({ payload, ...rest }) => rest)) })
+    if (!inItem[3] && method === 'GET') return list()
+    if (!inItem[3] && method === 'POST') {
+      if (item.kind !== 'steel') fail(422, 'This item holds no calculations.')
+      const record = recordOf(body); addRecord(item, record); project.updated_at = now; log(project, item.id, 'stored', `${item.name}: ${record.title}`); write(); return list()
+    }
+    const record = (item.records ?? []).find(r => r.id === inItem[3] && !r.deleted_at) ?? fail(404, 'Record not found.')
+    if (method === 'GET') return { data: copy(record) }
+    if (method === 'DELETE') {
+      if (record.kind === 'report') fail(422, 'An issued report is kept.')
+      // The browser storage is small: the number stays used, the content goes.
+      record.deleted_at = now; record.payload = {}; log(project, item.id, 'removed', `${item.name}: ${record.title}, ${record.revision}`); write(); return list()
+    }
+    fail(405, 'Method not allowed.')
   }
   const match = path.match(/^\/([A-Za-z0-9-]+)(?:\/(items|changes|export)(?:\/([A-Za-z0-9-]+))?)?$/); const project = match && rows.find(row => String(row.id) === match[1])
   if (!project) fail(404, 'Project not found.')
@@ -53,7 +80,7 @@ export function projectRequest({ storage, key, user, method, path, body, page, f
     if (method === 'DELETE') { project.deleted_at = now; log(project, null, 'deleted', project.name); write(); return { data: null } }
   }
   if (part === 'changes' && method === 'GET') return { data: copy(project.log) }
-  if (part === 'export' && method === 'GET') return { data: copy({ format: FORMAT, version: 1, project: { name: project.name, status: project.status, data: project.data }, items: live(project).map(({ kind, name, status, data }) => ({ name, status, kind, data })) }) }
+  if (part === 'export' && method === 'GET') return { data: copy({ format: FORMAT, version: 1, project: { name: project.name, status: project.status, data: project.data }, items: live(project).map(item => ({ name: item.name, status: item.status, kind: item.kind, data: item.data, records: currentRecords(item) })) }) }
   if (part === 'items' && !id && method === 'POST') {
     if (live(project).length >= MAX_ITEMS) fail(422, 'Too many items in one project.')
     const item = createItem(kindOf(body.kind), nameOf(body.name), 'draft', {}); project.items.push(item); project.updated_at = now; log(project, item.id, 'created', item.name); write(); return full(project)

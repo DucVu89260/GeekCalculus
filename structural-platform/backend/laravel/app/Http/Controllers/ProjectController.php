@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ProjectFields;
+use App\Services\ProjectRecords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,56 +12,56 @@ use Illuminate\Validation\Rule;
 /** Projects and their items. A user reaches their own projects, an administrator all of them. Deleting only marks a row. */
 class ProjectController extends Controller
 {
-    private const FORMAT = 'geekcalculus-project';
+    protected const FORMAT = 'geekcalculus-project';
 
     private const MAX_ITEMS = 200;
 
     private const NAME = ['string', 'max:160', 'regex:/\S/u'];
 
-    private function projects(Request $request)
+    protected function projects(Request $request)
     {
         return DB::table('projects')->whereNull('deleted_at')
             ->when($request->user()->role !== 'admin', fn ($q) => $q->where('user_id', $request->user()->id));
     }
 
-    private function project(Request $request, int $id, bool $lock = false): object
+    protected function project(Request $request, int $id, bool $lock = false): object
     {
         return $this->projects($request)->where('id', $id)->when($lock, fn ($q) => $q->lockForUpdate())->first() ?? abort(404, 'Project not found.');
     }
 
-    private function items(int $project)
+    protected function items(int $project)
     {
         return DB::table('project_items')->where('project_id', $project)->whereNull('deleted_at');
     }
 
-    private function item(int $project, int $id): object
+    protected function item(int $project, int $id): object
     {
         return $this->items($project)->where('id', $id)->first() ?? abort(404, 'Item not found.');
     }
 
-    private static function decode(?string $json): array
+    protected static function decode(?string $json): array
     {
         return $json === null ? [] : json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
 
-    private static function encode(array $data): string
+    protected static function encode(array $data): string
     {
         return json_encode((object) $data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
-    private static function present(object $row): array
+    protected static function present(object $row): array
     {
         $keys = ['id', 'name', 'status', 'version', 'created_at', 'updated_at', ...(isset($row->project_id) ? ['project_id', 'kind'] : [])];
 
         return array_intersect_key((array) $row, array_flip($keys)) + ['data' => (object) self::decode($row->data)];
     }
 
-    private function full(Request $request, int $id): array
+    protected function full(Request $request, int $id): array
     {
         return self::present($this->project($request, $id)) + ['items' => $this->items($id)->orderBy('position')->orderBy('id')->get()->map(self::present(...))->all()];
     }
 
-    private function log(Request $request, int $project, ?int $item, string $action, string $subject, array $changes = []): void
+    protected function log(Request $request, int $project, ?int $item, string $action, string $subject, array $changes = []): void
     {
         DB::table('project_changes')->insert(['project_id' => $project, 'project_item_id' => $item, 'user_id' => $request->user()->id, 'action' => $action,
             'subject' => $subject, 'changes' => $changes ? self::encode($changes) : null, 'created_at' => now()]);
@@ -195,14 +196,15 @@ class ProjectController extends Controller
     {
         $strip = fn (array $row) => array_intersect_key($row, array_flip(['name', 'status', 'kind', 'data']));
         $project = $this->full($request, $id);
+        $items = array_map(fn (array $item) => $strip($item) + ['records' => ProjectRecords::current($item['id'])], $project['items']);
 
-        return response()->json(['data' => ['format' => self::FORMAT, 'version' => 1, 'project' => $strip($project), 'items' => array_map($strip, $project['items'])]])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => ['format' => self::FORMAT, 'version' => 1, 'project' => $strip($project), 'items' => $items]])->header('Cache-Control', 'no-store');
     }
 
     /** Always makes a new project, so a file never overwrites one. */
     public function import(Request $request): JsonResponse
     {
-        abort_if(strlen($request->getContent()) > 5 * 1024 * 1024, 413, 'Project file exceeds 5 MB.');
+        abort_if(strlen($request->getContent()) > ProjectRecords::MAX_FILE, 413, 'The project file is too large.');
         $status = fn () => ['required', 'string', Rule::in(ProjectFields::statuses())];
         $input = $request->validate(['format' => ['required', Rule::in([self::FORMAT])], 'version' => ['required', Rule::in([1])],
             'project' => ['required', 'array'], 'project.name' => ['required', ...self::NAME], 'project.status' => $status(), 'project.data' => ['present', 'array'],
@@ -213,11 +215,16 @@ class ProjectController extends Controller
         foreach ($input['items'] as $i => $item) {
             $items[] = ['data' => ProjectFields::check($request->input("items.$i.data"), $item['kind'], "items.$i.data")] + $item;
         }
-        $id = DB::transaction(function () use ($request, $input, $data, $items) {
+        // Read again as objects: the stored results keep the difference between {} and [].
+        $records = array_map(fn ($item) => ProjectRecords::read($item->records ?? []), json_decode($request->getContent(), false, 512, JSON_THROW_ON_ERROR)->items);
+        $id = DB::transaction(function () use ($request, $input, $data, $items, $records) {
             $name = trim($input['project']['name']);
             $id = $this->insertProject($request, $name, $input['project']['status'], $data);
             foreach ($items as $i => $item) {
-                $this->insertItem($id, $i + 1, $item['kind'], trim($item['name']), $item['status'], $item['data']);
+                $row = $this->insertItem($id, $i + 1, $item['kind'], trim($item['name']), $item['status'], $item['data']);
+                foreach ($records[$i] as $record) {
+                    ProjectRecords::add($row, $request->user()->id, $record);
+                }
             }
             $this->log($request, $id, null, 'imported', $name);
 

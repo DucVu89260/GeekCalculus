@@ -65,6 +65,13 @@ export function moduleFromHash() {
   return match && resolveModuleRoute(match[1]) ? match[1] : null
 }
 
+/** Project pages: #/projects, #/projects/<id>, #/projects/<id>/items/<item>. */
+export const projectHref = (id = '', item = '') => `${import.meta.env.BASE_URL}#/projects${id && `/${id}`}${item && `/items/${item}`}`
+export function projectFromHash() {
+  const match = window.location.hash.match(/^#\/projects(?:\/([A-Za-z0-9-]+)(?:\/items\/([A-Za-z0-9-]+))?)?$/)
+  return match ? { id: match[1] ?? '', item: match[2] ?? '' } : null
+}
+
 /** The launcher hands its private code to the design workspace. With a pairing code the page collects it itself and no tab opens. */
 export const sap2000DesignHref = (locale, pair = '') => `${sap2000ApiHref(locale)}&view=design${pair && `&pair=${pair}`}`
 export const sap2000ApiHref = locale => `geekcalculus-sap2000://launch/26.2.0/?lang=${locale === 'en' ? 'en' : 'vi'}`

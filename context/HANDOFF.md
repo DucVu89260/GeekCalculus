@@ -1,5 +1,15 @@
 # Repository handoff
 
+## Projects and their items, 2027-01-01
+
+A project (`#/projects`, `ProjectWorkspace.vue`) holds what its items share: Google Maps position, old and new place names, wind and seismic place of QCVN 02:2022, exposure, standards, default materials. An item (`#/projects/<id>/items/<item>`) is a steel structure with its own soil, geometry, roof, enclosure, limits and load cases; a reinforced concrete item holds its description only.
+
+- `standards/project/fields.json` describes every field once. The Vue forms, `fields.mjs` (browser) and `ProjectFields.php` (server) read it, so a new field is added there only. Roof type, slope and loads have no default on purpose.
+- `standards/project/loads.mjs`: load cases D, MEDL, COL, COL-1, MELL, LR with their ASCE 7 and SAP2000 load types. LR follows ASCE 7-10 4.8.2, or is entered; domes and arches have to be entered. MELL is not reduced for area. `src/projects/summary.js` builds the VI/EN load report. Lo = 0.96 kN/m2 is not checked against the printed table yet.
+- API `/api/v1/projects` (`ProjectController.php`): owner and admin only, `version` guards against overwriting (409), soft deletes, change log in `project_changes`, export and import of one project file. The older `/api/projects` routes stay. Without a backend `src/projects/local-store.js` does the same in localStorage.
+- Migration `2027_01_01_230000_create_project_items` only adds; the five catalogue columns of `projects` become nullable.
+- Next: lists of old and new place names with their mapping; one wind scheme per item (MWFRS, roof and wall cladding); SAP2000 reads stored per item; calculations and one report per item. Scope in PROJECT-01 of PLAN.md.
+
 ## Pinned base: top legs of the pedestal bars (facing L bars)
 
 `cage.end = 'PAIR'` (default for new files) is the detail built on site: every longitudinal bar bends at the top towards the bar on the opposite face. Inputs: `cage.join` (`WELD` continuous U, the default; `LAP`; `TACK`), `cage.lap`, `cage.legs` (`BOTH`, `N`, `B`), `cage.legz` (axis of the upper layer, 50 mm), `cage.legGap` (clear distance to the anchors, 0). Older files keep `HOOK` or `STRAIGHT`; `upgradeForm` adds the other inputs.

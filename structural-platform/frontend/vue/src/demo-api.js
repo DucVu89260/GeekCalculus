@@ -5,6 +5,7 @@ import schema from '../../../database/seeds/engineering-schema.json'
 import seed from '../../../database/seeds/engineering-data.json'
 import materialSeed from '../../../database/seeds/materials.json'
 import earlierSeed from '../../../database/seeds/materials-superseded.json'
+import { projectRequest } from './projects/local-store.js'
 import { asce710Library, asce710SourceReference, asce710Equations } from './standards-library.js'
 
 // Demo-only catalog mirrors the six seeded PostgreSQL editions.
@@ -320,16 +321,17 @@ export async function demoRequest(path, options = {}) {
   }
   if (url.pathname === '/api/catalog') return { locale, locales: [{ code: 'vi', name: 'Tiếng Việt' }, { code: 'en', name: 'English' }], ...Object.fromEntries(Object.entries(catalog).map(([kind, rows]) => [kind, kind === 'materials' ? db.materials.filter(row => PROJECT_CATEGORIES.includes(row.category)).map(row => ({ code: row.code, name: row[`name_${locale}`] })) : rows.map(row => ({ code: row.code, name: row.translations[locale] }))])) }
   if (url.pathname === '/api/projects') {
-    const projects = JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]')
+    const projects = JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]').filter(row => !row.deleted_at)
     if (method === 'POST') {
       if (!body.name?.trim() || body.name.trim().length > 160) fail(422, 'Invalid project name')
       for (const [key, kind] of Object.entries(fields)) if (!(kind === 'materials' ? db.materials.filter(row => PROJECT_CATEGORIES.includes(row.category)) : catalog[kind]).some(row => row.code === body[key])) fail(422, `Invalid ${key}`)
       const project = { id: crypto.randomUUID(), user_id: user.id, name: body.name.trim(), status: 'draft', ...Object.fromEntries(Object.keys(fields).map(key => [key, body[key]])), created_at: new Date().toISOString(), updated_at: new Date().toISOString() }
-      projects.unshift(project); localStorage.setItem(PROJECT_KEY, JSON.stringify(projects)); return { data: project }
+      localStorage.setItem(PROJECT_KEY, JSON.stringify([project, ...JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]')])); return { data: project }
     }
     const visible = user.role === 'admin' ? projects : projects.filter(row => row.user_id === user.id); const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
     return { data: visible.slice((page - 1) * 50, page * 50), meta: { total: visible.length, current_page: page, last_page: Math.max(1, Math.ceil(visible.length / 50)) } }
   }
+  if (/^\/api\/v1\/projects(\/|$)/.test(url.pathname)) return projectRequest({ storage: localStorage, key: PROJECT_KEY, user, method, path: url.pathname.slice('/api/v1/projects'.length), body, page: Number(url.searchParams.get('page')) || 1, fail })
   if (method === 'GET' && url.pathname === '/api/v1/standards') return { data: demoStandardCatalog }
   const standardDetail = url.pathname.match(/^\/api\/v1\/standards\/([A-Za-z0-9-]+)(?:\/(equations))?$/)
   if (method === 'GET' && standardDetail) {

@@ -54,7 +54,7 @@ class EngineeringController extends Controller
     public function index(Request $request): JsonResponse
     {
         $locale = $this->locale($request);
-        $query = DB::table('projects');
+        $query = DB::table('projects')->whereNull('deleted_at');
         if ($request->user()->role !== 'admin') {
             $query->where('user_id', $request->user()->id);
         }

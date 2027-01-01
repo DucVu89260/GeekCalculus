@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import ItemResults from './ItemResults.vue'
 import ProjectEditor from './ProjectEditor.vue'
 import { STATUSES, TYPES, fieldsOf, itemSections, projectSections } from '../../../../standards/project/fields.mjs'
 import { demoMode, request } from '../api'
@@ -62,7 +63,7 @@ async function upload(event) {
   const [file] = event.target.files; event.target.value = ''; if (!file) return
   await run(async () => { if (file.size > 5 * 1024 * 1024) throw Object.assign(Error(), { status: 413 }); let body; try { body = JSON.parse(await file.text()) } catch { throw Object.assign(Error(), { status: 422 }) } go((await send('POST', '/import', body)).data.id) })
 }
-const ACTIONS = { created: ['Tạo', 'Created'], updated: ['Sửa', 'Changed'], deleted: ['Xóa', 'Deleted'], imported: ['Nạp từ tệp', 'Imported'] }
+const ACTIONS = { created: ['Tạo', 'Created'], updated: ['Sửa', 'Changed'], deleted: ['Xóa', 'Deleted'], imported: ['Nạp từ tệp', 'Imported'], stored: ['Lưu kết quả', 'Result stored'], removed: ['Xóa kết quả', 'Result deleted'] }
 const brief = v => (v === null ? '—' : Array.isArray(v) ? m(`${v.length} dòng`, `${v.length} lines`) : typeof v === 'boolean' ? m(v ? 'có' : 'không', v ? 'yes' : 'no') : String(v).slice(0, 60))
 </script>
 
@@ -91,9 +92,10 @@ const brief = v => (v === null ? '—' : Array.isArray(v) ? m(`${v.length} dòng
         <form class="line" @submit.prevent="addItem"><label>{{ m('Tên hạng mục', 'Item name') }}<input v-model="itemName" type="text" maxlength="160" required data-new-item></label><label class="short">{{ m('Loại', 'Type') }}<select v-model="itemKind" data-new-kind><option v-for="k in TYPES" :key="k[0]" :value="k[0]">{{ m(k[1], k[2]) }}</option></select></label><button class="primary" :disabled="busy || !itemName.trim()">{{ m('Thêm hạng mục', 'Add item') }}</button></form>
         <p class="hint">{{ m('Hạng mục bê tông cốt thép hiện chỉ có thông tin nhận dạng; phần tính sẽ phát triển sau.', 'Reinforced concrete items hold only their description for now; the calculations come later.') }}</p></section>
       <p v-if="route.item && !item" class="alert" role="alert">{{ m('Không tìm thấy hạng mục này.', 'This item was not found.') }}</p>
-      <ProjectEditor v-else :key="`${project.id}/${route.item}/${revision}`" :locale="locale" :project="project" :item="item" :drafts="drafts" :saving="busy" :errors="errors" @save="save">
+      <ProjectEditor v-else :key="`${project.id}/${route.item}/${revision}`" :locale="locale" :project="project" :item="item" :drafts="drafts" :saving="busy" :errors="errors" @save="save"><template #default="{ dirty }">
+        <ItemResults v-if="item?.kind === 'steel'" :locale="locale" :project="project" :item="item" :dirty="dirty" />
         <section v-if="!route.item" class="panel"><div class="line"><button type="button" :disabled="busy" data-project-log @click="showLog">{{ log ? m('Ẩn nhật ký sửa', 'Hide change log') : m('Xem nhật ký sửa', 'Show change log') }}</button><button type="button" :disabled="busy" @click="download(project)">{{ m('Tải tệp dự án', 'Download project file') }}</button></div>
-          <div v-if="log" class="table-wrap"><table data-log><thead><tr><th>{{ m('Lúc', 'Time') }}</th><th>{{ m('Người sửa', 'By') }}</th><th>{{ m('Việc', 'Action') }}</th><th>{{ m('Thay đổi', 'Changes') }}</th></tr></thead><tbody><tr v-for="row in log" :key="row.id"><td>{{ date(row.created_at) }}</td><td>{{ row.user_name ?? '—' }}</td><td>{{ m(...(ACTIONS[row.action] ?? [row.action, row.action])) }}: {{ row.subject }}</td><td><div v-for="(pair, key) in row.changes" :key="key">{{ fieldName(key) }}: {{ brief(pair[0]) }} → {{ brief(pair[1]) }}</div></td></tr></tbody></table></div></section>
+          <div v-if="log" class="table-wrap"><table data-log><thead><tr><th>{{ m('Lúc', 'Time') }}</th><th>{{ m('Người sửa', 'By') }}</th><th>{{ m('Việc', 'Action') }}</th><th>{{ m('Thay đổi', 'Changes') }}</th></tr></thead><tbody><tr v-for="row in log" :key="row.id"><td>{{ date(row.created_at) }}</td><td>{{ row.user_name ?? '—' }}</td><td>{{ m(...(ACTIONS[row.action] ?? [row.action, row.action])) }}: {{ row.subject }}</td><td><div v-for="(pair, key) in row.changes" :key="key">{{ fieldName(key) }}: {{ brief(pair[0]) }} → {{ brief(pair[1]) }}</div></td></tr></tbody></table></div></section></template>
       </ProjectEditor>
     </template>
   </main>

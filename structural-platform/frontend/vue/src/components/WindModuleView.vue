@@ -3,6 +3,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import CfsBeamReport from './CfsBeamReport.vue'
 import WindFigure3d from './WindFigure3d.vue'
 import WindVietnamBasis from './WindVietnamBasis.vue'
+import ItemBar from './ItemBar.vue'
 import RichText from './RichText.vue'
 import { CALCULATORS, compute, defaults, fieldsOf, sapText, toInput, visible } from '../../../../standards/wind/index.mjs'
 import { buildWindReport, checkTable, figureOf, formats, modelsOf, parameterTable, say as pick } from '../wind/report.js'
@@ -10,6 +11,8 @@ import { makeProject, openProject, parseProject, readProjects, writeProjects } f
 import { initialForm, initialVietnam, keepForm, keepVietnam } from '../wind/site-data.js'
 import { placeOf } from '../wind/vietnam-places.js'
 import { moduleHref } from '../modules.js'
+import { documentsOf } from '../projects/documents.js'
+import { SLOTS, basisOf, differences, slotsOf, windInput } from '../projects/wind-input.js'
 
 /** One page for every calculator of standards/wind: inputs, results and report follow the calculator's description. */
 const props = defineProps({ locale: { type: String, required: true }, user: { type: Object, default: null }, calculator: { type: String, required: true } })
@@ -71,6 +74,21 @@ const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ['wm-v
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const view = reactive({})
 const report = { calculator, form, view, vietnam, get place() { return placeOf(vietnam.place) } }
+
+// Work for a project item: its values fill the form, and the result is stored with it.
+const context = shallowRef(null)
+const given = computed(() => (context.value ? windInput(calculator, context.value.project.data, context.value.item.data) : null))
+const slots = computed(() => { const own = slotsOf(context.value?.item.data ?? {}); return own.filter(k => (k === 'mwfrs') === (calculator.group !== 'cladding')).map(k => [k, SLOTS[k]]) })
+const labelOf = key => { const f = fieldsOf(calculator).find(k => k.key === key); return f ? plain(say(f.label)) : key }
+const NEEDED = { V: ['vận tốc gió (chọn khu vực gió ở dự án)', 'the wind speed (choose the wind area of the project)'], W: ['chiều rộng nhà', 'the width'], D: ['chiều dài nhà', 'the length'], slope: ['độ dốc mái', 'the roof slope'], he: ['chiều cao mép mái', 'the eave height'], exposure: ['dạng địa hình', 'the exposure'] }
+const unset = computed(() => (given.value?.missing ?? []).map(k => (NEEDED[k] ? say(NEEDED[k]) : labelOf(k))))
+const unlike = computed(() => (given.value ? differences(basisOf(given.value.form, form), given.value.form).map(d => ({ ...d, label: labelOf(d.key) })) : []))
+function applyItem() { if (!given.value) return; Object.assign(vietnam, given.value.vietnam); Object.assign(form, given.value.form) }
+function openRecord(record) { const p = openProject(calculator, record.payload.project); if (p) use(p); else problem.value = m('Không đọc được bản đã lưu.', 'The stored result cannot be read.') }
+function snapshot() {
+  const summary = locale => { const f = formats(locale); return result.value.main.slice(0, 8).map(k => [plain(f.words(k.label)), f.value(k.value, k.unit)]) }
+  return { title: say(calculator.title).replace(/[_^]\{([^}]*)\}/g, '$1').slice(0, 200), meta: { titles: calculator.title.map(plain), basis: basisOf(given.value.form, form), summary: { vi: summary('vi'), en: summary('en') } }, payload: { project: current(), report: documentsOf(buildWindReport, report) } }
+}
 </script>
 
 <template>
@@ -87,6 +105,7 @@ const report = { calculator, form, view, vietnam, get place() { return placeOf(v
       <p class="scope">{{ say(calculator.scope) }}<br>{{ say(calculator.basis) }}</p>
       <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
 
+      <ItemBar :locale="locale" kind="wind" :module="`loads/wind/${calculator.id}`" :slots="slots" :ready="done" :snapshot="snapshot" :differences="unlike" :missing="unset" @context="context = $event" @apply="applyItem" @open="openRecord" />
       <section id="wm-project" class="panel"><h3>01 · {{ m('Dự án', 'Project') }}</h3>
         <div class="line"><label>{{ m('Tên dự án', 'Project name') }}<input v-model="projectName" type="text" maxlength="120"></label>
           <button type="button" @click="save">{{ m('Lưu', 'Save') }}</button><button type="button" @click="download">{{ m('Tải tệp về máy', 'Download file') }}</button>

@@ -1,4 +1,5 @@
 /** Which connection calculators suit a member end, why the others do not, and their input taken from SAP2000. */
+import { boltsInside } from '../../../../steel-connections/modules/bases.mjs'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import { compute, defaults, read, write } from '../../../../steel-connections/modules/base.mjs'
 import { autosize } from '../../../../steel-connections/modules/autosize.mjs'
@@ -167,6 +168,7 @@ function rawForm(id, data, fit, method) {
     const p = form.plate; const simple = id === 'simple_base'; const inside = simple && isI(s); if (!inside) p.edge = 60
     p.N = up10(inside ? s.d + 60 : s.d + 2 * (p.edge + 60)); p.B = up10(Math.max(s.bf + 60, 300)); p.s = Math.min(p.s, up10(p.B - 120))
     // The bars of a simple base have to stand close to the anchors, so its pedestal starts smaller.
+    const fitting = inside && boltsInside(s, p); if (fitting) { form.rod.d = fitting.d; p.g = fitting.g; p.p = fitting.p }
     const around = simple ? 180 : 400; form.conc.N = Math.max(form.conc.N, p.N + around); form.conc.B = Math.max(form.conc.B, p.B + around)
   } else if (HSS.has(id)) {
     form.shape = fit.chord.section.family === 'chs' ? 'ROUND' : 'RECT'; hollow(form, 'chord', fit.chord.section)

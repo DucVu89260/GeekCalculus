@@ -36,8 +36,8 @@ test('4, 6 and 8 bolts: two lines about the web, equal tension', () => {
     assert.equal(g.rods.length, n); assert.deepEqual([...new Set(g.rods.map(r => r[1]))], [-60, 60]); near(g.xs.at(-1) - g.xs[0], (n / 2 - 1) * 100)
     assert.ok(Math.abs(g.rods.reduce((a, r) => a + r[0], 0)) < 1e-9)
     const r = run(change, up); near(at(r, 'rodTension').demand, 120000 / n); near(at(r, 'rodShear').demand, 20000 / n); near(at(r, 'pullout').demand, 120000 / n); assert.equal(rule(r, 'insideFlange').status, 'PASS')
-    // Strip of one bolt: a = 55; inner side min(a, p/2) = 50, outer side min(a, d/2 − t_f − f).
-    near(line(at(r, 'plateTension'), 'b_{eff}'), 50 + Math.min(55, 235 - g.f)); near(at(r, 'plateTension').demand, 120000 / n * 55)
+    // Strip of one bolt: a = 55; min(a, p/2) = 50 beside another bolt, min(a, d/2 − t_f − f) beside the flange. An inner row has a bolt on both sides.
+    near(line(at(r, 'plateTension'), 'b_{eff}'), 50 + (n > 4 ? 50 : 55)); near(at(r, 'plateTension').demand, 120000 / n * 55)
   }
 })
 
@@ -48,13 +48,23 @@ test('bolts that do not fit between the flanges fail the detailing rule', () => 
 })
 
 test('17.5.2.1: developed bars replace breakout, otherwise breakout is checked', () => {
-  const r = run({}, up); const c = at(r, 'rebar'); assert.ok(!has(r, 'breakout')); near(c.capacity, 0.75 * 12 * Math.PI * 100 * 420)
+  const r = run({}, up); const c = at(r, 'rebar'); assert.ok(!has(r, 'breakout')); near(c.capacity, 0.75 * 8 * Math.PI * 100 * 420) // without the corner bars, whose hooks lack the ties of 25.4.3.4
   // Too short above the breakout surface: no bar counts. Straight bars need more than hooked ones.
   for (const change of [{ 'rod.hef': 350 }, { 'cage.end': 'STRAIGHT' }]) { const s = run(change, up); assert.ok(has(s, 'breakout')); assert.ok(!has(s, 'rebar')) }
   // Bars far from the anchors.
   assert.ok(has(run({ 'conc.N': 1400, 'conc.B': 1400 }, up), 'breakout'))
   // f_y above 550 MPa is not used.
   const far = anchorBars(toInput(simpleBase, form({ 'cage.fy': 600, 'rod.hef': 800, 'conc.h': 1400 })), [[0, 0]]); assert.equal(far.fy, 550)
+})
+
+test('every part of the anchor group needs bars within its own reach', () => {
+  // The four middle bolts carry half of N and reach two bars only, so the group gets 2 · 2 bars, not 12.
+  const change = { 'column.d': 800, 'plate.N': 900, 'plate.B': 420, 'plate.bolts': 8, 'rod.d': 30, 'plate.p': 200, 'rod.hef': 800, 'conc.N': 1200, 'conc.B': 700, 'conc.h': 1000, 'cage.db': 22, 'cage.nx': 3, 'cage.ny': 5, 'cage.down': 600, 'cage.nt': 6, 'cage.st': 130 }
+  const i = toInput(simpleBase, form(change)); near(anchorBars(i, rodGrid(i).rods).n, 4); const r = run(change, { N: 900, V: 20 }); assert.equal(r.verdict, 'FAIL'); assert.ok(Math.max(...['rebar', 'breakout'].filter(k => has(r, k)).map(k => at(r, k).ratio)) > 1.8)
+})
+
+test('corner hooks count once ties at 3d_b enclose them, 25.4.3.4', () => {
+  const r = run({ 'cage.top': 8, 'cage.st0': 50, 'cage.nt': 3, 'cage.st': 150 }, up); near(at(r, 'rebar').capacity, 0.75 * 12 * Math.PI * 100 * 420)
 })
 
 test('cage off: the entered area of anchor reinforcement is used as before', () => {
@@ -73,6 +83,11 @@ test('cracking: by stress, not by the presence of bars', () => {
   near(pull(run({ 'cage.esh': 1500 }, up)) / pull(cr), 1)
 })
 
+test('one cracked combination makes all of them cracked; compression gives no relief', () => {
+  const f = form({ 'cage.esh': 1400 }); f.cases = [{ name: '1', N: -1500, V: 45 }, { name: '2', N: 120, V: 5 }]; const r = compute(simpleBase, f); near(line(at(r, 'shearBreakout'), 'ψ_{c,V}'), 1)
+  const i = toInput(simpleBase, form()); near(crackAnalysis(i, -1500e3, 20e3).ft, crackAnalysis(i, 0, 20e3).ft)
+})
+
 test('Table 17.5.3(b): φ = 0.75 with bars and ties, 0.70 without', () => {
   const phi = (r, id) => at(r, id).capacity / at(r, id).steps.at(-2).value
   near(phi(run({}, up), 'shearBreakout'), 0.75); near(phi(run({ 'cage.on': false }, up), 'shearBreakout'), 0.7); near(phi(run({ 'cage.top': 1 }, up), 'shearBreakout'), 0.7); near(phi(run({}, up), 'pryout'), 0.7); near(phi(run({}, up), 'pullout'), 0.7)
@@ -83,7 +98,13 @@ test('pedestal bars and ties: strength and detailing', () => {
   const r = run({}, up); const As = 12 * Math.PI * 100; const Mn = 0.9 * 4 * Math.PI * 100 * 420 * 480
   near(at(r, 'cageTension').ratio, 120e3 / (0.9 * As * 420) + 20e3 * 940 / Mn); near(at(r, 'cageShear').capacity, 0.75 * 4 * Math.PI * 25 * 420 * 540 / 150)
   const fails = (change, id) => assert.equal(rule(run(change, up), id).status, 'FAIL', id)
-  fails({ 'cage.db': 12 }, 'cageArea'); fails({ 'cage.top': 1 }, 'topTies'); fails({ 'cage.dt': 8 }, 'tieSize'); fails({ 'cage.st': 350 }, 'tieSpacing'); fails({ 'cage.nt': 3 }, 'tieDepth'); fails({ 'cage.nt': 7 }, 'tieFit'); fails({ 'cage.cross': false }, 'tieCorner'); fails({ 'cage.cover': 25 }, 'cageCover'); fails({ 'cage.nx': 12 }, 'cageClear'); fails({ 'cage.down': 200 }, 'cageFoot')
+  fails({ 'cage.db': 12 }, 'cageArea'); fails({ 'cage.top': 1 }, 'topTies'); fails({ 'cage.dt': 8 }, 'tieSize'); fails({ 'cage.st': 350 }, 'tieSpacing'); fails({ 'cage.nt': 3 }, 'tieDepth'); fails({ 'cage.nt': 7 }, 'tieFit'); fails({ 'conc.h': 1700 }, 'tieFoot'); fails({ 'cage.cross': false }, 'tieCorner'); fails({ 'cage.cover': 25 }, 'cageCover'); fails({ 'cage.nx': 12 }, 'cageClear'); fails({ 'cage.down': 200 }, 'cageFoot')
+  // Bending from V without uplift, ties without a lower group, high shear: d/4.
+  const tall = { 'conc.h': 5000, 'cage.nt': 32 }; near(at(run(tall, { N: 0, V: 50 }), 'cageTension').ratio, 50e3 * 5040 / Mn); near(at(run(tall, { N: -500, V: 50 }), 'cageTension').ratio, 50e3 * 5040 / Mn)
+  const top = run({ 'cage.nt': 0, 'cage.top': 10, 'cage.st0': 80 }, up); assert.ok(has(top, 'cageShear')); assert.equal(rule(top, 'tieSpacing').value, 80)
+  near(rule(run({ shear: 'FRICTION', 'cage.dt': 16 }, { N: -2600, V: 600 }), 'tieShear').limit, (300 + 300 - 40 - 16 - 10) / 4, 0.01)
+  // Ties that do not cross the breakout body give no 0.75.
+  const wide = run({ 'conc.B': 1800, 'cage.ny': 2, 'cage.nx': 8 }, { N: 0, V: 30 }); near(at(wide, 'shearBreakout').capacity / at(wide, 'shearBreakout').steps.at(-2).value, 0.7)
   assert.ok(Object.values(r.detail).every(d => d.status === 'PASS'))
   assert.deepEqual(compute(simpleBase, form({ 'cage.cover': 400 })).missing, ['cage.cover'])
 })
@@ -106,5 +127,5 @@ test('2D figure and 3D model show the bolts, bars and ties', () => {
 test('older files: spacing and edge become gauge and pitch, the tick becomes a state, no bars are assumed', () => {
   const old = { plate: { N: 420, edge: 150, s: 130, rods: 2 }, conc: { cracked: false } }; const up = simpleBase.upgrade(old)
   assert.deepEqual([up.plate.bolts, up.plate.g, up.plate.p, up.conc.state], [4, 130, 120, 'UNCRACKED']); assert.equal(simpleBase.upgrade({ conc: { cracked: true } }).conc.state, 'CRACKED')
-  assert.equal(momentBase.upgrade, undefined)
+  assert.equal(simpleBase.upgrade({ plate: { ...old.plate, rods: 1 } }).plate.bolts, null); assert.equal(momentBase.upgrade, undefined)
 })

@@ -18,6 +18,7 @@ export function openProject(calculator, project) {
   for (const f of fieldsOf(calculator)) {
     // `absent`: the value on the safe side for an input that older files do not have.
     const v = read(given, f.key) ?? (f.kind === 'num' ? read(given, f.key) : f.absent)
+    if (f.kind === 'select' && read(given, f.key) === null && calculator.upgrade) { write(form, f.key, null); continue } // the older file has no valid choice: the page asks for one
     if (f.kind === 'num' ? Number.isFinite(v) || v === null : f.kind === 'check' ? typeof v === 'boolean' : f.options.some(o => o[0] === v) || (f.library && typeof v === 'string' && v.length <= 64)) write(form, f.key, v)
   }
   // Names of the chosen shapes and grades. They show only while the values still agree with the library.

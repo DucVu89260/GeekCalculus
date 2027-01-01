@@ -153,7 +153,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <template v-else>
           <p class="verdict" :class="result.verdict.toLowerCase()" role="status">{{ verdict }}</p>
           <p v-if="envelopeCases(form.cases)" class="alert" data-envelope-note>{{ say(ENVELOPE_CASES) }}</p>
-          <p v-if="badDetail.length" class="alert">{{ m('Cấu tạo không đạt', 'Detailing not met') }}: <template v-for="(d, i) in badDetail" :key="d.id">{{ i ? '; ' : '' }}<RichText :value="say(d.label)" /> ({{ show.n(d.value, d.unit ? 1 : 3) }} {{ d.kind === 'min' ? '<' : '>' }} {{ show.n(d.limit, d.unit ? 1 : 3) }})</template>.</p>
+          <p v-if="badDetail.length" class="alert">{{ m('Cấu tạo không đạt', 'Detailing not met') }}: <template v-for="(d, i) in badDetail" :key="d.id">{{ i ? '; ' : '' }}<RichText :value="say(d.label)" /> ({{ show.n(d.value, d.unit ? 1 : Number.isInteger(d.value) ? 0 : 3) }} {{ d.kind === 'min' ? '<' : '>' }} {{ show.n(d.limit, d.unit ? 1 : Number.isInteger(d.limit) ? 0 : 3) }})</template>.</p>
           <div class="table-wrap"><table class="results"><thead><tr><th>{{ m('Kiểm tra', 'Check') }}</th><th>{{ m('Tổ hợp', 'Combination') }}</th><th>{{ m('Yêu cầu', 'Required') }}</th><th>{{ m('Khả năng', 'Available') }}</th><th>{{ m('Tỉ số', 'Ratio') }}</th><th></th></tr></thead>
             <tbody v-for="group in groups" :key="group.id"><tr class="group"><th colspan="6">{{ say(groupText(group.id)) }}</th></tr>
               <template v-for="k in group.checks" :key="k.id"><tr :class="k.status.toLowerCase()" :data-check="k.id"><td><RichText :value="say(k.label)" /><small>{{ say(k.clause) }}</small></td><td>{{ k.case ?? '—' }}</td>

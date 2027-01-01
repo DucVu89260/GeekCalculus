@@ -155,7 +155,9 @@ Compared with the ACI 318-19 document and Design Guide 1, 3rd edition, Example 4
 | 17.5.2.1, R17.5.2.1(a) | bars within 0.5h_ef of an anchor and developed on both sides of the breakout surface (slope 1 to 1.5) replace breakout, φ 0.75, f_y ≤ 550 MPa |
 | Table 17.5.3(b) | φ 0.75 for breakout with supplementary reinforcement; pullout, pryout keep 0.70; side-face blowout is kept at 0.70 (safe side) |
 | 17.6.2.5, 17.6.3.3, 17.7.2.5 | uncracked factors only after an analysis |
+| 25.4.3.4 | hooks of the corner bars count only with ties at 3d_b along l_dh where the cover is below 63.5 mm |
+| 10.7.6.2.1, Table 10.7.6.5.2 | last tie above the footing; tie spacing under shear |
 | 25.4.2.4, 25.4.3 | development lengths, K_tr = 0, no reduction for excess steel |
 | 10.6.1.1, 10.7.6.1.5, 16.3.4.1, 20.5.1.3, 25.2.3, 25.7.2 | amount, spacing, cover, ties |
 
-Model of this program, not a clause: the crack analysis (elastic section at the anchor heads: N/A_tr + bending from V + restrained shrinkage, compared with 0.62√f'_c); the straight interaction line of the pedestal bars; the strip width of a bolt beside the web next to the flange.
+Model of this program, not a clause: the share of the bars between the anchors (for every subset of anchors the bars within 0.5h_ef of it carry its tension); the crack analysis (one state for all combinations, compression not counted; elastic section at the anchor heads: N/A_tr + bending from V + restrained shrinkage, compared with 0.62√f'_c); the straight interaction line of the pedestal bars; the strip width of a bolt beside the web next to the flange.

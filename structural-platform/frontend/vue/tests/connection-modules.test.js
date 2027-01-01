@@ -68,3 +68,9 @@ test('a file saved before the number of doubler plates was an input opens with t
   assert.equal(openProject(calculator, project).form.dp.n, '1')
   delete project.form.dp.n; assert.equal(openProject(calculator, project).form.dp.n, '2')
 })
+
+test('simple base: older files open with gauge and pitch, or ask for the number of bolts', () => {
+  const c = CALCULATORS.simple_base; const open = rods => openProject(c, { format: 'geekcalculus-connection', version: 1, connection: 'simple_base', name: 'old', form: { plate: { N: 420, edge: 150, s: 130, rods }, conc: { cracked: true }, cases: [{ name: '1', N: 50, V: 5 }] } }).form
+  const f = open(2); assert.deepEqual([f.plate.bolts, f.plate.g, f.plate.p, f.conc.state, f.cage.on], [4, 130, 120, 'CRACKED', false]); assert.equal(compute(c, f).status, 'COMPUTED')
+  assert.deepEqual(compute(c, open(1)).missing, ['plate.bolts'])
+})

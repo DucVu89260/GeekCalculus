@@ -8,12 +8,13 @@ import { bandPressure, gustQuiet, velocityQuiet } from './common.mjs'
 import { areaReduction, flatRoof, leewardRoof, leewardWall, windwardRoof } from './directional.mjs'
 import { CASE_B, caseA } from './low-rise.mjs'
 import { ALONG } from './roofs.mjs'
+import { hasSapOptions, withOptions } from './sap-options.mjs'
 import { arched, equipment, lattice, mast, solid, stack } from './sap-structures.mjs'
 
 /** Prefix of the main areas by calculator. Parapets and overhangs have their own, so one model can hold every part. */
 export const SAP_PREFIX = Object.freeze({ 'low-rise-envelope': 'L', 'directional-building': 'H', 'free-roof': 'CN', 'arched-roof': 'AR', 'solid-sign': 'SN', 'open-sign': 'OS', 'chimney-tank': 'TK', 'trussed-tower': 'TW', 'rooftop-equipment': 'RE' })
 export const MAX_BANDS = 12
-export const sapDefaults = id => ({ on: false, scheme: 'zone', main: SAP_PREFIX[id] ?? 'W', parapet: 'PA', overhang: 'OH', edges: 'both', cases: 'first', bands: ['chimney-tank', 'trussed-tower'].includes(id) ? 5 : 3, tops: [], axis: 'Y', panels: 8 })
+export const sapDefaults = id => ({ on: false, scheme: 'zone', main: SAP_PREFIX[id] ?? 'W', parapet: 'PA', overhang: 'OH', edges: 'both', cases: 'first', bands: ['chimney-tank', 'trussed-tower'].includes(id) ? 5 : 3, tops: [], axis: 'Y', panels: 8, torsion: false, least: false })
 /** Number of flat areas over an arch, equal in plan. */
 export const PANELS = [4, 8, 12, 16, 20, 24]
 /** Calculators whose pattern numbers can follow a low-rise building or one of Chapter 27. */
@@ -30,16 +31,16 @@ export function sapForm(id, value) {
   const d = sapDefaults(id); if (!value || typeof value !== 'object') return d
   const size = v => (Number.isFinite(v) && v > 0 ? v : null); const one = (key, list) => (list.includes(value[key]) ? value[key] : d[key]); const prefix = key => (typeof value[key] === 'string' && PREFIX.test(value[key]) ? value[key] : d[key])
   const scheme = hasSampleNames(id) ? one('scheme', ['zone', 'sample']) : d.scheme
-  return { on: value.on === true, scheme, main: scheme === 'sample' && value.main === '' ? '' : prefix('main'), parapet: prefix('parapet'), overhang: prefix('overhang'), edges: one('edges', ['both', 'each', 'none']), cases: sharesCases(id) ? one('cases', ['first', 'both']) : d.cases, axis: one('axis', ['Y', 'X']), panels: one('panels', PANELS), bands: Number.isInteger(value.bands) && value.bands >= 1 && value.bands <= MAX_BANDS ? value.bands : d.bands, tops: Array.isArray(value.tops) ? value.tops.slice(0, MAX_BANDS).map(size) : [] }
+  return { on: value.on === true, scheme, main: scheme === 'sample' && value.main === '' ? '' : prefix('main'), parapet: prefix('parapet'), overhang: prefix('overhang'), edges: one('edges', ['both', 'each', 'none']), cases: sharesCases(id) ? one('cases', ['first', 'both']) : d.cases, axis: one('axis', ['Y', 'X']), panels: one('panels', PANELS), torsion: hasSapOptions(id) && value.torsion === true, least: hasSapOptions(id) && value.least === true, bands: Number.isInteger(value.bands) && value.bands >= 1 && value.bands <= MAX_BANDS ? value.bands : d.bands, tops: Array.isArray(value.tops) ? value.tops.slice(0, MAX_BANDS).map(size) : [] }
 }
 
 export const PLACE = { 1: ['Tường dọc, Y = 0', 'Long wall, Y = 0'], 2: ['Mái phía Y = 0', 'Roof next to Y = 0'], 3: ['Mái phía Y = D', 'Roof next to Y = D'], 4: ['Tường dọc, Y = D', 'Long wall, Y = D'], 5: ['Tường hồi, X = 0', 'End wall, X = 0'], 6: ['Tường hồi, X = W', 'End wall, X = W'], 7: ['Mái dốc đầu hồi, X = 0', 'End slope, X = 0'], 8: ['Mái dốc đầu hồi, X = W', 'End slope, X = W'], 9: ['Mái phẳng phía trên', 'Flat top'] }
 export const more = (name, vi, en) => [`${name[0]}, ${vi}`, `${name[1]}, ${en}`]
 export const roofFace = face => face === 2 || face === 3 || face > 6
 /** The face looks along X: end walls and end slopes. */
-const endFace = face => face > 4 && face < 9
+export const endFace = face => face > 4 && face < 9
 /** Side of a face: 1 at Y = 0 (or X = 0 for the ends), 2 at the other one. */
-const sideOf = face => (face > 4 ? 2 - face % 2 : face < 3 ? 1 : 2)
+export const sideOf = face => (face > 4 ? 2 - face % 2 : face < 3 ? 1 : 2)
 /** The halves of the two end slopes of a hip roof, next to Y = 0 and Y = D. */
 const hipEnds = () => [7, 8].flatMap(face => [1, 2].map(half => ({ face, half })))
 const halfName = ({ face, half }) => (half ? more(PLACE[face], `nửa phía Y = ${half === 1 ? '0' : 'D'}`, `half next to Y = ${half === 1 ? '0' : 'D'}`) : PLACE[face])
@@ -64,8 +65,8 @@ const faces = (face, p) => face !== 9 && (p.axis === 'X') === endFace(face) && s
 const LEE = ['khuất gió', 'leeward']; const MEET = ['đón gió', 'windward']; const BESIDE = ['mặt bên', 'side']; const NONE = ['', '']
 const parapets = (form, list, qp) => [1, 4, 5, 6].map(face => ({ area: `${form.parapet}${face}`, part: 'parapet', face, name: more(PLACE[face], 'parapet', 'parapet'), zones: list.map(p => ((p.axis === 'X') !== (face > 4) ? NONE : faces(face, p) ? MEET : LEE)), values: list.map(p => ((p.axis === 'X') !== (face > 4) ? null : qp * (faces(face, p) ? 1.5 : -1))) }))
 
-function lowRise(i, { q, GCpi, theta, a }, form) {
-  const list = patterns({ corners: form.edges === 'each' }); const A = caseA(theta); const edged = form.edges !== 'none'; const hip = i.roof === 'hip'
+function lowRise(i, { q, GCpi, theta, a }, form, corners = form.edges === 'each') {
+  const list = patterns({ corners }); const A = caseA(theta); const edged = form.edges !== 'none'; const hip = i.roof === 'hip'
   // Half of an end slope: zone 2 or 3 like the long slope on its side, all of it in the edge strip (Fig. C28.4-2).
   const on = (k, p) => (k.half ? zoneOn(k.half + 1, edged ? sideOf(k.face) : undefined, p) : zoneOn(k.face, k.strip, p)); const C = (k, p) => { const z = on(k, p); return z === null ? null : (p.axis === 'Y' ? A : CASE_B)[z] }
   const areas = [...[1, 2, 3, 4, 5, 6].map(face => ({ face })), ...(edged ? [1, 2].flatMap(strip => [1, 2, 3, 4, 5, 6].map(face => ({ face, strip }))) : []), ...(hip ? hipEnds() : [])]
@@ -80,7 +81,8 @@ function lowRise(i, { q, GCpi, theta, a }, form) {
   if (hip) notes.push(['Mái dốc đầu hồi chia đôi tại Y = D/2, nửa phía tường nào lấy vùng mái 2 hoặc 3 của phía đó (Hình C28.4-2).' + (edged ? ' Cả mặt lấy hệ số dải mép 2E, 3E, thiên về an toàn.' : ''), 'The end slopes are halved at Y = D/2; each half takes roof zone 2 or 3 of its side (Fig. C28.4-2).' + (edged ? ' The whole face takes the edge coefficients 2E and 3E, which is conservative.' : '')])
   const reach = Math.min(0.5 * i.D, 2.5 * i.he)
   if (theta > 0 && i.D / 2 > reach) notes.push([`Hệ số vùng 2 chỉ áp dụng trong ${reach.toFixed(2).replace('.', ',')} m từ mép mái, phần còn lại lấy vùng 3. Gán vùng 2 cho cả mặt dốc là thiên về an toàn với lực nhổ (Hình 28.4-1, chú thích 8).`, `Zone 2 applies within ${reach.toFixed(2)} m of the eave; the rest takes zone 3. Zone 2 on the whole slope is conservative for uplift (Fig. 28.4-1, note 8).`])
-  notes.push(['Trường hợp xoắn và tải tối thiểu 28.4.4 không nằm trong bảng, phải xét riêng.', 'Torsional cases and the minimum load of 28.4.4 are not in the table; consider them separately.'])
+  if (!form.torsion) notes.push(['Trường hợp xoắn (Hình 28.4-1, chú thích 5) không nằm trong bảng; bật tùy chọn ở trên khi cần.', 'Torsional cases (Fig. 28.4-1, note 5) are not in the table; turn on the option above when needed.'])
+  if (!form.least) notes.push(['Tải tối thiểu 28.4.4 không nằm trong bảng; bật tùy chọn ở trên khi cần.', 'The minimum load of 28.4.4 is not in the table; turn on the option above when needed.'])
   return { patterns: list.map(p => p.name), rows, notes, numbers: ['Số 1: áp lực trong dương (+GC_{pi}); số 2: áp lực trong âm (−GC_{pi}).', 'Number 1: positive internal pressure (+GC_{pi}); 2: negative (−GC_{pi}).'] }
 }
 
@@ -129,7 +131,8 @@ function allHeights(i, { s, qh, qi, totals }, form) {
   const notes = [['Mỗi dải tường đón gió lấy q_{z} tại đỉnh dải. Mỗi mặt mái nhận một giá trị: hút lớn nhất của các dải mái nằm trên mặt đó, thiên về an toàn.', 'Each band of the windward wall takes q_{z} at its top. Each roof face takes one value: the largest suction of the strips on it, which is conservative.']]
   if (hip) notes.push(['Mái dốc đầu hồi chia đôi tại Y = D/2. Gió vuông góc đỉnh mái: nửa phía đón gió lấy như mái đón gió, nửa kia như mái khuất gió, đúng cách tính lực nâng trong thuyết minh. Gió dọc đỉnh mái: lấy theo khoảng cách từ mép đón gió.', 'The end slopes are halved at Y = D/2. Wind normal to the ridge: the windward half follows the windward slope and the other half the leeward slope, as in the uplift of the report. Wind along the ridge: by distance from the windward edge.'])
   if (mansard) notes.push(['Mansard: mặt dốc đón gió lấy hệ số mái đón gió; mặt phẳng trên và các mặt dốc còn lại lấy hệ số khuất gió (Hình 27.4-1, chú thích 8).', 'Mansard: the windward slope takes the windward roof coefficient; the flat top and the other slopes take the leeward one (Fig. 27.4-1, note 8).'])
-  notes.push(['Trường hợp 2, 3, 4 của Hình 27.4-8 và tải tối thiểu 27.4.7 không nằm trong bảng, phải xét riêng.', 'Cases 2, 3 and 4 of Fig. 27.4-8 and the minimum load of 27.4.7 are not in the table; consider them separately.'])
+  notes.push(form.torsion ? ['Trường hợp 3 và 4 của Hình 27.4-8 không nằm trong bảng, phải xét riêng.', 'Cases 3 and 4 of Fig. 27.4-8 are not in the table; consider them separately.'] : ['Trường hợp 2, 3, 4 của Hình 27.4-8 không nằm trong bảng; trường hợp 2 có ở tùy chọn phía trên.', 'Cases 2, 3 and 4 of Fig. 27.4-8 are not in the table; Case 2 is an option above.'])
+  if (!form.least) notes.push(['Tải tối thiểu 27.4.7 không nằm trong bảng; bật tùy chọn ở trên khi cần.', 'The minimum load of 27.4.7 is not in the table; turn on the option above when needed.'])
   return { patterns: list.map(p => p.name), rows, notes, numbers: ['Số 1: C_{p} mái thứ nhất (hút lớn nhất), +GC_{pi}; số 2: C_{p} thứ nhất, −GC_{pi}; số 3: C_{p} mái thứ hai, +GC_{pi}; số 4: C_{p} thứ hai, −GC_{pi} (Hình 27.4-1).', 'Number 1: first roof C_{p} (largest suction), +GC_{pi}; 2: first C_{p}, −GC_{pi}; 3: second roof C_{p}, +GC_{pi}; 4: second C_{p}, −GC_{pi} (Fig. 27.4-1).'] }
 }
 
@@ -154,7 +157,8 @@ export function sapLoads(id, input, geometry, form) {
   const used = [form.main, ...(input.hasParapet ? [form.parapet] : []), ...(input.overhang ? [form.overhang] : [])]
   if (!used.every((p, k) => PREFIX.test(p ?? '') || (k === 0 && p === '' && sampled(form) && hasSampleNames(id)))) return { error: ['Tiền tố bắt đầu bằng chữ cái, tối đa 8 ký tự, chỉ gồm chữ không dấu, số, - hoặc _.', 'A prefix starts with a letter and has at most 8 letters, digits, - or _.'] }
   if (new Set(used.map(p => p.toUpperCase())).size < used.length) return { error: ['Các tiền tố phải khác nhau.', 'The prefixes must differ.'] }
-  const loads = BUILD[id](input, geometry, form); if (loads.error) return loads
+  let loads = BUILD[id](input, geometry, form); if (loads.error) return loads
+  if (hasSapOptions(id) && (form.torsion || form.least)) loads = withOptions(id, input, geometry, form, loads, form.torsion && id === 'low-rise-envelope' ? BUILD[id](input, geometry, { ...form, edges: form.edges === 'none' ? 'none' : 'each' }, true) : null)
   if (new Set(loads.rows.map(r => r.area.toUpperCase())).size < loads.rows.length) return { error: ['Có tên tấm bị trùng. Hãy đổi tiền tố.', 'Some area names are the same. Change the prefixes.'] }
   const open = id === 'free-roof'
   return { ...loads, notes: [
@@ -167,12 +171,12 @@ export function sapLoads(id, input, geometry, form) {
 /** Zone taken by each area for each wind direction: { heads: ['WX+', …], rows: [{ area, zones }] }. Signs list every case; joints and frames have no zones. */
 export function sapZones(loads) {
   const own = loads.patterns.some(p => p[2] === '3') && !loads.patterns.some(p => p[1] !== loads.patterns[0][1]); const at = loads.table ? [] : loads.patterns.flatMap((p, k) => ((own ? p.endsWith('+') : p[2] === '1') ? [k] : []))
-  return { heads: at.map(k => (own ? loads.patterns[k] : loads.patterns[k].replace('1', '').replace('C', ' C'))), rows: at.length ? loads.rows.map(r => ({ area: r.area, name: r.name, zones: at.map(k => r.zones[k]) })) : [] }
+  return { heads: at.map(k => (own ? loads.patterns[k] : loads.patterns[k].replace('1', '').replace(/([CT])(?=\d)/, ' $1'))), rows: at.length ? loads.rows.map(r => ({ area: r.area, name: r.name, zones: at.map(k => r.zones[k]) })) : [] }
 }
 /** Shared note of the table that compares the sums with the report. */
 export const TOTALS_NOTE = ['Hợp lực của các tấm theo trục tổng thể, Z hướng lên, để so với Base Reactions của SAP2000. Dấu < : nhỏ hơn F thiết kế của thuyết minh vì áp lực mái ngược chiều gió hoặc vì tải tối thiểu khống chế; khi đó hệ chịu lực ngang phải kiểm tra với F của thuyết minh.', 'Resultants of the areas in the global axes, Z up, to compare with the SAP2000 base reactions. The sign < marks a sum below the design F of the report, because the roof pressure acts against the wind or the minimum load governs; check the lateral system for the F of the report then.']
 /** The sum along the wind is below the design force of the report. */
-export const sapShort = ({ name, F, report }) => report !== null && Math.abs(F[name[1] === 'X' ? 0 : 1]) < report * (1 - 1e-3)
+export const sapShort = ({ name, F, report }) => report !== null && report !== undefined && Math.abs(F[name[1] === 'X' ? 0 : 1]) < report * (1 - 1e-3)
 /** SAP2000 tables by kind of load. `value` is the meaning of the numbers on the page. */
 export const SAP_TABLES = {
   area: { name: 'Area Loads - Uniform To Frame', columns: ['Area', 'LoadPat', 'CoordSys', 'Dir', 'UnifLoad', 'DistType'], units: ['', '', '', '', 'KN/m2', ''], object: ['Tấm', 'Area'], unit: 'kN/m²', value: 'p' },
@@ -184,7 +188,7 @@ export const SAP_TABLE = SAP_TABLES.area.name
 const four = v => Number(v.toFixed(4))
 /** Rows of the table, wind only. Values keep 4 decimals. */
 export function sapRows(loads) {
-  const row = { area: (r, v, p) => [r.area, p, 'Local', 3, four(v), 'One way'], joint: (r, v, p) => [r.area, p, 'GLOBAL', ...v.map(four), 0, 0, 0], frame: (r, v, p, k) => [r.area, p, 'GLOBAL', 'Force', r.axis[k], 'RelDist', 0, 1, 0, four(r.span[1] - r.span[0]), ...v.map(four)] }[loads.table ?? 'area']
+  const row = { area: (r, v, p, k) => [r.area, p, ...(loads.global?.[k] ? ['GLOBAL', loads.global[k]] : ['Local', 3]), four(v), 'One way'], joint: (r, v, p) => [r.area, p, 'GLOBAL', ...v.map(four), 0, 0, 0], frame: (r, v, p, k) => [r.area, p, 'GLOBAL', 'Force', r.axis[k], 'RelDist', 0, 1, 0, four(r.span[1] - r.span[0]), ...v.map(four)] }[loads.table ?? 'area']
   return loads.rows.flatMap(r => r.values.flatMap((v, k) => (v === null ? [] : [row(r, v, loads.patterns[k], k)])))
 }
 /** Columns that hold loads, written with 4 decimals. */

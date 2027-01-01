@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import RichText from './RichText.vue'
 import WindFigure3d from './WindFigure3d.vue'
 import { MAX_BANDS, PANELS, SAP_NONE, SAP_TABLES, TOTALS_NOTE, bandRange, bandTops, hasSapLoads, hasSampleNames, sapDefaults, sapLoads, sapShort, sapTable, sapText, sapZones, sharesCases } from '../../../../standards/wind/sap-loads.mjs'
+import { hasSapOptions } from '../../../../standards/wind/sap-options.mjs'
 import { sapModels, sapTotals } from '../../../../standards/wind/sap-models.mjs'
 import { formats, say as pick } from '../wind/report.js'
 import { VIEW, render } from '../../../../standards/wind/scene.mjs'
@@ -51,6 +52,9 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
           <label>{{ table.name === SAP_TABLES.area.name ? m('Số dải tường đến mép mái', 'Wall bands up to the eave') : m('Số đoạn theo chiều cao', 'Segments over the height') }}<select v-model="form.bands" data-sap-field="bands"><option v-for="n in MAX_BANDS" :key="n" :value="n">{{ n }}</option></select></label>
           <label v-for="k in form.bands - 1" :key="k">{{ m(`Cao độ đỉnh đoạn ${k} (m)`, `Top of segment ${k} (m)`) }}<input :value="form.tops[k - 1]" type="number" step="any" :placeholder="evenTop(k - 1)" :data-sap-field="`top${k}`" @input="form.tops[k - 1] = toNumber($event.target.value)"></label></template>
         <label v-if="sharesCases(id)">{{ m('Tên tải dùng chung với', 'Patterns shared with') }}<select v-model="form.cases" data-sap-field="cases"><option value="first">{{ m('Nhà thấp tầng, 8 trường hợp', 'Low-rise building, 8 patterns') }}</option><option value="both">{{ m('Nhà mọi chiều cao, 16 trường hợp', 'Building of any height, 16 patterns') }}</option></select></label>
+        <template v-if="hasSapOptions(id)">
+          <label class="check"><input v-model="form.torsion" type="checkbox" data-sap-field="torsion">{{ id === 'low-rise-envelope' ? m('Trường hợp xoắn, Hình 28.4-1', 'Torsional cases, Fig. 28.4-1') : m('Trường hợp 2 (xoắn), Hình 27.4-8', 'Case 2 (torsion), Fig. 27.4-8') }}</label>
+          <label class="check"><input v-model="form.least" type="checkbox" data-sap-field="least">{{ id === 'low-rise-envelope' ? m('Tải tối thiểu 28.4.4', 'Minimum load 28.4.4') : m('Tải tối thiểu 27.4.7', 'Minimum load 27.4.7') }}</label></template>
       </div>
       <p v-if="!result" class="alert" role="alert">{{ m('Nhập đủ số liệu của phép tính trước.', 'Complete the input of the calculation first.') }}</p>
       <p v-else-if="loads.error" class="alert" role="alert">{{ say(loads.error) }}</p>
@@ -61,9 +65,9 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
         <h4 v-if="zones.rows.length">{{ m('Vùng gió ứng với từng tấm', 'Wind zone of each area') }}</h4>
         <div v-if="zones.rows.length" class="table-wrap"><table class="results" data-sap-zones><thead><tr><th>{{ m('Tấm', 'Area') }}</th><th v-for="h in zones.heads" :key="h">{{ h }}</th></tr></thead><tbody><tr v-for="r in zones.rows" :key="r.area"><td><strong>{{ r.area }}</strong></td><td v-for="(z, k) in r.zones" :key="k">{{ say(z) }}</td></tr></tbody></table></div>
         <h4>{{ m('Tải gió theo tên tải, kN/m²', 'Wind load by pattern, kN/m²').replace('kN/m²', table.unit) }}<template v-if="table.value !== 'p'">: <RichText :value="table.value" /></template></h4>
-        <div v-for="[a, b] in groups" :key="a" class="table-wrap"><table class="results"><thead><tr><th>{{ say(table.object) }}</th><th>{{ m('Vị trí', 'Position') }}</th><th v-for="p in loads.patterns.slice(a, b)" :key="p">{{ p }}</th></tr></thead><tbody><tr v-for="r in loads.rows" :key="r.area"><td class="name"><strong>{{ r.area }}</strong></td><td>{{ say(r.name) }}</td><td v-for="(v, k) in r.values.slice(a, b)" :key="k" class="num">{{ cell(v) }}</td></tr></tbody></table></div>
+        <div v-for="[a, b] in groups" :key="a" class="table-wrap"><table class="results"><thead><tr><th>{{ say(table.object) }}</th><th>{{ m('Vị trí', 'Position') }}</th><th v-for="p in loads.patterns.slice(a, b)" :key="p">{{ p }}</th></tr></thead><tbody><tr v-for="r in loads.rows" :key="r.area"><td><strong>{{ r.area }}</strong></td><td>{{ say(r.name) }}</td><td v-for="(v, k) in r.values.slice(a, b)" :key="k" class="num">{{ cell(v) }}</td></tr></tbody></table></div>
         <h4>{{ m('Kiểm tra tổng lực, kN', 'Check of the total force, kN') }}</h4>
-        <div class="table-wrap"><table class="results" data-sap-totals><thead><tr><th>{{ m('Tên tải', 'Pattern') }}</th><th class="num">ΣF<sub>X</sub></th><th class="num">ΣF<sub>Y</sub></th><th class="num">ΣF<sub>Z</sub></th><th v-if="totals[0].report !== null" class="num">{{ m('F thuyết minh', 'F of the report') }}</th></tr></thead><tbody><tr v-for="t in totals" :key="t.name"><td><strong>{{ t.name }}</strong></td><td v-for="(v, k) in t.F" :key="k" class="num">{{ show.n(v, 1) }}</td><td v-if="t.report !== null" class="num">{{ sapShort(t) ? '< ' : '' }}{{ show.n(t.report, 1) }}</td></tr></tbody></table></div>
+        <div class="table-wrap"><table class="results" data-sap-totals><thead><tr><th>{{ m('Tên tải', 'Pattern') }}</th><th class="num">ΣF<sub>X</sub></th><th class="num">ΣF<sub>Y</sub></th><th class="num">ΣF<sub>Z</sub></th><th v-if="totals[0].report !== null" class="num">{{ m('F thuyết minh', 'F of the report') }}</th></tr></thead><tbody><tr v-for="t in totals" :key="t.name"><td><strong>{{ t.name }}</strong></td><td v-for="(v, k) in t.F" :key="k" class="num">{{ show.n(v, 1) }}</td><td v-if="totals[0].report !== null" class="num">{{ t.report === null ? '' : `${sapShort(t) ? '< ' : ''}${show.n(t.report, 1)}` }}</td></tr></tbody></table></div>
         <p class="hint">{{ say(TOTALS_NOTE) }}</p>
         <ul class="hint"><li v-for="note in loads.notes" :key="note[1]"><RichText :value="say(note)" /></li></ul>
       </template>
@@ -73,6 +77,6 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
 
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
-.fields{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));margin-top:12px}.fields select,.fields input{width:100%}.table-wrap{margin-top:14px}td.name{white-space:nowrap}h4{margin:18px 0 0;color:#23395d;font-size:15px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fields{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));margin-top:12px}.fields select,.fields input{width:100%}.table-wrap{margin-top:14px}td:first-child{white-space:nowrap}.fields .check{display:flex;flex-direction:row;align-items:center;gap:8px;align-self:end;min-height:38px}.fields .check input{width:auto}h4{margin:18px 0 0;color:#23395d;font-size:15px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media print{.off,.off *{display:none!important}}
 </style>

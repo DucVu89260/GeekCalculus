@@ -150,7 +150,7 @@ export const directional = {
       const M1 = lever(ws) + lever(ls) + Math.max(0, roofPush) * zr + Fp * zp
       const M = ctx.calc(['M tại chân', 'M at the base'], ['lực ngang × cánh tay đòn, theo tỉ lệ F thiết kế', 'horizontal forces × height, scaled to the design F'], '[m] · [F] / [s]', { m: M1, F, s: Fw + Fl + Math.max(0, roofPush) + Fp }, 'kN·m')
       const U = ctx.given(['Lực nâng mái', 'Roof uplift'], up, 'kN', 'Eq. 27.4-1', ['tổng (−p) × diện tích bằng, áp lực trong dương', 'sum of (−p) × plan area, +GC_{pi}'])
-      totals[d] = { F, M, U, B, L, g }
+      totals[d] = { F, M, U, B, L, g, least: F3 }
       ctx.result([`${NAMES[d][0]}: F`, `${NAMES[d][1]}: F`], F, 'kN'); ctx.result([`${NAMES[d][0]}: M`, `${NAMES[d][1]}: M`], M, 'kN·m'); ctx.result([`${NAMES[d][0]}: lực nâng`, `${NAMES[d][1]}: uplift`], U, 'kN')
     }
     ctx.block('Các trường hợp tải thiết kế', 'Design wind load cases')
@@ -167,7 +167,7 @@ export const directional = {
     ctx.note('Nhà thỏa mục D1.1 của Phụ lục D chỉ cần trường hợp 1 và 3.', 'Buildings that meet Section D1.1 of Appendix D need cases 1 and 3 only.')
     ctx.note(...SURFACE_NOTE)
     if (i.roof === 'hip') ctx.note('Mái bốn dốc, gió dọc đỉnh mái: áp lực mái lấy theo dòng "song song đỉnh mái"; lực ngang trên hai mặt dốc đầu hồi ngược chiều gió nên bỏ qua, thiên về an toàn.', 'Hip roof with wind along the ridge: roof pressures follow the "parallel to ridge" rows; the net horizontal force on the two hip ends acts against the wind and is neglected, which is conservative.')
-    return { h: s.h, s, qh, qi, drawn, first, totals }
+    return { h: s.h, s, qh, qi, drawn, first, totals, e: { Y: ex, X: ey } }
   },
   figure(i, result, vi) {
     const { s, drawn, qh } = result.geometry; const f = canvas(760, 330); const k = Math.min(330 / i.D, 150 / s.top); const x0 = 380 - i.D * k / 2; const x1 = x0 + i.D * k; const g = 280; const eave = g - i.he * k; const top = g - s.top * k; const mid = (x0 + x1) / 2

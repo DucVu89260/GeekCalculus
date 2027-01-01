@@ -9,20 +9,21 @@ import { archShape } from './sap-structures.mjs'
 function sapPieces(i, { theta, a }, loads) {
   const main = loads.rows.filter(r => r.part === 'main'); const b = building({ ...i, theta }); const far = 2 * Math.hypot(b.W, b.D) + b.top; const isRoof = roofFace; const SLOPE = { 3: 'back', 7: 'end0', 8: 'end1', 9: 'top' }
   const on = face => (face === 1 ? wall(b, 'front')[0] : face === 4 ? wall(b, 'back')[0] : face === 5 ? wall(b, 'end0')[0] : face === 6 ? wall(b, 'end1')[0] : b.roofs.find(r => r.name === (SLOPE[face] ?? 'front')) ?? b.roofs[0])
-  const piece = ({ face, strip, band, half }) => {
-    if (face > 6) return half ? rect(0, half === 1 ? 0 : b.D / 2, b.W, b.D / 2) : rect(0, 0, b.W, b.D)
-    const long = face < 5; const size = long ? b.W : b.D; const edge = long ? 2 * a : a; const [u0, u1] = !strip ? [0, size] : strip === 1 ? [0, edge] : [size - edge, size]
+  const piece = ({ face, strip, band, half, side }) => {
+    const mid = face < 5 ? b.W / 2 : b.D / 2
+    if (face > 6) return side ? rect(0, side === 1 ? 0 : mid, b.W, mid) : half ? rect(0, half === 1 ? 0 : b.D / 2, b.W, b.D / 2) : rect(0, 0, b.W, b.D)
+    const long = face < 5; const size = long ? b.W : b.D; const edge = long ? 2 * a : a; const [u0, u1] = side ? [(side - 1) * mid, side * mid] : !strip ? [0, size] : strip === 1 ? [0, edge] : [size - edge, size]
     const split = !['mono', 'mansard'].includes(i.roof) ? (face === 2 ? [0, b.D / 2] : [b.D / 2, b.D]) : [0, far]
     return isRoof(face) ? rect(u0, split[0], u1 - u0, split[1] - split[0]) : rect(u0, band?.[0] ?? 0, u1 - u0, (band ? (band[1] > b.top - 1e-6 ? far : band[1]) : far) - (band?.[0] ?? 0))
   }
-  const pieces = [...main].sort((p, q) => (p.strip ?? 0) - (q.strip ?? 0)).map(r => ({ on: on(r.face), name: r.area, face: r.face, strip: r.strip, piece: piece(r) })); return { b, pieces }
+  const pieces = [...main].sort((p, q) => (p.strip ?? 0) - (q.strip ?? 0)).map(r => ({ on: on(r.face), name: r.area, face: r.face, strip: r.strip, side: r.side, piece: piece(r) })); return { b, pieces }
 }
 /** Resultant of the areas for each pattern in the global axes, kN, Z up, with the design force of the report in that direction where it has one. Overhangs are left out, as in the report. */
 export function sapTotals(id, i, g, loads) {
   const force = (name, k) => { if (loads.report) return loads.report[k]; const axis = name[1]; if (g.F?.[axis]) return g.F[axis]; const t = g.totals; if (!t) return null; return (axis === 'X' ? t.parallel ?? t.y : t.normal ?? t.x ?? (name.includes('-') ? t.high : t.low)).F }
   const done = (name, F, k) => ({ name, F: F.map(v => (Math.abs(v) < 1e-9 ? 0 : v)), report: force(name, k) })
   if (loads.table) return loads.patterns.map((name, k) => done(name, loads.rows.reduce((F, r) => F.map((v, n) => v + (loads.table === 'joint' ? r.values[k][n] : n === 'XY'.indexOf(r.axis[k]) ? (r.values[k][0] + r.values[k][1]) / 2 * (r.span[1] - r.span[0]) : 0)), [0, 0, 0]), k))
-  const sum = vector => loads.patterns.map((name, k) => { const F = [0, 0, 0]; for (const r of loads.rows) { const v = vector(r); if (v && r.values[k] !== null) v.forEach((c, n) => { F[n] += c * r.values[k] }) } return done(name, F, k) })
+  const sum = vector => loads.patterns.map((name, k) => { const F = [0, 0, 0]; for (const r of loads.rows) { const v = vector(r); if (v && r.values[k] !== null) { const along = loads.global?.[k]; if (along) F['XY'.indexOf(along)] += Math.hypot(...v) * r.values[k]; else v.forEach((c, n) => { F[n] += c * r.values[k] }) } } return done(name, F, k) })
   if (loads.rows[0].v) return sum(r => r.v)
   const { b, pieces } = sapPieces(i, { theta: i.roof === 'flat' ? 0 : g.theta ?? g.s.theta, a: g.a }, loads)
   const into = p => { // area vector, pointing into the building
@@ -30,8 +31,8 @@ export function sapTotals(id, i, g, loads) {
     for (let k = 2; k < q.length; k += 1) { const [x, y] = [q[k - 1], q[k]].map(t => t.map((c, n) => c - q[0][n])); for (const n of [0, 1, 2]) v[n] += (x[(n + 1) % 3] * y[(n + 2) % 3] - x[(n + 2) % 3] * y[(n + 1) % 3]) / 2 }
     const out = p.on.points ? [0, 0, 1] : p.on.normal; return v.reduce((t, c, n) => t + c * out[n], 0) > 0 ? v.map(c => -c) : v
   }
-  const areas = new Map(pieces.map(p => [p.name, { ...p, v: into(p) }])); for (const e of areas.values()) if (e.strip) for (const f of areas.values()) if (f.face === e.face && !f.strip) f.v = f.v.map((c, n) => c - e.v[n])
-  for (const r of loads.rows) if (r.part === 'parapet') { const A = (i.hp - i.he) * (r.face < 5 ? b.W : b.D); areas.set(r.area, { v: { 1: [0, A, 0], 4: [0, -A, 0], 5: [A, 0, 0], 6: [-A, 0, 0] }[r.face] }) }
+  const areas = new Map(pieces.map(p => [p.name, { ...p, v: into(p) }])); for (const e of areas.values()) if (e.strip) for (const f of areas.values()) if (f.face === e.face && !f.strip && (!f.side || f.side === e.strip)) f.v = f.v.map((c, n) => c - e.v[n])
+  for (const r of loads.rows) if (r.part === 'parapet') { const A = (i.hp - i.he) * (r.face < 5 ? b.W : b.D) / (r.side ? 2 : 1); areas.set(r.area, { v: { 1: [0, A, 0], 4: [0, -A, 0], 5: [A, 0, 0], 6: [-A, 0, 0] }[r.face] }) }
   return sum(r => areas.get(r.area)?.v)
 }
 /** Draws the walls and the roof of the areas in their own scenes, so that the roof can be lifted. Overhangs have an indicative width. */
@@ -41,16 +42,16 @@ function sapParts(i, { theta, a }, loads) {
   drawBuilding(walls, { ...b, roofs: [] }, pieces.filter(p => !isRoof(p.face)), colors, {}, true); drawBuilding(roof, { ...b, walls: [] }, pieces.filter(p => isRoof(p.face)), colors, {}, true)
   if (i.hasParapet && loads.rows.some(r => r.part === 'parapet')) {
     parapet(walls, b, i.hp)
-    for (const r of loads.rows.filter(k => k.part === 'parapet')) { const w = wall(b, { 1: 'front', 4: 'back', 5: 'end0', 6: 'end1' }[r.face])[0]; const u = r.face < 5 ? b.W / 2 : b.D * 0.12; const base = r.face < 5 ? i.he : i.he + Math.min(u, b.D - u) * (b.roof === 'gable' ? Math.tan(theta * RAD) : 0); if (i.hp > base) walls.label(w.at(u, (base + i.hp) / 2), w.normal, r.area) }
+    for (const r of loads.rows.filter(k => k.part === 'parapet')) { const w = wall(b, { 1: 'front', 4: 'back', 5: 'end0', 6: 'end1' }[r.face])[0]; const size = r.face < 5 ? b.W : b.D; const u = r.side ? size * (r.side === 1 ? 0.25 : 0.75) : r.face < 5 ? b.W / 2 : b.D * 0.12; const base = r.face < 5 ? i.he : i.he + Math.min(u, b.D - u) * (b.roof === 'gable' ? Math.tan(theta * RAD) : 0); if (i.hp > base) walls.label(w.at(u, (base + i.hp) / 2), w.normal, r.area) }
   }
   const out = 0.07 * b.D; const drop = out * Math.tan(theta * RAD)
   for (const r of loads.rows.filter(k => k.part === 'overhang')) {
     if (r.face > 6) {
-      const [x, x1] = r.face === 7 ? [0, -out] : [b.W, b.W + out]; const [y0, y1] = r.half ? [(r.half - 1) * b.D / 2, r.half * b.D / 2] : [0, b.D]; const ring = [[x1, y0, i.he - drop], [x, y0, i.he], [x, y1, i.he], [x1, y1, i.he - drop]]
+      const [x, x1] = r.face === 7 ? [0, -out] : [b.W, b.W + out]; const cut = r.half ?? r.side; const [y0, y1] = cut ? [(cut - 1) * b.D / 2, cut * b.D / 2] : [0, b.D]; const ring = [[x1, y0, i.he - drop], [x, y0, i.he], [x, y1, i.he], [x1, y1, i.he - drop]]
       roof.face(ring, colors[r.area]); roof.label(centroid(ring), outward(null, ring), r.area); continue
     }
     const first = r.face === 2; const mono = i.roof === 'mono'; const y = first ? 0 : b.D; const z = mono && !first ? b.top : i.he; const y1 = first ? -out : b.D + out; const z1 = mono && !first ? z + drop : z - drop
-    const [x0, x1] = !r.strip ? (loads.rows.some(k => k.part === 'overhang' && k.strip) ? [2 * a, b.W - 2 * a] : [0, b.W]) : r.strip === 1 ? [0, 2 * a] : [b.W - 2 * a, b.W]
+    const [x0, x1] = !r.strip ? (loads.rows.some(k => k.part === 'overhang' && k.strip) ? [2 * a, b.W - 2 * a] : [0, b.W]).map((x, n) => (r.side && n === 2 - r.side ? b.W / 2 : x)) : r.strip === 1 ? [0, 2 * a] : [b.W - 2 * a, b.W]
     const ring = first ? [[x0, y1, z1], [x1, y1, z1], [x1, y, z], [x0, y, z]] : [[x0, y, z], [x1, y, z], [x1, y1, z1], [x0, y1, z1]]; roof.face(ring, colors[r.area]); roof.label(centroid(ring), outward(null, ring), r.area)
   }
   return { walls, roof, b }
@@ -58,7 +59,7 @@ function sapParts(i, { theta, a }, loads) {
 const both = (s, p, normal, text, more) => { s.label(p, normal, text, more); s.label(p, normal.map(v => -v), text, more) }
 /** Every area in one view, like an exploded model: see-through walls, the roof lifted clear of them. Fixed proportions, so the names stay readable. */
 function sapDiagram(i, loads, vi) {
-  const bands = loads.rows.filter(r => r.face === 1 && r.band).map(r => r.band[1]); const D = 24; const W = 38; const he = bands.length ? Math.max(9, 4.5 * bands.length) : 9; const view = { az: -125, el: 30 }; const theta = { flat: 0, hip: 20, mansard: 32 }[i.roof] ?? 14
+  const bands = loads.rows.filter(r => r.face === 1 && r.band && r.side !== 2).map(r => r.band[1]); const D = 24; const W = 38; const he = bands.length ? Math.max(9, 4.5 * bands.length) : 9; const view = { az: -125, el: 30 }; const theta = { flat: 0, hip: 20, mansard: 32 }[i.roof] ?? 14
   const even = r => { const k = bands.findIndex(z => Math.abs(z - r.band[1]) < 1e-6); return k < 0 ? [he, 1e6] : [he * k / bands.length, he * (k + 1) / bands.length] }
   const shown = { ...loads, rows: loads.rows.map(r => (r.band ? { ...r, band: even(r) } : r)) }; const { walls, roof, b } = sapParts({ ...i, W, D, he, run: 6, hp: he + 4.2 }, { theta, a: 3.6 }, shown)
   const A = view.az * RAD; const E = view.el * RAD; const lift = 0.9 * Math.tan(E) * (W * Math.abs(Math.cos(A)) + D * Math.abs(Math.sin(A))) + (i.hasParapet ? 4.2 : 0) + b.top - he

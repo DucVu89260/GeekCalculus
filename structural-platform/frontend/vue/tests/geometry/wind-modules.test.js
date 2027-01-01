@@ -16,6 +16,7 @@ import { obliqueRegions, openCf, signCf, slender, towerCf } from '../../../../st
 import { CLADDING_200, PNET30_200, PS30_200, ROOFS_200, ROOF_SLOPES } from '../../../../standards/wind/tables.mjs'
 
 const reference = JSON.parse(readFileSync(new URL('./wind-reference.json', import.meta.url)))
+const surfaces = JSON.parse(readFileSync(new URL('./wind-surfaces.json', import.meta.url)))
 const near = (a, b, relative = 1e-6, name = '') => assert.ok(Math.abs(a - b) <= Math.abs(b) * relative + 1e-12, `${name} ${a} != ${b}`)
 const run = (id, form = {}) => compute(CALCULATORS[id], { ...defaults(CALCULATORS[id]), ...form })
 const value = (r, label) => { const m = r.main.find(k => (Array.isArray(k.label) ? k.label[1] : k.label) === label); assert.ok(m, `${label} in ${r.main.map(k => k.label).join('; ')}`); return m.value }
@@ -29,6 +30,18 @@ test('independent reference program: directional and envelope procedures', () =>
   near(value(r, 'Wind parallel to the ridge: M'), 1303.7449, 2e-4); near(value(run('directional-building', { D: 24, W: 36, he: 12, theta: 30, V: 54.5, exposure: 'B', enclosure: 'partial' }), 'Wind parallel to the ridge: M'), 3541.1959, 2e-4)
   r = run('low-rise-envelope'); const e = reference.envelope
   near(value(r, 'Normal to the ridge: horizontal force F'), e.normal); near(value(r, 'Parallel to the ridge: horizontal force F'), e.parallel); near(value(r, 'Largest pressure, zone 1E'), e.maxPressure); near(value(r, 'Largest suction, zone 2E'), e.maxSuction)
+})
+test('independent surface program: hip, monoslope, mansard, flat and gable roofs, parapets, every SAP2000 pattern', () => {
+  let n = 0
+  for (const [id, cases] of Object.entries(surfaces)) for (const { form, report, patterns } of cases) {
+    const k = sapOf(id, { ...form, V: 45, hasParapet: Boolean(form.hp) }, { bands: 1 }); const g = k.r.geometry; const all = g.totals; const sums = sapTotals(id, k.input, g, k.loads)
+    for (const [name, F] of Object.entries(patterns)) { n += 1; const size = Math.hypot(...F); sums.find(t => t.name === name).F.forEach((v, c) => assert.ok(Math.abs(v - F[c]) < 1e-3 * size, `${id} ${form.roof} ${name}: ${v} / ${F[c]}`)) }
+    for (const [wind, e] of Object.entries(report)) {
+      if (!all) { near(g.F[wind[0]], e.F); continue }
+      const t = wind[0] === 'X' ? all.y ?? all.parallel : all.x ?? all.normal ?? all[wind === 'Y+' ? 'low' : 'high']; near(t.F, e.F); near(t.U, e.U)
+    }
+  }
+  assert.equal(n, 96)
 })
 test('independent reference program: components and cladding', () => {
   let r = run('cladding-low-rise', { h: 7, V: 50, exposure: 'B', theta: 20, enclosure: 'partial', roofArea: 5, wallArea: 3 }); const c = reference.cladding

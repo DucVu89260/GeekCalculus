@@ -40,6 +40,7 @@ export const envelopeFull = {
     const A = caseA(theta); const row = (z, g) => [z, g, q * g, q * (g - GCpi), q * (g + GCpi)]; const head = [['Vùng', 'Zone'], 'GC_{pf}', 'q_{h}GC_{pf} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']]
     ctx.block('Trường hợp A, gió vuông góc đỉnh mái', 'Load case A, wind normal to the ridge')
     ctx.calc(['p, vùng 1', 'p, zone 1'], 'q_{h}(GC_{pf} − GC_{pi})', '[q] · ([g] − (−[i]))', { q, g: A[1], i: GCpi }, 'kPa', 'Eq. 28.4-1'); ctx.table(['Áp lực thiết kế', 'Design pressures'], head, NAMES_A.map(z => row(z, A[z])), 'Fig. 28.4-1', { 1: 3 })
+    { const k = CASE_A.findIndex(r => r[0] >= theta - 1e-9); if (k > 0 && CASE_A[k][0] - theta > 1e-9) ctx.text(`GC_{pf} nội suy tuyến tính giữa θ = ${CASE_A[k - 1][0]}° và ${CASE_A[k][0]}°.`, `GC_{pf} is interpolated between θ = ${CASE_A[k - 1][0]}° and ${CASE_A[k][0]}°.`) }
     if (rise > 0) zone2(i.D, ['Bề rộng vùng 2 tính từ mép mái', 'Zone 2 width from the eave'])
     ctx.block('Trường hợp B, gió song song đỉnh mái', 'Load case B, wind parallel to the ridge')
     ctx.table(['Áp lực thiết kế', 'Design pressures'], head, ['1', '2', '3', '4', '5', '6', '1E', '2E', '3E', '4E', '5E', '6E'].map(z => row(z, CASE_B[z])), 'Fig. 28.4-1', { 1: 2 }); zone2(i.W, ['Bề rộng vùng 2 tính từ mép đón gió', 'Zone 2 width from the windward edge'])

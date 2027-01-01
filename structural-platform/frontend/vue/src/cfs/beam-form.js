@@ -243,8 +243,12 @@ export function searchArguments(form, library, method, options) {
   const all = k => [Array.from({ length: k }, (_, i) => i)]
   const wanted = new Set(options.families)
   const pick = { ALL: all, ENDS: endsAndMiddle, EACH: undefined }[options.grouping]
+  const plain = JSON.stringify(Object.entries(form.section).sort())
+  const label = library.find(r => JSON.stringify(Object.entries(r.section).sort()) === plain)?.name ?? suggestedName(form.section)
   return {
     form: JSON.parse(JSON.stringify(form)),
+    // The arrangement of the page goes along with its dimensions: its sections may be unsaved or outside the chosen shapes.
+    entered: JSON.parse(JSON.stringify(spanSectionInputs(form, library).map((section, i) => ({ id: form.spanSections[i] || label, section: section ?? null })))),
     families: JSON.parse(JSON.stringify(sectionFamilies(library, options.type).filter(f => !wanted.size || wanted.has(f.id)))),
     method, sameSides: options.sameSides, minLap: options.minLap, maxLapPercent: options.maxLapPercent, keepLaps: options.keepLaps,
     ...(pick && { groups: pick(n), ...(n > 1 && { lapGroups: pick(n - 1) }) }),
@@ -252,21 +256,22 @@ export function searchArguments(form, library, method, options) {
 }
 const up = v => Math.ceil(v / OPTIMISE_STEP - 1e-9) * OPTIMISE_STEP
 /** The search itself, a generator; see cold-formed/optimise.mjs. */
-export function searchLightest({ form, families, method, groups, lapGroups, sameSides, minLap, maxLapPercent, keepLaps }) {
+export function searchLightest({ form, entered, families, method, groups, lapGroups, sameSides, minLap, maxLapPercent, keepLaps }) {
   // Each span takes its section from the search, so the entered one only has to be valid.
   const own = { ...form, section: families[0]?.sections[0]?.section ?? form.section, spanSections: form.spans.map(() => '') }
-  const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
-  const nameOf = name => name || families.flatMap(f => f.sections).find(s => same(s.section, form.section))?.id
   return searchBeam(toCheckInput(own), {
-    entered: { sections: form.spans.map((_, i) => nameOf(form.spanSections[i])), laps: form.laps },
+    entered: { sections: entered.map(({ id, section }) => section && { id, section: buildSection(section) }), laps: form.laps },
     families: families.map(f => ({ ...f, sections: f.sections.map(s => ({ id: s.id, section: buildSection(s.section) })) })),
     method, groups, lapGroups, sameSides, unitWeight: UNIT_WEIGHT,
     ...(keepLaps && form.scheme === 'CONTINUOUS_LAPPED' && { fixedLaps: form.laps }),
     laps: { step: OPTIMISE_STEP, min: (span, depth) => (minLap > 0 ? minLap : up(1.5 * depth)), max: span => Math.floor(maxLapPercent / 100 * span / OPTIMISE_STEP + 1e-9) * OPTIMISE_STEP },
   })
 }
-/** Puts an arrangement found by the search into the form. */
-export function applyArrangement(form, option, library) {
+/** What applyArrangement needs to bring back the arrangement the search started from. */
+export const enteredState = form => JSON.parse(JSON.stringify({ section: form.section, spanSections: form.spanSections, laps: form.laps }))
+/** Puts an arrangement found by the search into the form; the entered one comes back from `before`, as it may be in no library. */
+export function applyArrangement(form, option, library, before = null) {
+  if (option.source === 'ENTERED' && before) { Object.assign(form, enteredState(before)); return }
   form.spanSections = [...option.sections]
   const first = library.find(r => r.name === option.sections[0])
   if (first) form.section = { ...first.section }

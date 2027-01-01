@@ -14,9 +14,11 @@
  *   laps       {min, max, step} mm each side of a support; min and max are numbers or (span length, depth) => mm
  *   sameSides  true (default) keeps the left and right lap of a support equal
  *   fixedLaps  [{left, right}] per interior support: keep these laps and search the sections only
- *   entered    {sections: [id per span], laps}: arrangement the user has now. It is checked too and listed when it passes
- *              and is lighter than what was found. When nothing passes within the lap limits, its laps are tried with
- *              every family, so a section that passes as entered is never reported as missing.
+ *   entered    {sections: [{id, section} per span], laps}: arrangement the user has now, whether or not its sections are
+ *              among the families; an id alone refers to a section of the families. It is checked too: listed when it
+ *              passes and is lighter than what was found, given as the closest when nothing passes and it comes nearest.
+ *              When nothing passes within the lap limits, its laps are tried with every family, so a section that passes
+ *              as entered is never reported as missing.
  *   unitWeight N/mm3
  * })
  * is a generator: it yields {family, families, runs, best} after every checkBeam run and returns
@@ -98,10 +100,11 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
     let critical = null; // combination that failed last: the first to try when a lighter arrangement is tested
     const evaluate = function* (state, trial = false) {
       const key = JSON.stringify(state);
-      if (known.has(key)) return known.get(key);
+      // A trial that failed lists the failures of one combination only: not enough to choose the span to raise.
+      if (known.has(key) && (trial || known.get(key).ok || !known.get(key).trial)) return known.get(key);
       const { chosen, laps, weight } = describe(state);
       const beam = { ...base.beam, ...(lapped && { laps }), ...(base.beam.selfWeight && { selfWeight: { area: chosen.map((c) => c.area), unitWeight } }) };
-      const out = { ...outcome(checkBeam({ ...base, ...(trial && { stopAtFailure: { first: critical } }), beam, members: chosen.map((c) => ({ section: c.section })) }), method, spans.length), weight, state };
+      const out = { ...outcome(checkBeam({ ...base, ...(trial && { stopAtFailure: { first: critical } }), beam, members: chosen.map((c) => ({ section: c.section })) }), method, spans.length), weight, state, trial };
       runs += 1;
       if (out.worst && out.worst.check !== 'deflection') critical = out.worst.combination;
       known.set(key, out);
@@ -186,7 +189,7 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
     else if (again.closest && !(closest?.maxRatio <= again.closest.maxRatio)) closest = again.closest;
   }
   const all = usable.flatMap((f) => f.sections);
-  const mine = entered?.sections?.map((id) => all.find((q) => q.id === id)) ?? [];
+  const mine = entered?.sections?.map((q) => (q?.section ? q.section.status === 'COMPUTED' && { ...q, area: grossProperties(q.section).A } : all.find((s) => s.id === q))) ?? [];
   if (mine.length === spans.length && mine.every(Boolean)) {
     const laps = lapped ? (fixedLaps ?? entered.laps).map(({ left, right }, i) => ({ support: i + 1, left, right })) : [];
     const areas = mine.map((q) => q.area);
@@ -195,7 +198,9 @@ export function* searchBeam(input, { families, method, groups, lapGroups, laps: 
       const beam = { ...base.beam, ...(lapped && { laps }), ...(base.beam.selfWeight && { selfWeight: { area: areas, unitWeight } }) };
       const out = outcome(checkBeam({ ...base, beam, members: mine.map((q) => ({ section: q.section })) }), method, spans.length);
       runs += 1;
-      if (out.ok) options.push({ family: 'ENTERED', source: 'ENTERED', sections: mine.map((q) => q.id), laps, weight, maxRatio: out.worst.ratio, governing: out.worst });
+      const own = { family: 'ENTERED', source: 'ENTERED', sections: mine.map((q) => q.id), laps, weight, maxRatio: out.worst?.ratio, governing: out.worst };
+      if (out.ok) options.push(own);
+      else if (!out.blocked && !out.reason && out.worst && !(closest?.maxRatio <= own.maxRatio)) closest = own;
     }
   }
   options.sort((a, b) => a.weight - b.weight);

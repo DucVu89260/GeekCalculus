@@ -7,6 +7,7 @@ import {deckLibraryProfile,isLibraryShape} from './deckProfileLibrary.js'
 import {sdiLambda,concreteDensityKgM3} from './lrfdResistanceFactors.js'
 import {SERVICE_DEFAULTS,endBearing} from './deckCompleteChecks.js'
 import {inspectEnvelopeAtX} from './loadPatternEnvelope.js'
+import {ringOf} from '../connections/ratio-ring.js'
 import {detailingWarnings} from './detailingWarnings.js'
 import {bearingIllustrationSvg} from './bearingIllustration.js'
 import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeExclusion,completeWarning,sectionNote,endBearingNotes,detailingText} from './deckReportText.js'
@@ -359,14 +360,14 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   for(const r of checks[stage].rows){
    blocks.push({type:'check',id:r.id,title:`${r.id}. ${completeCheckLabel(locale,r.id)}`,clause:r.clause,
     where:finite(r.ratio)?[locationText(r,locale),r.caseId].filter(x=>x&&x!=='—').join('; '):'',
-    equations:checkEquations(r,input,locale),reason:r.reasonCode?completeReason(locale,r.reasonCode):'',status:r.status,statusText:status(r),
+    equations:checkEquations(r,input,locale),reason:r.reasonCode?completeReason(locale,r.reasonCode):'',status:r.status,statusText:status(r),ratio:finite(r.ratio)?r.ratio:null,
     notes:r.id==='C4'&&finite(r.ratio)?endBearingNotes(locale,{lengthMm:r.data.bearingFullMm,entered:!r.basis.includes('END_BEARING_HALF')}).map(n=>n.text):[]})
    if(r.id==='C5'||r.id==='C4'&&input.spansM.length===1&&!input.shoring){const d=checks.construction.data?.bearing;if(d)blocks.push({type:'svg',svg:bearingIllustrationSvg(d,locale)})}
   }
   sec(title,...blocks)
  }
  sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Nhu cầu','Demand'),L('Khả năng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
-  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand,digits(r)),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
+  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand,digits(r)),f(r.capacity),r.unit,finite(r.ratio)?{text:f(r.ratio,3),ratio:r.ratio}:f(r.ratio,3),status(r)])))
  const o=checks.overall,assumed=[...o.conditions.map(x=>completeCondition(locale,x)),...o.basis.map(x=>completeBasis(locale,x))]
  const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))
  const decided=o.decidedBy.length?L(', do ',', from ')+o.decidedBy.join(', '):''
@@ -385,7 +386,7 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
  return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
   meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),
-  verdict:{status:o.status,text:completeStatusLabel(locale,o.status)+(o.decidedBy.length?` (${o.decidedBy.join(', ')})`:''),governing:o.governing?.id,ratio:f(o.maxRatio,3)},sections}
+  verdict:{status:o.status,text:completeStatusLabel(locale,o.status)+(o.decidedBy.length?` (${o.decidedBy.join(', ')})`:''),governing:o.governing?.id,ratio:f(o.maxRatio,3),value:finite(o.maxRatio)?o.maxRatio:null},sections}
 }
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const CSS=`@page{size:A4;margin:18mm 16mm}*{box-sizing:border-box}body{font:11pt/1.5 "Times New Roman",Cambria,serif;color:#111;max-width:180mm;margin:0 auto;padding:8mm 0;background:#fff}
@@ -393,24 +394,29 @@ h1{font-size:18pt;line-height:1.25;margin:0 0 5mm;text-align:center}h2{font-size
 p{margin:1.5mm 0}ul{margin:1mm 0 2mm;padding-left:6mm}table{width:100%;border-collapse:collapse;margin:2mm 0 3mm;font-size:10pt}th,td{border:1px solid #888;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{background:#eef1f4}tr{break-inside:avoid}thead{display:table-header-group}
 table.n td:not(:first-child){font-variant-numeric:tabular-nums}.meta td:first-child{width:32%;font-weight:bold}.verdict{border:1.5px solid #333;padding:2.5mm 4mm;margin:4mm 0;font-weight:bold}
 .check{margin:0 0 4mm;break-inside:avoid}.clause{font-size:9.5pt;color:#444}.eq{margin:1.2mm 0 1.2mm 5mm;overflow-x:auto}.eq math{font-size:11pt;width:fit-content;margin:0}.note{display:block;font-size:9.5pt;color:#444}
-.notes{border-left:3px solid #8a5a00;padding:1mm 0 1mm 4mm;margin:2mm 0;font-size:10pt}.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION,.OK_LOW_FACTORS{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
+.notes{border-left:3px solid #8a5a00;padding:1mm 0 1mm 4mm;margin:2mm 0;font-size:10pt}.result{font-weight:bold}.NG{color:#a31515}.OK{color:#1c5e2e}.PROVISION,.OK_LOW_FACTORS{color:#8a5a00}svg{display:block;width:100%;height:auto;margin:2mm 0;break-inside:avoid}svg text{font:12px Arial,sans-serif;fill:#222}.ratio{display:inline-flex;align-items:center;gap:.45em;white-space:nowrap;vertical-align:middle}.ratio svg{display:inline-block;flex:none;width:1.7em;height:1.7em;margin:0}.ratio.over{color:#b3261e}@media print{body{padding:0;max-width:none}.eq{overflow:visible}}
 @media screen and (max-width:760px){body{padding:4mm}}`
 /** renderMath(tex) must return trusted HTML/MathML (KaTeX in the app). */
 const sub=s=>s.replace(/\b([A-Za-z])_([A-Za-z]+)/g,'$1<sub>$2</sub>')
+/** The ring of RatioRing.vue as text. SVG strokes keep their colour in print. */
+const ring=(ratio,text)=>{
+ const {over,percent}=ringOf(ratio)
+ return `<span class="ratio${over?' over':''}"><strong>${esc(text)}</strong><svg viewBox="0 0 36 36" aria-hidden="true" data-ring="${percent}"><circle cx="18" cy="18" r="15" fill="none" stroke="#dfe7ee" stroke-width="5.5"/>${percent?`<circle cx="18" cy="18" r="15" fill="none" stroke="${over?'#d62b3f':'#2a7ac0'}" stroke-width="5.5" pathLength="100"${percent<100?` stroke-dasharray="${percent} 100"`:''} transform="rotate(-90 18 18)"/>`:''}</svg></span>`
+}
 export function deckReportHtml(doc,renderMath){
  const block=b=>{
   if(b.type==='p')return `<p>${esc(b.text)}</p>`
   if(b.type==='h')return `<h3>${esc(b.text)}</h3>`
   if(b.type==='list')return `<ul>${b.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
   if(b.type==='svg')return b.svg
-  if(b.type==='table')return `<table class="${b.numeric?'n':''}"><thead><tr>${b.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  if(b.type==='table')return `<table class="${b.numeric?'n':''}"><thead><tr>${b.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(x=>`<td>${x?.text?ring(x.ratio,x.text):esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   return `<div class="check"><h3>${esc(b.title)}</h3><div class="clause">${esc(b.clause)}${b.where?' · '+esc(b.where):''}</div>`+
    b.equations.map(e=>`<div class="eq">${renderMath(e.tex)}${e.note?`<span class="note">${sub(esc(e.note))}</span>`:''}</div>`).join('')+
-   (b.reason?`<p>${esc(b.reason)}</p>`:'')+`<p class="result ${esc(b.status)}">${esc(b.statusText)}</p>`+
+   (b.reason?`<p>${esc(b.reason)}</p>`:'')+`<p class="result ${esc(b.status)}">${esc(b.statusText)}${b.ratio===null?'':` · D/C = ${ring(b.ratio,f(b.ratio,3))}`}</p>`+
    (b.notes?.length?`<div class="notes"><strong>${doc.locale==='vi'?'Lưu ý về chiều dài tựa tại gối biên':'Notes on the bearing length at end supports'}</strong><ul>${b.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'')+'</div>'
  }
  return `<!DOCTYPE html><html lang="${doc.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(doc.title)}</title><style>${CSS}</style></head><body><h1>${esc(doc.title)}</h1>`+
   `<table class="meta"><tbody>${doc.meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`+
-  `<div class="verdict ${esc(doc.verdict.status)}">${esc(doc.verdict.text)} · D/C max = ${esc(doc.verdict.ratio)}${doc.verdict.governing?` (${esc(doc.verdict.governing)})`:''}</div>`+
+  `<div class="verdict ${esc(doc.verdict.status)}">${esc(doc.verdict.text)} · D/C max = ${doc.verdict.value===null?esc(doc.verdict.ratio):ring(doc.verdict.value,doc.verdict.ratio)}${doc.verdict.governing?` (${esc(doc.verdict.governing)})`:''}</div>`+
   doc.sections.map(s=>`<section><h2>${esc(s.title)}</h2>${s.blocks.map(block).join('')}</section>`).join('')+'</body></html>'
 }

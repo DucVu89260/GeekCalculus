@@ -1,6 +1,7 @@
 <script setup>
 import {computed,reactive,ref,watch} from 'vue'
 import {DECK_PHI,sdiDeckDesignFy} from '../deckslab/lrfdResistanceFactors.js'
+import RatioRing from './RatioRing.vue'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckRebarIllustration from './DeckRebarIllustration.vue'
 import DeckEmbossmentPicker from './DeckEmbossmentPicker.vue'
@@ -304,7 +305,7 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa,staleConfirmations:sta
   <template v-if="result">
     <h5>{{L('Kết quả kiểm tra','Check results')}}</h5>
     <div class="result-scroll"><table class="check-results"><thead><tr><th>{{L('Kiểm tra','Check')}}</th><th>{{t('demand')}}</th><th>{{t('resistance')}}</th><th>D/C</th><th>{{t('status')}}</th></tr></thead>
-      <tbody><tr v-for="r in result.rows" :key="r.id"><td>{{r.id}} · {{completeCheckLabel(locale,r.id)}}</td><td>{{fmt(r.demand)}}</td><td>{{fmt(r.capacity)}} {{r.unit==='—'||r.capacity===null?'':r.unit}}</td><td><strong>{{fmt(r.ratio)}}</strong></td>
+      <tbody><tr v-for="r in result.rows" :key="r.id"><td>{{r.id}} · {{completeCheckLabel(locale,r.id)}}</td><td>{{fmt(r.demand)}}</td><td>{{fmt(r.capacity)}} {{r.unit==='—'||r.capacity===null?'':r.unit}}</td><td><RatioRing v-if="Number.isFinite(r.ratio)" :ratio="r.ratio" :text="fmt(r.ratio)" /><strong v-else>—</strong></td>
         <td>{{completeStatusLabel(locale,r.status)}}<small v-if="r.reasonCode">{{completeReason(locale,r.reasonCode)}}</small></td></tr></tbody></table></div>
     <h5>{{L('Giá trị tính chính','Main calculated values')}}</h5>
     <div class="result-scroll"><table class="check-results"><tbody><tr v-for="x in details" :key="x.label"><td>{{x.label}}</td><td>{{x.value}}</td><td>{{x.clause}}</td></tr></tbody></table></div>

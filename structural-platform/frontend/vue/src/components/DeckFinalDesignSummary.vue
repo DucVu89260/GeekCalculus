@@ -5,6 +5,7 @@ import {deckText} from '../deckslab/deckI18n.js'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,completeBasis,completeWarning} from '../deckslab/deckReportText.js'
 import {locationText} from '../deckslab/deckCalculationReport.js'
+import RatioRing from './RatioRing.vue'
 import DeckCalculationReport from './DeckCalculationReport.vue'
 import DeckPositionBeamStrip from './DeckPositionBeamStrip.vue'
 const props=defineProps({
@@ -22,6 +23,7 @@ const verdict=s=>s?L('Kết quả: ','Result: ')+completeStatusLabel(props.local
 const tone=s=>s==='NG'?'fail':s==='OK'?'pass':s==='PROVISION'?'near':'unknown'
 const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,deckPositionCapacity(props.calculation,stage.value)))
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
+const known=v=>typeof v==='number'&&Number.isFinite(v)
 const color=r=>r===null?'unknown':r>1?'fail':r>0.9?'near':'screen'
 const dcLabel=r=>r===null?'—':fmt(r)
 const group=(span,kind)=>span.points.map(point=>point[kind])
@@ -35,13 +37,15 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
   <div class="overview-grid">
     <div v-for="key in ['construction','service']" :key="key" class="overview-tile">
       <small>{{t(key)}} · Max D/C</small>
-      <strong>{{fmt(calculation?.[key].summary.maxRatio)}}</strong>
+      <RatioRing v-if="known(calculation?.[key].summary.maxRatio)" :ratio="calculation[key].summary.maxRatio" :text="fmt(calculation[key].summary.maxRatio)" />
+      <strong v-else>—</strong>
       <span>{{L('Tại','At')}} {{calculation?.[key].summary.governing?.id||'—'}}</span>
       <span>{{verdict(calculation?.[key].summary)}}</span>
     </div>
     <div class="overview-tile">
       <small>{{L('Tổng thể','Overall')}} · Max D/C</small>
-      <strong>{{fmt(calculation?.overall.maxRatio)}}</strong>
+      <RatioRing v-if="known(calculation?.overall.maxRatio)" :ratio="calculation.overall.maxRatio" :text="fmt(calculation.overall.maxRatio)" />
+      <strong v-else>—</strong>
       <span>{{L('Tại','At')}} {{calculation?.overall.governing?.id||'—'}}</span>
       <span>{{verdict(calculation?.overall)}}</span>
     </div>
@@ -56,7 +60,7 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
       </tr></thead><tbody><tr v-for="r in calculation[key].rows" :key="r.id">
         <td>{{r.id}}</td><td>{{completeCheckLabel(locale,r.id)}}<small class="clause">{{r.clause}}</small></td>
         <td>{{fmt(r.demand)}}</td><td>{{fmt(r.capacity)}}</td><td>{{r.unit}}</td>
-        <td class="dc-value" :class="tone(r.status)">{{fmt(r.ratio)}}</td>
+        <td class="dc-value" :class="tone(r.status)"><RatioRing v-if="known(r.ratio)" :ratio="r.ratio" :text="fmt(r.ratio)" /><template v-else>—</template></td>
         <td>{{locationText(r,locale)}}</td><td>{{r.caseId||'—'}}</td>
         <td>{{completeStatusLabel(locale,r.status)}}<small v-if="r.reasonCode" class="clause">{{completeReason(locale,r.reasonCode)}}</small></td>
       </tr></tbody></table></div>
@@ -87,7 +91,7 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
     <p>{{L('Sức kháng lấy từ mục 07.1 và 07.2. Dấu — nghĩa là chưa có sức kháng.','Strengths are those of Sections 07.1 and 07.2. A dash means no strength is available.')}}</p>
     <DeckPositionBeamStrip v-if="map.spans.length" :spans="map.spans" :support-names="map.supportNames" :locale="locale"/>
     <div v-if="map.spans.length" class="position-scroll">
-      <table class="position-table">
+      <table class="position-table" :style="{minWidth:Math.max(900,155+map.spans.length*3*72)+'px'}">
         <thead>
           <tr><th rowspan="2">{{t('check')}}</th><th v-for="span in map.spans" :key="span.span" colspan="3">L{{span.name}} = {{fmt(span.L)}} m</th></tr>
           <tr><template v-for="span in map.spans" :key="span.span">
@@ -99,7 +103,7 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
             <th>{{kind==='minus'?L('UỐN M−','FLEXURE M−'):kind==='plus'?L('UỐN M+','FLEXURE M+'):L('CẮT V','SHEAR V')}}</th>
             <template v-for="span in map.spans" :key="span.span">
               <td v-for="cell in group(span,kind)" :key="cell.at" :class="['position-value',color(cell.ratio)]">
-                <span class="ratio">{{dcLabel(cell.ratio)}}</span>
+                <span class="dc-ratio"><RatioRing v-if="known(cell.ratio)" :ratio="cell.ratio" :text="dcLabel(cell.ratio)" /><template v-else>—</template></span>
                 <span class="location">L{{span.name}} {{cell.at==='LEFT'?L('trái','left'):cell.at==='MID'?L('giữa','mid'):L('phải','right')}}</span>
                 <span class="cell-tooltip" tabindex="0" :aria-label="L('Chi tiết ','Details ')+cell.location">
                   <span>{{t('demand')}}: {{fmt(cell.demand)}} {{kind==='shear'?'kN/m':'kN·m/m'}}</span>
@@ -146,7 +150,7 @@ h4{font-size:18px;color:#173a59}
 .position-table{table-layout:fixed;min-width:900px}
 .position-table th:first-child{width:155px}
 .position-table th{text-align:center}.position-value{position:relative;text-align:center!important;min-width:96px}
-.position-value .ratio{font-size:17px;font-weight:750;display:block}
+.overview-tile .ratio{font-size:28px;color:inherit}.position-value .ratio{flex-direction:column;gap:3px}.position-value .dc-ratio{font-size:17px;font-weight:750;display:block}
 .position-value .location{display:block;font-size:10px;color:#657989;margin-top:4px}
 .position-value.screen{background:#edf7f2}.position-value.near{background:#fff6df}.position-value.fail{background:#fff0ee}
 .cell-tooltip{display:none;position:absolute;z-index:10;left:0;bottom:calc(100% + 3px);width:240px;background:#163751;color:#fff;border-radius:8px;padding:11px;box-shadow:0 6px 18px #102b4050;text-align:left;font-size:12px;line-height:1.6}

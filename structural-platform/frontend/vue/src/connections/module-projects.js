@@ -1,5 +1,6 @@
 /** Saved projects of the connection modules. Only fields the calculator declares are taken from a file. */
 import { defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
+import { pickersOf } from '../../../../steel-connections/modules/library.mjs'
 
 const FORMAT = 'geekcalculus-connection'
 const key = user => `geekcalculus-connections:${user?.id ?? 'local'}`
@@ -18,6 +19,8 @@ export function openProject(calculator, project) {
     const v = read(given, f.key)
     if (f.kind === 'num' ? Number.isFinite(v) || v === null : f.kind === 'check' ? typeof v === 'boolean' : f.options.some(o => o[0] === v) || (f.library && typeof v === 'string' && v.length <= 64)) write(form, f.key, v)
   }
+  // Names of the chosen shapes and grades. They show only while the values still agree with the library.
+  form.library = Object.fromEntries(pickersOf(calculator).map(p => [p.id, given.library?.[p.id]]).filter(([, v]) => typeof v === 'string' && v.length <= 80))
   if (Array.isArray(given.cases) && given.cases.length) form.cases = given.cases.slice(0, 200).filter(c => c && typeof c === 'object').map((c, i) => ({ name: String(c.name ?? i + 1).slice(0, 60), ...Object.fromEntries(calculator.loads.map(([k]) => [k, Number.isFinite(c[k]) ? c[k] : 0])) }))
   return { name: project.name.slice(0, 120), form }
 }

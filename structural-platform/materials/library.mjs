@@ -7,10 +7,23 @@ import seed from '../database/seeds/materials.json' with { type: 'json' }
 
 let rows = []
 let all = []
+let sections = []
 const refresh = []
 const load = list => { all = list.filter(row => row && typeof row.code === 'string' && row.properties); rows = all.filter(row => row.status !== 'review') }
 /** Replaces the library. Lists made by `live` change in place, so modules that hold them see the new rows. */
 export function setMaterials(list) { load(list); for (const update of refresh) update() }
+/**
+ * Symmetric I sections of the section database, as { code, name, en, d, bf, tw, tf } in mm. They reach the lists with the next
+ * `setMaterials`, which rebuilds them, so call this first.
+ */
+export function setSections(list, types) {
+  const shapes = new Map(types.map(t => [t.id, t.shape])); const even = (p, a, b, both) => (p[a] ?? p[both]) === (p[b] ?? p[both])
+  sections = list.filter(s => shapes.get(s.section_type_id) === 'i' && s.properties).map(s => ({ s, p: s.properties }))
+    .filter(({ p }) => even(p, 'top_flange_width', 'bottom_flange_width', 'width') && even(p, 'top_flange_thickness', 'bottom_flange_thickness', 'flange_thickness'))
+    .map(({ s, p }) => ({ code: s.code, name: s.name_vi, en: s.name_en, d: p.depth, bf: p.top_flange_width ?? p.width, tw: p.web_thickness, tf: p.top_flange_thickness ?? p.flange_thickness }))
+    .filter(s => [s.d, s.bf, s.tw, s.tf].every(v => Number.isFinite(v) && v > 0) && s.d > 2 * s.tf && s.bf > s.tw)
+}
+export const catalogSections = () => sections
 /** An array or object built from the rows and rebuilt, as the same object, whenever the library changes. */
 export function live(build) {
   const value = build()
@@ -44,6 +57,9 @@ const rodRows = () => materialsOf('anchor_rod').filter(row => has(row, 'yield_st
 export const rodGroups = live(() => grouped(rodRows(), rodOf))
 export const rods = live(() => rodRows().map(rodOf))
 
+/** Headed studs, as the rods above. */
+export const studGroups = live(() => grouped(materialsOf('anchor_rod').filter(row => has(row, 'yield_strength', 'ultimate_strength') && row.code.startsWith('stud_')), rodOf))
+
 /** ISO property classes of EN 1993-1-8: { key: '8.8', fy, fu }. */
 export const isoClasses = live(() => materialsOf('bolt').filter(row => row.design_code === 'EN' && /^\d+\.\d+$/.test(row.grade ?? '') && has(row, 'yield_strength', 'ultimate_strength'))
   .map(row => ({ key: row.grade, fy: row.properties.yield_strength, fu: row.properties.ultimate_strength })))
@@ -67,6 +83,9 @@ export const cylinderClasses = live(() => materialsOf('concrete').filter(row => 
 
 /** Reinforcing bars: { code, grade, fy, fu, design }. */
 export const rebars = live(() => materialsOf('rebar').filter(row => has(row, 'yield_strength')).map(row => ({ code: row.code, grade: row.grade ?? row.name_en, design: row.design_code, fy: row.properties.yield_strength, fu: row.properties.ultimate_strength })))
+
+/** The same bars for the option groups of a select. */
+export const rebarGroups = live(() => grouped(materialsOf('rebar').filter(row => has(row, 'yield_strength')), row => ({ code: row.code, name: row.grade ?? row.name_vi, en: row.grade ?? row.name_en, fy: row.properties.yield_strength })))
 
 /** Adhesives with a product report: one row per rod diameter. The minimum values of ACI 318-19 Table 17.6.5.2.5 are rows adh_aci_*. */
 export const adhesives = live(() => materialsOf('adhesive').filter(row => has(row, 'bond_strength_cracked', 'bond_strength_uncracked', 'diameter_max')).map(row => ({ code: row.code, name: row.name_en, source: row.source ?? row.standard ?? '', ...row.properties })))

@@ -22,6 +22,7 @@ const out = process.env.EP_OUTPUT
     await page.waitForURL(/#\/modules\/steel\/end-plate$/)
     const verdict = page.locator('#ep-results .verdict')
     assert.equal(await verdict.innerText(), 'Đạt')
+    for (const id of ['beam', 'column', 'plate', 'weld']) { const select = page.locator(`[data-library="${id}"]`); const old = await select.inputValue(); assert.notEqual(old, ''); const code = id === 'weld' ? await select.locator('option').nth(2).getAttribute('value') : 'vn_s275_t16'; await select.selectOption(code); assert.equal(await select.inputValue(), code); await select.selectOption(old); assert.equal(await select.inputValue(), old) }
     await page.locator('#ep-loads tbody input').nth(1).fill('900')
     assert.equal(await verdict.innerText(), 'Không đạt')
     await page.locator('#ep-loads tbody input').nth(1).fill('420')

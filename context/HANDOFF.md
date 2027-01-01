@@ -8,7 +8,8 @@ A project (`#/projects`, `ProjectWorkspace.vue`) holds what its items share: Goo
 - `standards/project/loads.mjs`: load cases D, MEDL, COL, COL-1, MELL, LR with their ASCE 7 and SAP2000 load types. LR follows ASCE 7-10 4.8.2, or is entered; domes and arches have to be entered. MELL is not reduced for area. `src/projects/summary.js` builds the VI/EN load report. Lo = 0.96 kN/m2 is not checked against the printed table yet.
 - API `/api/v1/projects` (`ProjectController.php`): owner and admin only, `version` guards against overwriting (409), soft deletes, change log in `project_changes`, export and import of one project file. The older `/api/projects` routes stay. Without a backend `src/projects/local-store.js` does the same in localStorage.
 - Migration `2027_01_01_230000_create_project_items` only adds; the five catalogue columns of `projects` become nullable.
-- Next: lists of old and new place names with their mapping; one wind scheme per item (MWFRS, roof and wall cladding); SAP2000 reads stored per item; calculations and one report per item. Scope in PROJECT-01 of PLAN.md.
+- Place names: `standards/project/places` holds the 63 old provinces down to the commune, the 34 new ones, and which commune went where (`vn-places.json`, built by `build.py`; sources and the comparison of two of them in `SOURCES.md`). `qcvnRows` proposes the rows of Tables 5.1 and 6.1 of QCVN 02:2022 for an old commune and returns none where the names of 2022 and 2025 do not settle it. `ProjectPlace.vue` loads the lists (500 kB) only on a project page. Amendment 1 of QCVN 02:2022 was still a draft on 2026-10-29; check again before changing the tables.
+- Next: one wind scheme per item (MWFRS, roof and wall cladding); SAP2000 reads stored per item; calculations and one report per item. Scope in PROJECT-01 of PLAN.md.
 
 ## Pinned base: top legs of the pedestal bars (facing L bars)
 

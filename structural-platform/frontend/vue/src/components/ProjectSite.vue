@@ -1,11 +1,13 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import LocationCombobox from './LocationCombobox.vue'
 import ProjectFields from './ProjectFields.vue'
 import WindVietnamBasis from './WindVietnamBasis.vue'
 import { coordinatesOf, mapLink } from '../../../../standards/project/fields.mjs'
 import { provinces } from '../wind/vietnam-places.js'
 import { numbers, seismicIn, seismicOf, windForm, windValues } from '../projects/summary.js'
+
+const ProjectPlace = defineAsyncComponent(() => import('./ProjectPlace.vue'))
 
 /** Location, wind and seismic of a project: one of the sections 'site', 'wind' or 'seismic'. */
 const props = defineProps({ locale: { type: String, required: true }, section: { type: Object, required: true }, data: { type: Object, required: true }, errors: { type: Object, default: () => ({}) }, number: { type: String, default: '' } })
@@ -21,12 +23,17 @@ function readMap() {
 }
 const located = computed(() => Number.isFinite(props.data.lat) && Number.isFinite(props.data.lng))
 
+const named = f => /^(old|new)_/.test(f.key)
+
 const form = reactive(windForm(props.data))
+// The place list of the site section may choose the wind and seismic rows too.
+if (props.section.id === 'wind') watch(() => props.data.wind_place, id => { if (id && id !== form.place) Object.assign(form, windForm(props.data)) })
 if (props.section.id === 'wind') watch(form, () => { for (const [k, v] of Object.entries(windValues(form))) if (v === undefined) delete props.data[k]; else props.data[k] = v }, { deep: true })
 const windExtra = computed(() => props.section.fields.filter(f => !Object.keys(windValues(form)).includes(f.key)))
 
 const provinceId = ref(seismicOf(props.data.seismic_place)?.province_id ?? '')
 const places = computed(() => seismicIn(provinceId.value)); const place = computed(() => seismicOf(props.data.seismic_place))
+if (props.section.id === 'seismic') watch(place, k => { if (k) provinceId.value = k.province_id })
 watch(provinceId, () => { if (place.value?.province_id !== provinceId.value) delete props.data.seismic_place })
 function choosePlace(id) {
   if (!id) { delete props.data.seismic_place; return }
@@ -39,7 +46,9 @@ function choosePlace(id) {
   <template v-if="section.id === 'site'">
     <div class="line"><label class="paste">{{ m('Dán link Google Maps hoặc tọa độ', 'Paste a Google Maps link or coordinates') }}<input v-model="paste" type="text" data-map-paste @keydown.enter.prevent="readMap"></label><button type="button" data-map-read @click="readMap">{{ m('Lấy tọa độ', 'Read coordinates') }}</button><a v-if="located" :href="mapLink(data.lat, data.lng)" target="_blank" rel="noopener noreferrer">{{ m('Mở trên Google Maps', 'Open in Google Maps') }} ↗</a></div>
     <p v-if="problem" class="alert" role="alert">{{ problem }}</p>
-    <ProjectFields :locale="locale" :fields="section.fields" :data="data" :errors="errors" />
+    <ProjectFields :locale="locale" :fields="section.fields.filter(f => !named(f))" :data="data" :errors="errors" />
+    <ProjectPlace :locale="locale" :data="data" />
+    <details :open="section.fields.some(f => named(f) && errors[f.key])"><summary>{{ m('Sửa tên bằng tay', 'Edit the names by hand') }}</summary><ProjectFields :locale="locale" :fields="section.fields.filter(named)" :data="data" :errors="errors" /></details>
     <p class="hint">{{ m('Số liệu gió và động đất tra theo địa danh cũ, vì bảng của QCVN 02:2022 dùng tên cũ.', 'Wind and seismic values are looked up by the old names, which the tables of QCVN 02:2022 use.') }}</p>
   </template>
   <template v-else-if="section.id === 'wind'">
@@ -55,7 +64,7 @@ function choosePlace(id) {
 
 <style scoped src="../cfs/panel.css"></style>
 <style scoped>
-.paste{flex:1 1 320px!important;max-width:none!important}.line a{padding:9px 4px;color:#12679a;font-weight:600}
+summary{padding:6px 0;font-size:15px;font-weight:600;cursor:pointer}.paste{flex:1 1 320px!important;max-width:none!important}.line a{padding:9px 4px;color:#12679a;font-weight:600}
 .place{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:end;margin:12px 0}.place>label{display:flex;flex-direction:column;gap:9px;font-size:15px;font-weight:650;min-width:0}.place select{width:100%;padding:12px;font-size:15px}.place :deep(label){font-size:15px;font-weight:650}
 .answer{display:flex;flex-wrap:wrap;gap:8px 28px;margin:12px 0;padding:12px 14px;border-radius:8px;background:var(--soft-bg);font-size:15px}.answer strong{font-size:17px}
 @media(max-width:700px){.place{grid-template-columns:minmax(0,1fr)}}

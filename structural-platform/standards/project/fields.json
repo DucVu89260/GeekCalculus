@@ -179,6 +179,15 @@
      "max": 120
     },
     {
+     "key": "old_code",
+     "label": [
+      "Mã đơn vị hành chính cấp xã cũ",
+      "Code of the old commune"
+     ],
+     "kind": "text",
+     "max": 10
+    },
+    {
      "key": "new_province",
      "label": [
       "Tỉnh, thành phố (địa danh mới)",

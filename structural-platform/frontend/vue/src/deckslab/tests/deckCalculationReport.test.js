@@ -44,3 +44,15 @@ test('user text is escaped',()=>{
  const out=html(input,'en',{project:'<script>x</script>'})
  assert.doesNotMatch(out,/<img|<script/)
 })
+test('M and V diagrams carry the extreme values at every span and support',()=>{
+ for(const extra of [{},{spansM:[2]},{shores:2,spansM:[3,3]}]){
+  const input=example(extra),svgs=buildDeckReport(input,deckCompleteChecks(input),{locale:'vi'}).sections.flatMap(s=>s.blocks).filter(b=>b.type==='svg'&&b.svg.includes('M (kN·m/m)'))
+  assert.equal(svgs.length,2)
+  ;['construction','service'].forEach((stage,k)=>{
+   const e=input.envelopes[stage],n=e.spansM.length,values=[...svgs[k].svg.matchAll(/paint-order:stroke">(-?[\d.]+)</g)].map(m=>m[1])
+   assert.equal(values.length,2*n+2*(n-1)+4*n)
+   for(const p of e.perSpan)for(const key of ['Mmax','Vmax','Vmin'])assert.ok(values.includes(p[key].value.toFixed(2)),`${stage} ${key} span ${p.span}`)
+   for(const key of ['Mmin','Vmax','Vmin'])if(n>1)assert.ok(values.includes(e.governing[key].value.toFixed(2)),`${stage} ${key}`)
+  })
+ }
+})

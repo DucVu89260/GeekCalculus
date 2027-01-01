@@ -108,14 +108,14 @@ export const arched = {
     const r = ctx.calc('r', 'f/S', '[f] / [S]', { f: i.f, S: i.S }, '', 'Fig. 27.4-3'); require(r <= 0.6, 'r > 0,6 nằm ngoài Hình 27.4-3.', 'r > 0.6 is outside Fig. 27.4-3.')
     const { G } = gust(ctx, i, { h, B: i.W, L: i.S }); const c = archCp(r, elevated)
     const row = (name, zone, Cp, Q = q, g = G) => { const e = Q * g * Cp; return [name, zone, Q, Cp, e, e - pi, e + pi] }
-    const walls = (B, L, g) => !elevated ? [] : [...levels(i.he).map((z, k, all) => row(k ? '' : ['Tường đón gió', 'Windward wall'], ['z ≤ ', z, ' m'], 0.8, bandPressure(i, k ? all[k - 1] : 0, z).q, g)), row(['Tường khuất gió', 'Leeward wall'], '', leewardWall(L / B), q, g), row(['Tường bên', 'Side walls'], '', -0.7, q, g)]
+    const walls = (B, L, g, top, sides) => [...(!top ? [] : levels(top).map((z, k, all) => row(k ? '' : ['Tường đón gió', 'Windward wall'], ['z ≤ ', z, ' m'], 0.8, bandPressure(i, k ? all[k - 1] : 0, z).q, g))), ...(top ? [row(['Tường khuất gió', 'Leeward wall'], '', leewardWall(L / B), q, g)] : []), ...(sides ? [row(['Tường bên', 'Side walls'], '', -0.7, q, g)] : [])]
     const head = [['Bề mặt', 'Surface'], ['Vùng', 'Zone'], 'q', 'C_{p}', 'qGC_{p}', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']]
-    ctx.table(['Áp lực thiết kế (kPa)', 'Design pressures (kPa)'], head, [...walls(i.W, i.S, G), ...c.windward.map((v, k) => row(k ? '' : ['Mái, phần tư đón gió', 'Roof, windward quarter'], c.windward.length > 1 ? [`trường hợp ${k + 1}`, `case ${k + 1}`] : '', v)), row(['Mái, nửa giữa', 'Roof, centre half'], '', c.centre), row(['Mái, phần tư khuất gió', 'Roof, leeward quarter'], '', c.leeward)], 'Fig. 27.4-3; Fig. 27.4-1', { 3: 3 })
+    ctx.table(['Áp lực thiết kế (kPa)', 'Design pressures (kPa)'], head, [...walls(i.W, i.S, G, i.he, true), ...c.windward.map((v, k) => row(k ? '' : ['Mái, phần tư đón gió', 'Roof, windward quarter'], c.windward.length > 1 ? [`trường hợp ${k + 1}`, `case ${k + 1}`] : '', v)), row(['Mái, nửa giữa', 'Roof, centre half'], '', c.centre), row(['Mái, phần tư khuất gió', 'Roof, leeward quarter'], '', c.leeward)], 'Fig. 27.4-3; Fig. 27.4-1', { 3: 3 })
     const plan = i.S * i.W
     const U = ctx.calc(['Lực nâng mái', 'Roof uplift'], ['tổng theo diện tích bằng của ba phần', 'sum over the plan areas of the three parts'], '([q] · [G] · (−[a] / 4 − [b] / 2 − [c] / 4) + [p]) · [A]', { q, G, a: Math.min(...c.windward), b: c.centre, c: c.leeward, p: pi, A: plan }, 'kN', 'Eq. 27.4-1'); ctx.result(['Lực nâng mái, gió vuông góc trục', 'Roof uplift, wind normal to the axis'], U, 'kN')
     ctx.block('Gió song song trục vòm', 'Wind parallel to the axis')
     const { G: G2 } = gust(ctx, i, { h, B: i.S, L: i.W }); const zones = flatRoof(h, i.W)
-    ctx.table(['Áp lực thiết kế (kPa)', 'Design pressures (kPa)'], head, [...walls(i.S, i.W, G2), ...zones.map((z, k) => row(k ? '' : ['Mái, cách mép đón gió', 'Roof, distance from the windward edge'], ['', z.from, '–', z.to, ' m'], z.Cp, q, G2)), row('', ['toàn mái, trường hợp 2', 'whole roof, case 2'], -0.18, q, G2)], ['Hình 27.4-3, chú thích 3', 'Fig. 27.4-3, note 3'], { 3: 2 })
+    ctx.table(['Áp lực thiết kế (kPa)', 'Design pressures (kPa)'], head, [...walls(i.S, i.W, G2, i.he + i.f, elevated), ...zones.map((z, k) => row(k ? '' : ['Mái, cách mép đón gió', 'Roof, distance from the windward edge'], ['', z.from, '–', z.to, ' m'], z.Cp, q, G2)), row('', ['toàn mái, trường hợp 2', 'whole roof, case 2'], -0.18, q, G2)], ['Hình 27.4-3, chú thích 3', 'Fig. 27.4-3, note 3'], { 3: 2 })
     const U2 = ctx.given(['Lực nâng mái', 'Roof uplift'], zones.reduce((a, z) => a - (q * G2 * z.Cp - pi) * (z.to - z.from) * i.S, 0), 'kN', 'Eq. 27.4-1', ['tổng (−p) × diện tích bằng, áp lực trong dương', 'sum of (−p) × plan area, +GC_{pi}']); ctx.result(['Lực nâng mái, gió dọc trục', 'Roof uplift, wind along the axis'], U2, 'kN')
     ctx.block('Áp lực cho tấm lợp và kết cấu bao che (C&C)', 'Components and cladding')
     const slope = ctx.calc('θ', ['2arctan(2f/S), góc dốc tại chân vòm tròn', '2arctan(2f/S), slope of a circular arch at the springline'], '2 · atan(2 · [f] / [S])', { f: i.f, S: i.S }, '°', ['Hình 27.4-3, chú thích 4', 'Fig. 27.4-3, note 4'])
@@ -125,7 +125,7 @@ export const arched = {
     for (const [k, v] of [...c.windward.map(v => [['Phần tư đón gió', 'Windward quarter'], v]), [['Nửa giữa', 'Centre half'], c.centre], [['Phần tư khuất gió', 'Leeward quarter'], c.leeward]]) rows.push(claddingRow(k, '0.87C_{p}', qc, 0.87 * v, GCpi))
     ctx.table(['p = q_{h}(GC_{p} − GC_{pi}), tối thiểu 0.77 kPa', 'p = q_{h}(GC_{p} − GC_{pi}), at least 0.77 kPa'], CC_HEAD, rows, ['Hình 27.4-3, chú thích 4; 30.2.2', 'Fig. 27.4-3, note 4; 30.2.2'], { 2: 2 })
     ctx.note(...SURFACE_NOTE)
-    return { q, G, c, h }
+    return { q, G, c, h, pi }
   },
   figure(i, { geometry: { q, G, c } }, vi) {
     const f = canvas(760, 300); const k = Math.min(360 / i.S, 170 / (i.he + i.f)); const g = 260; const x0 = 380 - i.S * k / 2; const x1 = 380 + i.S * k / 2; const y = g - i.he * k; const R = (i.S ** 2 / 4 + i.f ** 2) / (2 * i.f) * k

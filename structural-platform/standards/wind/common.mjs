@@ -14,7 +14,7 @@ export const TOPOGRAPHY = {
   escarpment: { K1: { B: 0.75, C: 0.85, D: 0.95 }, gamma: 2.5, up: 1.5, down: 4 },
   hill: { K1: { B: 0.95, C: 1.05, D: 1.15 }, gamma: 4, up: 1.5, down: 1.5 },
 }
-const quiet = { calc: (label, formula, template, vars) => evaluateQuiet(template, vars), text: () => {}, note: () => {}, given: (label, v) => v }
+export const quiet = { calc: (label, formula, template, vars) => evaluateQuiet(template, vars), text: () => {}, note: () => {}, given: (label, v) => v }
 
 const feature = i => ['ridge', 'escarpment', 'hill'].includes(i.topography)
 /** Wind, exposure and topography fields. */

@@ -6,7 +6,7 @@ import WindSapLoads from './WindSapLoads.vue'
 import WindVietnamBasis from './WindVietnamBasis.vue'
 import ItemBar from './ItemBar.vue'
 import RichText from './RichText.vue'
-import { CALCULATORS, compute, defaults, fieldsOf, hasSapLoads, toInput, visible } from '../../../../standards/wind/index.mjs'
+import { CALCULATORS, SAP_NONE, compute, defaults, fieldsOf, hasSapLoads, toInput, visible } from '../../../../standards/wind/index.mjs'
 import { buildWindReport, checkTable, figureOf, formats, modelsOf, parameterTable, say as pick } from '../wind/report.js'
 import { makeProject, openProject, parseProject, readProjects, writeProjects } from '../wind/projects.js'
 import { initialForm, initialSap, initialVietnam, keepForm, keepSap, keepVietnam } from '../wind/site-data.js'
@@ -28,7 +28,7 @@ const vietnam = reactive(initialVietnam(props.user))
 let typed = { V: form.V, exposure: form.exposure }
 watch(vietnam, () => keepVietnam(props.user, vietnam), { deep: true })
 watch(() => vietnam.on, on => { if (on) typed = { V: form.V, exposure: form.exposure }; else if (form.V === null) Object.assign(form, typed) }, { flush: 'sync' })
-const sapOffered = hasSapLoads(calculator.id); const sap = reactive(initialSap(props.user, calculator.id))
+const sapOffered = hasSapLoads(calculator.id); const sapShown = sapOffered || Object.hasOwn(SAP_NONE, calculator.id); const sap = reactive(initialSap(props.user, calculator.id))
 watch(sap, () => keepSap(props.user, calculator.id, sap), { deep: true })
 const locked = key => vietnam.on && (key === 'V' || key === 'exposure')
 
@@ -69,7 +69,7 @@ async function pickFile(event) { const [file] = event.target.files; event.target
 /** Sections with at least one visible field. */
 const sections = computed(() => calculator.sections.filter(s => s.fields.some(f => visible(f, form))))
 const index = i => String(i + 1).padStart(2, '0')
-const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ['wm-vietnam', m('Quy đổi gió QCVN 02:2022', 'QCVN 02:2022 wind')], ...sections.value.map((s, i) => [`wm-s${i}`, say(s.title)]), ...summary.value.map(([id, title]) => [id, title]), ['wm-results', m('Kết quả chính', 'Main results')], ...blocks.value.map((b, i) => [`wm-b${i}`, b.title]), ...(sapOffered ? [['wm-sap', m('Tải nhập SAP2000', 'SAP2000 loads')]] : [])])
+const outline = computed(() => [['wm-project', m('Dự án', 'Project')], ['wm-vietnam', m('Quy đổi gió QCVN 02:2022', 'QCVN 02:2022 wind')], ...sections.value.map((s, i) => [`wm-s${i}`, say(s.title)]), ...summary.value.map(([id, title]) => [id, title]), ['wm-results', m('Kết quả chính', 'Main results')], ...blocks.value.map((b, i) => [`wm-b${i}`, b.title]), ...(sapShown ? [['wm-sap', m('Tải nhập SAP2000', 'SAP2000 loads')]] : [])])
 const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 const view = reactive({})
 const report = { calculator, form, view, vietnam, sap, get place() { return placeOf(vietnam.place) } }
@@ -140,7 +140,7 @@ function snapshot() {
         <div v-for="(t, k) in b.tables" :key="k" class="table-wrap"><h4><RichText :value="t.title" /><small v-if="t.clause"> · {{ t.clause }}</small></h4><table class="results"><thead><tr><th v-for="(h, q) in t.head" :key="q"><RichText :value="h" /></th></tr></thead><tbody><tr v-for="(row, q) in t.rows" :key="q"><td v-for="(c, z) in row" :key="z"><RichText :value="c" /></td></tr></tbody></table></div>
         <details v-if="b.lines.length" :open="!b.tables.length"><summary>{{ m('Công thức và thế số', 'Formulas and numbers') }}</summary><div v-for="(s, k) in b.lines" :key="k" class="step" :class="{ plain: s.text }"><RichText v-if="s.text" :value="s.text" /><template v-else><RichText :value="s.label" /><span><RichText :value="s.formula" /><small><RichText :value="s.numbers" /></small></span><RichText :value="s.value" /><RichText :value="s.clause" /></template></div></details></section>
 
-      <WindSapLoads v-if="sapOffered" id="wm-sap" :locale="locale" :form="sap" :calculator="calculator" :input="toInput(calculator, form)" :result="done ? result : null" :name="projectName" :number="index(sections.length + summary.length + 3 + blocks.length)" />
+      <WindSapLoads v-if="sapShown" id="wm-sap" :locale="locale" :form="sap" :calculator="calculator" :input="toInput(calculator, form)" :result="done ? result : null" :name="projectName" :number="index(sections.length + summary.length + 3 + blocks.length)" />
     </div>
     <CfsBeamReport v-if="showReport && done" :source="report" :build="buildWindReport" :locale="locale" :name="projectName" @close="showReport = false" />
   </section>

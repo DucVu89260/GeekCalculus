@@ -12,6 +12,8 @@ import {completeCheckLabel,completeStatusLabel,completeReason,completeCondition,
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x)
 const f=(x,d=2)=>finite(x)?x.toFixed(d):'—'
+// Small deflections need a third decimal to agree with their D/C.
+const digits=r=>r.unit==='mm'?3:2
 const big=x=>finite(x)?x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,'\\,'):'—'
 const plain=x=>finite(x)?x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,' '):'—'
 export const DECK_STANDARDS=Object.freeze([
@@ -29,7 +31,7 @@ export function locationText(r,locale){
 export function checkEquations(r,input,locale){
  const L=(vi,en)=>locale==='vi'?vi:en,d=r.data,p=input.profile,eq=[],add=(tex,note='')=>eq.push({tex,note})
  if(!d)return eq
- const dc=(sym,cap)=>finite(r.ratio)&&add(`D/C=\\frac{${sym}}{${cap}}=\\frac{${f(r.demand)}}{${f(r.capacity)}}=${f(r.ratio,3)}`)
+ const dc=(sym,cap)=>finite(r.ratio)&&add(`D/C=\\frac{${sym}}{${cap}}=\\frac{${f(r.demand,digits(r))}}{${f(r.capacity)}}=${f(r.ratio,3)}`)
  if(r.id==='C1'||r.id==='C2'){
   const sgn=r.id==='C1'?'+':'-'
   if(d.entered)add(`\\phi_b M_n^{${sgn}}=${f(r.capacity)}\\ \\text{kN·m/m}`,L('Sức kháng do kỹ sư nhập.','Strength entered by the engineer.'))
@@ -72,7 +74,7 @@ export function checkEquations(r,input,locale){
   const c=d.coefficientSet
   add(`P_n=Ct^2F_y\\sin\\theta\\left(1-C_R\\sqrt{\\tfrac Rt}\\right)\\left(1+C_N\\sqrt{\\tfrac Nt}\\right)\\left(1-C_h\\sqrt{\\tfrac ht}\\right)`,
    L(`Trường hợp ${d.loadCase}, ${d.fastened?'có':'không'} liên kết: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`,`Case ${d.loadCase}, ${d.fastened?'fastened':'unfastened'}: C = ${c.C}, C_R = ${c.CR}, C_N = ${c.CN}, C_h = ${c.Ch}, φw = ${f(c.phi)}`))
-  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web')+(d.bearingMm<d.bearingFullMm?L(`. Chỉ tính N = ${f(d.bearingMm,0)} mm trong ${f(d.bearingFullMm,0)} mm theo giới hạn N/t ≤ 210 và N/h ≤ 3.`,`. Only N = ${f(d.bearingMm,0)} mm of ${f(d.bearingFullMm,0)} mm counts, limits N/t ≤ 210 and N/h ≤ 3.`):''))
+  add(`P_n=${c.C}\\cdot${f(d.tMm)}^2\\cdot${f(d.Fy,0)}\\sin${f(d.angle,1)}^\\circ\\left(1-${c.CR}\\sqrt{\\tfrac{${f(d.radiusMm,1)}}{${f(d.tMm)}}}\\right)\\left(1+${c.CN}\\sqrt{\\tfrac{${f(d.bearingMm,0)}}{${f(d.tMm)}}}\\right)\\left(1-${c.Ch}\\sqrt{\\tfrac{${f(d.webMm,1)}}{${f(d.tMm)}}}\\right)\\cdot10^{-3}=${f(d.PnPerWebN/1000)}\\ \\text{kN}`,L('Một bụng tôn','One web')+(d.bearingMm<d.bearingFullMm?L(`. Chỉ tính N = ${f(d.bearingMm,0)} mm trong ${f(d.bearingFullMm,0)} mm theo giới hạn N/t ≤ 210 và N/h ≤ 3.`,`. Only N = ${f(d.bearingMm,0)} mm of ${f(d.bearingFullMm,0)} mm counts, limits N/t ≤ 210 and N/h ≤ 3.`):''))
   add(`\\phi_wP_n=${f(c.phi)}\\cdot${f(d.PnPerWebN/1000)}\\cdot${f(d.websPerM,1)}=${f(r.capacity)}\\ \\text{kN/m}`)
   dc('R_u','\\phi_wP_n')
  }
@@ -158,7 +160,7 @@ export function checkEquations(r,input,locale){
   const label={PROJECTION:L('Đinh nhô trên đỉnh sóng ≥ 38 mm: chiều cao đinh','Stud ≥ 38 mm above the deck crest: stud height'),COVER:L('Bê tông trên mũ đinh ≥ 13 mm','Concrete above the stud head ≥ 13 mm'),
    SLENDER:L('Chiều cao đinh ≥ 4d','Stud height ≥ 4d'),RIB:L('Bề rộng trung bình của sóng ≥ 50 mm','Average rib width ≥ 50 mm'),
    MIN_SPACING:L('Bước đinh ≥ 4d','Stud spacing ≥ 4d'),MAX_SPACING:L('Bước đinh ≤ 914 mm (SDI §A4.3)','Stud spacing ≤ 914 mm (SDI §A4.3)')}
-  for(const x of d.items)add(`\\frac{${f(x.required,0)}}{${f(x.provided,0)}}=${f(x.ratio,3)}`,label[x.id])
+  for(const x of d.items)add(x.provided>0?`\\frac{${f(x.required,0)}}{${f(x.provided,0)}}=${f(x.ratio,3)}`:`${f(x.provided,0)}\\ \\text{mm}<${f(x.required,0)}\\ \\text{mm}`,label[x.id])
   add(`D/C=${f(r.ratio,3)}`)
  }
  if(r.id==='S13'){
@@ -169,15 +171,15 @@ export function checkEquations(r,input,locale){
    const k=x.factor===4/3?'\\tfrac43':String(x.factor)
    if(x.id!=='S2')add(`b_e=b_m+${k==='1'?'':k}\\left(1-\\tfrac xL\\right)x=${f(x.beMm,0)}\\ \\text{mm}\\ \\left(\\le106.8\\cdot25.4\\,\\tfrac{t_c}h=${f(x.limit,0)}\\right);\\quad P/b_e=${f((x.id==='S5'?d.P:d.PuKn)*1000/x.beMm)}\\ \\text{kN/m}`,L(`P tại nhịp ${x.span}, x = ${f(x.xMm,0)} mm từ gối gần nhất.`,`P in span ${x.span}, x = ${f(x.xMm,0)} mm from the nearest support.`))
    const [a,b,u]=name[x.id]
-   add(`\\frac{${a}}{${x.id==='S5'?'\\Delta_{lim}':b}}=\\frac{${f(x.value)}}{${f(x.capacity)}}=${f(x.ratio,3)}`,x.id==='S5'?L('Độ võng do P không hệ số, giới hạn như S5 (mm).','Deflection from the unfactored P, same limit as S5 (mm).'):L(`Sức kháng lấy từ ${x.id} (${u}).`,`Strength from ${x.id} (${u}).`))
+   add(`\\frac{${a}}{${x.id==='S5'?'\\Delta_{lim}':b}}=\\frac{${f(x.value,x.id==='S5'?3:2)}}{${f(x.capacity)}}=${f(x.ratio,3)}`,x.id==='S5'?L('Độ võng do P không hệ số, giới hạn như S5 (mm).','Deflection from the unfactored P, same limit as S5 (mm).'):L(`Sức kháng lấy từ ${x.id} (${u}).`,`Strength from ${x.id} (${u}).`))
   }
   add(`D/C=${f(r.ratio,3)}`)
  }
  if(r.id==='S14'){
   add(`b_e=${f(d.beMm,0)}\\ \\text{mm};\\quad W=\\frac L2+b_3=${f(d.WMm,0)}\\ \\text{mm}\\ (\\le L);\\quad M_{wa}=\\frac{P_ub_e}{15W}=\\frac{${f(d.PuKn)}\\cdot${f(d.beMm,0)}}{15\\cdot${f(d.WMm,0)}}=${f(d.MwaKnM,3)}\\ \\text{kN·m/m}`,L('P đặt giữa nhịp, nơi be lớn nhất.','P at midspan, where be is largest.'))
   add(`a=\\frac{A_sf_y}{0.85f'_c\\cdot1000}=\\frac{${f(d.As,0)}\\cdot${f(d.fy,0)}}{0.85\\cdot${f(d.fc,1)}\\cdot1000}=${f(d.aMm)}\\ \\text{mm};\\quad\\varepsilon_t=${f(d.epsilonT,4)}\\ ${d.tensionControlled?'\\ge':'<'}\\ ${f(d.limit,4)}`,`${d.designation}`)
-  add(`\\phi M_n=\\phi A_sf_y\\left(d-\\tfrac a2\\right)=${f(d.phi)}\\cdot${f(d.As,0)}\\cdot${f(d.fy,0)}\\,(${f(d.dMm,1)}-${f(d.aMm/2)})\\cdot10^{-6}=${f(d.phiMnKnM,3)}\\ \\text{kN·m/m}`,d.auto?L('d tính từ mặt sàn đến tâm thép phân bố, đặt ngay dưới thép lớp trên.','d is measured from the slab surface to the distribution bars, placed directly under the top bars.'):L('d do kỹ sư nhập.','d entered by the engineer.'))
-  add(`\\frac{M_{wa}}{\\phi M_n}=${f(d.items.moment,3)};\\quad\\frac{0.0018\\cdot1000\\,t_c}{A_s}=\\frac{${f(d.AsMin,0)}}{${f(d.As,0)}}=${f(d.items.area,3)};\\quad\\frac s{\\min(3t_c,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.items.spacing,3)}`)
+  add(`\\phi M_n=\\phi A_sf_y\\left(d-\\tfrac a2\\right)=${f(d.phi,3)}\\cdot${f(d.As,0)}\\cdot${f(d.fy,0)}\\,(${f(d.dMm,1)}-${f(d.aMm/2)})\\cdot10^{-6}=${f(d.phiMnKnM,3)}\\ \\text{kN·m/m}`,d.auto?L('d tính từ mặt sàn đến tâm thép phân bố, đặt ngay dưới thép lớp trên.','d is measured from the slab surface to the distribution bars, placed directly under the top bars.'):L('d do kỹ sư nhập.','d entered by the engineer.'))
+  add(`\\frac{M_{wa}}{\\phi M_n}=${f(d.items.moment,3)};\\quad\\frac{0.0018\\cdot1000\\,t_c}{A_s}=\\frac{${f(d.AsMin,0)}}{${f(d.As,0)}}=${f(d.items.area,3)};\\quad\\frac s{\\min(3t_c,450)}=\\frac{${f(d.s,0)}}{${f(d.sMax,0)}}=${f(d.items.spacing,3)}`,L('0.0018·1000·tc là cốt thép chịu uốn tối thiểu của dải này (ACI 318-19 §7.6.1.1), lớn hơn mức co ngót và nhiệt độ ở mục S7.','0.0018·1000·tc is the minimum flexural steel of this strip (ACI 318-19 §7.6.1.1), larger than the shrinkage and temperature steel of check S7.'))
   add(`D/C=${f(r.ratio,3)}`)
  }
  if(r.id==='S15'){
@@ -189,7 +191,7 @@ export function checkEquations(r,input,locale){
   add(`A_s=${f(d.AsMm2M,0)}\\ \\text{mm}^2/\\text{m};\\quad d=${f(d.dMm,1)}\\ \\text{mm};\\quad A_sf_y=0.85f'_c\\int_0^a b(y)\\,dy\\Rightarrow a=${f(d.aMm)}\\ \\text{mm}`,L(`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) là bề rộng bê tông trong sóng.`,`${d.designation}, fy = ${f(d.fyBar,0)} MPa. b(y) is the concrete width in the ribs.`))
   add(`c=\\frac{a}{\\beta_1}=${f(d.cMm)}\\ \\text{mm};\\quad\\varepsilon_t=0.003\\frac{d-c}{c}=${f(d.epsilonT,5)}\\ ${d.epsilonT<d.epsY+.003?'<':'\\ge'}\\ \\varepsilon_y+0.003=${f(d.epsY+.003,5)}`)
   if(finite(r.ratio)){
-   add(`\\phi M_n=\\phi A_sf_y(d-y_c)=${f(d.phi)}\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
+   add(`\\phi M_n=\\phi A_sf_y(d-y_c)=${f(d.phi,3)}\\cdot${f(d.AsMm2M,0)}\\cdot${f(d.fyBar,0)}\\,(${f(d.dMm,1)}-${f(d.compressionCentroidYfromBottomMm)})\\cdot10^{-6}=${f(r.capacity)}\\ \\text{kN·m/m}`)
    dc('M_u','\\phi M_n')
    const v=d.development
    if(v)add(`\\ell_d=\\frac{f_y\\psi_t\\psi_e\\psi_g}{${v.coefficient}\\lambda\\sqrt{f'_c}}d_b\\ge300\\Rightarrow\\ell_d=${f(v.ldMm,0)}\\ \\text{mm};\\quad\\ell_{st}=1.3\\ell_d=${f(v.lapMm,0)}\\ \\text{mm}`,L(`Chiều dài neo và nối chồng lớp B của thép lớp trên, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`,`Development and Class B lap length of the top bars, ψt = ${v.psiT}, ψe = 1, ψg = ${v.psiG} (ACI 318-19 §25.4.2.3, §25.5.2).`))
@@ -206,7 +208,7 @@ export function checkEquations(r,input,locale){
  if(r.id==='S5'||r.id==='S6'){
   const s=d.stiffness
   add(d.entered?`EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`:`I_d=\\frac{I_u+I_{cr}}2=\\frac{${big(s.IuMm4M)}+${big(s.IcrMm4M)}}2=${big(s.IdMm4M)}\\ \\text{mm}^4/\\text{m};\\quad EI=${f(d.EI,1)}\\ \\text{kN·m}^2/\\text{m}`,d.entered?L('EI do kỹ sư nhập.','EI entered by the engineer.'):L('Quy đổi về thép, phương trình A5-1 đến A5-5.','Transformed to steel, Eqs. A5-1 to A5-5.'))
-  if(r.id==='S5')add(`\\Delta_L=${f(d.live)}\\ \\text{mm};\\quad\\Delta_{lim}=\\frac L{${f(d.liveRatio,0)}}=${f(r.capacity)}\\ \\text{mm}`,L(`q = ${f(d.qLive)} kN/m², cách đặt hoạt tải bất lợi nhất.`,`q = ${f(d.qLive)} kN/m², worst live-load pattern.`))
+  if(r.id==='S5')add(`\\Delta_L=${f(d.live,3)}\\ \\text{mm};\\quad\\Delta_{lim}=\\frac L{${f(d.liveRatio,0)}}=${f(r.capacity)}\\ \\text{mm}`,L(`q = ${f(d.qLive)} kN/m², cách đặt hoạt tải bất lợi nhất.`,`q = ${f(d.qLive)} kN/m², worst live-load pattern.`))
   else{
    add(`\\Delta=\\Delta_L(1+\\xi\\psi)+\\Delta_{sus}(1+\\xi)=${f(d.live,3)}(1+${d.xi}\\cdot${f(d.psi)})+${f(d.sustained,3)}(1+${d.xi})=${f(d.total,3)}\\ \\text{mm}`,L(`Tải dài hạn ${f(d.qSus)} kN/m², ρ' = 0 nên λΔ = ξ = ${d.xi}.`,`Sustained load ${f(d.qSus)} kN/m², ρ' = 0 so λΔ = ξ = ${d.xi}.`))
    add(`\\Delta_{lim}=\\frac L{${f(d.totalRatio,0)}}=${f(r.capacity)}\\ \\text{mm}`)
@@ -346,20 +348,21 @@ export function buildDeckReport(input,checks,{locale='vi',meta={}}={}){
   sec(title,...blocks)
  }
  sec(L('Tổng hợp D/C','D/C summary'),table(['',L('Kiểm tra','Check'),L('Nhu cầu','Demand'),L('Khả năng','Capacity'),L('Đơn vị','Unit'),'D/C',L('Kết quả','Result')],
-  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
+  checks.rows.map(r=>[r.id,completeCheckLabel(locale,r.id),f(r.demand,digits(r)),f(r.capacity),r.unit,f(r.ratio,3),status(r)])))
  const o=checks.overall,assumed=[...o.conditions.map(x=>completeCondition(locale,x)),...o.basis.map(x=>completeBasis(locale,x))]
  const blocked=checks.rows.filter(r=>['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status))
+ const decided=o.decidedBy.length?L(', do ',', from ')+o.decidedBy.join(', '):''
  const failed=checks.rows.filter(r=>r.status==='NG'),noted=checks.rows.filter(r=>r.status==='PROVISION')
  sec(L('Kết luận','Conclusion'),
-  para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Kết quả: ${completeStatusLabel(locale,o.status)}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Result: ${completeStatusLabel(locale,o.status)}.`):completeStatusLabel(locale,o.status)),
-  ...(failed.length?[para(L('Kiểm tra không đạt:','Checks not satisfied:')),list(failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}${r.reasonCode==='NOT_TENSION_CONTROLLED'?'. '+completeReason(locale,r.reasonCode):''}`))]:[]),
+  para(o.governing?L(`D/C lớn nhất = ${f(o.maxRatio,3)} tại ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). Mục này: ${completeStatusLabel(locale,o.governing.status)}. Kết quả chung của bản tính: ${completeStatusLabel(locale,o.status)}${decided}.`,`Maximum D/C = ${f(o.maxRatio,3)} at ${o.governing.id} (${completeCheckLabel(locale,o.governing.id)}). This check: ${completeStatusLabel(locale,o.governing.status)}. Overall result of the calculation: ${completeStatusLabel(locale,o.status)}${decided}.`):completeStatusLabel(locale,o.status)),
+  ...(failed.length?[para(L('Kiểm tra không đạt:','Checks not satisfied:')),list(failed.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}${['NOT_TENSION_CONTROLLED_NG','STUD_NO_ROOM'].includes(r.reasonCode)?'. '+completeReason(locale,r.reasonCode):''}`))]:[]),
   ...(noted.length?[para(L('Mục đủ cường độ nhưng chưa đúng quy chuẩn, cần điều chỉnh:','Checks with sufficient strength that do not meet a code provision and need a change:')),list(noted.map(r=>`${r.id} (${completeCheckLabel(locale,r.id)}), D/C = ${f(r.ratio,3)}. ${completeReason(locale,r.reasonCode)}`))]:[]),
   blocked.length?para(L('Kiểm tra chưa đủ điều kiện kết luận:','Checks that cannot be concluded yet:')):null,blocked.length?list(blocked.map(r=>`${r.id}: ${completeReason(locale,r.reasonCode)}`)):null,
   assumed.length?para(L('Giả thiết tính toán:','Design assumptions:')):null,assumed.length?list(assumed):null,
   para(L('Kết luận chỉ áp dụng cho phạm vi ở mục 1.','The conclusion applies only to the scope in section 1.')))
  return {locale,title:L('Thuyết minh tính toán sàn deck liên hợp','Composite deck-slab calculation report'),
   meta:[[L('Dự án','Project'),meta.project],[L('Hạng mục','Item'),meta.item],[L('Người tính','Prepared by'),meta.designer],[L('Người kiểm tra','Checked by'),meta.checker],[L('Ngày','Date'),meta.date]].map(([k,x])=>[k,String(x??'').trim()||'—']),
-  verdict:{status:o.status,text:completeStatusLabel(locale,o.status),ratio:f(o.maxRatio,3)},sections}
+  verdict:{status:o.status,text:completeStatusLabel(locale,o.status)+(o.decidedBy.length?` (${o.decidedBy.join(', ')})`:''),governing:o.governing?.id,ratio:f(o.maxRatio,3)},sections}
 }
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const CSS=`@page{size:A4;margin:18mm 16mm}*{box-sizing:border-box}body{font:11pt/1.5 "Times New Roman",Cambria,serif;color:#111;max-width:180mm;margin:0 auto;padding:8mm 0;background:#fff}
@@ -384,6 +387,6 @@ export function deckReportHtml(doc,renderMath){
  }
  return `<!DOCTYPE html><html lang="${doc.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(doc.title)}</title><style>${CSS}</style></head><body><h1>${esc(doc.title)}</h1>`+
   `<table class="meta"><tbody>${doc.meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`+
-  `<div class="verdict ${esc(doc.verdict.status)}">${esc(doc.verdict.text)} · D/C max = ${esc(doc.verdict.ratio)}</div>`+
+  `<div class="verdict ${esc(doc.verdict.status)}">${esc(doc.verdict.text)} · D/C max = ${esc(doc.verdict.ratio)}${doc.verdict.governing?` (${esc(doc.verdict.governing)})`:''}</div>`+
   doc.sections.map(s=>`<section><h2>${esc(s.title)}</h2>${s.blocks.map(block).join('')}</section>`).join('')+'</body></html>'
 }

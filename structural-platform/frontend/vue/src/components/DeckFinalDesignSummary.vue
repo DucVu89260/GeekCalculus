@@ -17,6 +17,8 @@ const vi=computed(()=>props.locale==='vi')
 const L=(viText,enText)=>vi.value?viText:enText
 const stage=ref('construction')
 const t=k=>deckText(props.locale,k)
+// Names the checks behind a result other than OK; the largest D/C can belong to another check.
+const verdict=s=>s?L('Kết quả: ','Result: ')+completeStatusLabel(props.locale,s.status)+(s.decidedBy.length?` (${s.decidedBy.join(', ')})`:''):t('notReady')
 const tone=s=>s==='NG'?'fail':s==='OK'?'pass':s==='PROVISION'?'near':'unknown'
 const map=computed(()=>deckPositionDcMap(props.results[stage.value]?.envelope,deckPositionCapacity(props.calculation,stage.value)))
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(3):'—'
@@ -34,12 +36,14 @@ const group=(span,kind)=>span.points.map(point=>point[kind])
     <div v-for="key in ['construction','service']" :key="key" class="overview-tile">
       <small>{{t(key)}} · Max D/C</small>
       <strong>{{fmt(calculation?.[key].summary.maxRatio)}}</strong>
-      <span>{{calculation?.[key].summary.governing?.id||'—'}} · {{calculation?completeStatusLabel(locale,calculation[key].summary.status):t('notReady')}}</span>
+      <span>{{L('Tại','At')}} {{calculation?.[key].summary.governing?.id||'—'}}</span>
+      <span>{{verdict(calculation?.[key].summary)}}</span>
     </div>
     <div class="overview-tile">
       <small>{{L('Tổng thể','Overall')}} · Max D/C</small>
       <strong>{{fmt(calculation?.overall.maxRatio)}}</strong>
-      <span>{{calculation?.overall.governing?.id||'—'}} · {{calculation?completeStatusLabel(locale,calculation.overall.status):t('notReady')}}</span>
+      <span>{{L('Tại','At')}} {{calculation?.overall.governing?.id||'—'}}</span>
+      <span>{{verdict(calculation?.overall)}}</span>
     </div>
   </div>
   <p class="caution">{{t('unresolved')}}</p>

@@ -62,3 +62,19 @@ test('the report explains why distortional buckling does not apply to deck and w
  const input=full(),ids=deckDesignSectionInventory(input.geometry,input.profile).rows.filter(r=>r.value===null).map(r=>r.id)
  for(const id of ids)for(const locale of ['vi','en'])assert.ok(sectionNote(locale,id).length>40,id)
 })
+test('report and calculation agree: ratios, results, conclusion and both languages',()=>{
+ const blocks=d=>d.sections.flatMap(s=>s.blocks.flat()).filter(b=>b?.type==='check')
+ for(const slabTotalDepthMm of [110,160])for(const fcMPa of [18,24])for(const bar of [[10,200],[12,100]])for(const mell of [3,18]){
+  const input=example({mell,profile:{slabTotalDepthMm},service:{K:.887,fcMPa,topBarDiameterMm:bar[0],topBarSpacingMm:bar[1]}}),c=deckCompleteChecks(input)
+  const [vi,en]=['vi','en'].map(locale=>buildDeckReport(input,c,{locale})),end=JSON.stringify(vi.sections.at(-1).blocks)
+  blocks(vi).forEach((b,i)=>{
+   const r=c.rows.find(x=>x.id===b.id),tex=b.equations.map(e=>e.tex)
+   assert.deepEqual(tex,blocks(en)[i].equations.map(e=>e.tex))
+   if(Number.isFinite(r.ratio)){assert.ok(tex.join(' ').includes(r.ratio.toFixed(3)),`${r.id} ${r.ratio}`);assert.equal(r.status==='NG',r.ratio>1,r.id)}
+  })
+  // The conclusion lists exactly the checks that are not OK, and the verdict names them.
+  for(const r of c.rows)assert.equal(end.includes(`"${r.id} (`),['NG','PROVISION'].includes(r.status),r.id)
+  for(const id of c.overall.decidedBy)assert.ok(vi.verdict.text.includes(id))
+  assert.equal(c.overall.decidedBy.length===0,c.overall.status==='OK')
+ }
+})

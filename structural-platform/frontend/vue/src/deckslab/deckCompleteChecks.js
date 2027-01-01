@@ -56,7 +56,7 @@ function finish(r,{demand,capacity,ratio=demand/capacity,...rest}){
  return out
 }
 /** The D/C is a valid strength ratio, but a code provision outside it is not met: never a plain OK. */
-const provision=(r,reasonCode)=>({...r,reasonCode,status:r.status==='OK'?'PROVISION':r.status})
+const provision=(r,reasonCode)=>({...r,reasonCode,status:r.status==='OK'?'PROVISION':r.status,...(r.status==='NG'?{reasonCode:reasonCode+'_NG'}:{})})
 const stop=(r,status,reasonCode,extra={})=>({...r,...extra,status,reasonCode})
 /** Outside a code limit: keep the D/C and state the reason and the assumption. */
 const outside=(r,reasonCode,condition)=>({...r,reasonCode,conditions:[...new Set([...r.conditions,condition])],status:r.ratio>1?'NG':'OK'})
@@ -234,7 +234,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
  if(!pos(K)||!(mech||pos(steel.MyKnMPerM)))rows[0]=stop(rows[0],'INPUT_REQUIRED','K',{data:{...steel,K:null,Fy,FyDesign,elongation,H,classification}})
  else{
   const proof=tested?[]:minimumK?['K_MINIMUM']:emboss?need([!form.embossmentAssumed,'EMBOSSMENT_ASSUMED']):need([form.qualifiedK&&text(form.positiveSource),'K_CERT'],[form.qualifiedProfile,'PROFILE_MATCH'])
-  rows[0]=finish({...rows[0],basis:[...fcBasis,...(emboss&&!minimumK?['EMBOSSMENT_DRAWING']:[])],conditions:[...steelConfirm,...proof]},
+  rows[0]=finish({...rows[0],basis:[...fcBasis,...(emboss&&!minimumK&&!form.embossmentAssumed?['EMBOSSMENT_DRAWING']:[])],conditions:[...steelConfirm,...proof]},
    {demand:rows[0].demand,capacity:mech?mech.availableKnM:Math.min(sdiKnM,elastic?.availableKnM??Infinity),data:{...steel,mech,elastic,sdiKnM,
     interface:mech?{V:Math.abs(g.Vabs.value),tauMPa:interfaceShearStress(mech,Math.abs(g.Vabs.value),geometry,pitch)}:null,K,Fy,FyDesign,elongation,H,tested,classification,emboss,minimumK,over}})
   if(mech)rows[0]=outside(tested?rows[0]:outside(rows[0],limit,'BOND_STRESS'),limit,'MECHANICS_S1')
@@ -350,7 +350,7 @@ export function serviceChecks({profile,geometry,spansM,shored=false,dead,loads,e
    if(concreteLimit)rows[9]=outside(rows[9],concreteLimit,'MECHANICS_S11')
   }
   const items=studDetailing(profile,layout),w=items.reduce((a,b)=>b.ratio>a.ratio?b:a)
-  rows[10]=finish({...rows[10],basis:['STUD_LAYOUT']},{demand:w.ratio,capacity:1,data:{layout,items,governs:w.id}})
+  rows[10]=finish({...rows[10],basis:['STUD_LAYOUT'],reasonCode:items.some(x=>!(x.provided>0))?'STUD_NO_ROOM':null},{demand:w.ratio,capacity:1,data:{layout,items,governs:w.id}})
  }
  // S13 to S15: one concentrated live load in place of the uniform live load.
  const P=form.concentratedKn,b2Mm=form.concentratedB2Mm,b3Mm=form.concentratedB3Mm,toppingMm=form.rigidToppingMm??0,hcMm=H-h
@@ -417,7 +417,7 @@ export function deckCompleteChecks(input){
    :active.some(r=>r.status==='INPUT_REQUIRED'||r.status==='REVIEW_REQUIRED')?'INCOMPLETE'
    :active.some(r=>r.status==='PROVISION')?'PROVISION'
    :active.length?'OK':'NOT_APPLICABLE'
-  return {status,governing:governing(active),maxRatio:governing(active)?.ratio??null,
+  return {status,decidedBy:status==='OK'||status==='NOT_APPLICABLE'?[]:active.filter(r=>r.status===status||status==='INCOMPLETE'&&['INPUT_REQUIRED','REVIEW_REQUIRED'].includes(r.status)).map(r=>r.id),governing:governing(active),maxRatio:governing(active)?.ratio??null,
    checked:active.filter(r=>finite(r.ratio)).length,total:active.length,
    conditions:[...new Set(active.flatMap(r=>r.conditions))],basis:[...new Set(active.flatMap(r=>r.basis))]}
  }

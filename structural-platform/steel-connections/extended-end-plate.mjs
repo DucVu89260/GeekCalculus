@@ -6,32 +6,27 @@
  * Every calculated line carries a template of the numbers put into the formula, so that the report prints the
  * same calculation and a test can evaluate each printed line. Template syntax: [name] is a value from `vars`.
  */
+import { gradesOf } from './engine/bolts.mjs'
+import { live } from '../materials/library.mjs'
+
 export const E = 200000
 export const TYPES = ['4E', '4ES', '8ES']
-/** AISC 360-10M. Fnt, Fnv: Table J3.2; pretension kN: Table J3.1M. ISO grades: 0.75 Fub, 0.450 Fub, 0.563 Fub and 0.70 Fub As. */
-export const BOLT_GRADES = {
-  A325M: { Fnt: 620, N: 372, X: 457, clause: 'Table J3.2', pretension: { 16: 91, 20: 142, 22: 176, 24: 205, 27: 267, 30: 326, 36: 475 } },
-  A490M: { Fnt: 780, N: 457, X: 579, clause: 'Table J3.2', pretension: { 16: 114, 20: 179, 22: 221, 24: 257, 27: 334, 30: 408, 36: 595 } },
-  '8.8': iso(800),
-  '10.9': iso(1000),
-}
+/** Bolts of the material library that have a pretension, by edition: Fnt, Fnv of Table J3.2, pretension kN of Table J3.1M. ISO classes: 0.75 Fub, 0.450 Fub, 0.563 Fub and 0.70 Fub As. */
+const boltGrades = edition => Object.fromEntries(Object.entries(gradesOf(edition)).filter(([, g]) => g.pretension).map(([k, g]) => [k, { ...g, clause: 'Table J3.2' }]))
+export const BOLT_GRADES = live(() => boltGrades('360-10'))
 /**
  * What differs between the editions of AISC 360 in these checks. Only 360-10 is offered in the interface.
  * 360-16 was read from the standard; 360-22 repeats it with the clause numbers that Design Guide 39 cites, and has
  * to be compared with the standard itself before it is offered.
  */
-const later = { bolts: { A325M: { X: 469 }, A490M: { N: 469 } }, kv: 5.34, elasticCv: true, Cv: ['Eq. G2-3', 'Eq. G2-4', 'Eq. G2-4'], kvPlain: 'G2.1(b)', kvEq: 'Eq. G2-5', bearingEq: 'Eq. J3-6a, J3-6c', bearing: 'J3.10', bolt: 'J3.6' }
+const later = { kv: 5.34, elasticCv: true, Cv: ['Eq. G2-3', 'Eq. G2-4', 'Eq. G2-4'], kvPlain: 'G2.1(b)', kvEq: 'Eq. G2-5', bearingEq: 'Eq. J3-6a, J3-6c', bearing: 'J3.10', bolt: 'J3.6' }
 export const EDITIONS = {
-  '360-10': { bolts: {}, kv: 5, elasticCv: false, Cv: ['Eq. G2-3', 'Eq. G2-4', 'Eq. G2-5'], kvPlain: 'G2.1(b)', kvEq: 'Eq. G2-6', bearingEq: 'Eq. J3-6a', bearing: 'J3.10', bolt: 'J3.6' },
+  '360-10': { kv: 5, elasticCv: false, Cv: ['Eq. G2-3', 'Eq. G2-4', 'Eq. G2-5'], kvPlain: 'G2.1(b)', kvEq: 'Eq. G2-6', bearingEq: 'Eq. J3-6a', bearing: 'J3.10', bolt: 'J3.6' },
   '360-16': later,
   '360-22': { ...later, bearing: 'J3.11', bolt: 'J3.7' },
 }
 /** Part of the full pretension kept by snug-tight A325 bolts, DG39 Table 3-3 (5/8, 3/4, 7/8 and 1 in). */
 const SNUG = { 16: 0.75, 20: 0.5, 22: 0.375, 24: 0.25 }
-function iso(Fub) {
-  const area = { 16: 157, 20: 245, 22: 303, 24: 353, 27: 459, 30: 561, 36: 817 }
-  return { Fnt: 0.75 * Fub, N: 0.45 * Fub, X: 0.563 * Fub, clause: 'Table J3.2', pretension: Object.fromEntries(Object.entries(area).map(([d, a]) => [d, Math.round(0.7 * Fub * a / 1000)])) }
-}
 export const BOLT_DIAMETERS = [16, 20, 22, 24, 27, 30, 36]
 const MIN_EDGE = { 16: 22, 20: 26, 22: 28, 24: 30, 27: 34, 30: 38, 36: 46 } // Table J3.4M
 export const holeDiameter = d => (d <= 22 ? d + 2 : d + 3) // Table J3.3M, standard holes
@@ -52,7 +47,7 @@ export function missingInput(p) {
   take('weld', p.weld?.flange === 'FILLET' ? ['Fexx', 'flangeLeg', 'webLeg'] : ['Fexx', 'webLeg'])
   if (p.column?.continuity) { take('column', ['bs', 'ts', 'Fys']); take('weld', ['contLeg', 'contWebLeg']) }
   if (!TYPES.includes(p.type)) out.push('type')
-  if (!p.bolt?.data && (!BOLT_GRADES[p.bolt?.grade] || !BOLT_DIAMETERS.includes(p.bolt?.d))) out.push('bolt')
+  if (!p.bolt?.data && (!Object.hasOwn(BOLT_GRADES, p.bolt?.grade) || !BOLT_DIAMETERS.includes(p.bolt?.d))) out.push('bolt')
   if (!['LRFD', 'ASD'].includes(p.method)) out.push('method')
   if (!p.cases?.length || p.cases.some(c => ![c.M, c.V, c.N].every(Number.isFinite))) out.push('cases')
   else if (p.cases.every(c => c.M === 0)) out.push('cases.M')
@@ -156,7 +151,7 @@ export function checkConnection(input) {
   const lrfd = method === 'LRFD'
   const eight = type === '8ES'
   const code = EDITIONS[input.edition ?? '360-10']
-  const grade = { ...BOLT_GRADES[bolt.grade], ...code.bolts[bolt.grade] }
+  const grade = boltGrades(input.edition ?? '360-10')[bolt.grade] ?? {}
   const db = bolt.d
   const Fnt = bolt.data?.Fnt ?? grade.Fnt
   const Fnv = bolt.data?.Fnv ?? (bolt.threads === 'X' ? grade.X : grade.N)
@@ -503,7 +498,7 @@ export function checkConnection(input) {
   if (plate.bp < beam.bf) notes.push('NARROW_PLATE')
   if (plate.pfi > yl.s || (type !== '4E' && plate.pfo > yl.s)) notes.push('PF_LIMITED')
   if (type !== '4E' && plate.de >= yl.s) notes.push('LARGE_DE')
-  if (['8.8', '10.9'].includes(bolt.grade)) notes.push('ISO_BOLTS')
+  if (/^\d/.test(bolt.grade)) notes.push('ISO_BOLTS')
   if (tdp) notes.push('DOUBLER')
   const failed = checks.some(k => k.status === 'FAIL') || detail.some(k => k.status === 'FAIL')
   const open = checks.some(k => k.status === 'REVIEW')

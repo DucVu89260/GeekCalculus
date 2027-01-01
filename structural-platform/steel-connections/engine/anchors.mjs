@@ -3,14 +3,18 @@
  * All strengths are at strength level (φ of ACI 318); ASD forces have to be raised to strength level first.
  */
 import { given, limit, step } from './core.mjs'
+import { isoClasses, live, rods } from '../../materials/library.mjs'
 
-export const RODS = { F1554_36: [248, 400], F1554_55: [379, 517], F1554_105: [724, 862], 4.6: [240, 400], 5.6: [300, 500], 8.8: [640, 800] }
+/** Cast-in rods of the material library: ASTM F1554 and other rod rows, and the ISO classes 4.6, 5.6 and 8.8. Rods with a product approval (ETA) belong to bonded anchors. */
+const CLASSES = ['4.6', '5.6', '8.8']
+export const RODS = live(() => Object.fromEntries([...rods.filter(r => !r.standard.startsWith('ETA')).map(r => [r.code.startsWith('rod_f1554_') ? r.code.slice(4).toUpperCase() : r.code, { name: r.grade ?? r.en, fy: r.fy, fu: r.fu }]),
+  ...CLASSES.flatMap(k => { const c = isoClasses.find(q => q.key === k); return c ? [[k, { name: k, fy: c.fy, fu: c.fu }]] : [] })]))
 export const ROD_DIAMETERS = [16, 20, 22, 24, 27, 30, 36, 42, 48, 56, 64]
 const PITCH = { 16: 2, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5, 36: 4, 42: 4.5, 48: 5, 56: 5.5, 64: 6 }
 const FLATS = { 16: 24, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46, 36: 55, 42: 65, 48: 75, 56: 85, 64: 95 }
 /** Rod of a form: { d, grade, threads, plate } where plate is the side of a square bearing plate at the end (0: hexagon nut). */
 export function rod(g) {
-  const [Fy, Fu] = g.Fu ? [g.Fy, g.Fu] : RODS[g.grade]
+  const [Fy, Fu] = g.Fu ? [g.Fy, g.Fu] : [RODS[g.grade].fy, RODS[g.grade].fu]
   const Ab = Math.PI * g.d ** 2 / 4; const Ase = g.Ase ?? Math.PI / 4 * (g.d - 0.9382 * PITCH[g.d]) ** 2
   return { d: g.d, Fy, Fu, futa: Math.min(Fu, 1.9 * Fy, 860), Ab, Ase, Abrg: g.Abrg ?? (g.plate > 0 ? g.plate ** 2 : 0.866 * FLATS[g.d] ** 2) - Ab, Fnt: 0.75 * Fu, Fnv: (g.threads === 'X' ? 0.563 : 0.45) * Fu }
 }

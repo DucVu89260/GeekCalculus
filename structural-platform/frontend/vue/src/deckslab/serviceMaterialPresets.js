@@ -4,25 +4,23 @@
  * specified cylinder strength. 0.8 is an engineering APPROXIMATION only,
  * not automatic code equivalence. Qualified f'c requires project/test data.
  */
-export const CONCRETE_TCVN_OPTIONS=Object.freeze([
- {code:'B20',cubeMpa:20,approxCylinderMPa:16},
- {code:'B22.5',cubeMpa:22.5,approxCylinderMPa:18},
- {code:'B30',cubeMpa:30,approxCylinderMPa:24},
- {code:'B35',cubeMpa:35,approxCylinderMPa:28},
- {code:'B40',cubeMpa:40,approxCylinderMPa:32},
-].map(x=>Object.freeze(x)))
-export const REBAR_TCVN_OPTIONS=Object.freeze([
- {code:'CB300',fyMPa:300},
- {code:'CB400',fyMPa:400},
- {code:'CB500',fyMPa:500},
-].map(x=>Object.freeze(x)))
-export const STUD_MATERIAL_OPTIONS=Object.freeze([
- {code:'AWS_TYPE_B',name:'AWS D1.1 Type B headed stud (Fy ≥350, Fu ≥450 MPa)',fyMPa:350,fuMPa:450,application:'HEADED_STUD_REFERENCE'},
- {code:'4.6',name:'4.6 — ISO bolt-style class (not qualified headed stud)',fyMPa:240,fuMPa:400,application:'BOLT_STYLE_ONLY'},
- {code:'5.6',name:'5.6 — ISO bolt-style class (not qualified headed stud)',fyMPa:300,fuMPa:500,application:'BOLT_STYLE_ONLY'},
- {code:'5.8',name:'5.8 — ISO bolt-style class (not qualified headed stud)',fyMPa:400,fuMPa:500,application:'BOLT_STYLE_ONLY'},
- {code:'8.8',name:'8.8 — ISO bolt-style class (not qualified headed stud)',fyMPa:640,fuMPa:800,application:'BOLT_STYLE_ONLY'}
-].map(x=>Object.freeze(x)))
+import {cubeClasses,isoClasses,live,materialByCode,rebars} from '../../../../materials/library.mjs'
+import {ofClass} from '../../../../steel-connections/modules/anchor-products.mjs'
+
+// Grades come from the material library. B22.5 lies between the classes of TCVN 5574:2018 and stays for existing projects.
+export const CONCRETE_TCVN_OPTIONS=live(()=>[...new Set([...cubeClasses.map(x=>x.cube),22.5])].filter(cube=>cube>=20).sort((a,b)=>a-b)
+ .map(cube=>Object.freeze({code:`B${cube}`,cubeMpa:cube,approxCylinderMPa:ofClass(cube)})))
+// Deformed bars up to f_y = 500 MPa: higher grades need the further limits of ACI 318-19 20.2.2.4 and Table 25.4.2.5.
+export const REBAR_TCVN_OPTIONS=live(()=>rebars.filter(x=>!x.grade.endsWith('-T')&&x.fy<=500)
+ .map(x=>Object.freeze({code:x.design==='VN'?x.grade.replace(/-V$/,''):x.grade,fyMPa:x.fy})))
+const STUD_CLASSES=['4.6','5.6','5.8','8.8']
+export const STUD_MATERIAL_OPTIONS=live(()=>{
+ const stud=materialByCode('stud_aws_type_b')?.properties
+ return [
+  ...(stud?[{code:'AWS_TYPE_B',name:`AWS D1.1 Type B headed stud (Fy ≥${stud.yield_strength}, Fu ≥${stud.ultimate_strength} MPa)`,fyMPa:stud.yield_strength,fuMPa:stud.ultimate_strength,application:'HEADED_STUD_REFERENCE'}]:[]),
+  ...isoClasses.filter(x=>STUD_CLASSES.includes(x.key)).map(x=>({code:x.key,name:`${x.key} — ISO bolt-style class (not qualified headed stud)`,fyMPa:x.fy,fuMPa:x.fu,application:'BOLT_STYLE_ONLY'}))
+ ].map(x=>Object.freeze(x))
+})
 const finitePositive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0
 export function concreteFromTcvn(code,{confirmedFcMPa=null}={}){
  const record=CONCRETE_TCVN_OPTIONS.find(x=>x.code===code)

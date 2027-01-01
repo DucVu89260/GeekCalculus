@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { STEELS } from '../modules/library.mjs'
 
 const root = new URL('../../', import.meta.url)
 const read = file => JSON.parse(fs.readFileSync(new URL(`database/seeds/${file}`, root), 'utf8'))
@@ -15,8 +14,13 @@ test('the committed material seed is what the generator writes', () => {
   execFileSync(process.execPath, [fileURLToPath(new URL('scripts/build-materials-seed.mjs', root)), '--check'])
 })
 
-test('steel grades and the E70 electrode equal the values used by the connection modules', () => {
-  for (const { name, Fy, Fu } of STEELS) {
+// The list the connection modules had before they read the library.
+const FORMER_STEELS = [
+  ['ASTM A36', 250, 400], ['ASTM A572 Gr.50', 345, 450], ['ASTM A992', 345, 450], ['JIS SS400 (t ≤ 16)', 245, 400], ['JIS SM490A (t ≤ 16)', 325, 490],
+  ['GB Q235B (t ≤ 16)', 235, 370], ['GB Q345B (t ≤ 16)', 345, 470], ['GB Q355B (t ≤ 16)', 355, 470], ['EN S275 (t ≤ 16)', 275, 410], ['EN S355 (t ≤ 16)', 355, 470],
+]
+test('steel grades and the E70 electrode keep the values the connection modules had', () => {
+  for (const [name, Fy, Fu] of FORMER_STEELS) {
     const row = materials.find(item => item.category === 'steel' && item.name_en === name)
     assert.ok(row, name)
     assert.deepEqual([row.properties.yield_strength, row.properties.ultimate_strength], [Fy, Fu], name)

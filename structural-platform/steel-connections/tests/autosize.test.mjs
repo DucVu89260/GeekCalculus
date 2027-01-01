@@ -3,7 +3,8 @@ import test from 'node:test'
 import { autosize, sizable } from '../modules/autosize.mjs'
 import { compute, defaults, fieldsOf, read } from '../modules/base.mjs'
 import { CALCULATORS } from '../modules/index.mjs'
-import { SECTIONS, STEELS, fillShape, fillSteel, shapesIn, steelsIn } from '../modules/library.mjs'
+import { steels } from '../../materials/library.mjs'
+import { SECTIONS, fillShape, fillSteel, shapesIn, steelsIn } from '../modules/library.mjs'
 
 test('section areas agree with the published JIS G 3192 areas', () => {
   // Published areas in cm².
@@ -13,7 +14,7 @@ test('section areas agree with the published JIS G 3192 areas', () => {
 test('shapes and grades only fill fields that exist', () => {
   for (const c of Object.values(CALCULATORS)) {
     const keys = new Set(fieldsOf(c).map(f => f.key)); const form = defaults(c); const before = JSON.stringify(form)
-    for (const s of c.sections) { for (const g of shapesIn(s)) { fillShape(c, form, g, 'H400x200x8x13'); assert.equal(read(form, `${g}.d`), 400); assert.equal(keys.has(`${g}.Zx`), read(form, `${g}.Zx`) !== undefined) } for (const g of steelsIn(s)) { fillSteel(c, form, g, STEELS[0].name); assert.equal(read(form, `${g}.Fy`), 250) } }
+    for (const s of c.sections) { for (const g of shapesIn(s)) { fillShape(c, form, g, 'H400x200x8x13'); assert.equal(read(form, `${g}.d`), 400); assert.equal(keys.has(`${g}.Zx`), read(form, `${g}.Zx`) !== undefined) } for (const g of steelsIn(s)) { fillSteel(c, form, g, steels[0].code); assert.equal(read(form, `${g}.Fy`), 250) } }
     assert.ok(before.length > 0)
   }
 })

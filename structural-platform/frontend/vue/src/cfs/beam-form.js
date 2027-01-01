@@ -81,7 +81,9 @@ export function setScheme(form, scheme, library = []) {
   return replaced
 }
 
-function pick({ Fy, Fu }) { return { Fy, Fu } }
+// A grade that was removed from the library leaves the strengths empty.
+function pick({ Fy = null, Fu = null } = {}) { return { Fy, Fu } }
+export const gradeNames = () => Object.keys(MATERIAL_PRESETS)
 export const gradeValues = grade => pick(MATERIAL_PRESETS[grade])
 export const combinationName = c => CASES.filter(k => Number(c[k])).map(k => `${c[k]}${k}`).join(' + ').replaceAll('+ -', '− ') || '0'
 

@@ -9,6 +9,7 @@ import AdminConsole from './components/AdminConsole.vue'
 import ModuleHub from './components/ModuleHub.vue'
 import CraneBeamWorkspace from './components/CraneBeamWorkspace.vue'
 import { moduleFromHash } from './modules'
+import { setMaterials, steels } from '../../../materials/library.mjs'
 
 const locale = ref(localStorage.getItem('geekcalculus-locale') === 'en' ? 'en' : 'vi')
 const user = ref(null)
@@ -27,12 +28,29 @@ watch([surface, user, authLoading], ([view, account, loading]) => {
 })
 onUnmounted(() => document.documentElement.style.removeProperty('--user-font-increase'))
 
+// Calculators take their grade lists from the material library, so a tool opens once the library is loaded.
+const libraryState = ref('loading') // 'loading', 'ready', or 'default' when the server did not answer and the built-in list is used
+const inTools = computed(() => Boolean(user.value) && surface.value !== 'admin' && !(surface.value === 'chooser' && isAdmin.value))
+let libraryRequest = 0
+async function loadMaterials() {
+  const id = ++libraryRequest; let rows = null
+  try { rows = (await request('/api/materials')).data } catch { /* the built-in list stays */ }
+  if (id !== libraryRequest) return
+  const ok = Array.isArray(rows) && rows.length > 0
+  if (ok) setMaterials(rows)
+  // The I/H page is a separate document and reads its steel grades here.
+  try { localStorage.setItem('geekcalculus-steel-grades', JSON.stringify(steels)) } catch { /* it then shows its own short list */ }
+  libraryState.value = ok ? 'ready' : 'default'
+}
+
 const signingIn = ref(false)
 // Pages only: a guest opened the sign-in page, which is optional there.
 const signInOpen = ref(false)
 const authErrorKey = ref('')
 const t = (key) => copy[locale.value]?.[key] ?? copy.en[key] ?? key
 const isAdmin = computed(() => user.value?.role === 'admin')
+
+watch(() => inTools.value && user.value.id, id => { if (id) { libraryState.value = 'loading'; loadMaterials() } }, { flush: 'sync' })
 
 function readUser(payload) {
   return payload?.data?.user ?? payload?.data ?? payload?.user ?? null
@@ -153,6 +171,7 @@ watch(locale, (nextLocale) => {
 
 onMounted(() => {
   window.addEventListener('geekcalculus-session-expired', handleSessionExpired)
+  window.addEventListener('geekcalculus-materials-changed', loadMaterials)
   window.addEventListener('hashchange', syncModuleRoute)
   window.addEventListener('storage', handleStorage)
   document.documentElement.lang = locale.value
@@ -162,6 +181,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('geekcalculus-session-expired', handleSessionExpired)
+  window.removeEventListener('geekcalculus-materials-changed', loadMaterials)
   window.removeEventListener('hashchange', syncModuleRoute)
   window.removeEventListener('storage', handleStorage)
 })
@@ -169,7 +189,8 @@ onUnmounted(() => {
 
 <template>
   <p v-if="user && !signInOpen && authErrorKey" class="auth-error" role="alert">{{ t(authErrorKey) }}</p>
-  <main v-if="authLoading" class="auth-loading" role="status" :aria-label="t('loading')">
+  <p v-if="inTools && libraryState === 'default'" class="auth-error" role="status">{{ t('materialsDefault') }}</p>
+  <main v-if="authLoading || (inTools && !signInOpen && libraryState === 'loading')" class="auth-loading" role="status" :aria-label="t('loading')">
     <span class="auth-spinner"></span><span>{{ t('loading') }}</span>
   </main>
   <!-- :key="user.id" remounts a view for another account, so it never saves one user's data as another's. -->

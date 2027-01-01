@@ -140,7 +140,6 @@ export function pryingBolt({ n, tp, Fyp, bolt: b, w, bd, edge = Infinity }) {
 
 const stiffened = f => f.plate?.config === '4S'
 const fourBolt = f => f.plate?.config !== '2'
-const GRADES = B.GRADES.filter(k => k !== 'A307')
 const sections = [
   { title: ['Dầm', 'Beam'], fields: F.beamFields({ d: 450, bf: 200, tf: 14, tw: 9 }) },
   { title: ['Cột (cánh không có sườn ngang)', 'Column (flange without continuity plates)'], fields: [...F.columnFields(),
@@ -162,7 +161,7 @@ const sections = [
     pick('flangeW.type', 'Hàn cánh dầm', 'Beam flange weld', 'FILLET', [['FILLET', 'Hàn góc hai phía', 'Fillets on both sides'], ['CJP', 'Đối đầu ngấu hoàn toàn', 'Complete penetration']]), F.weldField('flangeW.w', 'Chân hàn cánh', 'Flange fillet leg', 10, { show: f => f.flangeW?.type === 'FILLET' }),
     F.weldField('webW.w', 'Chân hàn bụng, hai phía', 'Web fillet leg, both sides', 6), F.fexx()] },
   { title: ['Bu lông', 'Bolts'], fields: [
-    pick('bolt.d', 'Đường kính', 'Diameter', 20, B.DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), pick('bolt.grade', 'Cấp bu lông', 'Bolt grade', '10.9', GRADES.map(k => [k, k, k])),
+    pick('bolt.d', 'Đường kính', 'Diameter', 20, B.DIAMETERS.map(d => [d, `M${d}`, `M${d}`])), F.gradeField('bolt.grade', '10.9', {}, true),
     pick('bolt.threads', 'Ren trong mặt cắt', 'Threads in the shear plane', 'N', [['N', 'Có (N)', 'Yes (N)'], ['X', 'Không (X)', 'No (X)']]),
     pick('bolt.tight', 'Siết bu lông', 'Bolt installation', 'PRE', [['PRE', 'Siết căng trước (pretensioned)', 'Pretensioned'], ['SNUG', 'Siết chặt tay (snug-tight)', 'Snug-tight']])] },
 ]
@@ -228,7 +227,7 @@ function run(ctx, entered, load) {
     const rows = [pryingBolt({ n: 1, tp: p.t, Fyp: p.Fy, bolt: b, w: bpe / 2, bd: p.pfi, edge: L.stiff ? L.pso : Infinity })]
     // Table J3.1M holds A325M and A490M only: for 8.8 and 10.9 the engine applies the rule of its footnote, 0.70F_{ub}A_{s} rounded to kN.
     const As = TENSILE_AREA[b.d]; const Fub = b.Fnt / 0.75; const raw = 0.7 * Fub * As
-    const byRule = tight && ['8.8', '10.9'].includes(i.bolt.grade) && As > 0 && Math.abs(Math.round(raw / 1000) * 1000 - Tb) < 1
+    const byRule = tight && B.isIso(i.bolt.grade) && As > 0 && Math.abs(Math.round(raw / 1000) * 1000 - Tb) < 1
     const tbSteps = !tight ? [given('T_{b}', Tb, 'kN', `${DG} Eq. 3-27`, ['siết chặt tay: lấy bằng 0', 'snug-tight: taken as zero'])]
       : byRule ? [step('0.70F_{ub}A_{s}', ['lực căng trước của bu lông 8.8 và 10.9 theo quy tắc ở chú thích của Table J3.1M; A_{s} là diện tích chịu kéo của ren', 'pretension of 8.8 and 10.9 bolts by the rule in the footnote of Table J3.1M; A_{s} is the tensile stress area of the thread'], '0.7 · [Fub] · [As]', { Fub, As }, raw, 'kN', 'J3.1'),
         given('T_{b}', Tb, 'kN', 'J3.1', ['0,70F_{ub}A_{s} làm tròn đến kN; không phải giá trị tra bảng', '0.70F_{ub}A_{s} rounded to the nearest kN; not a tabulated value'])]

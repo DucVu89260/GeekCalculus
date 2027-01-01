@@ -11,6 +11,9 @@ import { flangeShearStrength, weakAxisStrength } from '../../../../cold-formed/w
 import { beamRange, bracePositions, caseName, combinationName, extentOf, hasOverhang, overhangLengths, parsePositions, spanBraces, toCheckInput, uncheckedItems, uncheckedText, zoneName } from './beam-form.js'
 import { reasonText } from './reasons.js'
 import { diagramFigure, envelopePoints, loadFigure, loadRows, schemeFigure, sectionFigure, stationPoints } from './beam-figures.js'
+import { MATERIAL_PRESETS } from '../../../../cold-formed/strength.mjs'
+
+const nominal = is => Object.values(MATERIAL_PRESETS).map(g => `${g.id}${is}${g.Fy}/${g.Fu} MPa`).join(', ')
 
 export function buildReport({ form, library = [], result, method, locale = 'vi', title = '', author = '', date = '' }) {
   if (result?.status !== 'COMPUTED' || result[method]?.status !== 'COMPUTED') return null
@@ -58,7 +61,7 @@ export function buildReport({ form, library = [], result, method, locale = 'vi',
     calc('F_{y}', m(`${form.material.grade}, giá trị khai báo ${n(material.specifiedFy, 0)} MPa`, `${form.material.grade}, specified ${n(material.specifiedFy, 0)} MPa`), MPa(material.Fy), material.clause),
     calc('F_{u}', m(`giá trị khai báo ${n(material.specifiedFu, 0)} MPa`, `specified ${n(material.specifiedFu, 0)} MPa`), MPa(material.Fu), material.clause),
     calc('E; G; μ', '', `${n(material.E, 0)} MPa; ${n(material.G, 0)} MPa; ${n(material.nu, 1)}`),
-    ['G350', 'G450'].includes(form.material.grade) && text(m('Giá trị danh nghĩa theo mác thép AS 1397: G350 là 350/420 MPa, G450 là 450/480 MPa. Cần đối chiếu với chứng chỉ thép.', 'Nominal values of the AS 1397 grades: G350 is 350/420 MPa, G450 is 450/480 MPa. To be checked against the mill certificates.')),
+    Object.hasOwn(MATERIAL_PRESETS, form.material.grade) && text(m(`Giá trị danh nghĩa theo mác thép AS 1397: ${nominal(' là ')}. Cần đối chiếu với chứng chỉ thép.`, `Nominal values of the AS 1397 grades: ${nominal(' is ')}. To be checked against the mill certificates.`)),
     text({ 'A3.1.1': m('Thép phải có chứng chỉ độ giãn dài ít nhất 10 % trên 50 mm.', 'Elongation of at least 10 % in 50 mm must be documented.'), 'A3.1.2': m('F_{y} và F_{u} lấy 90 % vì chưa chứng minh đủ độ dẻo.', 'F_{y} and F_{u} are taken at 90 % because full ductility is not demonstrated.'), 'A3.2.1': m('Dùng toàn bộ F_{y} dựa trên thí nghiệm độ dẻo do người dùng khai báo; chỉ cho xà gồ và dầm tường.', 'Full F_{y} relies on ductility tests declared by the user; purlins and girts only.') }[material.ductilityPath]))
   const distinct = [...new Map(sections.map((s, i) => [nameOf(i), s])).entries()]
   const props = distinct.map(([, s]) => ({ s: s.input, g: grossProperties(s) }))

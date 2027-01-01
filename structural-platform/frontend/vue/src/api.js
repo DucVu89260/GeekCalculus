@@ -4,7 +4,7 @@ let csrfToken = null
 export function clearSessionToken() { csrfToken = null }
 export async function request(path, options = {}, retried = false) {
   if (demoMode) {
-    try { return await demoRequest(path, options) } catch (error) {
+    try { const payload = await demoRequest(path, options); announce(path, options.method); return payload } catch (error) {
       if (error.status === 401) window.dispatchEvent(new Event('geekcalculus-session-expired'))
       throw error
     }
@@ -30,5 +30,10 @@ export async function request(path, options = {}, retried = false) {
     if (response.status === 401) window.dispatchEvent(new Event('geekcalculus-session-expired'))
     throw error
   }
+  announce(path, method)
   return payload
+}
+// The calculators read grades from the material library: App.vue loads it again after a change.
+function announce(path, method = 'GET') {
+  if (method !== 'GET' && /^\/api\/(materials|library\/import)/.test(path)) window.dispatchEvent(new Event('geekcalculus-materials-changed'))
 }

@@ -11,6 +11,8 @@
  * Left out: Kwik Bolt TZ2 3/4 in at h_ef 121 (k_cr not confirmed) and HSA at h_ef 30 (redundant fixings only).
  * The pullout exponent 0.5 and reference strength 17.2 MPa of HSL-3 are the usual ones and were not read in ESR-1545.
  */
+import { cubeClasses, cylinderClasses, live } from '../../materials/library.mjs'
+import { libraryPick } from './base.mjs'
 /** The rows print k_c in inch-pound units as the reports do; the formulas are SI (N, mm, MPa), so the products carry the SI value (1/2.41). */
 const K_SI = { 17: 7.1, 21: 8.8, 24: 10, 27: 11.3 }
 const ESR4266 = 'ICC-ES ESR-4266'; const ESR1545 = 'ICC-ES ESR-1545'; const ETA = 'ETA-11/0374'
@@ -72,8 +74,21 @@ export function spacingAt(p, c) { const [c1, s1, c2, s2] = p.pts; return c < c1 
  * strength. Grade M: the lower of its customary class and 0.061M (B = 0.778M with a variation of 13.5 %).
  * An approximation, not a rule of either code: a specified or tested cylinder strength takes precedence.
  */
-const CLASS_B = [15, 20, 22.5, 25, 27.5, 30, 35, 40, 45, 50, 55, 60]; const GRADE_M = { 200: 15, 250: 20, 300: 22.5, 350: 25, 400: 30, 450: 35, 500: 40, 600: 45 }
-const ofClass = B => (B === 45 ? 35 : Math.round(8 * B) / 10)
-export const CONCRETE_TCVN = [...CLASS_B.map(B => ({ key: `B${B}`, name: `B${String(B).replace('.', ',')}`, en: `B${B}`, fc: ofClass(B), rule: 'B' })),
-  ...Object.entries(GRADE_M).map(([M, B]) => ({ key: `M${M}`, name: `M${M}`, en: `M${M}`, fc: Math.min(ofClass(B), Math.round(0.61 * M) / 10), rule: 'M' }))]
-export const concreteOf = key => CONCRETE_TCVN.find(c => c.key === key) ?? null
+const GRADE_M = { 200: 15, 250: 20, 300: 22.5, 350: 25, 400: 30, 450: 35, 500: 40, 600: 45 }
+/** Classes between those of TCVN 5574:2018 that older documents still use. */
+const BETWEEN = [22.5, 27.5]
+export const ofClass = B => (B === 45 ? 35 : Math.round(8 * B) / 10)
+/** Classes of the material library: TCVN by cube strength, EN and ACI by cylinder strength, and the old grades M. */
+export const CONCRETE = live(() => [...[...new Set([...cubeClasses.map(c => c.cube), ...BETWEEN])].sort((a, b) => a - b).map(B => ({ key: `B${B}`, name: `B${String(B).replace('.', ',')}`, en: `B${B}`, fc: ofClass(B), rule: 'B' })),
+  ...Object.entries(GRADE_M).map(([M, B]) => ({ key: `M${M}`, name: `M${M}`, en: `M${M}`, fc: Math.min(ofClass(B), Math.round(0.61 * M) / 10), rule: 'M' })),
+  ...cylinderClasses.map(c => ({ key: c.code, name: c.name, en: c.en, fc: c.fc, rule: 'CYLINDER', standard: c.standard }))])
+export const concreteOf = key => CONCRETE.find(c => c.key === key) ?? null
+/** Concrete class that fills f'_c; conversion notes below. */
+export const concreteField = () => libraryPick('conc.class', "Cấp bê tông (cấp B và mác M quy đổi gần đúng sang f'_{c})", "Concrete class (classes B and grades M are converted approximately to f'_{c})", '', () => [['', "Nhập f'c trực tiếp", "Enter f'c directly"], ...CONCRETE.map(c => [c.key, `${c.name} → ${String(c.fc).replace('.', ',')} MPa`, `${c.en} → ${c.fc} MPa`])], { fill: key => { const c = concreteOf(key); return c ? { 'conc.fc': c.fc } : null } })
+export function concreteNotes(ctx, i) {
+  const grade = concreteOf(i.conc.class); if (!grade) return
+  if (grade.rule === 'CYLINDER') ctx.note(`f'_{c} lấy bằng cường độ mẫu trụ của ${grade.name} (${grade.standard}).`, `f'_{c} is the cylinder strength of ${grade.en} (${grade.standard}).`)
+  else ctx.note(grade.rule === 'B' ? `f'_{c} quy đổi gần đúng từ cấp ${grade.name} (TCVN 5574:2018, mẫu lập phương 150 mm, xác suất bảo đảm 95 %): f'_{c} ≈ 0,8B, riêng B45 lấy 35 MPa. Đây không phải quy định của TCVN hay ACI 318; sai lệch ước khoảng −5 % đến +7 % về f'_{c}, tức khoảng một nửa về sức kháng vỡ bê tông. Khi hồ sơ quy định f'_{c} hoặc có kết quả thí nghiệm mẫu trụ thì dùng giá trị đó.` : `f'_{c} quy đổi gần đúng từ mác ${grade.name} (cường độ trung bình mẫu lập phương, kG/cm²): lấy giá trị nhỏ hơn giữa cấp B tương ứng (f'_{c} ≈ 0,8B) và f'_{c} ≈ 0,061M. Kém tin cậy hơn quy đổi từ cấp B vì giả định hệ số biến động 13,5 %. Khi hồ sơ quy định f'_{c} hoặc có kết quả thí nghiệm mẫu trụ thì dùng giá trị đó.`,
+    grade.rule === 'B' ? `f'_{c} is an approximate conversion from class ${grade.en} (TCVN 5574:2018, 150 mm cube, 95 % assurance): f'_{c} ≈ 0.8B, and 35 MPa at B45. This is not a rule of TCVN or ACI 318; the deviation is estimated at about −5 % to +7 % on f'_{c}, about half of that on concrete breakout. A specified or tested cylinder strength takes precedence.` : `f'_{c} is an approximate conversion from grade ${grade.en} (mean cube strength, kG/cm²): the lower of its customary class B (f'_{c} ≈ 0.8B) and f'_{c} ≈ 0.061M. Less reliable than the conversion from class B because a variation of 13.5 % is assumed. A specified or tested cylinder strength takes precedence.`)
+  if (Math.abs(i.conc.fc - grade.fc) > 1e-9) ctx.note(`f'_{c} đã nhập (${i.conc.fc} MPa) khác giá trị quy đổi của ${grade.name} (${grade.fc} MPa); phép tính dùng giá trị đã nhập.`, `The entered f'_{c} (${i.conc.fc} MPa) differs from the converted value of ${grade.en} (${grade.fc} MPa); the entered value is used.`)
+}

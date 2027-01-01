@@ -279,7 +279,7 @@ const WASHER = { 12: 24, 16: 30, 20: 37, 22: 39, 24: 44, 27: 50, 30: 56, 36: 66 
 const boltFields = [
   pick('kind', 'Loại bu lông', 'Bolt type', 'THROUGH', [['THROUGH', 'Bu lông xuyên qua hai thành', 'Through bolts, both walls'], ['BLIND', 'Bu lông một phía (blind bolt), theo số liệu sản phẩm', 'One-sided (blind) bolts, product data']]),
   pick('bolt.d', 'Đường kính', 'Diameter', 20, B.DIAMETERS.map(d => [d, `M${d}`, `M${d}`])),
-  pick('bolt.grade', 'Cấp bu lông', 'Bolt grade', '8.8', B.GRADES.map(k => [k, k, k]), { show: isThrough }),
+  F.gradeField('bolt.grade', '8.8', { show: isThrough }),
   pick('bolt.threads', 'Ren trong mặt cắt', 'Threads in the shear plane', 'N', [['N', 'Có (N)', 'Yes (N)'], ['X', 'Không (X)', 'No (X)']], { show: isThrough }),
   zero('bolt.dw', 'Đường kính ngoài vòng đệm ở thành xa d_{w} (0: vòng đệm ISO 7089)', 'Washer outside diameter on the far wall d_{w} (0: ISO 7089 washer)', 0, { show: isThrough }),
   tick('sleeve', 'Có ống lót (sleeve) giữa hai thành', 'Sleeves between the walls', false, { show: isThrough }),

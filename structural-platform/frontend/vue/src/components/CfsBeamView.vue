@@ -1,7 +1,7 @@
 <script setup>
 import ForceDiagram from './ForceDiagram.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { calculate, defaultForm, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, sectionTypes, setBraceMode, setScheme, spanBraces, overhangLengths, uncheckedItems, uncheckedText, writeLibrary, zoneName } from '../cfs/beam-form.js'
+import { calculate, defaultForm, gradeNames, gradeValues, bracePositions, evenPositions, formProblem, MAX_BRACES, readLibrary, resizeSpans, resolveMaterial, sectionTypes, setBraceMode, setScheme, spanBraces, overhangLengths, uncheckedItems, uncheckedText, writeLibrary, zoneName } from '../cfs/beam-form.js'
 import { envelopeTraces } from '../cfs/beam-figures.js'
 import { designAt, worstByCombination } from '../cfs/design-at.js'
 import { reasonText } from '../cfs/reasons.js'
@@ -233,7 +233,7 @@ const detail = c => [states.value[c.governing], c.member !== undefined && form.s
     <CfsSectionPanel :key="JSON.stringify(assumed)" :locale="locale" :form="form" :sections="sections" :assumed="assumed" :message="message" :f="f" @store="persist" @assume="assume" @say="message = $event" />
 
     <section id="cfs-material" class="panel"><h3>03 · {{ m('Vật liệu', 'Material') }}</h3>
-      <div class="fields"><label>{{ m('Mác thép', 'Grade') }}<select :value="form.material.grade" @change="changeGrade($event.target.value)"><option>G350</option><option>G450</option></select></label>
+      <div class="fields"><label>{{ m('Mác thép', 'Grade') }}<select :value="form.material.grade" @change="changeGrade($event.target.value)"><option v-for="g in new Set([...gradeNames(), form.material.grade])" :key="g">{{ g }}</option></select></label>
         <label>Fy (MPa)<input v-model.number="form.material.Fy" type="number" min="0" step="any"></label><label>Fu (MPa)<input v-model.number="form.material.Fu" type="number" min="0" step="any"></label></div>
       <div v-if="lowRatio" class="fields wide-fields"><label>{{ m('Cách lấy Fy, Fu cho dự án này (Fu/Fy dưới 1,08)', 'Fy and Fu for this project (Fu/Fy below 1.08)') }}<select v-model="form.material.ductilityTests"><option :value="false">{{ m('90 % Fy và Fu, A3.1.2', '90 % of Fy and Fu, A3.1.2') }}</option><option :value="true">{{ m('Đủ Fy và Fu, có thí nghiệm độ dẻo A3.2.1 (chỉ xà gồ, dầm tường)', 'Full Fy and Fu with A3.2.1 ductility tests (purlins and girts only)') }}</option></select></label></div>
       <p class="hint">{{ material.status === 'COMPUTED' ? m(`Tính với Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`, `Design values Fy = ${f(material.Fy, 0)} MPa, Fu = ${f(material.Fu, 0)} MPa (${material.clause}).`) : reasonText(material.reason, locale === 'vi') }}

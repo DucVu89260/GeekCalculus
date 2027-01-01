@@ -789,6 +789,7 @@ body{line-height:1.55}
 const HI_TRANSLATIONS = {
  'AISC 360-10 E4 · Measure Lz between effective restraints against rotation of the cross-section about the member axis. Verify brace strength and stiffness per Appendix 6. Use Ly or Lb only if the restraints coincide. This check uses Kz = 1 and Lz/L may exceed 1.':'AISC 360-10 E4 · Đo Lz giữa hai vị trí giữ tiết diện chống xoay quanh trục dọc cấu kiện. Kiểm tra độ cứng và sức kháng của giằng theo Phụ lục 6. Chỉ lấy Lz bằng Ly hoặc Lb khi các điểm giữ trùng nhau. Ở đây Kz = 1 và Lz/L có thể lớn hơn 1.',
  'Plate presets require tw and tf ≤ 16 mm. Verify grade and thickness against the material certificate.':'Áp dụng cho tw và tf ≤ 16 mm. Đối chiếu mác thép và chiều dày với chứng chỉ vật liệu.',
+ 'Grades of the material library. tw and tf must lie in the thickness range of the grade. Verify against the material certificate.':'Mác lấy từ thư viện vật liệu. tw và tf phải nằm trong khoảng chiều dày của mác. Đối chiếu với chứng chỉ vật liệu.',
  'Outside preset range. Check Fy and Fu before calculation.':'Ngoài phạm vi chiều dày của danh sách. Kiểm tra lại Fy và Fu trước khi tính.',
  'Lateral-torsional compression':'Ổn định xoắn khi nén',
  'Lateral-torsional bending':'Ổn định uốn xoắn',
@@ -4145,8 +4146,18 @@ document.addEventListener('change',event=>{
  if(!host.contains(event.target)&&event.target.matches('[data-key], [data-panel-key], [data-same-boundaries], [name=design-method], #calculation-mode, #steel-material-grade, #aisc-ratio-lz, #cb-input-panel input, #cb-mode'))panel?.syncMember();
 });
 const gradePicker=byId('steel-material-grade')
-const plateGrades={Q345:[345,470],Q355:[355,470],Q235:[235,370]}
-const gradeHint=byId('grade-note'),defaultHint=gradeHint.textContent
+let plateGrades={Q345:[345,470],Q355:[355,470],Q235:[235,370]}
+const gradeHint=byId('grade-note')
+// Opened from the GeekCalculus site, the list is the material library the site has stored; elsewhere the three grades above stay.
+try{
+ const steels=JSON.parse(localStorage.getItem('geekcalculus-steel-grades')).filter(s=>typeof s.code==='string'&&s.Fy>0&&s.Fu>0)
+ if(steels.length){
+  plateGrades=Object.fromEntries(steels.map(s=>[s.code,[s.Fy,s.Fu,s.tmin||0,s.tmax||Infinity]]))
+  gradePicker.replaceChildren(gradePicker.options[0],...steels.map(s=>new Option(s.name+' · Fy '+s.Fy+' / Fu '+s.Fu+' MPa',s.code)))
+  gradeHint.textContent='Grades of the material library. tw and tf must lie in the thickness range of the grade. Verify against the material certificate.'
+ }
+}catch{/* no stored library */}
+const defaultHint=gradeHint.textContent
 function clearGrade(){
  gradePicker.value='custom'
  gradeHint.textContent=defaultHint
@@ -4154,15 +4165,16 @@ function clearGrade(){
 document.addEventListener('ih-model-loaded',clearGrade)
 document.addEventListener('input',event=>{
  if(event.target.closest('#member')&&event.target.matches('[data-key="fy_mpa"],[data-key="fu_mpa"],[data-key="e_mpa"],[data-key="g_mpa"]'))clearGrade()
- if(event.target.matches('[data-key="tw_mm"],[data-key="tf_mm"]')&&gradePicker.value!=='custom'&&!plateRange()){
+ if(event.target.matches('[data-key="tw_mm"],[data-key="tf_mm"]')&&gradePicker.value!=='custom'&&!plateRange(gradePicker.value)){
   clearGrade()
   gradeHint.textContent='Outside preset range. Check Fy and Fu before calculation.'
  }
 })
-function plateRange(){
+function plateRange(grade){
+ const [,,above=0,upTo=16]=plateGrades[grade]
  return ['tw_mm','tf_mm'].every(key=>{
   const t=readForceDisplay(document.querySelector('[data-key="'+key+'"]'))
-  return t>0&&t<=16
+  return t>above&&t<=upTo
  })
 }
 gradePicker.onchange=()=>{
@@ -4173,7 +4185,7 @@ gradePicker.onchange=()=>{
   gradeHint.textContent='Material preset not applied. Review the material in SAP2000.'
   return
  }
- if(!plateRange()){
+ if(!plateRange(grade)){
   gradeHint.textContent='Outside preset range. Check Fy and Fu before calculation.'
   return
  }

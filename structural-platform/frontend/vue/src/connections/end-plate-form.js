@@ -44,7 +44,7 @@ export function readProjects(storage, user) {
 }
 export function writeProjects(storage, user, rows) { storage.setItem(key(user), JSON.stringify(rows)) }
 
-const CHOICES = { method: ['LRFD', 'ASD'], type: TYPES, plateModel: ['THICK', 'PRYING'], grade: Object.keys(BOLT_GRADES), threads: ['N', 'X'], tightening: ['PRETENSIONED', 'SNUG'], flange: ['FILLET', 'CJP'] }
+const CHOICES = { method: ['LRFD', 'ASD'], type: TYPES, plateModel: ['THICK', 'PRYING'], threads: ['N', 'X'], tightening: ['PRETENSIONED', 'SNUG'], flange: ['FILLET', 'CJP'] }
 /** Files can be edited by hand, so only known fields with the expected kind of value are taken over. */
 function merge(base, given) {
   const out = {}
@@ -52,6 +52,8 @@ function merge(base, given) {
     const g = given?.[k]
     if (v && typeof v === 'object') out[k] = merge(v, g)
     else if (CHOICES[k]) out[k] = CHOICES[k].includes(g) ? g : v
+    // A bolt grade that is no longer in the library is kept and reported as missing input.
+    else if (k === 'grade') out[k] = typeof g === 'string' && g.length <= 64 ? g : v
     else if (typeof v === 'boolean') out[k] = typeof g === 'boolean' ? g : v
     else out[k] = Number.isFinite(g) || g === null ? g : v
   }

@@ -1,5 +1,11 @@
 # Repository handoff
 
+## Material library, 2027-01-01
+
+`scripts/build-materials-seed.mjs` writes `database/seeds/materials.json` (159 rows); never edit the JSON by hand. `MaterialsSeeder` loads it once per `SEED_VERSION`, replaces the four old illustrative samples only while untouched, and keeps edited records; `demo-api.js` does the same in the browser. New `materials` columns: `standard`, `grade`, `status` (`original`, `published`, `review`), notes and `equivalents` (by material code; a record used as an equivalent cannot be deleted or renamed). Bolts, anchors and electrodes are not offered as project materials. `App\Services\LibraryArchive` serves the admin export and import and the `library:backup` and `library:restore` commands; archive version stays 1 and older files still load.
+
+Values to confirm are marked `review`: bolt classes 6.6 and 12.9 (not in EN 1993-1-8 Table 3.1) and ASTM A706 tensile strengths. Vietnamese steel, bolt and electrode values are from TCVN 5575:2012. Checks: PHPUnit on SQLite, and on PostgreSQL 17 (four older tests use SQLite-only SQL and fail there), `npm test`, typecheck, demo build, browser demo and Laravel. `tests/auth-library-smoke.cjs` passes the admin part and then stops at the library link of a normal user, which the test expects in a new tab.
+
 ## Deck Slab concentrated load and punching, 2027-01-01
 
 Branch `claude/project-thread-vnlzt8`. New checks S13 to S15 (`concentratedLoad.js`), inputs in 06.2.4, default distribution bars D8a200. Rules and readings to review: `structural-platform/docs/DeckSlab-Complete-DC-And-Report.md`. Checks: `npm test`, typecheck, demo build, browser VI/EN. Next: line loads and overlapping load groups if requested.

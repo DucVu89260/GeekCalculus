@@ -36,6 +36,11 @@ api -H "X-CSRF-TOKEN: $(token)" --json '{"geometry":{"type":"rectangle","geometr
   "$base/api/v1/sections/calculate" | grep -q '80000'
 printf '%%PDF-1.4\n%%%%EOF\n' > /tmp/note.pdf
 api -H "X-CSRF-TOKEN: $(token)" -F title=Smoke -F file=@/tmp/note.pdf "$base/api/v1/personal-pdf-notes" | jq -e .data.id
+# The material library is seeded, and a backup of one server loads on another through the admin API.
+seeded="$(jq '.materials | length' "$(dirname "$0")/../../database/seeds/materials.json")"
+api "$base/api/library/export" | jq -c '{mode: "overwrite", archive: .data}' > /tmp/library.json
+[ "$(jq '.archive.materials | length' /tmp/library.json)" = "$seeded" ]
+api -H "X-CSRF-TOKEN: $(token)" --json @/tmp/library.json "$base/api/library/import" | jq -e ".data.created == 0 and .data.updated > $seeded"
 docker exec "$name" grep -q "^Uid:[[:space:]]*33" /proc/1/status
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
 

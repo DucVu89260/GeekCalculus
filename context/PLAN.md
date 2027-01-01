@@ -1,5 +1,8 @@
 # Repository implementation plan
 
+## Material library
+Seeded standard materials (steel, bolts, chemical anchors, electrodes, concrete, rebar) with Vietnamese equivalents, edited by administrators only. Done: generator, seeder, backup and restore, admin page, browser demo. Next: let the calculation modules read grades from the library (they keep their built-in lists, and a test holds the two equal); replace TCVN 5575:2012 values by the 2024 edition when its tables are available.
+
 ## Steel connection modules · AISC 360-10
 Shared engine (bolt groups, weld groups, plate limit states, J10) and calculators in `structural-platform/steel-connections/engine` and `/modules`; one page, `steel/connection/<id>`. Done: bolt and weld groups, simple shear, flange plate and direct welded moment connections, splices, column bases and anchors, bracing gussets, HSS (Chapter K), RBS and WUF-W, brackets, hangers, purlin cleats, H section and grade library, automatic sizing. Next: combined shear and moment design of one joint, import of end forces, several joints in one report. AISC 360-16/22 exist in the engine and are not shown. Anchors are compared with the original ACI 318-19 Chapter 17. Sources and open items: `structural-platform/steel-connections/CLAUSES-ENGINE.md`. 3D view (drag to turn, also in the report) for all types: `modules/models3d.mjs` and `modules/models3d-more.mjs`. 2027-01-01: the 17 remaining types were added, each in its own file with a `model3d` export; `anchor_channel`, `slotted_web` and `special_moment_system` are proprietary and have status `not_supported`. Next also: H4 (net section under M and N) in the older bolted flange plate and splice, and chapters 5 and 8 of `modules/seismic.mjs` against the AISC 358-16 document.
 

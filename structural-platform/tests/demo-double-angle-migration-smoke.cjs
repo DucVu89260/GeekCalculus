@@ -3,6 +3,7 @@ const crypto = require('node:crypto')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const { signIn } = require('./browser-auth.cjs')
 const seed = require('../database/seeds/engineering-data.json')
+const library = require('../database/seeds/materials.json')
 
 const base = process.env.DEMO_MIGRATION_URL || 'http://127.0.0.1:5191/'
 const dbKey = 'geekcalculus-demo-library-v1'
@@ -19,12 +20,15 @@ const codeCollision = legacyTypes.find(row => row.shape === 'circle')
 codeCollision.code = 'double_angle'
 codeCollision.name_en = 'User type keeping colliding code'
 
+const legacyMaterials = seed.materials.map((row, index) => ({ ...row, id: index + 1 }))
+legacyMaterials[1].name_en = 'User edited concrete'
+legacyMaterials.push({ ...seed.materials[0], id: 9, code: 'own_steel' })
 const legacyDb = {
   users: ['admin', 'user'].map(role => {
     const salt = `migration-${role}`
     return { id: role, name: `Demo ${role}`, email: `${role}@demo.geekcalculus.test`, role, salt, passwordHash: digest(salt, 'demo') }
   }),
-  materials: seed.materials.map((row, index) => ({ ...row, id: index + 1 })),
+  materials: legacyMaterials,
   section_types: legacyTypes,
   sections: [],
 }
@@ -48,6 +52,13 @@ const legacyDb = {
     await signIn(page, { demo: true, role: 'admin' })
     const afterMigration = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), dbKey)
     assert.ok(afterMigration.migrations.includes(migration), 'The one-time migration flag is persisted')
+    const material = code => afterMigration.materials.find(row => row.code === code)
+    assert.ok(afterMigration.migrations.includes(library.version))
+    assert.equal(afterMigration.materials.length, library.materials.length + 1, 'The material library is added once beside the own record')
+    assert.equal(new Set(afterMigration.materials.map(row => row.id)).size, afterMigration.materials.length)
+    assert.equal(material('steel_s235').id, 1); assert.equal(material('steel_s235').standard, 'EN 10025-2', 'An untouched sample is replaced in place')
+    assert.equal(material(legacyMaterials[1].code).name_en, 'User edited concrete'); assert.equal(material(legacyMaterials[1].code).standard, null, 'An edited sample is kept')
+    assert.equal(material('own_steel').id, 9)
     const addedTypes = afterMigration.section_types.filter(row => row.shape === 'double_angle')
     assert.equal(addedTypes.length, 1, 'An old eight-type demo library gains exactly one double-angle type')
     assert.equal(addedTypes[0].id, 9, 'The migrated type receives the next stable ID')

@@ -3,6 +3,7 @@ import { buildCatalogSectionCalculationRequest, catalogSectionInputProperties, i
 import catalog from '../../../database/seeds/catalog.json'
 import schema from '../../../database/seeds/engineering-schema.json'
 import seed from '../../../database/seeds/engineering-data.json'
+import materialSeed from '../../../database/seeds/materials.json'
 import { asce710Library, asce710SourceReference, asce710Equations } from './standards-library.js'
 
 // Demo-only catalog mirrors the six seeded PostgreSQL editions.
@@ -35,6 +36,9 @@ const PROJECT_KEY = 'geekcalculus-web-demo-projects-v1'
 const SESSION_KEY = 'geekcalculus-demo-session-v1'
 const LEGACY_SESSION_KEY = 'geekcalculus-demo-user'
 const DOUBLE_ANGLE_MIGRATION = 'section-properties-double-angle-v1'
+// Same rules as Material.php and MaterialsSeeder.php.
+const MATERIAL_DETAILS = ['standard', 'grade', 'status', 'note_vi', 'note_en', 'equivalents']
+const PROJECT_CATEGORIES = ['steel', 'concrete', 'rebar']
 // Pages has no server, so every visitor starts as this guest. It shares the stored projects of the demo user.
 const GUEST = { id: 'user', name: '', email: '', role: 'user', guest: true }
 const fields = { project_type: 'project_types', module: 'modules', standard: 'standards', material: 'materials', unit: 'units' }
@@ -47,11 +51,12 @@ async function database() {
     // Keep the same storage key and all existing IDs, properties and users.
     for (const resource of ['materials', 'section_types']) db[resource] = db[resource].map(row => withClassification(resource, row))
     migrateDoubleAngleType(db)
+    migrateMaterials(db)
     return db
   }
   const users = []
   for (const role of ['admin', 'user']) { const salt = crypto.randomUUID(); users.push({ id: role, name: role === 'admin' ? 'Demo Admin' : 'Demo User', email: `${role}@demo.geekcalculus.test`, role, salt, passwordHash: await hash('demo', salt) }) }
-  const db = { users, materials: seed.materials.map((row, i) => withClassification('materials', { ...row, id: i + 1 })), section_types: seed.section_types.map((row, i) => withClassification('section_types', { ...row, id: i + 1 })), sections: [], migrations: [DOUBLE_ANGLE_MIGRATION] }
+  const db = { users, materials: materialSeed.materials.map((row, i) => withClassification('materials', { ...structuredClone(row), id: i + 1 })), section_types: seed.section_types.map((row, i) => withClassification('section_types', { ...row, id: i + 1 })), sections: [], migrations: [DOUBLE_ANGLE_MIGRATION, materialSeed.version] }
   localStorage.setItem(DB_KEY, JSON.stringify(db)); return db
 }
 function uniqueSectionTypeCode(rows, requestedCode) {
@@ -79,11 +84,28 @@ function migrateDoubleAngleType(db) {
   db.migrations = migrations
   save(db)
 }
-function withClassification(resource, row) { return { ...row, design_code: row.design_code ?? null, ...(resource === 'section_types' ? { region_type: row.region_type ?? null } : {}) } }
+// Adds the standard material library once. Edited and user-entered rows stay; the four old samples are replaced only while untouched.
+function migrateMaterials(db) {
+  if (db.migrations.includes(materialSeed.version)) return
+  const sameValues = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => a[key] === b[key])
+  let id = Math.max(0, ...db.materials.map(row => Number(row.id) || 0))
+  for (const data of materialSeed.materials) {
+    const index = db.materials.findIndex(row => row.code === data.code), row = db.materials[index]
+    const sample = seed.materials.find(item => item.code === data.code)
+    if (!row) db.materials.push(withClassification('materials', { ...structuredClone(data), id: ++id }))
+    else if (sample && sameValues(row.properties, sample.properties) && ['source', 'name_vi', 'name_en'].every(key => row[key] === sample[key])) db.materials[index] = { ...structuredClone(data), id: row.id }
+  }
+  db.migrations = [...db.migrations, materialSeed.version]
+  save(db)
+}
+function withClassification(resource, row) { return { ...row, design_code: row.design_code ?? null, ...(resource === 'section_types' ? { region_type: row.region_type ?? null } : resource === 'materials' ? Object.fromEntries(MATERIAL_DETAILS.map(key => [key, row[key] ?? null])) : {}) } }
+function referringMaterials(db, code) { return db.materials.filter(row => row.equivalents?.some(item => item.code === code)).map(row => row.code) }
+function projectUses(code) { return JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]').some(row => row.material === code) }
 function optionalText(value) { return typeof value === 'string' ? value.trim() || null : value }
 function save(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)) }
 function publicUser(user) { if (!user) return null; const { salt, passwordHash, ...data } = user; return data }
 function present(resource, row) {
+  if (resource === 'materials' && (row.properties.elastic_modulus === undefined || row.properties.poisson_ratio === undefined)) return row
   if (resource === 'materials') return { ...row, computed: { shear_modulus: row.properties.elastic_modulus / (2 * (1 + row.properties.poisson_ratio)) } }
   if (resource === 'sections') {
     if (row.section_properties) {
@@ -100,7 +122,7 @@ function present(resource, row) {
   }
   return row
 }
-function validate(resource, body, db, old) {
+function validate(resource, body, db, old, checkEquivalents = true) {
   const errors = {}
   const add = (field, message) => { errors[field] = [message] }
   for (const key of ['code', 'name_vi', 'name_en']) if (typeof body[key] !== 'string' || !body[key].trim() || body[key].length > (key === 'code' ? 64 : 255)) add(key, 'A non-empty name/code within the length limit is required.')
@@ -109,11 +131,22 @@ function validate(resource, body, db, old) {
   if (db[resource].some(row => row.code === body.code && row.id !== old?.id)) add('code', 'Code is already in use.')
   if (resource !== 'sections' && Object.hasOwn(body, 'design_code')) {
     const designCode = optionalText(body.design_code)
-    if (designCode !== null && !schema.design_codes.some(option => option.code === designCode)) add('design_code', 'Choose EN, AISC/ACI, AS or VN, or leave unclassified.')
+    if (designCode !== null && !schema.design_codes.some(option => option.code === designCode)) add('design_code', 'Choose a listed design code, or leave unclassified.')
   }
   if (resource === 'section_types' && Object.hasOwn(body, 'region_type')) {
     const regionType = optionalText(body.region_type)
     if (regionType !== null && (typeof regionType !== 'string' || regionType.length > 64)) add('region_type', 'Region type must be text up to 64 characters.')
+  }
+  if (resource === 'materials') {
+    for (const [key, limit] of [['standard', 120], ['grade', 120], ['note_vi', 2000], ['note_en', 2000]]) if (body[key] != null && (typeof body[key] !== 'string' || body[key].length > limit)) add(key, `Text up to ${limit} characters is required.`)
+    if (optionalText(body.status) != null && !schema.material_statuses.some(option => option.code === body.status)) add('status', 'Choose a listed check status.')
+    if (body.equivalents != null && (!Array.isArray(body.equivalents) || body.equivalents.length > 10)) add('equivalents', 'Equivalents must be a list of up to 10 items.')
+    else (body.equivalents ?? []).forEach((item, index) => {
+      if (!item || typeof item !== 'object' || Object.keys(item).some(key => !['code', 'purpose', 'basis_vi', 'basis_en'].includes(key)) || ['basis_vi', 'basis_en'].some(key => item[key] != null && (typeof item[key] !== 'string' || item[key].length > 1000))) return add(`equivalents.${index}`, 'Invalid equivalent.')
+      if (typeof item.code !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(item.code) || item.code === body.code) add(`equivalents.${index}.code`, 'Choose another material of the library.')
+      else if (checkEquivalents && !db.materials.some(row => row.code === item.code)) add(`equivalents.${index}.code`, `Unknown material code: ${item.code}.`)
+      if (!schema.equivalent_purposes.some(option => option.code === item.purpose)) add(`equivalents.${index}.purpose`, 'Choose a listed purpose.')
+    })
   }
   let category = body.category, shape
   if (resource === 'sections') {
@@ -147,7 +180,7 @@ function validate(resource, body, db, old) {
       if (Object.entries(catalog).some(([kind, rows]) => kind !== 'materials' && rows.some(row => row.code === body.code))) add('code', 'Code is used by another catalog.')
       for (const strength of ['compressive', 'tensile']) if (p[`design_${strength}_strength`] !== undefined && Number(p[`design_${strength}_strength`]) > Number(p[`${strength}_strength`])) add(`properties.design_${strength}_strength`, 'Design strength cannot exceed reference strength.')
       if (p.ultimate_strength < p.yield_strength) add('properties.ultimate_strength', 'Ultimate strength must be at least yield strength.')
-      if (old && old.category !== category && db.sections.some(row => row.material_id === old.id)) fail(409, 'A referenced material cannot change category.')
+      if (old && old.category !== category && (db.sections.some(row => row.material_id === old.id) || (!PROJECT_CATEGORIES.includes(category) && projectUses(old.code)))) fail(409, 'A referenced material cannot change category.')
     } else {
       if (shape === 'i') {
         if (!asymmetricI) {
@@ -183,7 +216,7 @@ async function libraryRecord(resource, body, db, old) {
   const record = { id: old?.id || Math.max(0, ...db[resource].map(row => row.id)) + 1, code: body.code, name_vi: body.name_vi, name_en: body.name_en }
   if (resource !== 'sections') record.design_code = Object.hasOwn(body, 'design_code') ? optionalText(body.design_code) : old?.design_code ?? null
   if (resource === 'section_types') Object.assign(record, { category: body.category, shape: body.shape, region_type: Object.hasOwn(body, 'region_type') ? optionalText(body.region_type) : old?.region_type ?? null })
-  else if (resource === 'materials') Object.assign(record, { category: body.category, source: body.source || '', properties: Object.fromEntries(Object.entries(body.properties).map(([key, value]) => [key, Number(value)])) })
+  else if (resource === 'materials') Object.assign(record, { category: body.category, source: body.source || '', properties: Object.fromEntries(Object.entries(body.properties).map(([key, value]) => [key, Number(value)])), ...Object.fromEntries(MATERIAL_DETAILS.map(key => [key, (Object.hasOwn(body, key) ? optionalText(body[key]) : old?.[key]) ?? null])) })
   else {
     const type = db.section_types.find(row => row.id === Number(body.section_type_id))
     const descriptors = schema.fields.sections.filter(f => (!f.categories || f.categories.includes(type?.category)) && (!f.shapes || f.shapes.includes(type?.shape)))
@@ -216,7 +249,7 @@ async function importLibrary(db, body) {
   for (const resource of libraryResources) {
     if (!Array.isArray(a[resource]) || a[resource].length > 20000) fail(422, 'Each library collection must be an array of up to 20000 records.', { [`archive.${resource}`]: ['Invalid collection.'] })
     const codes = new Set()
-    const allowedKeys = ['code', 'name_vi', 'name_en', ...(resource === 'section_types' ? ['category', 'shape', 'design_code', 'region_type'] : resource === 'materials' ? ['category', 'design_code', 'source', 'properties'] : ['material_code', 'section_type_code', 'source', 'properties', 'section_properties', 'section_properties_calculated_at'])]
+    const allowedKeys = ['code', 'name_vi', 'name_en', ...(resource === 'section_types' ? ['category', 'shape', 'design_code', 'region_type'] : resource === 'materials' ? ['category', 'design_code', 'source', 'properties', ...MATERIAL_DETAILS] : ['material_code', 'section_type_code', 'source', 'properties', 'section_properties', 'section_properties_calculated_at'])]
     a[resource].forEach((row, index) => {
       if (!row || typeof row !== 'object' || Array.isArray(row) || !/^[A-Za-z0-9_-]{1,64}$/.test(row.code) || typeof row.code !== 'string' || codes.has(row.code) || Object.keys(row).some(key => !allowedKeys.includes(key)) || ['name_vi', 'name_en'].some(key => typeof row[key] !== 'string' || !row[key].trim() || row[key].length > 255)) fail(422, 'Invalid record or duplicate code in archive.', { [`archive.${resource}.${index}`]: ['Invalid record or duplicate code in archive.'] })
       codes.add(row.code)
@@ -237,7 +270,7 @@ async function importLibrary(db, body) {
       const descriptors = schema.fields.sections.filter(f => (!f.categories || f.categories.includes(type?.category)) && (!f.shapes || f.shapes.includes(type?.shape)))
       delete data.material_code; delete data.section_type_code
     }
-    try { validate(resource, data, staged, old) } catch (error) {
+    try { validate(resource, data, staged, old, false) } catch (error) {
       error.errors = Object.fromEntries(Object.entries(error.errors || {}).map(([key, messages]) => [`archive.${resource}.${index}.${key}`, messages]))
       error.message = `${resource} / ${row.code}: ${error.message}`; throw error
     }
@@ -245,6 +278,9 @@ async function importLibrary(db, body) {
     if (old) staged[resource][staged[resource].indexOf(old)] = record; else staged[resource].push(record)
     counts[old ? 'updated' : 'created']++
   }
+  const codes = new Set(staged.materials.map(row => row.code))
+  const missing = [...new Set(staged.materials.flatMap(row => (row.equivalents ?? []).map(item => item.code)))].filter(code => !codes.has(code))
+  if (missing.length) fail(422, 'Equivalent codes not in the library.', { 'archive.materials': [`Equivalent codes not in the library: ${missing.join(', ')}.`] })
   // Persist once after all records pass; an error leaves the existing database untouched.
   save(staged)
   return counts
@@ -277,12 +313,12 @@ export async function demoRequest(path, options = {}) {
     if (url.pathname === '/api/library/import' && method === 'POST') return { data: await importLibrary(db, body) }
     fail(405, 'Method not allowed.')
   }
-  if (url.pathname === '/api/catalog') return { locale, locales: [{ code: 'vi', name: 'Tiếng Việt' }, { code: 'en', name: 'English' }], ...Object.fromEntries(Object.entries(catalog).map(([kind, rows]) => [kind, kind === 'materials' ? db.materials.map(row => ({ code: row.code, name: row[`name_${locale}`] })) : rows.map(row => ({ code: row.code, name: row.translations[locale] }))])) }
+  if (url.pathname === '/api/catalog') return { locale, locales: [{ code: 'vi', name: 'Tiếng Việt' }, { code: 'en', name: 'English' }], ...Object.fromEntries(Object.entries(catalog).map(([kind, rows]) => [kind, kind === 'materials' ? db.materials.filter(row => PROJECT_CATEGORIES.includes(row.category)).map(row => ({ code: row.code, name: row[`name_${locale}`] })) : rows.map(row => ({ code: row.code, name: row.translations[locale] }))])) }
   if (url.pathname === '/api/projects') {
     const projects = JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]')
     if (method === 'POST') {
       if (!body.name?.trim() || body.name.trim().length > 160) fail(422, 'Invalid project name')
-      for (const [key, kind] of Object.entries(fields)) if (!(kind === 'materials' ? db.materials : catalog[kind]).some(row => row.code === body[key])) fail(422, `Invalid ${key}`)
+      for (const [key, kind] of Object.entries(fields)) if (!(kind === 'materials' ? db.materials.filter(row => PROJECT_CATEGORIES.includes(row.category)) : catalog[kind]).some(row => row.code === body[key])) fail(422, `Invalid ${key}`)
       const project = { id: crypto.randomUUID(), user_id: user.id, name: body.name.trim(), status: 'draft', ...Object.fromEntries(Object.keys(fields).map(key => [key, body[key]])), created_at: new Date().toISOString(), updated_at: new Date().toISOString() }
       projects.unshift(project); localStorage.setItem(PROJECT_KEY, JSON.stringify(projects)); return { data: project }
     }
@@ -311,7 +347,8 @@ export async function demoRequest(path, options = {}) {
   if (id !== undefined && !old) fail(404, 'Record not found')
   if (method === 'DELETE') {
     if (resource === 'users' && (old.id === user.id || (old.role === 'admin' && db.users.filter(row => row.role === 'admin').length === 1))) fail(409, 'Cannot delete the current or last administrator.')
-    if (resource === 'materials' && (db.sections.some(row => row.material_id === old.id) || JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]').some(row => row.material === old.code))) fail(409, 'Material is referenced by a section or project.')
+    if (resource === 'materials' && (db.sections.some(row => row.material_id === old.id) || projectUses(old.code))) fail(409, 'Material is referenced by a section or project.')
+    if (resource === 'materials' && referringMaterials(db, old.code).length) fail(409, `Material is the equivalent of: ${referringMaterials(db, old.code).join(', ')}.`)
     if (resource === 'section_types' && db.sections.some(row => row.section_type_id === old.id)) fail(409, 'Section type is referenced by a section.')
     db[resource].splice(index, 1); save(db); return { data: null }
   }
@@ -326,7 +363,7 @@ export async function demoRequest(path, options = {}) {
     if (body.password) { record.salt = crypto.randomUUID(); record.passwordHash = await hash(body.password, record.salt) }
   } else {
     validate(resource, body, db, old)
-    if (resource === 'materials' && old && body.code !== old.code && (db.sections.some(row => row.material_id === old.id) || JSON.parse(localStorage.getItem(PROJECT_KEY) || '[]').some(row => row.material === old.code))) fail(409, 'Referenced material codes cannot change.')
+    if (resource === 'materials' && old && body.code !== old.code && (db.sections.some(row => row.material_id === old.id) || projectUses(old.code) || referringMaterials(db, old.code).length)) fail(409, 'Referenced material codes cannot change.')
     record = await libraryRecord(resource, body, db, old)
   }
   if (old) db[resource][index] = record; else db[resource].push(record)

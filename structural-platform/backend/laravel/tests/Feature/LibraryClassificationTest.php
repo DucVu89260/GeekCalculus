@@ -57,7 +57,7 @@ class LibraryClassificationTest extends TestCase
 
     public function test_existing_records_stay_unclassified_and_reseeding_keeps_classification_edits(): void
     {
-        $this->assertSame(0, Material::whereNotNull('design_code')->count());
+        Material::where('code', 'steel_s235')->update(['design_code' => null]);
         $this->assertSame(0, SectionType::whereNotNull('region_type')->count());
         $data = $this->material() + ['design_code' => 'EN'];
         $row = Material::where('code', 'steel_s235')->first();

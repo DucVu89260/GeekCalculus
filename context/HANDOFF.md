@@ -1,5 +1,8 @@
 # Repository handoff
 
+## CFS Design ratio rings, 2027-01-01
+- The CFS beam page (results, design at a point, optimiser) and its VI/EN report show each ratio with `RatioRing.vue`, as the connection modules do. In `beam-report.js` a ratio line is made by `ratioLine`, which carries the number for the ring.
+
 ## Ratio rings, 2027-01-01
 
 `RatioRing.vue` draws the ratio of required to available strength as a ring (blue up to 1.0, full and red above; rule in `connections/ratio-ring.js`) on every connection page and in both reports. In a report, a table cell may be `{ ratio, value, note }`, and a text or calc line may carry `ratio`; `CfsBeamReport.vue` draws the ring. It is inline SVG, so it prints without background colours.

@@ -4,7 +4,7 @@ import { envelopeTraces } from '../src/cfs/beam-figures.js'
 import { designAt, worstByCombination } from '../src/cfs/design-at.js'
 import * as F from '../src/cfs/beam-form.js'
 import { asceCombinations, isPreset, unusedLoads } from '../src/cfs/load-combinations.js'
-import { allSections } from '../src/cfs/standard-sections.js'
+import { allSections, standardSections } from '../src/cfs/standard-sections.js'
 
 test('the starting form is computed for all three schemes in LRFD and ASD', () => {
   for (const scheme of ['SIMPLE', 'CONTINUOUS', 'CONTINUOUS_LAPPED']) {
@@ -221,4 +221,23 @@ test('the envelope of M and V holds every combination, with both sides of a jump
     for (const c of every.checks) assert.ok(Math.abs(c.ratio - Math.max(...single.flatMap(d => d.checks.filter(q => q.check === c.check).map(q => q.ratio)))) < 1e-9)
     assert.ok(Math.abs(every.envelope.V.max.value - Math.max(...single.flatMap(d => d.forces.map(q => q.V)))) < 1e-3)
   }
+})
+
+test('optimiser: beams whose entered section passes always get an answer', () => {
+  const rows = standardSections()
+  const run = (edit, name, method = 'ASD') => {
+    const form = F.defaultForm(); edit(form)
+    form.spanSections = form.spans.map(() => ''); form.section = { ...rows.find(r => r.name === name).section }
+    const own = F.calculate(form, rows); assert.equal(own[method].verdict, 'PASS'); assert.equal(own.deflection.verdict, 'PASS')
+    const family = F.sectionFamilies(rows, form.section.type).find(f => f.sections.some(s => s.id === name))
+    const s = F.searchLightest(structuredClone(F.searchArguments(form, rows, method, { ...F.defaultSearch(), type: form.section.type, families: [family.id] })))
+    let step = s.next(); while (!step.done) step = s.next()
+    return step.value
+  }
+  const beam = (spans, laps, L, W, braces) => f => { f.spans = spans; f.laps = laps.map(v => ({ left: v, right: v })); f.braces = braces.map(count => ({ count, positions: '' })); f.loadItems[1].w = L; f.loadItems[2].w = W }
+  // No laps: the long span fails at the thickest section beside thin neighbours and passes once they grow too.
+  assert.equal(run(f => { F.setScheme(f, 'CONTINUOUS', rows); beam([6000, 6000, 9000], [600, 600], 0.6, -1.6, [1, 3, 2])(f); f.overhangs.left.length = f.overhangs.right.length = 1000 }, 'C200x75x3', 'LRFD').status, 'COMPUTED')
+  // Laps longer than the largest share of the span.
+  assert.equal(run(beam([5000, 5000, 9500, 6000], [800, 800, 1500], 0.3, -0.5, [1, 2, 0, 2]), 'Z200x72x78x2.4').status, 'COMPUTED')
+  assert.equal(run(beam([8500, 8500, 7500, 6000], [1500, 500, 800], 0.6, -1.5, [0, 1, 3, 0]), 'Z300x72x78x3').status, 'COMPUTED')
 })

@@ -9,7 +9,7 @@ import AdminConsole from './components/AdminConsole.vue'
 import ModuleHub from './components/ModuleHub.vue'
 import CraneBeamWorkspace from './components/CraneBeamWorkspace.vue'
 import { moduleFromHash } from './modules'
-import { setMaterials, steels } from '../../../materials/library.mjs'
+import { setMaterials, setSections, steels } from '../../../materials/library.mjs'
 
 const locale = ref(localStorage.getItem('geekcalculus-locale') === 'en' ? 'en' : 'vi')
 const user = ref(null)
@@ -33,10 +33,12 @@ const libraryState = ref('loading') // 'loading', 'ready', or 'default' when the
 const inTools = computed(() => Boolean(user.value) && surface.value !== 'admin' && !(surface.value === 'chooser' && isAdmin.value))
 let libraryRequest = 0
 async function loadMaterials() {
-  const id = ++libraryRequest; let rows = null
-  try { rows = (await request('/api/materials')).data } catch { /* the built-in list stays */ }
+  const id = ++libraryRequest
+  const list = path => request(path).then(r => (Array.isArray(r?.data) ? r.data : null), () => null) // null: the built-in list stays
+  const [rows, ...sections] = await Promise.all(['/api/materials', '/api/sections', '/api/section-types'].map(list))
   if (id !== libraryRequest) return
   const ok = Array.isArray(rows) && rows.length > 0
+  if (sections.every(Boolean)) setSections(...sections)
   if (ok) setMaterials(rows)
   // The I/H page is a separate document and reads its steel grades here.
   try { localStorage.setItem('geekcalculus-steel-grades', JSON.stringify(steels)) } catch { /* it then shows its own short list */ }

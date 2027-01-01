@@ -14,6 +14,9 @@ export const defaultForm = () => ({
   cases: [{ name: '1', M: 350, V: 180, N: 0, Vc: 0 }],
 })
 
+/** Chosen library items by part; a choice shows only while the values agree with it. The default input is ASTM A572 Gr.50 and E70XX. */
+export const usualLibrary = () => ({ beam: 'astm_a572_50', column: 'astm_a572_50', plate: 'astm_a572_50', weld: 'aws_e70xx' })
+
 const num = v => (v === '' || v === null || v === undefined ? NaN : Number(v))
 export function toInput(form) {
   const numbers = (o, scale = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'boolean' ? v : num(v) * (scale[k] ?? 1)]))
@@ -65,6 +68,7 @@ export function openProject(project) {
   const rows = Array.isArray(project.form.cases) ? project.form.cases.slice(0, 200).filter(c => c && typeof c === 'object') : cases
   const form = { ...merge(base, project.form), cases: rows.map((c, i) => ({ ...merge(newCase(''), { ...c, name: 0 }), name: String(c.name ?? i + 1).slice(0, 60) })) }
   if (!BOLT_DIAMETERS.includes(form.bolt.d)) form.bolt.d = 24
+  form.library = Object.fromEntries(Object.keys(usualLibrary()).map(k => { const v = project.form.library?.[k]; return [k, typeof v === 'string' && v.length <= 64 ? v : ''] }))
   return { name: project.name.slice(0, 120), form }
 }
 export function parseProject(text) { try { return openProject(JSON.parse(text)) } catch { return null } }

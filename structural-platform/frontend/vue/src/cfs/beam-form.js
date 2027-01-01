@@ -255,7 +255,10 @@ const up = v => Math.ceil(v / OPTIMISE_STEP - 1e-9) * OPTIMISE_STEP
 export function searchLightest({ form, families, method, groups, lapGroups, sameSides, minLap, maxLapPercent, keepLaps }) {
   // Each span takes its section from the search, so the entered one only has to be valid.
   const own = { ...form, section: families[0]?.sections[0]?.section ?? form.section, spanSections: form.spans.map(() => '') }
+  const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+  const nameOf = name => name || families.flatMap(f => f.sections).find(s => same(s.section, form.section))?.id
   return searchBeam(toCheckInput(own), {
+    entered: { sections: form.spans.map((_, i) => nameOf(form.spanSections[i])), laps: form.laps },
     families: families.map(f => ({ ...f, sections: f.sections.map(s => ({ id: s.id, section: buildSection(s.section) })) })),
     method, groups, lapGroups, sameSides, unitWeight: UNIT_WEIGHT,
     ...(keepLaps && form.scheme === 'CONTINUOUS_LAPPED' && { fixedLaps: form.laps }),

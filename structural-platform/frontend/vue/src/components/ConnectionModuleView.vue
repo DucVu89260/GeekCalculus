@@ -7,7 +7,7 @@ import WindFigure3d from './WindFigure3d.vue'
 import { CALCULATORS } from '../../../../steel-connections/modules/index.mjs'
 import { compute, defaults, fieldsOf, read, write } from '../../../../steel-connections/modules/base.mjs'
 import { autosize, sizable } from '../../../../steel-connections/modules/autosize.mjs'
-import { SECTIONS, electrodeGroups, electrodesIn, fillElectrode, fillRod, fillShape, fillSteel, rodGroups, rodsIn, shapesIn, steelGroups, steelsIn } from '../../../../steel-connections/modules/library.mjs'
+import { applies, bandProblem, choose as fillFrom, pickersIn, ryProblem, usualChoices } from '../../../../steel-connections/modules/library.mjs'
 import { draw } from '../../../../steel-connections/modules/models3d.mjs'
 import { GROUP_TEXT, buildModuleReport, figureOf, formats, groupsOf, modelsOf, say as pick, visible } from '../connections/module-report.js'
 import { makeProject, newCase, openProject, parseProject, readProjects, writeProjects } from '../connections/module-projects.js'
@@ -24,7 +24,7 @@ saveMenu({ tab: 'connection', group: CONNECTION_TYPES.find(c => c.id === calcula
 const vi = computed(() => props.locale === 'vi')
 const m = (a, b) => (vi.value ? a : b)
 const say = value => pick(value, vi.value)
-const form = reactive(defaults(calculator))
+const initial = defaults(calculator); const form = reactive({ ...initial, library: usualChoices(calculator, initial) })
 const projectName = ref(''); const message = ref(''); const problem = ref(''); const showReport = ref(false); const opened = ref('')
 
 const result = computed(() => compute(calculator, form))
@@ -50,14 +50,12 @@ function choose(field, raw) { const v = chosen(field, raw); write(form, field.ke
 // ---- library and automatic sizing ----
 const proposal = ref(null)
 const canSize = sizable(calculator).length > 0
-const libraryOf = calculator.sections.map(s => ({ shapes: shapesIn(s), materials: [
-  ...steelsIn(s).map((g, _, all) => ({ g, all, kind: 'steel', label: ['Lấy từ mác thép', 'Fill from steel grade'], groups: steelGroups, fill: fillSteel })),
-  ...rodsIn(s).map((g, _, all) => ({ g, all, kind: 'rod', label: ['Lấy từ mác thanh ren', 'Fill from rod grade'], groups: rodGroups, fill: fillRod })),
-  ...electrodesIn(s).map((g, _, all) => ({ g, all, kind: 'electrode', label: ['Lấy từ loại que hàn', 'Fill from electrode'], groups: electrodeGroups, fill: fillElectrode })),
-] }))
-const PARTS = { beam: ['dầm', 'beam'], column: ['cột', 'column'], plate: ['bản', 'plate'], web: ['bản bụng', 'web plate'], support: ['cấu kiện đỡ', 'support'], angle: ['thép góc', 'angle'], gusset: ['bản mã', 'gusset'], brace: ['thanh giằng', 'brace'], chord: ['thanh cánh', 'chord'], branch: ['thanh nhánh', 'branch'] }
-const forPart = (prefix, list) => (list.length > 1 && PARTS[prefix] ? ` (${say(PARTS[prefix])})` : '')
-function fromShapes(prefix, event) { fillShape(calculator, form, prefix, event.target.value); event.target.value = '' }
+const libraryOf = calculator.sections.map(s => pickersIn(s, calculator))
+// A choice stays in the form, and so in the saved project and the report, until one of its values is edited.
+const pickers = i => libraryOf[i].filter(p => applies(p, form))
+const currentOf = p => Object.fromEntries(Object.entries(p.targets).map(([property, k]) => [property, read(form, k)]))
+const bands = i => pickers(i).map(p => ({ p, ...bandProblem(form, p) })).filter(b => b.item)
+const unlisted = i => pickers(i).map(p => ({ p, item: ryProblem(form, p) })).filter(r => r.item)
 const size = () => { proposal.value = autosize(calculator, JSON.parse(JSON.stringify(form))) }
 const cell = (key, v) => { const f = fieldsOf(calculator).find(k => k.key === key); const o = f.options?.find(k => k[0] === v); return o ? o[vi.value ? 1 : 2] : show.value.free(v) }
 function applySize() { for (const c of proposal.value.changes) write(form, c.key, c.to); proposal.value = null; message.value = m('Đã áp dụng kích thước đề xuất.', 'The proposed sizes were applied.') }
@@ -118,9 +116,10 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
         <p class="hint">{{ m('Lưu trên trình duyệt này, theo tài khoản.', 'Stored in this browser, per account.') }}</p></section>
 
       <div class="inputs"><section v-for="(s, i) in calculator.sections" :id="`cm-s${i}`" :key="i" class="panel"><h3>{{ index(i + 1) }} · {{ say(s.title) }} (mm)</h3>
-        <div v-if="libraryOf[i].shapes.length || libraryOf[i].materials.length" class="line library">
-          <label v-for="g in libraryOf[i].shapes" :key="g">{{ m('Lấy từ thư viện thép H', 'Fill from H sections') }}{{ forPart(g, libraryOf[i].shapes) }}<select :data-library="`${g}.shape`" @change="fromShapes(g, $event)"><option value="">—</option><option v-for="r in SECTIONS" :key="r.name">{{ r.name }}</option></select></label>
-          <label v-for="l in libraryOf[i].materials" :key="`${l.g}.${l.kind}`">{{ say(l.label) }}{{ forPart(l.g, l.all) }}<MaterialSelect :data-library="`${l.g}.${l.kind}`" :groups="l.groups" :locale="locale" @pick="l.fill(calculator, form, l.g, $event.code)" /></label></div>
+        <div v-if="pickers(i).length" class="line library">
+          <label v-for="p in pickers(i)" :key="p.id">{{ say(p.label) }}<MaterialSelect :data-library="p.id" :groups="p.groups" :locale="locale" :code="form.library?.[p.id] ?? ''" :current="currentOf(p)" @pick="fillFrom(calculator, form, p, $event?.code ?? '')" /></label></div>
+        <p v-for="b in bands(i)" :key="`${b.p.id}.band`" class="hint band" role="status">{{ m(`Chiều dày ${show.n(b.t, 1)} mm nằm ngoài dải của ${b.item.name}, Fy và Fu có thể sai.`, `A thickness of ${show.n(b.t, 1)} mm is outside the band of ${b.item.en}; Fy and Fu may be wrong.`) }} <button v-if="b.better" type="button" :data-band="b.p.id" @click="fillFrom(calculator, form, b.p, b.better.code)">{{ m(`Dùng ${b.better.name}`, `Use ${b.better.en}`) }}</button></p>
+        <p v-for="r in unlisted(i)" :key="`${r.p.id}.ry`" class="hint band" role="status"><RichText :value="m(`AISC 341-16 không cho R_{y} của ${r.item.name}. Hãy tự xác định R_{y} đang nhập.`, `AISC 341-16 gives no R_{y} for ${r.item.en}. Confirm the entered R_{y} yourself.`)" /></p>
         <div class="fields"><template v-for="f in s.fields" :key="f.key"><label v-if="f.kind !== 'check' && visible(f, form)"><RichText :value="say(f.label)" />
           <select v-if="f.kind === 'select'" :value="String(read(form, f.key))" :data-field="f.key" :aria-invalid="missing(f.key)" @change="choose(f, $event.target.value)"><option v-for="o in f.options" :key="o[0]" :value="String(o[0])">{{ m(o[1], o[2]) }}</option></select>
           <input v-else :value="read(form, f.key)" type="number" step="any" :min="f.rule === 'any' ? undefined : 0" :data-field="f.key" :aria-invalid="missing(f.key)" @input="write(form, f.key, number($event.target.value))"></label></template></div>
@@ -169,7 +168,7 @@ const hasChecks = fields => fields.some(f => f.kind === 'check' && visible(f, fo
 .outline nav button{display:flex;gap:8px;width:100%;padding:8px;border:0;background:transparent;font-size:15px;line-height:1.4;text-align:left}.outline nav button:hover{background:#dfe9f2}.index{flex:0 0 24px;font-weight:700;font-variant-numeric:tabular-nums}.outline>.primary{width:100%;margin-top:10px}.outline a{display:block;margin-top:12px;padding:0 8px;color:#355e86;font-size:14px}
 .scope{padding:12px 14px;border-left:3px solid #b0673a;background:var(--workspace-bg);font-size:15px;line-height:1.6}.file input{font-size:14px}
 .saved{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:0;list-style:none}.saved li{display:flex;gap:3px}input[aria-invalid=true],select[aria-invalid=true]{border-color:#b3261e!important}
-.library{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #c6d0db}.sizing{margin:14px 0}.sizing>.hint{margin-left:10px}.proposal{margin-top:10px;padding:10px 14px;border-radius:8px;background:var(--soft-bg)}.proposal p{margin:0 0 6px}.proposal ul{margin:0 0 10px}
+.library{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #c6d0db}.band{margin:0 0 12px;padding:8px 12px;border-radius:7px;background:#f6ead0;color:#6b4b07}.band button{margin-left:6px;padding:4px 10px}.sizing{margin:14px 0}.sizing>.hint{margin-left:10px}.proposal{margin-top:10px;padding:10px 14px;border-radius:8px;background:var(--soft-bg)}.proposal p{margin:0 0 6px}.proposal ul{margin:0 0 10px}
 figure{margin:0}figure svg{display:block;width:100%;height:auto}figcaption{color:var(--muted-ink);font-size:13px;text-align:center}
 .modes{display:flex;gap:4px;margin-bottom:8px}.modes button{padding:6px 16px}.modes button[aria-pressed=true]{background:#23395d;color:#fff}
 /* Inputs: one column per part, each quantity on its own row with the value at the right. */

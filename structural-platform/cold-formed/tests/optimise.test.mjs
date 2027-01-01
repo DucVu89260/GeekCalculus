@@ -74,3 +74,21 @@ test('overhangs count in the steel weight and in the search', () => {
   // The member of a span reaches past its right support by the lap to the right of it.
   assert.equal(arrangementWeight([6000, 5000], [{ left: 100, right: 200 }], [400, 500], 1, [900, 700]), 400 * (6000 + 900 + 200) + 500 * (5000 + 700 + 100));
 });
+
+test('the arrangement of the user is never reported as missing', () => {
+  const input = setup([5000, 8000], 1);
+  const only = family(200, [1.5, 1.8, 2, 2.4, 3]);
+  const own = { left: 1500, right: 1500 };
+  const passes = (w) => searchBeamNow({ ...setup([5000, 8000], w) }, { families: [only], method: 'ASD', fixedLaps: [own] }).status === 'COMPUTED';
+  const short = { min: 300, max: 300, step: 150 };
+  let w = 2; while (passes(w + 0.1)) w += 0.1;
+  const heavy = setup([5000, 8000], w);
+  const without = searchBeamNow(heavy, { families: [only], method: 'ASD', laps: short });
+  assert.equal(without.status, 'NO_SOLUTION'); assert.ok(without.closest.maxRatio > 1);
+  const r = searchBeamNow(heavy, { families: [only], method: 'ASD', laps: short, entered: { sections: [undefined, undefined], laps: [own] } });
+  assert.equal(r.status, 'COMPUTED'); assert.equal(r.selected.source, 'ENTERED_LAPS'); assert.equal(r.selected.laps[0].left, 1500);
+  // Groups that exclude the entered sections do not exclude the entered arrangement.
+  const free = searchBeamNow(input, { families: [only], method: 'ASD', laps });
+  const mixed = searchBeamNow(input, { families: [only], method: 'ASD', laps, groups: [[0, 1]], entered: { sections: free.selected.sections, laps: free.selected.laps } });
+  assert.ok(mixed.selected.weight <= free.selected.weight + 1e-6);
+});

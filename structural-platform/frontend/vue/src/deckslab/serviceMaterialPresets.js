@@ -7,9 +7,9 @@
 import {cubeClasses,isoClasses,live,materialByCode,rebars} from '../../../../materials/library.mjs'
 import {ofClass} from '../../../../steel-connections/modules/anchor-products.mjs'
 
-// Grades come from the material library. B22.5 is listed here as well, so that existing projects keep it: its library row is under review.
-export const CONCRETE_TCVN_OPTIONS=live(()=>[...new Set([...cubeClasses.map(x=>x.cube),22.5])].filter(cube=>cube>=20).sort((a,b)=>a-b)
- .map(cube=>Object.freeze({code:`B${cube}`,cubeMpa:cube,approxCylinderMPa:ofClass(cube)})))
+// Grades come from the material library.
+export const CONCRETE_TCVN_OPTIONS=live(()=>cubeClasses.filter(x=>!x.mark&&x.cube>=20)
+ .map(({grade,cube})=>Object.freeze({code:grade,cubeMpa:cube,approxCylinderMPa:ofClass(cube)})))
 // Deformed bars up to f_y = 500 MPa: higher grades need the further limits of ACI 318-19 20.2.2.4 and Table 25.4.2.5.
 export const REBAR_TCVN_OPTIONS=live(()=>rebars.filter(x=>!x.grade.endsWith('-T')&&x.fy<=500)
  .map(x=>Object.freeze({code:x.design==='VN'?x.grade.replace(/-V$/,''):x.grade,fyMPa:x.fy})))

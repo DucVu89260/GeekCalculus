@@ -343,7 +343,7 @@ export const shearEndPlate = {
 }
 
 // ---- seats ----
-const seatFields = [F.beamFields({}), [num('beam.k', 'k = t_{f} + góc bo hoặc hàn', 'k = t_{f} + fillet or weld', 28), num('gap', 'Khe hở đầu dầm (tính cả dung sai)', 'Beam setback including tolerance', 20)]].flat()
+const seatFields = [F.beamFields({}), [num('beam.k', 'k = t_{f} + góc bo hoặc hàn', 'k = t_{f} + fillet or weld', 26), num('gap', 'Khe hở đầu dầm (tính cả dung sai)', 'Beam setback including tolerance', 20)]].flat()
 /** Bearing length that the beam web needs for reaction R: least lb meeting J10.2(b) and J10.3(b). */
 export function bearingLength(ctx, beam, R) {
   const ok = lb => ctx.available(P.webYielding(beam, { lb, end: 0 }).Rn, 1) >= R && ctx.available(P.webCrippling(beam, { lb, end: 0 }).Rn, 0.75) >= R

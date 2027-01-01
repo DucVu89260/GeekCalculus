@@ -4,6 +4,7 @@ import registry from '../../../connection-catalog/connection-registry.json' with
 import { CALCULATORS } from '../../../steel-connections/modules/index.mjs'
 import { compute, defaults } from '../../../steel-connections/modules/base.mjs'
 import { GROUP_TEXT, buildModuleReport, groupsOf } from '../src/connections/module-report.js'
+import { choose, pickersOf } from '../../../steel-connections/modules/library.mjs'
 import { makeProject, openProject, parseProject } from '../src/connections/module-projects.js'
 
 test('the catalogue and the calculators agree', () => {
@@ -26,9 +27,24 @@ test('reports cite only the documents they use and explain their symbols', () =>
 test('projects: round trip, foreign and edited files', () => {
   const calculator = CALCULATORS.shear_tab; const form = defaults(calculator); form.method = 'ASD'; form.cases.push({ name: 'x', ...Object.fromEntries(calculator.loads.map(([k]) => [k, 7])) })
   const file = JSON.stringify(makeProject({ calculator, name: ' A ', form, savedAt: '' }))
-  assert.deepEqual(parseProject(calculator, file), { name: 'A', form }); assert.equal(parseProject(CALCULATORS.double_angle_shear, file), null); assert.equal(parseProject(calculator, '{'), null)
+  assert.deepEqual(parseProject(calculator, file), { name: 'A', form: { ...form, library: {} } }); assert.equal(parseProject(CALCULATORS.double_angle_shear, file), null); assert.equal(parseProject(calculator, '{'), null)
   const p = JSON.parse(file); p.form.bolt.grade = 7; p.form.edition = '360-22'; p.form.cases[0].V = 'x'
   const q = openProject(calculator, p); assert.equal(q.form.bolt.grade, form.bolt.grade); assert.equal(q.form.edition, '360-10'); assert.equal(q.form.cases[0].V, 0)
+})
+
+test('a chosen grade is saved, opened and named in the report until one of its values is edited', () => {
+  const calculator = CALCULATORS.bolt_group; const form = defaults(calculator); form.library = {}; const p = pickersOf(calculator).find(k => k.id === 'plate.steel'); choose(calculator, form, p, 'vn_s275_t16')
+  const back = parseProject(calculator, JSON.stringify(makeProject({ calculator, name: 'A', form, savedAt: '' }))).form
+  assert.deepEqual(back.library, { 'plate.steel': 'vn_s275_t16' }); assert.deepEqual([back.plate.Fy, back.plate.Fu], [275, 410])
+  const named = (f, locale) => JSON.stringify(buildModuleReport({ calculator, form: f, locale })).includes(p.groups.flatMap(g => g.items).find(i => i.code === 'vn_s275_t16')[locale === 'vi' ? 'name' : 'en'])
+  for (const locale of ['vi', 'en']) assert.ok(named(back, locale), locale)
+  back.plate.Fy = 270; assert.ok(!named(back, 'vi'))
+  const bad = makeProject({ calculator, name: 'A', form, savedAt: '' }); bad.form = { ...bad.form, library: { 'plate.steel': 7, other: 'x' } }; assert.deepEqual(openProject(calculator, bad).form.library, {})
+})
+
+test('a converted concrete class is explained in the report', () => {
+  const calculator = CALCULATORS.simple_base; const report = code => { const form = defaults(calculator); form.library = {}; choose(calculator, form, pickersOf(calculator).find(p => p.id === 'conc.concrete'), code); return ['vi', 'en'].map(locale => JSON.stringify(buildModuleReport({ calculator, form, locale }))) }
+  const [vi, en] = report('class:B25'); assert.match(vi, /quy đổi gần đúng từ cấp B25/); assert.match(en, /approximate conversion from class B25/); assert.doesNotMatch(report('en_c25_30')[1], /approximate conversion/)
 })
 
 test('the report shows the 3D model in the view chosen on the page, for every type', () => {

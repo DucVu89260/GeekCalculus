@@ -3,6 +3,7 @@ import {computed,reactive,watch} from 'vue'
 import {DECK_PHI,sdiDeckDesignFy} from '../deckslab/lrfdResistanceFactors.js'
 import DeckDecimalInput from './DeckDecimalInput.vue'
 import DeckRebarIllustration from './DeckRebarIllustration.vue'
+import DeckEmbossmentPicker from './DeckEmbossmentPicker.vue'
 import DeckBearingIllustration from './DeckBearingIllustration.vue'
 import {deckStatus,deckMessage} from '../deckslab/deckMessages.js'
 import {SERVICE_DEFAULTS} from '../deckslab/deckCompleteChecks.js'
@@ -49,7 +50,7 @@ const embossmentFields=computed(()=>{
  const type=Number(form.embossmentType),f=(key,vi,en)=>({key,label:L(vi,en)})
  return [f('embossmentHeightMm','Chiều cao gân dập ph (mm)','Embossment height ph (mm)'),
   ...(type===1?[f('embossmentL1Mm','Chiều dài một gân le (mm)','Length of one embossment le (mm)'),f('embossmentS1Mm','Bước gân S (mm)','Embossment spacing S (mm)')]
-   :type===2?[f('embossmentL1Mm','Chiều dài gân hàng trên l1 (mm)','Length in the upper row l1 (mm)'),f('embossmentL2Mm','Chiều dài gân hàng dưới l2 (mm)','Length in the lower row l2 (mm)'),f('embossmentS1Mm','Bước gân S (mm)','Embossment spacing S (mm)')]
+   :type===2?[f('embossmentL1Mm','Chiều dài gân hàng dưới l1 (mm)','Length in the lower row l1 (mm)'),f('embossmentL2Mm','Chiều dài gân hàng trên l2 (mm)','Length in the upper row l2 (mm)'),f('embossmentS1Mm','Bước gân S (mm)','Embossment spacing S (mm)')]
    :[f('embossmentL1Mm','Tổng chiều dài gân đứng trong S1 (mm)','Total vertical embossment length within S1 (mm)'),f('embossmentS1Mm','Bước lặp gân đứng S1 (mm)','Vertical repeat S1 (mm)'),
     f('embossmentL2Mm','Tổng chiều dài gân ngang trong S2 (mm)','Total horizontal embossment length within S2 (mm)'),f('embossmentS2Mm','Bước lặp gân ngang S2 (mm)','Horizontal repeat S2 (mm)')])]
 })
@@ -203,14 +204,9 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
     </div>
     <template v-if="form.compositeMethod==='prequalified'">
       <div v-if="form.kMethod==='embossment'" class="inputs">
-        <label class="wide">{{L('Kiểu gân dập trên bụng tôn','Web embossment type')}}
-          <select v-model.number="form.embossmentType">
-            <option :value="1">{{L('Loại 1 · Gân nghiêng, chữ V hoặc cung','Type 1 · Inclined, chevron or curved')}}</option>
-            <option :value="2">{{L('Loại 2 · Gân dọc theo nhịp, hai hàng so le','Type 2 · Along the span, two staggered rows')}}</option>
-            <option :value="3">{{L('Loại 3 · Gân đứng và gân ngang kết hợp','Type 3 · Vertical and horizontal combined')}}</option>
-          </select>
+        <div class="wide embossment-type"><DeckEmbossmentPicker v-model="form.embossmentType" :locale="locale" />
           <small>{{L('Lấy từ bản vẽ tôn của nhà sản xuất. Chiều dài gân đo ở nửa chiều cao ph.','From the manufacturer deck drawing. Lengths are measured at half of ph.')}}</small>
-        </label>
+        </div>
         <label v-for="x in embossmentFields" :key="x.key">{{x.label}}<DeckDecimalInput :model-value="form[x.key]" :field-label="x.label" :min="1e-9" @update:model-value="form[x.key]=$event" /></label>
         <label class="check"><input type="checkbox" :checked="!form.embossmentAssumed" @change="form.embossmentAssumed=!$event.target.checked"/> {{L('Đã đối chiếu gân dập với bản vẽ nhà cung cấp','Embossments checked against the supplier drawing')}}</label>
         <div class="wide preset-note">
@@ -293,6 +289,7 @@ watch(()=>({form:{...form,rebarFyMPa:topRebar.value.fyMPa}}),value=>emit('report
 .auto-strength td:first-child,.auto-strength th:first-child{text-align:left}
 .result-scroll{overflow-x:auto}.auto-strength .check-results td:last-child,.auto-strength .check-results th:last-child{text-align:left}.check-results td small{display:block;font-size:11px;line-height:1.5;color:#5c7285}
 .preset-note{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.preset-note button{padding:7px 12px;border:1px solid #b5cedf;border-radius:7px;background:#f0f5f9;color:#224461;cursor:pointer}.preset-note small{font-size:12px;line-height:1.6;color:#5c7285}
+.embossment-type{display:flex;flex-direction:column;gap:5px;color:#45647b;font-size:13px}
 .caution{font-size:12px;color:#875f27;line-height:1.6;margin:10px 0}
 .profile-source{grid-column:1/-1;font-size:13px;line-height:1.65;padding:12px;background:#eaf3fa;color:#315b7c;border-radius:7px}
 .resistance-readout{display:flex;flex-direction:column;gap:5px;border:1px solid #dae7f0;background:#eef5fa;border-radius:7px;padding:11px;min-width:0}

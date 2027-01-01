@@ -1,5 +1,7 @@
 /** Display and VI/EN report of the wind calculators. Report lines have the shape used by CfsBeamReport.vue. */
+import { SAP_TABLE, hasSapLoads, sapLoads } from '../../../../standards/wind/sap-loads.mjs'
 import { vietnamBasis } from '../../../../standards/wind/vietnam-basis.mjs'
+import { sapModels } from '../../../../standards/wind/models.mjs'
 import { MODELS } from '../../../../standards/wind/models.mjs'
 import { VIEW, render } from '../../../../standards/wind/scene.mjs'
 import { EDITIONS, compute, toInput, visible } from '../../../../standards/wind/core.mjs'
@@ -73,7 +75,18 @@ export function vietnamLines(basis, locale) {
   return [{ kind: 'table', head: [m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], rows: [[m('Địa điểm (tên năm 2022)', 'Place (2022 names)'), `${p.location}, ${p.province}`], [m('Vùng gió', 'Wind zone'), p.zone], [m('Nguồn', 'Source'), m(`QCVN 02:2022/BXD, Bảng 5.1, trang ${p.source.printed_page}`, `QCVN 02:2022/BXD, Table 5.1, page ${p.source.printed_page}`)], [m('Chu kỳ lặp, cấp rủi ro', 'Return period, Risk Category'), `${basis.years} ${m('năm', 'years')}, ${basis.risk} (${basis.label})`], [m('Dạng địa hình', 'Terrain'), `${basis.terrain} (TCVN 2737:2023) = Exposure ${basis.exposure} (ASCE 7)`], [m('V dùng để tính', 'V used'), f.value(basis.V, 'm/s')]] }, ...basis.items.map(f.line), ...basis.notes.map(k => text(say(k, vi)))]
 }
 
-export function buildWindReport({ calculator, form, view, vietnam = null, place = null, locale = 'vi', title = '', author = '', date = '' }) {
+/** Area names, loads and notes of the SAP2000 step, or nothing when it is not used. */
+export function sapLines(calculator, form, result, sap, locale) {
+  if (!sap?.on || !hasSapLoads(calculator.id)) return []
+  const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale); const input = toInput(calculator, form); const loads = sapLoads(calculator.id, input, result.geometry, sap); if (loads.error) return []
+  const given = [['D', sap.D], ['Lr', sap.Lr]].filter(k => k[1] > 0)
+  return [{ kind: 'text', value: m(`Bảng ${SAP_TABLE}, kN/m².`, `Table ${SAP_TABLE}, kN/m².`) }, ...loads.notes.map(k => ({ kind: 'text', value: say(k, vi) })),
+    ...sapModels(calculator.id, input, result.geometry, loads, vi).map(k => ({ kind: 'figure', ...render(k.scene, { ...VIEW, ...k.view }), title: k.title })),
+    ...(given.length ? [{ kind: 'text', value: `${m('Tải trên các tấm mái', 'Loads on the roof areas')}: ${given.map(([n, v]) => `${n} = ${f.n(v, 3)} kN/m²`).join('; ')}.` }] : []),
+    ...Array.from({ length: Math.ceil(loads.patterns.length / 8) }, (_, k) => ({ kind: 'table', head: [m('Tấm', 'Area'), m('Vị trí', 'Position'), ...loads.patterns.slice(8 * k, 8 * k + 8).map(p => p.replace('-', '−'))], rows: loads.rows.map(r => [r.area, say(r.name, vi), ...r.values.slice(8 * k, 8 * k + 8).map(v => (v === null ? '' : f.n(v)))]) }))]
+}
+
+export function buildWindReport({ calculator, form, view, vietnam = null, place = null, sap = null, locale = 'vi', title = '', author = '', date = '' }) {
   const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
   const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale)
@@ -88,6 +101,7 @@ export function buildWindReport({ calculator, form, view, vietnam = null, place 
   const checks = checkTable(result, locale); if (checks) add(m('Kiểm tra điều kiện áp dụng', 'Conditions of use'), table(checks.head, checks.rows))
   add(m('Sơ đồ áp lực', 'Pressure diagram'), figureOf(calculator, form, result, locale))
   for (const b of result.blocks) add(say(b.title, vi), b.items.flatMap(k => { if (k.kind === 'text') return [text(say(k.text, vi))]; if (k.kind === 'calc') return [f.line(k)]; const t = f.table(k); return [{ kind: 'heading', value: `${t.title}${t.clause ? ` (${t.clause})` : ''}` }, t] }))
+  const areas = sapLines(calculator, form, result, sap, locale); if (areas.length) add(m('Tải lên phần tử tấm SAP2000', 'SAP2000 area loads'), areas)
   const printed = result.blocks.flatMap(b => b.items).map(k => (k.kind === 'calc' ? `${say(k.label, false)} ; ${say(k.formula, false)}` : k.kind === 'table' ? k.head.map(h => say(h, false)).join(' ; ') + ' ; ' + say(k.title, false) : '')).join(' ; ')
   const symbols = SYMBOLS.filter(([symbol]) => symbol.split(', ').some(k => uses(printed, k)))
   add(m('Ký hiệu', 'Notation'), table([m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning')], symbols.map(([symbol, a, b]) => [symbol, m(a, b)])))

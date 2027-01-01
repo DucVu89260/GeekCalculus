@@ -41,7 +41,7 @@ function onRoof(face, piece) {
 const rect = (x, y, w, d) => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]]
 const outward = (normal, points) => { const n = normalOf(points); return normal ?? (n[2] < 0 ? n.map(v => -v) : n) }
 /** Draws the building, then the zone pieces [{ on, name, piece }] in order; a zone is named once per surface, on its largest piece. */
-function drawBuilding(s, b, pieces, colors, names = {}) {
+function drawBuilding(s, b, pieces, colors, names = {}, all = false) {
   for (const w of b.walls) s.face(w.ring.map(([u, v]) => w.at(u, v)), WALL)
   for (const r of b.roofs) s.face(r.points, ROOF)
   const labels = new Map()
@@ -52,7 +52,7 @@ function drawBuilding(s, b, pieces, colors, names = {}) {
     const key = `${b.walls.indexOf(on)}/${b.roofs.indexOf(on)}/${name}`; if (!(labels.get(key)?.weight >= weight)) labels.set(key, { weight, at: centroid(p), normal: outward(on.normal, p), name })
   }
   const span = Math.hypot(b.W, b.D, b.top)
-  for (const l of labels.values()) if (l.weight > (0.016 + 0.009 * (names[l.name] ?? l.name).length) * span) s.label(l.at, l.normal, names[l.name] ?? l.name)
+  for (const l of labels.values()) if (all || l.weight > (0.016 + 0.009 * (names[l.name] ?? l.name).length) * span) s.label(l.at, l.normal, names[l.name] ?? l.name)
 }
 /** Main dimensions of a building: plan, heights, slope. `h` is the mean roof height used in the calculation. */
 function dimension(s, b, { h, hp, D = b.D, W = b.W, names = ['D', 'W'] }, vi) {
@@ -330,4 +330,32 @@ export const MODELS = {
   'cladding-low-rise-simplified': simpleCladding(i => i.roof, i => layoutOf(i.roof, LOW_ROOFS[slopeFigure(i.theta)]), () => 'Fig. 30.5-1'),
   'cladding-high-rise': simpleCladding(() => 'gable', (i, g) => (g.set === HIGH.roof ? 'high' : layoutOf('gable', g.set)), (i, g) => g.set.ref),
   'cladding-simplified': simpleCladding(i => i.roof, i => (i.roof === 'flat' ? 'high' : i.roof), () => 'Table 30.7-2'),
+}
+
+// ---- SAP2000 area names ----
+/** Areas of sap-loads.mjs with their names, seen from both sides. Overhangs are drawn with an indicative width. */
+export function sapModels(id, i, g, loads, vi) {
+  const arrows = s => { s.wind([1, 0], 'X+'); s.wind([0, 1], 'Y+') }
+  const views = scene => [['front', -125, ['Nhìn từ góc X = 0, Y = 0', 'From the corner X = 0, Y = 0']], ['back', 55, ['Nhìn từ góc X = W, Y = D', 'From the corner X = W, Y = D']]].map(([key, az, text]) => ({ key, tab: text[vi ? 0 : 1], title: `${vi ? 'Tên tấm trong SAP2000' : 'Area names in SAP2000'}. ${text[vi ? 0 : 1]}`, scene, view: { az } }))
+  const colors = Object.fromEntries(loads.rows.map(r => [r.area, PAIR[`${r.face}${r.strip ? 'E' : ''}`]])); const main = loads.rows.filter(r => r.part === 'main')
+  if (id === 'free-roof') { const k = openRoof(i, vi, r => r.map((on, n) => ({ on, name: main[n].area, piece: rect(0, 0, i.W, i.D) })), { [main[0].area]: PAIR[2], [main[1].area]: PAIR[3] }, { title: '', zones: [] }); arrows(k.scene); return views(k.scene) }
+  const s = scene(); const flat = i.roof === 'flat'; const theta = flat ? 0 : g.theta ?? g.s.theta; const b = building({ ...i, theta }); const far = 2 * Math.hypot(b.W, b.D) + b.top
+  const on = face => (face === 1 ? wall(b, 'front')[0] : face === 4 ? wall(b, 'back')[0] : face === 5 ? wall(b, 'end0')[0] : face === 6 ? wall(b, 'end1')[0] : b.roofs.find(r => r.name === (face === 3 ? 'back' : 'front')) ?? b.roofs[0])
+  const piece = ({ face, strip, band }) => {
+    const long = face < 5; const size = long ? b.W : b.D; const edge = long ? 2 * g.a : g.a; const [u0, u1] = !strip ? [0, size] : strip === 1 ? [0, edge] : [size - edge, size]
+    const roof = face === 2 || face === 3; const split = roof && i.roof !== 'mono' ? (face === 2 ? [0, b.D / 2] : [b.D / 2, b.D]) : [0, far]
+    return roof ? rect(u0, split[0], u1 - u0, split[1] - split[0]) : rect(u0, band?.[0] ?? 0, u1 - u0, (band ? (band[1] > b.top - 1e-6 ? far : band[1]) : far) - (band?.[0] ?? 0))
+  }
+  drawBuilding(s, b, [...main].sort((p, q) => (p.strip ?? 0) - (q.strip ?? 0)).map(r => ({ on: on(r.face), name: r.area, piece: piece(r) })), colors, {}, true)
+  if (i.hasParapet && loads.rows.some(r => r.part === 'parapet')) {
+    parapet(s, b, i.hp)
+    for (const r of loads.rows.filter(k => k.part === 'parapet')) { const w = on(r.face); const u = r.face < 5 ? b.W / 2 : b.D * 0.12; const base = r.face < 5 ? i.he : i.he + Math.min(u, b.D - u) * (b.roof === 'gable' ? Math.tan(theta * RAD) : 0); if (i.hp > base) s.label(w.at(u, (base + i.hp) / 2), w.normal, r.area) }
+  }
+  const out = 0.07 * b.D; const drop = out * Math.tan(theta * RAD)
+  for (const r of loads.rows.filter(k => k.part === 'overhang')) {
+    const first = r.face === 2; const mono = i.roof === 'mono'; const y = first ? 0 : b.D; const z = mono && !first ? b.top : i.he; const y1 = first ? -out : b.D + out; const z1 = mono && !first ? z + drop : z - drop
+    const [x0, x1] = !r.strip ? (loads.rows.some(k => k.part === 'overhang' && k.strip) ? [2 * g.a, b.W - 2 * g.a] : [0, b.W]) : r.strip === 1 ? [0, 2 * g.a] : [b.W - 2 * g.a, b.W]
+    const ring = first ? [[x0, y1, z1], [x1, y1, z1], [x1, y, z], [x0, y, z]] : [[x0, y, z], [x1, y, z], [x1, y1, z1], [x0, y1, z1]]; s.face(ring, colors[r.area]); s.label(centroid(ring), outward(null, ring), r.area)
+  }
+  s.legend.push(`D = ${m(b.D, vi)}`, `W = ${m(b.W, vi)}`, `h_{e} = ${m(i.he, vi)}`); arrows(s); return views(s)
 }

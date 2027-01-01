@@ -7,7 +7,9 @@ import WindFigure3d from './WindFigure3d.vue'
 import { MODELS } from '../../../../standards/wind/index.mjs'
 import WindPressureTable from './WindPressureTable.vue'
 import WindVietnamBasis from './WindVietnamBasis.vue'
-import { initialVietnam, keepVietnam } from '../wind/site-data.js'
+import WindSapLoads from './WindSapLoads.vue'
+import { CALCULATORS } from '../../../../standards/wind/index.mjs'
+import { initialSap, initialVietnam, keepSap, keepVietnam } from '../wind/site-data.js'
 const props = defineProps({locale:{type:String,default:'vi'},user:{type:Object,default:null}})
 const vietnam = reactive(initialVietnam(props.user))
 watch(vietnam, () => keepVietnam(props.user, vietnam), { deep: true })
@@ -23,10 +25,15 @@ const d = computed(()=>r.value?.derived)
 // The drawing uses the zones of the gable roof figure; the monoslope option has no verified zones.
 const models = computed(()=>d.value && input.roofType==='GABLE' && r.value.transverse?.length ? MODELS['low-rise-envelope']({roof:'gable',D:input.width,W:input.length,he:input.eaveHeight},{q:d.value.qh,theta:d.value.theta,h:d.value.h,a:d.value.a},!en.value) : null)
 const view = reactive({})
+// SAP2000 loads share their settings with the full low-rise calculator.
+const sap = reactive(initialSap(props.user,'low-rise-envelope'))
+watch(sap,()=>keepSap(props.user,'low-rise-envelope',sap),{deep:true})
+const sapInput = computed(()=>({roof:'gable',D:input.width,W:input.length,he:input.eaveHeight}))
+const sapResult = computed(()=>models.value ? {geometry:{q:d.value.qh,GCpi:d.value.gcpi,theta:d.value.theta,a:d.value.a}} : null)
 const f = (value,digits=3)=>typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
 const notice = ref('')
 const links = computed(()=>[
-  ['overview',t('Tổng quan','Overview')],['inputs',t('Thông số đầu vào','Input data')],['parameters',t('Hệ số & điều kiện','Parameters & eligibility')],['pressures',t('Áp lực hai phương','Directional pressures')],['torsion',t('Trường hợp xoắn','Torsional cases')],
+  ['overview',t('Tổng quan','Overview')],['inputs',t('Thông số đầu vào','Input data')],['parameters',t('Hệ số & điều kiện','Parameters & eligibility')],['pressures',t('Áp lực hai phương','Directional pressures')],['torsion',t('Trường hợp xoắn','Torsional cases')],['sap-loads',t('Tải nhập SAP2000','SAP2000 loads')],
 ])
 watch(()=>input.speedUnit,(unit,old)=>{if(typeof input.windSpeed==='number') input.windSpeed=Number((unit===old?input.windSpeed:unit==='m/s'?input.windSpeed/3.6:input.windSpeed*3.6).toFixed(6))})
 const scopeMessage = key => ({
@@ -107,6 +114,8 @@ const pdf = page=>`${import.meta.env.BASE_URL}standards/asce7-10.pdf#page=${page
           <p class="review-banner">REVIEW_REQUIRED · {{ t('Chưa đánh giá tổng lực/cắt ngang tối thiểu (§28.4.4: 0,77 kN/m² tường và 0,38 kN/m² mái chiếu đứng), tải từng góc, parapet/overhang và tác động lên mô hình. Không phải kết quả C&C hoặc bộ tải SAP2000 hoàn chỉnh.','Minimum wall/roof-projection load effects (§28.4.4: 0.77/0.38 kN/m²), all corner patterns, parapets/overhangs and structural response remain to be checked. This is not C&C or a complete SAP2000 load set.') }}</p>
           <a :href="pdf(348)" target="_blank" rel="noopener">{{ t('Đối chiếu bảng và các ghi chú gốc','Compare source coefficient table and notes') }} · PDF p.348 ↗</a><p v-if="notice" role="status">{{ notice }}</p>
         </section>
+
+        <WindSapLoads id="sap-loads" :locale="locale" :form="sap" :calculator="CALCULATORS['low-rise-envelope']" :input="sapInput" :result="sapResult" :name="input.project" number="06" />
       </main>
     </div>
   </div>

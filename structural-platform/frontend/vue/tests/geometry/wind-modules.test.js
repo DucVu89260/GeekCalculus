@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CALCULATORS, GROUPS, compute, defaults, fieldsOf, sapText, toInput } from '../../../../standards/wind/index.mjs'
+import { CALCULATORS, GROUPS, compute, defaults, fieldsOf, sapDefaults, sapForm, sapLoads, sapModels, sapRows, sapText, toInput } from '../../../../standards/wind/index.mjs'
 import { gust, velocityQuiet } from '../../../../standards/wind/common.mjs'
 import { evaluate } from '../../../../standards/wind/expression.mjs'
 import { GCp, HIGH, LOW_ROOFS, LOW_WALL } from '../../../../standards/wind/cladding-data.mjs'
 import { claddingLow, hipStrips, openCN, reductionFor, roofPlan } from '../../../../standards/wind/cladding.mjs'
 import { caseA } from '../../../../standards/wind/low-rise.mjs'
-import { AREAS, zoneOn } from '../../../../standards/wind/sap-areas.mjs'
+import { bandTops, patterns, zoneOn } from '../../../../standards/wind/sap-loads.mjs'
 import { MODELS } from '../../../../standards/wind/models.mjs'
 import { render, scene } from '../../../../standards/wind/scene.mjs'
 import { leewardRoof, windwardRoof } from '../../../../standards/wind/directional.mjs'
@@ -146,19 +146,36 @@ test('members by span and spacing: area l·max(s; l/3) and line load p·s', () =
   assert.ok(Math.abs(member.main.find(k => k.label[1].startsWith('Roof member')).value - suction * 1.5) < 1e-9)
   assert.equal(compute(c, { ...base, roofBy: 'member', roofSpan: null }).status, 'INPUT_REQUIRED')
 })
-test('SAP2000 areas: zones by wind direction, internal pressure sign and symmetry', () => {
-  const area = id => AREAS.find(a => a.id === id); assert.equal(AREAS.length, 18)
-  const zones = (axis, cx, cy, both) => Object.fromEntries(AREAS.map(a => [a.id, zoneOn(a, axis, cx, cy, both)]))
-  const y = zones('Y', 'A', 'B', true); assert.deepEqual([y.B, y.M2, y.M1, y.D, y.A, y['1E1'], y['1E2'], y['4E2'], y['5E1']], ['1', '2', '3', '4', null, '1E', '1E', '4E', null])
-  const x = zones('X', 'A', 'B', true); assert.deepEqual([x.A, x.C, x['5E1'], x['5E2'], x['6E1'], x['1E1'], x['1E2'], x['4E1']], ['5', '6', '5E', '5E', '6E', '1E', '1', '4E'])
-  const one = zones('Y', 'C', 'D', false); assert.deepEqual([one.D, one['4E2'], one['4E1'], one['1E2']], ['1', '1E', '1', '4E']); assert.equal(zoneOn(area('5E2'), 'X', 'A', 'B', false), '5')
-  const c = CALCULATORS['low-rise-envelope']
-  for (const [sapCorners, count] of [['both', 8], ['each', 16]]) {
-    const form = { ...defaults(c), roof: 'gable', sap: true, sapCorners }; const r = compute(c, form); const loads = c.sap(toInput(c, form), r); assert.equal(loads.patterns.length, count); assert.equal(new Set(loads.patterns).size, count)
-    for (const row of loads.rows) for (let k = 0; k < count / 2; k++) if (row.values[k] !== null) assert.ok(Math.abs(row.values[k + count / 2] - row.values[k] - 2 * r.geometry.q * r.geometry.GCpi) < 1e-12)
-    assert.match(sapText(loads).split('\n')[2], /^A\tWX1\+B?\tLocal\t3\t-?\d+\.\d{4}\tOne way$/)
-  }
-  assert.equal(c.sap(toInput(c, defaults(c)), {}), null)
+test('SAP2000 areas: zones by wind direction and corner', () => {
+  const at = name => p => zoneOn(...name, p); const both = Object.fromEntries(patterns().map(p => [p.name, p])); assert.deepEqual(Object.keys(both), ['WX1+', 'WX1-', 'WY1+', 'WY1-', 'WX2+', 'WX2-', 'WY2+', 'WY2-'])
+  const zones = (p, list) => list.map(([face, strip]) => at([face, strip])(p))
+  assert.deepEqual(zones(both['WY1+'], [[1], [2], [3], [4], [5], [1, 1], [1, 2], [4, 2], [5, 1]]), ['1', '2', '3', '4', null, '1E', '1E', '4E', null]); assert.deepEqual(zones(both['WY1-'], [[1], [2], [3], [4]]), ['4', '3', '2', '1'])
+  assert.deepEqual(zones(both['WX1+'], [[5], [6], [5, 1], [5, 2], [6, 1], [1, 1], [1, 2], [4, 1]]), ['5', '6', '5E', '5E', '6E', '1E', '1', '4E'])
+  const one = Object.fromEntries(patterns({ corners: true }).map(p => [p.name, p])); assert.deepEqual(zones(one['WY1-C2'], [[4], [4, 2], [4, 1], [1, 2]]), ['1', '1E', '1', '4E']); assert.equal(zoneOn(5, 2, one['WX1+C1']), '5'); assert.equal(zoneOn(5, 1, one['WX1+C1']), '5E')
+})
+const sapOf = (id, more = {}, form = {}) => { const c = CALCULATORS[id]; const f = { ...defaults(c), ...more }; const r = compute(c, f); assert.equal(r.status, 'COMPUTED'); const loads = sapLoads(id, toInput(c, f), r.geometry, { ...sapDefaults(id), on: true, ...form }); return { r, loads, input: toInput(c, f), at: (area, pattern) => loads.rows.find(k => k.area === area).values[loads.patterns.indexOf(pattern)] } }
+test('SAP2000 loads: values against hand calculation', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`)
+  const low = sapOf('low-rise-envelope', { hasParapet: true, hp: 10, overhang: true }); const { q, GCpi, A } = low.r.geometry
+  assert.deepEqual(low.loads.rows.filter(r => r.part === 'main').map(r => r.area), ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L1E1', 'L2E1', 'L3E1', 'L4E1', 'L5E1', 'L6E1', 'L1E2', 'L2E2', 'L3E2', 'L4E2', 'L5E2', 'L6E2'])
+  near(low.at('L1', 'WY1+'), q * (A[1] - GCpi)); near(low.at('L1', 'WY2-'), q * (A[4] + GCpi)); near(low.at('L2E1', 'WX1+'), q * (-1.07 - GCpi)); near(low.at('L6', 'WX2+'), q * (-0.29 + GCpi)); near(low.at('OH2', 'WY1+'), q * (A[2] - 0.7)); near(low.at('OH3', 'WY1+'), q * A[3])
+  near(low.at('PA1', 'WY1+') / low.at('PA4', 'WY1+'), -1.5); near(low.at('PA1', 'WY1+'), low.at('PA1', 'WY2+')); assert.equal(low.at('PA1', 'WX1+'), null); assert.ok(low.at('PA5', 'WX1+') > 0 && low.at('PA6', 'WX1+') < 0)
+  assert.equal(sapOf('low-rise-envelope', {}, { edges: 'none' }).loads.rows.length, 6); assert.equal(sapOf('low-rise-envelope', {}, { edges: 'each' }).loads.patterns.length, 16); assert.ok(sapOf('low-rise-envelope', { roof: 'hip' }).loads.error)
+  // D = 24, W = 48, he = 9 m, θ = 15°: h = 10.608 m. Wind Y: L/B 0.5, h/L 0.442. Wind X: L/B 2, h/L 0.221, first strip −0.9.
+  const high = sapOf('directional-building', { hasParapet: true, hp: 13 }, { cases: 'both', tops: [2.5] }); const { qh, qi } = high.r.geometry; const G = 0.85
+  near(high.at('H4-1', 'WY1+'), -0.5 * qh * G - qi); near(high.at('H6-2', 'WX2+'), -0.3 * qh * G + qi); near(high.at('H1-1', 'WX1+'), -0.7 * qh * G - qi); near(high.at('H2', 'WX1-'), -0.9 * qh * G - qi); near(high.at('H3', 'WX2+R2'), -0.18 * qh * G + qi); near(high.at('H3', 'WY1+'), -0.5 * qh * G - qi)
+  assert.ok(high.at('H1-1', 'WY1+') < high.at('H1-2', 'WY1+') && high.at('H1-2', 'WY1+') < high.at('H1-3', 'WY1+') && high.at('H5-4', 'WX1+') > high.at('H5-3', 'WX1+')); near(high.at('H1-3', 'WY1+'), high.at('H4-3', 'WY1-'))
+  // θ < 10°, L = 63 m, h = 6 m: the leeward half starts beyond 2h, so it takes −0.3.
+  const flat = sapOf('directional-building', { D: 63, W: 174, he: 6, theta: 5.71 }); near(flat.at('H2', 'WY1+'), -0.9 * flat.r.geometry.qh * G - flat.r.geometry.qi); near(flat.at('H3', 'WY1+'), -0.3 * flat.r.geometry.qh * G - flat.r.geometry.qi)
+  const mono = sapOf('directional-building', { roof: 'mono' }, { bands: 1 }); assert.deepEqual(mono.loads.rows.map(r => r.area), ['H1', 'H4-1', 'H4-2', 'H5-1', 'H5-2', 'H6-1', 'H6-2', 'H2'])
+  assert.deepEqual(bandTops({ bands: 3, tops: [] }, 9), [3, 6, 9]); assert.equal(bandTops({ bands: 3, tops: [5, 4] }, 9), null); assert.ok(sapOf('directional-building', {}, { tops: [20] }).loads.error)
+  const free = sapOf('free-roof'); const p = free.r.geometry.drawn; near(free.at('CN1', 'WY1+'), p.mono0A[0]); near(free.at('CN2', 'WY1-'), p.mono180A[0]); near(free.at('CN1', 'WY2-'), p.mono180B[1]); near(free.at('CN2', 'WX1+'), -0.8 * free.r.geometry.q * G); near(free.at('CN2', 'WX2-'), 0.8 * free.r.geometry.q * G)
+})
+test('SAP2000 loads: rows, prefixes, saved form and figures', () => {
+  const { loads } = sapOf('low-rise-envelope'); const rows = sapRows(loads, { D: 0.3742, Lr: 0.3 }); assert.equal(rows.length, 132); assert.equal(sapRows(loads, {}).length, 120); assert.deepEqual(rows.find(r => r[0] === 'L2'), ['L2', 'D', 'GLOBAL', 'Gravity', 0.3742, 'One way']); assert.match(sapText(rows).split('\n')[2], /^L1\tWX1\+\tLocal\t3\t-?\d+\.\d{4}\tOne way$/)
+  assert.ok(sapOf('low-rise-envelope', {}, { main: '1' }).loads.error); assert.ok(sapOf('low-rise-envelope', { hasParapet: true, hp: 10 }, { parapet: 'l' }).loads.error)
+  assert.deepEqual(sapForm('free-roof', { on: 1, main: '<b>', edges: 'x', bands: 99, tops: 'a', D: -1 }), sapDefaults('free-roof')); const kept = { ...sapDefaults('free-roof'), on: true, main: 'CN2_', tops: [2, null], Lr: 0.3 }; assert.deepEqual(sapForm('free-roof', JSON.parse(JSON.stringify(kept))), kept)
+  for (const [id, more] of [['low-rise-envelope', { overhang: true }], ['low-rise-envelope', { roof: 'flat', hasParapet: true, hp: 10 }], ['directional-building', { roof: 'mono', overhang: true }], ['directional-building', { roof: 'flat', hasParapet: true }], ['free-roof', { roof: 'trough' }]]) { const k = sapOf(id, more); const drawn = sapModels(id, k.input, k.r.geometry, k.loads, true); assert.equal(drawn.length, 2); const text = JSON.stringify(drawn.map(d => d.scene.items.filter(t => t.label).map(t => t.label))); for (const r of k.loads.rows) assert.ok(text.includes(`"${r.area}"`), `${id} ${r.area}`) }
 })
 test('3D figures: every shape option in both languages gives finite drawings to scale from any side', () => {
   for (const c of Object.values(CALCULATORS)) {

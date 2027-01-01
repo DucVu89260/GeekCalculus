@@ -59,7 +59,9 @@ Judged from the same table's V² scaling and from the formulas. Check the publis
 - Roof slope by angle, ridge height or percent (`slopeFields`, `deriveSlope`, `slopeLines` in `common.mjs`); θ is printed as a calculation line. Cladding also derives h from the eave and ridge heights.
 - Cladding members by span and spacing: A = l·max(s; l/3) (26.2) and line loads p·s in kN/m per zone.
 - `ctx.limit` checks a condition of use and lists it in the report; `parameterTable` in `frontend/vue/src/wind/report.js` collects the derived values.
-- `sap-areas.mjs`: area loads for the low-rise envelope method, flat and gable roofs, 18 areas and 8 or 16 patterns, plus toward the surface along local axis 3. Torsional cases and the minimum load of 28.4.4 are not in this table. It has not been imported into SAP2000 yet.
+- `sap-loads.mjs`: rows of the SAP2000 table "Area Loads - Uniform To Frame", page `WindSapLoads.vue`, Excel file `src/wind/sap-excel.js`. Modules: low-rise envelope (flat, gable), Chapter 27 Part 1 (flat, gable, monoslope), free roofs. Areas are named prefix + zone number (L, H, CN; PA parapets, OH overhangs) for wind toward +Y and +X; patterns WX1+ to WY2- are shared, so one model can hold all parts. Plus is toward the surface along local axis 3.
+  - One value per roof face: the largest suction of the strips on it. Wall bands take qz at their top. Not in the table: torsional cases, Cases 2 to 4 of Fig. 27.4-8, minimum loads. Modules that give only net or total forces have no table.
+  - It has not been imported into SAP2000 yet.
 
 ## 3D figures
 

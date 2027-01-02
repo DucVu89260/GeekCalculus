@@ -53,13 +53,13 @@ export const dome = {
     const [A, B, C] = ['A', 'B', 'C'].map(k => ctx.given(`C_{p,${k}}`, domeCp(k, rise, height), '', 'Fig. 27.4-2', ['nội suy theo f/D và h_{D}/D', 'interpolated in f/D and h_{D}/D']))
     ctx.block('Áp lực thiết kế MWFRS', 'Design pressures for the MWFRS')
     const angles = [0, 15, 25, 45, 60, 75, 90, 120, 150, 180]
-    const byArc = i.interpolation === 'arc'; const place = byArc ? domeArc(i.D, i.f) : t => t; const other = byArc ? t => t : domeArc(i.D, i.f); const lower = []; const higher = []
+    const byArc = i.interpolation === 'arc'; const place = byArc ? domeArc(i.D, i.f) : t => t; const other = byArc ? t => t : domeArc(i.D, i.f); const lower = []; const higher = []; const H2 = []
     for (const load of ['A', 'B']) {
       ctx.table([`Trường hợp ${load}`, `Case ${load}`], ['θ (°)', 'C_{p}', 'qGC_{p} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']], angles.map(t => { const c = domeAt(A, B, C, load, t, place); const e = q * G * c; return [t, c, e, e - pi, e + pi] }), ['Hình 27.4-2, chú thích 1', 'Fig. 27.4-2, note 1'], { 0: 0, 1: 2 })
       const { up, along } = domeForces(i.D, i.f, t => domeAt(A, B, C, load, t, place)); const plan = Math.PI * i.D ** 2 / 4
       const U = ctx.calc([`Lực nâng, trường hợp ${load}`, `Uplift, case ${load}`], ['qG∫(−C_{p})dA + q_{i}GC_{pi}A', 'qG∫(−C_{p})dA + q_{i}GC_{pi}A'], '[q] · [G] · [s] + [p] · [A]', { q, G, s: up, p: pi, A: plan }, 'kN', 'Eq. 27.4-1')
       const H = ctx.calc([`Lực ngang, trường hợp ${load}`, `Horizontal force, case ${load}`], 'qG∫C_{p}n_{x}dA', '[q] · [G] · [s]', { q, G, s: along }, 'kN', 'Eq. 27.4-1')
-      const U2 = ctx.given(byArc ? [`Lực nâng, trường hợp ${load}, nếu nội suy theo góc θ`, `Uplift, case ${load}, if interpolated by angle θ`] : [`Lực nâng, trường hợp ${load}, nếu nội suy theo chiều dài cung`, `Uplift, case ${load}, if interpolated by arc length`], q * G * domeForces(i.D, i.f, t => domeAt(A, B, C, load, t, other)).up + pi * plan, 'kN', 'Fig. 27.4-2', ['để so sánh', 'for comparison'])
+      H2.push(H); const U2 = ctx.given(byArc ? [`Lực nâng, trường hợp ${load}, nếu nội suy theo góc θ`, `Uplift, case ${load}, if interpolated by angle θ`] : [`Lực nâng, trường hợp ${load}, nếu nội suy theo chiều dài cung`, `Uplift, case ${load}, if interpolated by arc length`], q * G * domeForces(i.D, i.f, t => domeAt(A, B, C, load, t, other)).up + pi * plan, 'kN', 'Fig. 27.4-2', ['để so sánh', 'for comparison'])
       if (U < U2 * (1 - 1e-4)) lower.push(load); if (U > U2 * (1 + 1e-4)) higher.push(load)
       ctx.result([`Trường hợp ${load}: lực nâng`, `Case ${load}: uplift`], U, 'kN'); ctx.result([`Trường hợp ${load}: lực ngang mái`, `Case ${load}: horizontal force on the roof`], H, 'kN')
     }
@@ -75,7 +75,7 @@ export const dome = {
     } else ctx.note('C&C: Hình 30.4-7 chỉ áp dụng khi h_{D}/D ≤ 0,5 và 0,2 ≤ f/D ≤ 0,5 nên không tính.', 'C&C: Fig. 30.4-7 applies only for h_{D}/D ≤ 0.5 and 0.2 ≤ f/D ≤ 0.5, so it is not calculated.')
     if (i.hD > 0) ctx.note('Lực gió lên thân trụ dưới chân vòm chưa gồm ở đây; tính bằng module ống khói, bồn chứa (Hình 29.5-1). Lực cắt tổng không nhỏ hơn giá trị khi bỏ qua mái (chú thích 7).', 'Wind on the cylinder below the springline is not included; use the chimney and tank module (Fig. 29.5-1). The total shear is not less than that found neglecting the roof (note 7).')
     ctx.note(...SURFACE_NOTE)
-    return { q, G, A, B, C }
+    return { q, G, A, B, C, pi, H: H2, at: ['A', 'B'].map(load => t => domeAt(A, B, C, load, t, place)) }
   },
   figure(i, { geometry: { q, G, A, B, C } }, vi) {
     const f = canvas(760, 300); const k = Math.min(360 / i.D, 170 / (i.hD + i.f)); const g = 260; const x0 = 380 - i.D * k / 2; const x1 = 380 + i.D * k / 2; const y = g - i.hD * k; const R = (i.D ** 2 / 4 + i.f ** 2) / (2 * i.f) * k

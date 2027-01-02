@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import RichText from './RichText.vue'
 import WindFigure3d from './WindFigure3d.vue'
-import { MAX_BANDS, PANELS, SAP_NONE, SAP_TABLES, TOTALS_NOTE, bandRange, bandTops, hasSapLoads, hasSampleNames, sapDefaults, sapLoads, sapShort, sapTable, sapText, sapZones, sharesCases } from '../../../../standards/wind/sap-loads.mjs'
+import { MAX_BANDS, SAP_NONE, SAP_TABLES, TOTALS_NOTE, bandRange, bandTops, hasSapLoads, hasSampleNames, sapDefaults, sapLoads, sapPanels, sapShort, sapTable, sapText, sapZones, sharesCases } from '../../../../standards/wind/sap-loads.mjs'
 import { hasSapOptions } from '../../../../standards/wind/sap-options.mjs'
 import { sapModels, sapTotals } from '../../../../standards/wind/sap-models.mjs'
 import { formats, say as pick } from '../wind/report.js'
@@ -47,7 +47,7 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
         <label v-if="input?.overhang">{{ m('Tiền tố mái đua', 'Prefix of overhangs') }}<input v-model.trim="form.overhang" type="text" maxlength="8" data-sap-field="overhang"></label>
         <label v-if="id === 'low-rise-envelope'">{{ m('Dải mép E', 'Edge strips E') }}<select v-model="form.edges" data-sap-field="edges"><option value="both">{{ m('Ở cả hai góc, 8 trường hợp', 'At both corners, 8 patterns') }}</option><option value="each">{{ m('Lần lượt từng góc, 16 trường hợp', 'Each corner in turn, 16 patterns') }}</option><option value="none">{{ m('Mô hình không chia dải mép', 'Model without edge strips') }}</option></select></label>
         <label v-if="plane">{{ m('Hướng gió', 'Wind along') }}<select v-model="form.axis" data-sap-field="axis"><option value="Y">{{ m('Trục Y, tấm dọc trục X', 'Y, panel along X') }}</option><option value="X">{{ m('Trục X, tấm dọc trục Y', 'X, panel along Y') }}</option></select></label>
-        <label v-if="id === 'arched-roof'">{{ m('Số tấm phẳng trên vòm', 'Flat areas over the arch') }}<select v-model="form.panels" data-sap-field="panels"><option v-for="n in PANELS" :key="n" :value="n">{{ n }}</option></select></label>
+        <label v-if="id === 'arched-roof' || id === 'domed-roof'">{{ id === 'arched-roof' ? m('Số tấm phẳng trên vòm', 'Flat areas over the arch') : m('Số múi của vòm', 'Sectors of the dome') }}<select v-model="form.panels" data-sap-field="panels"><option v-for="n in sapPanels(id)" :key="n" :value="n">{{ n }}</option></select></label>
         <template v-if="range">
           <label>{{ table.name === SAP_TABLES.area.name ? m('Số dải tường đến mép mái', 'Wall bands up to the eave') : m('Số đoạn theo chiều cao', 'Segments over the height') }}<select v-model="form.bands" data-sap-field="bands"><option v-for="n in MAX_BANDS" :key="n" :value="n">{{ n }}</option></select></label>
           <label v-for="k in form.bands - 1" :key="k">{{ m(`Cao độ đỉnh đoạn ${k} (m)`, `Top of segment ${k} (m)`) }}<input :value="form.tops[k - 1]" type="number" step="any" :placeholder="evenTop(k - 1)" :data-sap-field="`top${k}`" @input="form.tops[k - 1] = toNumber($event.target.value)"></label></template>

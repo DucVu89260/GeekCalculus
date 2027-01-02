@@ -6,17 +6,19 @@
  */
 import { bandPressure, gustQuiet, velocityQuiet } from './common.mjs'
 import { areaReduction, flatRoof, leewardRoof, leewardWall, windwardRoof } from './directional.mjs'
-import { CASE_B, caseA } from './low-rise.mjs'
+import { caseA, caseB } from './low-rise.mjs'
 import { ALONG } from './roofs.mjs'
 import { hasSapOptions, withOptions } from './sap-options.mjs'
-import { arched, equipment, lattice, mast, solid, stack } from './sap-structures.mjs'
+import { arched, domed, equipment, lattice, mast, solid, stack } from './sap-structures.mjs'
 
 /** Prefix of the main areas by calculator. Parapets and overhangs have their own, so one model can hold every part. */
-export const SAP_PREFIX = Object.freeze({ 'low-rise-envelope': 'L', 'directional-building': 'H', 'free-roof': 'CN', 'arched-roof': 'AR', 'solid-sign': 'SN', 'open-sign': 'OS', 'chimney-tank': 'TK', 'trussed-tower': 'TW', 'rooftop-equipment': 'RE' })
+export const SAP_PREFIX = Object.freeze({ 'low-rise-envelope': 'L', 'directional-building': 'H', 'free-roof': 'CN', 'arched-roof': 'AR', 'domed-roof': 'DM', 'solid-sign': 'SN', 'open-sign': 'OS', 'chimney-tank': 'TK', 'trussed-tower': 'TW', 'rooftop-equipment': 'RE' })
 export const MAX_BANDS = 12
-export const sapDefaults = id => ({ on: false, scheme: 'zone', main: SAP_PREFIX[id] ?? 'W', parapet: 'PA', overhang: 'OH', edges: 'both', cases: 'first', bands: ['chimney-tank', 'trussed-tower'].includes(id) ? 5 : 3, tops: [], axis: 'Y', panels: 8, torsion: false, both: false, least: false })
+export const sapDefaults = id => ({ on: false, scheme: 'zone', main: SAP_PREFIX[id] ?? 'W', parapet: 'PA', overhang: 'OH', edges: 'both', cases: 'first', bands: ['chimney-tank', 'trussed-tower'].includes(id) ? 5 : 3, tops: [], axis: 'Y', panels: id === 'domed-roof' ? 16 : 8, torsion: false, both: false, least: false })
 /** Number of flat areas over an arch, equal in plan. */
 export const PANELS = [4, 8, 12, 16, 20, 24]
+/** Flat areas over an arch, or sectors of a dome. */
+export const sapPanels = id => (id === 'domed-roof' ? PANELS.slice(1, 4) : PANELS)
 /** Calculators whose pattern numbers can follow a low-rise building or one of Chapter 27. */
 export const sharesCases = id => id === 'free-roof' || id === 'rooftop-equipment'
 /** Heights between which the form divides the walls or the structure, or null where it does not. */
@@ -31,7 +33,7 @@ export function sapForm(id, value) {
   const d = sapDefaults(id); if (!value || typeof value !== 'object') return d
   const size = v => (Number.isFinite(v) && v > 0 ? v : null); const one = (key, list) => (list.includes(value[key]) ? value[key] : d[key]); const prefix = key => (typeof value[key] === 'string' && PREFIX.test(value[key]) ? value[key] : d[key])
   const scheme = hasSampleNames(id) ? one('scheme', ['zone', 'sample']) : d.scheme
-  return { on: value.on === true, scheme, main: scheme === 'sample' && value.main === '' ? '' : prefix('main'), parapet: prefix('parapet'), overhang: prefix('overhang'), edges: one('edges', ['both', 'each', 'none']), cases: sharesCases(id) ? one('cases', ['first', 'both']) : d.cases, axis: one('axis', ['Y', 'X']), panels: one('panels', PANELS), torsion: hasSapOptions(id) && value.torsion === true, both: id === 'directional-building' && value.both === true, least: hasSapOptions(id) && value.least === true, bands: Number.isInteger(value.bands) && value.bands >= 1 && value.bands <= MAX_BANDS ? value.bands : d.bands, tops: Array.isArray(value.tops) ? value.tops.slice(0, MAX_BANDS).map(size) : [] }
+  return { on: value.on === true, scheme, main: scheme === 'sample' && value.main === '' ? '' : prefix('main'), parapet: prefix('parapet'), overhang: prefix('overhang'), edges: one('edges', ['both', 'each', 'none']), cases: sharesCases(id) ? one('cases', ['first', 'both']) : d.cases, axis: one('axis', ['Y', 'X']), panels: one('panels', sapPanels(id)), torsion: hasSapOptions(id) && value.torsion === true, both: id === 'directional-building' && value.both === true, least: hasSapOptions(id) && value.least === true, bands: Number.isInteger(value.bands) && value.bands >= 1 && value.bands <= MAX_BANDS ? value.bands : d.bands, tops: Array.isArray(value.tops) ? value.tops.slice(0, MAX_BANDS).map(size) : [] }
 }
 
 export const PLACE = { 1: ['Tường dọc, Y = 0', 'Long wall, Y = 0'], 2: ['Mái phía Y = 0', 'Roof next to Y = 0'], 3: ['Mái phía Y = D', 'Roof next to Y = D'], 4: ['Tường dọc, Y = D', 'Long wall, Y = D'], 5: ['Tường hồi, X = 0', 'End wall, X = 0'], 6: ['Tường hồi, X = W', 'End wall, X = W'], 7: ['Mái dốc đầu hồi, X = 0', 'End slope, X = 0'], 8: ['Mái dốc đầu hồi, X = W', 'End slope, X = W'], 9: ['Mái phẳng phía trên', 'Flat top'] }
@@ -66,9 +68,9 @@ const LEE = ['khuất gió', 'leeward']; const MEET = ['đón gió', 'windward']
 const parapets = (form, list, qp) => [1, 4, 5, 6].map(face => ({ area: `${form.parapet}${face}`, part: 'parapet', face, name: more(PLACE[face], 'parapet', 'parapet'), zones: list.map(p => ((p.axis === 'X') !== (face > 4) ? NONE : faces(face, p) ? MEET : LEE)), values: list.map(p => ((p.axis === 'X') !== (face > 4) ? null : qp * (faces(face, p) ? 1.5 : -1))) }))
 
 function lowRise(i, { q, GCpi, theta, a }, form, corners = form.edges === 'each') {
-  const list = patterns({ corners }); const A = caseA(theta); const edged = form.edges !== 'none'; const hip = i.roof === 'hip'
+  const list = patterns({ corners }); const A = caseA(theta); const B = caseB(i.roof, A); const edged = form.edges !== 'none'; const hip = i.roof === 'hip'
   // Half of an end slope: zone 2 or 3 like the long slope on its side, all of it in the edge strip (Fig. C28.4-2).
-  const on = (k, p) => (k.half ? zoneOn(k.half + 1, edged ? sideOf(k.face) : undefined, p) : zoneOn(k.face, k.strip, p)); const C = (k, p) => { const z = on(k, p); return z === null ? null : (p.axis === 'Y' ? A : CASE_B)[z] }
+  const on = (k, p) => (k.half ? zoneOn(k.half + 1, edged ? sideOf(k.face) : undefined, p) : zoneOn(k.face, k.strip, p)); const C = (k, p) => { const z = on(k, p); return z === null ? null : (p.axis === 'Y' ? A : B)[z] }
   const areas = [...[1, 2, 3, 4, 5, 6].map(face => ({ face })), ...(edged ? [1, 2].flatMap(strip => [1, 2, 3, 4, 5, 6].map(face => ({ face, strip }))) : []), ...(hip ? hipEnds() : [])]
   const named = ({ face, strip, half }) => (half ? halfName({ face, half }) : strip ? more(PLACE[face], `dải mép tại ${face > 4 ? 'Y' : 'X'} = ${strip === 1 ? '0' : face > 4 ? 'D' : 'W'}`, `edge strip at ${face > 4 ? 'Y' : 'X'} = ${strip === 1 ? '0' : face > 4 ? 'D' : 'W'}`) : PLACE[face]); const tail = ({ face, strip, half }) => `${face}${strip ? `E${strip}` : half ? `-${half}` : ''}`; const label = k => (sampled(form) && !k.strip ? `${SAMPLE[k.face]}${k.half ? `-${k.half}` : ''}` : tail(k))
   const zone = (k, p) => { const z = on(k, p) ?? ''; return [z, z] }
@@ -151,7 +153,7 @@ function openRoof(i, { q, drawn, key }, form) {
     ...(i.theta <= 5 && i.fascia > 0 ? [['Tải lên diềm mái không nằm trong bảng.', 'The load on the fascia is not in the table.']] : []), ['Tải tối thiểu 27.4.7 phải xét riêng.', 'Consider the minimum load of 27.4.7 separately.']] }
 }
 
-const BUILD = { 'low-rise-envelope': lowRise, 'directional-building': allHeights, 'free-roof': openRoof, 'arched-roof': arched, 'solid-sign': solid, 'open-sign': lattice, 'chimney-tank': stack, 'trussed-tower': mast, 'rooftop-equipment': equipment }
+const BUILD = { 'low-rise-envelope': lowRise, 'directional-building': allHeights, 'free-roof': openRoof, 'arched-roof': arched, 'domed-roof': domed, 'solid-sign': solid, 'open-sign': lattice, 'chimney-tank': stack, 'trussed-tower': mast, 'rooftop-equipment': equipment }
 export const hasSapLoads = id => Object.hasOwn(BUILD, id)
 /** { patterns, rows: [{ area, part, face, strip?, band?, roof?, name, values }], notes } or { error }. Input and geometry are those of a computed result. */
 export function sapLoads(id, input, geometry, form) {
@@ -204,6 +206,5 @@ export const SAP_NONE = Object.freeze({
   'low-rise-simplified': more2(NET, ' Hãy dùng module Nhà thấp tầng (Hình 28.4-1) với cùng số liệu.', ' Use the low-rise building module (Fig. 28.4-1) with the same data.'), 'directional-simplified': more2(NET, ' Hãy dùng module Nhà mọi chiều cao (Hình 27.4-1) với cùng số liệu.', ' Use the module for buildings of all heights (Fig. 27.4-1) with the same data.'),
   'cladding-low-rise': more2(MEMBER, ' Mái răng cưa và mái nhiều nhịp: ASCE 7-10 chỉ có hệ số bao che (Hình 30.4-4, 30.4-6), không có hệ số cho hệ chịu lực chính, nên không lập bảng cho khung chính.', ' Sawtooth and multispan roofs: ASCE 7-10 has cladding coefficients only (Figs. 30.4-4, 30.4-6), none for the main wind force resisting system, so there is no table for the main frame.'), 'cladding-low-rise-simplified': MEMBER, 'cladding-high-rise': MEMBER, 'cladding-simplified': MEMBER, 'cladding-open': MEMBER,
   'attached-sign': ['Biển gắn tường dùng áp lực bao che của Chương 30 cho cấu kiện và liên kết của biển. Tải lên khung chính đã nằm trong áp lực tường của nhà, không cộng thêm.', 'A sign on a wall uses the cladding pressures of Chapter 30 for its members and connections. The main frame already carries the wall pressure of the building; do not add to it.'],
-  'domed-roof': ['Bảng cho mái vòm đang chờ duyệt cách chia tấm.', 'The table for domes awaits approval of how the surface is divided.'],
 })
 function more2(pair, vi, en) { return [pair[0] + vi, pair[1] + en] }

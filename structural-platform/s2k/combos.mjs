@@ -1,8 +1,9 @@
 /**
  * Load combinations of ASCE 7-10, 7-16 and 7-22, strength design (LRFD) and allowable stress design (ASD).
  *
- * ASCE 7-10: 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2, read in the original. ASCE 7-16 has the same factors under 2.3.1, 2.3.6,
- * 2.4.1, 2.4.5; 7-22 changes the snow factors (see combo_classifier.py for the source). Those two originals were not read.
+ * ASCE 7-10: 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2, and ASCE 7-22: 2.3.1, 2.3.6, 2.4.1, 2.4.5, 12.4.2, 12.4.3 (printed pp. 7 to 9,
+ * 121, 122), read in the originals; 7-22 changes the snow factors. ASCE 7-16 has the factors of 7-10 under the clauses of
+ * 7-22; its original was not read.
  * Crane loads are live loads (4.9). H, F, T, ice, flood and tornado loads are not generated.
  * ASCE 7-10 prints 0.10 S_DS in ASD combination 6 of 12.4.2.3 and 0.105 in 12.4.3.2; 0.105 = 0.75 x 0.14 is used.
  */
@@ -33,8 +34,10 @@ const sum = names => Object.fromEntries(names.map(n => [n, 1]))
 const SNOW = { '7-10': { u2: 0.5, u3: 1.6, ue: 0.2, a: 1, ae: 0.75 }, '7-16': { u2: 0.5, u3: 1.6, ue: 0.2, a: 1, ae: 0.75 }, '7-22': { u2: 0.3, u3: 1, ue: 0.15, a: 0.7, ae: 0.1 } }
 const CLAUSES = {
   '7-10': { u1: '2.3.2-1', u2: '2.3.2-2', u3: '2.3.2-3', u4: '2.3.2-4', u6: '2.3.2-6', ue: '12.4.2.3-5', ue7: '12.4.2.3-7', uo: '12.4.3.2-5', uo7: '12.4.3.2-7', a1: '2.4.1-1', a2: '2.4.1-2', a3: '2.4.1-3', a4: '2.4.1-4', a5: '2.4.1-5', a6: '2.4.1-6a', a7: '2.4.1-7', ae5: '12.4.2.3-5 (ASD)', ae6: '12.4.2.3-6 (ASD)', ae8: '12.4.2.3-8 (ASD)', ao5: '12.4.3.2-5 (ASD)', ao6: '12.4.3.2-6 (ASD)', ao8: '12.4.3.2-8 (ASD)' },
-  later: { u1: '2.3.1-1', u2: '2.3.1-2', u3: '2.3.1-3', u4: '2.3.1-4', u6: '2.3.1-5', ue: '2.3.6-6', ue7: '2.3.6-7', uo: '2.3.6-6 (Ω₀)', uo7: '2.3.6-7 (Ω₀)', a1: '2.4.1-1', a2: '2.4.1-2', a3: '2.4.1-3', a4: '2.4.1-4', a5: '2.4.1-5', a6: '2.4.1-6', a7: '2.4.1-7', ae5: '2.4.5-8', ae6: '2.4.5-9', ae8: '2.4.5-10', ao5: '2.4.5-8 (Ω₀)', ao6: '2.4.5-9 (Ω₀)', ao8: '2.4.5-10 (Ω₀)' },
+  '7-16': { u1: '2.3.1-1', u2: '2.3.1-2', u3: '2.3.1-3', u4: '2.3.1-4', u6: '2.3.1-5', ue: '2.3.6-6', ue7: '2.3.6-7', uo: '2.3.6-6 (Ω₀)', uo7: '2.3.6-7 (Ω₀)', a1: '2.4.1-1', a2: '2.4.1-2', a3: '2.4.1-3', a4: '2.4.1-4', a5: '2.4.1-5', a6: '2.4.1-6', a7: '2.4.1-7', ae5: '2.4.5-8', ae6: '2.4.5-9', ae8: '2.4.5-10', ao5: '2.4.5-8 (Ω₀)', ao6: '2.4.5-9 (Ω₀)', ao8: '2.4.5-10 (Ω₀)' },
 }
+// ASCE 7-22 numbers the basic combinations 1a to 7a; 1b and so on are those with flood and ice.
+CLAUSES['7-22'] = Object.fromEntries(Object.entries(CLAUSES['7-16']).map(([k, v]) => [k, /^2\.[34]\.1-/.test(v) ? `${v}a` : v]))
 
 /** Roof live load: an undivided pattern acts alone; each part acts alone and, when nothing stands for the full load, all parts act together. */
 export function roofLiveStates(names) {
@@ -84,7 +87,7 @@ export function checkSettings(patterns, settings) {
 
 /** Every combination as a generator of { method, clause, group, set }, before duplicates are removed. */
 function* instances(patterns, s) {
-  const by = k => patterns.filter(p => symbolOf(p) === k).map(p => p.name); const c = CLAUSES[s.edition] ?? CLAUSES.later; const snow = SNOW[s.edition]
+  const by = k => patterns.filter(p => symbolOf(p) === k).map(p => p.name); const c = CLAUSES[s.edition]; const snow = SNOW[s.edition]
   const dead = sum(by('D')); const firm = sum(by('D').filter(n => !isHanging(n))); const hangs = by('D').some(isHanging)
   const uplift = !hangs || s.hangingUplift === 'with' ? [dead] : s.hangingUplift === 'without' ? [firm] : [dead, firm]
   const floor = by('L').length ? [sum(by('L')), ...(s.absent ? [{}] : [])] : [{}]

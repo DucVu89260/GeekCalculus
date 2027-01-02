@@ -1,7 +1,7 @@
 # Repository implementation plan
 
 ## s2k generator
-New SAP2000 model as an .s2k file: load patterns, ASCE 7-10/16/22 combinations, materials and prismatic sections, in `structural-platform/s2k`; page `loads/s2k`, guide `frontend/vue/COMBO-GENERATOR.md`. Done and imported into SAP2000 26.2.0. Open: check the 7-16 and 7-22 factors against the original standards; confirm the rules for two cranes and for cranes in an earthquake.
+New SAP2000 model as an .s2k file: load patterns, ASCE 7-10/16/22 combinations, materials and prismatic sections, in `structural-platform/s2k`; page `loads/s2k`, guide `frontend/vue/COMBO-GENERATOR.md`. Done and imported into SAP2000 26.2.0. Open: check the 7-16 factors against the original standard (7-22 is done); confirm the rules for two cranes and for cranes in an earthquake.
 
 ## Material library
 Seeded standard materials (steel, bolts, chemical anchors, electrodes, concrete, rebar) with Vietnamese equivalents, edited by administrators only. Done: generator, seeder, backup and restore, admin page, browser demo, and the calculators: connections, CFS, Deck Slab, I/H, hollow and open sections and the crane beam take their grades from it (`structural-platform/materials/library.mjs`). SAP2000 pages take the material from the model.

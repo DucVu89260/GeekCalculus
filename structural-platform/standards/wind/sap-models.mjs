@@ -3,7 +3,7 @@ import { add, centroid, scene } from './scene.mjs'
 import { PAIR, RAD, building, drawBuilding, m, onRoof, onWall, openRoof, outward, parapet, rect, steel, wall } from './models.mjs'
 import { MUTED, WALL, local } from './figure.mjs'
 import { roofFace } from './sap-loads.mjs'
-import { archShape } from './sap-structures.mjs'
+import { archShape, domeShape } from './sap-structures.mjs'
 
 /** Main areas on the building, as pieces of its walls and roof faces. Edge strips come last and cover the face below them. */
 function sapPieces(i, { theta, a }, loads) {
@@ -103,6 +103,15 @@ function archSap(i, loads, vi, { arrows, views }) {
   const shown = { ...loads, rows: loads.rows.map(r => (r.band ? { ...r, band: r.band.map(at) } : { ...r, y: r.y.map(y => y * S / i.S) })) }; const k = archParts({ S, W: 38, he, f }, shown); const diagram = exploded(k.walls, k.roof, f + 17, { az: -125, el: 30 }, vi)
   const t = archParts(i, loads); const s = t.walls; s.items.push(...t.roof.items); s.legend.push(`S = ${m(i.S, vi)}`, `W = ${m(i.W, vi)}`, `f = ${m(i.f, vi)}`); arrows(s); return [diagram, ...views(s)]
 }
+/** Plan of the dome, where every area is seen, then the dome to scale. */
+function domeSap(i, loads, vi, { arrows, views }) {
+  const sectors = loads.rows.filter(r => r.ring === 0).length; const shade = r => [PAIR[2], PAIR[3], PAIR[9]][r.ring]
+  const draw = (s, shape, lift, flat) => { for (const r of loads.rows) { const [j, k] = [r.ring, r.sector]; const P = (a, b) => { const p = shape.joint(a, b); return [p[0], p[1], flat ? 0 : p[2] + lift] }; const p = [P(j, k), P(j, k + 1), ...(j < 2 ? [P(j + 1, k + 1)] : []), P(j + 1, k)]; s.face(p, shade(r)); const t = 2 * Math.PI * (k + 0.5) / sectors; const at = flat ? [0.5, 0.5, 0.84][j] * shape.radius(j) + [0.5, 0.5, 0][j] * shape.radius(j + 1) : 0; if (flat || j < 2) s.label(flat ? [at * Math.cos(t), at * Math.sin(t), 0.01] : centroid(p), flat ? [0, 0, 1] : outward(null, p), r.area) } }
+  const plan = scene(); const round = { radius: j => [15, 12.4, 9.6, 0][j], joint: (j, k) => { const r = [15, 12.4, 9.6, 0][j]; const t = 2 * Math.PI * k / sectors; return [r * Math.cos(t), r * Math.sin(t), 0] } }; draw(plan, round, 0, true)
+  for (const [name, d] of [['X', [1, 0, 0]], ['Y', [0, 1, 0]]]) { const from = d.map(v => v * 15.4); const to = d.map(v => v * 18.5); plan.line(from, to, { color: AXIS, w: 2 }); plan.label(d.map(v => v * 19.6), [0, 0, 1], name, { fill: AXIS }) }
+  const s = scene(); draw(s, domeShape(i, sectors), i.hD); s.legend.push(`D = ${m(i.D, vi)}`, `h_{D} = ${m(i.hD, vi)}`, `f = ${m(i.f, vi)}`); arrows(s)
+  return [{ key: 'all', tab: vi ? 'Sơ đồ đủ các tấm' : 'All areas', title: vi ? 'Sơ đồ tên tấm trong SAP2000, nhìn từ trên xuống, bề rộng các vành không theo tỉ lệ' : 'Area names in SAP2000, seen from above, widths of the rings not to scale', scene: plan, view: { az: -90, el: 89 }, size: { width: 760, height: 700 }, free: true }, ...views(s).map((t, k) => { const from = [vi ? 'Nhìn từ phía −X, −Y' : 'From −X, −Y', vi ? 'Nhìn từ phía +X, +Y' : 'From +X, +Y'][k]; return { ...t, tab: from, title: `${vi ? 'Tên tấm trong SAP2000' : 'Area names in SAP2000'}. ${from}` } })]
+}
 /** A panel in equal strips, so the names stay readable. */
 function signSap(i, loads, vi) {
   const s = scene(); const n = loads.rows.length; const w = Math.max(4, 24 / n); const h = 9; const base = i.s < i.h - 1e-6 ? 5 : 0; const turned = loads.patterns[0][1] === 'X'; const P = (x, z) => (turned ? [0, x, z] : [x, 0, z]); const normal = turned ? [-1, 0, 0] : [0, -1, 0]
@@ -129,4 +138,4 @@ function equipmentSap(i, loads, vi) {
   const c = P(0.5, 0.5, 0.5); for (const d of [[0.35, 0, 0], [0, 0.35, 0], [0, 0, 0.35]]) s.line(add(c, d, -1), add(c, d), { color: '#c0392b', w: 4 }); both(s, add(c, [0, 0, 1.3]), [0, -1, 0.3], loads.rows[0].area); axes(s, 4, [-4.5, -4.5, 0])
   return [{ key: 'all', title: `${title(vi, NOT_TO_SCALE)}. ${vi ? 'Nét đứt: liên kết cứng tới điểm đỡ' : 'Dashed: rigid links to the supports'}`, scene: s, view: { az: -60, el: 26 }, size: { width: 760, height: 420 }, free: true }]
 }
-const OWN = { 'arched-roof': archSap, 'solid-sign': signSap, 'open-sign': signSap, 'chimney-tank': stackSap, 'trussed-tower': mastSap, 'rooftop-equipment': equipmentSap }
+const OWN = { 'arched-roof': archSap, 'domed-roof': domeSap, 'solid-sign': signSap, 'open-sign': signSap, 'chimney-tank': stackSap, 'trussed-tower': mastSap, 'rooftop-equipment': equipmentSap }

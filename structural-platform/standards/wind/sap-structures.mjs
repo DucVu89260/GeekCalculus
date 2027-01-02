@@ -36,6 +36,33 @@ export function arched(i, { q, G, c, h, pi }, form) {
       ['Gió dọc trục: cả vòm lấy giá trị của dải bất lợi nhất, thiên về an toàn.', 'Wind along the axis: the whole arch takes the most unfavourable strip, which is conservative.'], ['Tải tối thiểu 27.4.7 và trường hợp 2, 3, 4 của Hình 27.4-8 phải xét riêng.', 'Consider the minimum load of 27.4.7 and cases 2, 3 and 4 of Fig. 27.4-8 separately.']] }
 }
 
+/** Rings of a dome from the springline to the top, and the angle of the meridian at each cut. */
+export const DOME_RINGS = 3
+export function domeShape({ D, f }, sectors) {
+  const a = D / 2; const R = (a * a + f * f) / (2 * f); const half = Math.acos((R - f) / R)
+  const radius = j => R * Math.sin(half * (1 - j / DOME_RINGS)); const height = j => R * Math.cos(half * (1 - j / DOME_RINGS)) - (R - f)
+  return { R, radius, height, joint: (j, k) => { const t = 2 * Math.PI * k / sectors; return [radius(j) * Math.cos(t), radius(j) * Math.sin(t), height(j)] } }
+}
+/** Domes: flat areas between meridians and rings. Each takes the vertical load of its true piece of the sphere, so the uplift of the report is kept. */
+export function domed(i, { q, G, pi, H, at }, form) {
+  const sectors = form.panels; const shape = domeShape(i, sectors); const { R } = shape; const list = patterns({ second: true }); const inside = p => (p.k === 1 ? -pi : pi)
+  const share = (2 * Math.PI / sectors) / Math.sin(2 * Math.PI / sectors) // plan area of the true piece over that of the flat area
+  const mean = (j, k, p) => { const n = 12; const cp = at[p.second ? 1 : 0]; const [r1, r0] = [shape.radius(j), shape.radius(j + 1)]; let sum = 0; let plan = 0
+    for (let u = 0; u < n; u += 1) for (let v = 0; v < n; v += 1) { const r = r0 + (r1 - r0) * (u + 0.5) / n; const t = 2 * Math.PI * (k + (v + 0.5) / n) / sectors; const x = p.sign * r * (p.axis === 'X' ? Math.cos(t) : Math.sin(t)); const top = Math.sqrt(Math.max(R * R - x * x, 0)) - (R - i.f); sum += cp(Math.atan2(top, -x) * 180 / Math.PI) * r; plan += r }
+    return sum / plan }
+  const rows = []; const deg = k => 360 * k / sectors
+  for (let j = 0; j < DOME_RINGS; j += 1) for (let k = 0; k < sectors; k += 1) {
+    const ring = [shape.joint(j, k), shape.joint(j, k + 1), ...(j < DOME_RINGS - 1 ? [shape.joint(j + 1, k + 1)] : []), shape.joint(j + 1, k)]; const v = [0, 0, 0]
+    for (let n = 2; n < ring.length; n += 1) { const [a, b] = [ring[n - 1], ring[n]].map(t => t.map((c, m) => c - ring[0][m])); for (const m of [0, 1, 2]) v[m] -= (a[(m + 1) % 3] * b[(m + 2) % 3] - a[(m + 2) % 3] * b[(m + 1) % 3]) / 2 }
+    rows.push({ face: j === 0 ? 2 : j === 1 ? 9 : 3, ring: j, sector: k, area: `${form.main}${j + 1}-${k + 1}`, part: 'main', roof: true, v, name: [`Vành ${j + 1}, góc ${n2(deg(k))} đến ${n2(deg(k + 1))}°`, `Ring ${j + 1}, ${n2(deg(k), false)} to ${n2(deg(k + 1), false)}°`], zones: list.map(p => [true, false].map(vi => [false, true].map(second => `${second ? 'B' : 'A'}: ${n2(mean(j, k, { ...p, second }), vi).replace('-', '−')}`).join('; '))), values: list.map(p => share * (q * G * mean(j, k, p) + inside(p))) })
+  }
+  return { patterns: list.map(p => p.name), rows, report: list.map(p => H[p.second ? 1 : 0]), axes: ['Gốc tọa độ tại tâm vòm; múi 1 bắt đầu từ trục +X và đánh số ngược chiều kim đồng hồ; vành 1 nằm ở chân vòm. Dấu + và − của tên tải là chiều gió.', 'The origin is at the centre of the dome; sector 1 starts at +X and the numbers run counterclockwise; ring 1 is at the springline. + and − in a pattern name give the direction of the wind.'],
+    numbers: ['Số 1, 2: trường hợp A với +GC_{pi}, −GC_{pi}; số 3, 4: trường hợp B với +GC_{pi}, −GC_{pi} (Hình 27.4-2, chú thích 1).', 'Numbers 1, 2: case A with +GC_{pi}, −GC_{pi}; 3, 4: case B with +GC_{pi}, −GC_{pi} (Fig. 27.4-2, note 1).'], notes: [
+      [`Vòm chia thành ${DOME_RINGS} vành có chiều dài cung bằng nhau và ${sectors} múi đều nhau; nút nằm trên mặt cầu. Mỗi tấm nhận một giá trị: C_{p} trung bình trên phần mặt cầu của nó; bảng vùng gió ghi C_{p} trung bình của trường hợp A và B.`, `The dome is divided into ${DOME_RINGS} rings of equal arc length and ${sectors} equal sectors, with the joints on the sphere. Each area takes one value: the mean C_{p} over its piece of the sphere; the zone table gives it for cases A and B.`],
+      [`Áp lực đã nhân ${n2(share)} để bù phần diện tích bằng mất đi khi thay cung tròn bằng tấm phẳng, nên tổng lực nâng bằng đúng thuyết minh; lực ngang sai khác nhỏ, xem bảng kiểm tra.`, `The pressures are multiplied by ${n2(share, false)} for the plan area lost by flat areas, so the total uplift equals the report; the horizontal force differs slightly, see the check table.`],
+      ...(i.hD > 0 ? [['Tải lên thân trụ dưới chân vòm không nằm trong bảng; dùng module ống khói, bồn chứa.', 'The load on the cylinder below the springline is not in the table; use the chimney and tank module.']] : []), ['Trường hợp A và B đều phải xét; tải tối thiểu 27.4.7 xét riêng.', 'Consider both cases A and B, and the minimum load of 27.4.7 separately.']] }
+}
+
 /** Plane structures: the wind is normal to the panel, along the global axis `form.axis`. */
 const plane = (form, count) => Array.from({ length: count }, (_, k) => [1, -1].map(sign => ({ name: `W${form.axis}${k + 1}${sign > 0 ? '+' : '-'}`, k: k + 1, sign }))).flat()
 const along = (form, v) => (form.axis === 'X' ? [v, 0, 0] : [0, v, 0])

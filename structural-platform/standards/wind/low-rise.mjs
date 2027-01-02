@@ -9,7 +9,8 @@ const CASE_A = [[5, [0.4, -0.69, -0.37, -0.29, 0.61, -1.07, -0.53, -0.43]], [20,
 const NAMES_A = ['1', '2', '3', '4', '1E', '2E', '3E', '4E']
 export const CASE_B = { 1: -0.45, 2: -0.69, 3: -0.37, 4: -0.45, 5: 0.4, 6: -0.29, '1E': -0.48, '2E': -1.07, '3E': -0.53, '4E': -0.48, '5E': 0.61, '6E': -0.43 }
 export const caseA = theta => Object.fromEntries(NAMES_A.map((z, k) => [z, linear(CASE_A.map(([t, v]) => [t, v[k]]), theta)]))
-export { CASE_B as caseB }
+/** Load case B. Hip roofs take the roof zones from the case A table (Fig. C28.4-2, note 1). */
+export const caseB = (roof, A) => (roof === 'hip' ? { ...CASE_B, ...Object.fromEntries(['2', '3', '2E', '3E'].map(z => [z, A[z]])) } : CASE_B)
 
 const geometrySection = more => ({ title: ['Hình dạng nhà', 'Building geometry'], fields: [
   pick('roof', 'Dạng mái', 'Roof', 'gable', [['gable', 'Hai dốc', 'Gable'], ['hip', 'Bốn dốc', 'Hip'], ['flat', 'Bằng', 'Flat']]),
@@ -37,13 +38,13 @@ export const envelopeFull = {
     const { theta, rise, h, a } = geometry(ctx, i, 'Fig. 28.4-1'); const options = { floor30: true, table: '28.3-1', equation: '28.3-1' }
     const { q } = velocityAt(ctx, i, h, { ...options, name: 'h' }); const { GCpi } = internalPressure(ctx, i)
     const zone2 = (L, name) => ctx.calc(name, 'min(0.5L; 2.5h_{e})', 'min(0.5 · [L]; 2.5 · [e])', { L, e: i.he }, 'm', ['Hình 28.4-1, chú thích 8', 'Fig. 28.4-1, note 8'])
-    const A = caseA(theta); const row = (z, g) => [z, g, q * g, q * (g - GCpi), q * (g + GCpi)]; const head = [['Vùng', 'Zone'], 'GC_{pf}', 'q_{h}GC_{pf} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']]
+    const A = caseA(theta); const caseBs = caseB(i.roof, A); const row = (z, g) => [z, g, q * g, q * (g - GCpi), q * (g + GCpi)]; const head = [['Vùng', 'Zone'], 'GC_{pf}', 'q_{h}GC_{pf} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']]
     ctx.block('Trường hợp A, gió vuông góc đỉnh mái', 'Load case A, wind normal to the ridge')
     ctx.calc(['p, vùng 1', 'p, zone 1'], 'q_{h}(GC_{pf} − GC_{pi})', '[q] · ([g] − (−[i]))', { q, g: A[1], i: GCpi }, 'kPa', 'Eq. 28.4-1'); ctx.table(['Áp lực thiết kế', 'Design pressures'], head, NAMES_A.map(z => row(z, A[z])), 'Fig. 28.4-1', { 1: 3 })
     { const k = CASE_A.findIndex(r => r[0] >= theta - 1e-9); if (k > 0 && CASE_A[k][0] - theta > 1e-9) ctx.text(`GC_{pf} nội suy tuyến tính giữa θ = ${CASE_A[k - 1][0]}° và ${CASE_A[k][0]}°.`, `GC_{pf} is interpolated between θ = ${CASE_A[k - 1][0]}° and ${CASE_A[k][0]}°.`) }
     if (rise > 0) zone2(i.D, ['Bề rộng vùng 2 tính từ mép mái', 'Zone 2 width from the eave'])
     ctx.block('Trường hợp B, gió song song đỉnh mái', 'Load case B, wind parallel to the ridge')
-    ctx.table(['Áp lực thiết kế', 'Design pressures'], head, ['1', '2', '3', '4', '5', '6', '1E', '2E', '3E', '4E', '5E', '6E'].map(z => row(z, CASE_B[z])), 'Fig. 28.4-1', { 1: 2 }); zone2(i.W, ['Bề rộng vùng 2 tính từ mép đón gió', 'Zone 2 width from the windward edge'])
+    ctx.table(['Áp lực thiết kế', 'Design pressures'], head, ['1', '2', '3', '4', '5', '6', '1E', '2E', '3E', '4E', '5E', '6E'].map(z => row(z, caseBs[z])), i.roof === 'hip' ? ['Hình 28.4-1; C28.4-2, chú thích 1', 'Fig. 28.4-1; C28.4-2, note 1'] : 'Fig. 28.4-1', { 1: i.roof === 'hip' ? 3 : 2 }); if (i.roof === 'hip') ctx.text('Mái bốn dốc: vùng mái 2, 3, 2E, 3E của trường hợp B lấy theo bảng của trường hợp A (Hình C28.4-2, chú thích 1).', 'Hip roof: the roof zones 2, 3, 2E and 3E of case B come from the case A table (Fig. C28.4-2, note 1).'); zone2(i.W, ['Bề rộng vùng 2 tính từ mép đón gió', 'Zone 2 width from the windward edge'])
     const torsion = h > 30 * FT
     ctx.block('Trường hợp xoắn', 'Torsional load cases')
     ctx.text('Vùng 1T đến 6T lấy 25% áp lực thiết kế toàn phần của vùng 1 đến 6; tải khác giữ nguyên. Áp dụng lần lượt tại từng góc nhà.', 'Zones 1T to 6T take 25% of the full design pressure of zones 1 to 6; the other pressures are unchanged. Apply at each corner in turn.')
@@ -68,7 +69,7 @@ export const envelopeFull = {
     const end = i.D * i.he + (i.roof === 'gable' ? i.D * rise / 2 : 0); const endEdge = a * i.he + (i.roof === 'gable' ? a * a * tan / 2 : 0) // zones 5E, 6E are a wide, not 2a
     const FX = forces(['Song song đỉnh mái', 'Parallel to the ridge'], i.D, CASE_B[5] - CASE_B[6], CASE_B['5E'] - CASE_B['6E'], 0, 0, end, endEdge, i.roof === 'hip' ? i.D * rise / 2 : 0, 0)
     if (i.roof === 'hip') ctx.note('Hình 28.4-1 vẽ cho mái hai dốc; mái bốn dốc áp dụng theo hướng dẫn của Hình C28.4-2. Lực ngang mái dùng hệ số vùng trong cho cả dải mép.', 'Fig. 28.4-1 is drawn for gable roofs; hip roofs follow the guidance of Fig. C28.4-2. The roof force uses the interior-zone coefficients along the whole length.')
-    ctx.result(['Áp lực lớn nhất, vùng 1E', 'Largest pressure, zone 1E'], q * (A['1E'] + GCpi), 'kPa'); ctx.result(['Hút lớn nhất, vùng 2E', 'Largest suction, zone 2E'], q * (Math.min(A['2E'], CASE_B['2E']) - GCpi), 'kPa'); ctx.note(...SURFACE_NOTE)
+    ctx.result(['Áp lực lớn nhất, vùng 1E', 'Largest pressure, zone 1E'], q * (A['1E'] + GCpi), 'kPa'); { const [z, c] = ['2E', '3E', '4E', '6E'].flatMap(n => [A[n], caseBs[n]].filter(v => v !== undefined).map(v => [n, v])).reduce((a, b) => (b[1] < a[1] ? b : a)); ctx.result([`Hút lớn nhất, vùng ${z}`, `Largest suction, zone ${z}`], q * (c - GCpi), 'kPa') }; ctx.note(...SURFACE_NOTE)
     return { q, A, GCpi, theta, rise, h, a, F: { X: FX.F, Y: FY.F }, least: { X: FX.min, Y: FY.min } }
   },
   figure(i, { geometry: g }, vi) { return section(i, g, [[g.q * g.A[1], g.q * g.A[2], g.q * g.A[3], g.q * g.A[4]], vi ? 'Trường hợp A, vùng 1 đến 4: áp lực ngoài q_{h}GC_{pf}' : 'Load case A, zones 1 to 4: external pressure q_{h}GC_{pf}'], vi) },

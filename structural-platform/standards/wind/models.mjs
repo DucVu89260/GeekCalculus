@@ -4,7 +4,7 @@ import { MUTED, ROOF, WALL, local } from './figure.mjs'
 import { hipStrips, layoutOf, roofPlan } from './cladding.mjs'
 import { HIGH, LOW_ROOFS, slopeFigure } from './cladding-data.mjs'
 import { flatRoof, leewardWall } from './directional.mjs'
-import { CASE_B, caseA } from './low-rise.mjs'
+import { caseA, caseB } from './low-rise.mjs'
 import { velocityQuiet } from './common.mjs'
 
 export const RAD = Math.PI / 180; const OFF = '#e8edf2'
@@ -94,7 +94,7 @@ export const PAIR = { 1: '#f3d3c8', 2: '#cfe0f0', 3: '#b3cce3', 4: '#dfe5d8', 5:
 function envelopeModels(i, g, vi) {
   const flat = i.roof === 'flat'; const b = building({ ...i, theta: flat ? 0 : g.theta }); const far = 2 * Math.hypot(b.W, b.D) + b.top
   return ['A', 'B'].map(load => {
-    const s = scene(); const C = load === 'A' ? caseA(g.theta) : CASE_B; const pieces = []
+    const s = scene(); const C = load === 'A' ? caseA(g.theta) : caseB(i.roof, caseA(g.theta)); const pieces = []
     const strip = (on, name) => pieces.push({ on, name, piece: rect(0, -far, b.W, 3 * far) }, { on, name: `${name}E`, piece: rect(b.W - 2 * g.a, -far, 2 * g.a, 3 * far) })
     strip(wall(b, 'front')[0], '1'); strip(wall(b, 'back')[0], '4')
     for (const r of b.roofs) if (b.roof === 'flat') pieces.push({ on: r, name: '2', piece: rect(0, 0, b.W, b.D / 2) }, { on: r, name: '3', piece: rect(0, b.D / 2, b.W, b.D / 2) }, { on: r, name: '2E', piece: rect(b.W - 2 * g.a, 0, 2 * g.a, b.D / 2) }, { on: r, name: '3E', piece: rect(b.W - 2 * g.a, b.D / 2, 2 * g.a, b.D / 2) })

@@ -6,11 +6,11 @@
 import { recurrenceRatio } from '../asce7-10-wind-speed.mjs'
 import { context } from './core.mjs'
 
-/** Return period in years of the basic wind speed maps. 7-10: 26.5.1, read. 7-16 and 7-22: secondary sources, see ASCE7-10-WIND-SPEED-AUDIT.md. */
+/** Return period in years of the basic wind speed maps. Read in 26.5.1 of ASCE 7-10 and in the map titles of 26.5 in ASCE 7-16 and 7-22. */
 export const RETURN_YEARS = Object.freeze({ '7-10': { I: 300, II: 700, III: 1700, IV: 1700 }, '7-16': { I: 300, II: 700, III: 1700, IV: 3000 }, '7-22': { I: 300, II: 700, III: 1700, IV: 3000 } })
 /** Load factor for an assumed service life, as supplied by the user (Annex D, informative). The original table was not read. */
 export const LIFE_FACTOR = Object.freeze({ 5: 0.61, 10: 0.72, 20: 0.83, 30: 0.91, 40: 0.96, 50: 1 })
-/** TCVN 2737:2023 Table 8 and ASCE 7-10 Table 26.9-1 have the same α (11.5, 9.5, 7.0), z_g and z_min for these pairs. */
+/** TCVN 2737:2023 Table 8 and Table 26.9-1 of ASCE 7-10 (26.11-1 of 7-16) have the same α (11.5, 9.5, 7.0), z_g and z_min for these pairs. */
 export const EXPOSURE_OF = Object.freeze({ A: 'D', B: 'C', C: 'B' })
 export const METHODS = Object.freeze(['w0', 'v50', 'factor'])
 
@@ -22,8 +22,8 @@ export function vietnamForm(value) {
   return { on: value.on === true, place: pick('place', v => typeof v === 'string' && /^[\w-]{0,60}$/.test(v)), life: pick('life', v => Object.hasOwn(LIFE_FACTOR, v)), edition: pick('edition', v => Object.hasOwn(RETURN_YEARS, v)), risk: pick('risk', v => ['I', 'II', 'III', 'IV'].includes(v)), method: pick('method', v => METHODS.includes(v)), factor: value.factor === null ? null : pick('factor', Number.isFinite), terrain: pick('terrain', v => Object.hasOwn(EXPOSURE_OF, v)) }
 }
 
-/** { status: 'OFF' | 'INPUT_REQUIRED' | 'COMPUTED', V, exposure, blocks, notes }. `place` is the wind row with its `province` name. */
-export function vietnamBasis(form, place) {
+/** { status: 'OFF' | 'INPUT_REQUIRED' | 'COMPUTED', V, exposure, blocks, notes }. `place` is the wind row with its `province` name, `used` the edition of the pressures that follow. */
+export function vietnamBasis(form, place, used = form.edition) {
   if (!form.on) return { status: 'OFF' }
   const missing = [...(place ? [] : ['place']), ...(form.method === 'factor' && !(Number.isFinite(form.factor) && form.factor > 0) ? ['factor'] : [])]
   if (missing.length) return { status: 'INPUT_REQUIRED', missing }
@@ -42,8 +42,9 @@ export function vietnamBasis(form, place) {
   const byFormula = (recurrenceRatio(years) / recurrenceRatio(20)).toFixed(3)
   const kmh = ctx.calc(name, `3.6${name}`, '3.6 · [V]', { V }, 'km/h'); const exposure = EXPOSURE_OF[form.terrain]
   ctx.note(`V có chu kỳ lặp ${years} năm, cấp rủi ro ${form.risk} theo ${label}. ${form.method === 'factor' ? `Hệ số c = ${form.factor} do người dùng nhập; công thức C26.5-2 của ASCE 7-10 cho ${byFormula}` : 'Hệ số chuyển chu kỳ lặp lấy theo phần giải thích C26.5 của ASCE 7-10'}, lập cho vùng không có bão; địa điểm tại Việt Nam được coi là vùng không có bão theo quy ước của dự án.`, `V has a return period of ${years} years, Risk Category ${form.risk} of ${label}. ${form.method === 'factor' ? `The factor c = ${form.factor} was entered by the user; Eq. C26.5-2 of ASCE 7-10 gives ${byFormula}` : 'The return period ratio follows Commentary C26.5 of ASCE 7-10'}, derived for non-hurricane regions; sites in Vietnam are treated as non-hurricane by project convention.`)
-  ctx.note(`Dạng địa hình ${form.terrain} của TCVN 2737:2023 ứng với Exposure ${exposure}: cùng α, z_{g} và z_{min} (TCVN Bảng 8; ASCE 7-10 Bảng 26.9-1).`, `Terrain ${form.terrain} of TCVN 2737:2023 corresponds to Exposure ${exposure}: same α, z_{g} and z_{min} (TCVN Table 8; ASCE 7-10 Table 26.9-1).`)
+  if (form.edition === '7-22') ctx.note(`Dạng địa hình ${form.terrain} của TCVN 2737:2023 ứng với Exposure ${exposure}. ASCE 7-22 đổi α thành 7,5; 9,8; 11,5 và z_{g} thành 1000; 750; 590 m cho B, C, D (Bảng 26.11-1), nên K_{z} khác TCVN.`, `Terrain ${form.terrain} of TCVN 2737:2023 corresponds to Exposure ${exposure}. ASCE 7-22 changes α to 7.5, 9.8, 11.5 and z_{g} to 1000, 750, 590 m for B, C, D (Table 26.11-1), so K_{z} differs from TCVN.`)
+  else ctx.note(`Dạng địa hình ${form.terrain} của TCVN 2737:2023 ứng với Exposure ${exposure}: cùng α, z_{g} và z_{min} (TCVN Bảng 8; ${form.edition === '7-16' ? 'ASCE 7-16 Bảng 26.11-1' : 'ASCE 7-10 Bảng 26.9-1'}).`, `Terrain ${form.terrain} of TCVN 2737:2023 corresponds to Exposure ${exposure}: same α, z_{g} and z_{min} (TCVN Table 8; ${form.edition === '7-16' ? 'ASCE 7-16 Table 26.11-1' : 'ASCE 7-10 Table 26.9-1'}).`)
   if (form.life !== 50) ctx.note(`Hệ số k giảm tải trọng gió theo thời gian sử dụng ${form.life} năm. ASCE 7 không có phép giảm này; cần được chấp thuận cho dự án. Bảng hệ số chưa đối chiếu với văn bản gốc.`, `The factor k reduces the wind load for a service life of ${form.life} years. ASCE 7 has no such reduction; it needs project approval. The factor table was not checked against its original.`)
-  if (form.edition !== '7-10') ctx.note(`Chu kỳ lặp của ${label} lấy từ nguồn thứ cấp. Phần tính áp lực gió bên dưới vẫn theo ASCE 7-10.`, `The return periods of ${label} come from secondary sources. The wind pressures below still follow ASCE 7-10.`)
+  if (form.edition !== used) ctx.note(`V có chu kỳ lặp theo ${label}, còn phần tính áp lực gió bên dưới theo ASCE ${used}.`, `V has the return period of ${label}; the wind pressures below follow ASCE ${used}.`)
   return { status: 'COMPUTED', V: Number(V.toFixed(2)), kmh, V20, years, exposure, terrain: form.terrain, risk: form.risk, k, label, place, items: ctx.blocks[0].items, notes: ctx.notes }
 }

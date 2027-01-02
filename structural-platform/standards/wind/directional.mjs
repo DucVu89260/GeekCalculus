@@ -71,7 +71,7 @@ function strips(wall, B, zs) {
 }
 
 export const directional = {
-  id: 'directional-building', group: 'directional', ref: 'Fig. 27.4-1', shape: 'gable', editions: ['7-10'],
+  id: 'directional-building', group: 'directional', ref: 'Fig. 27.4-1', shape: 'gable', editions: ['7-10', '7-16', '7-22'],
   title: ['Nhà kín, kín một phần, mọi chiều cao', 'Enclosed and partially enclosed buildings of all heights'],
   scope: ['Hệ chịu lực chính (MWFRS) của nhà mái bằng, hai dốc, bốn dốc, một dốc hoặc mansard: áp lực tường, mái, tường chắn mái, mái đua, lực đáy và bốn trường hợp tải.', 'Main wind force resisting system of buildings with flat, gable, hip, monoslope or mansard roofs: wall, roof, parapet and overhang pressures, base forces and the four load cases.'],
   basis: ['ASCE/SEI 7-10, Chương 26 và Chương 27 Phần 1 (phương pháp hướng gió).', 'ASCE/SEI 7-10, Chapter 26 and Chapter 27 Part 1 (Directional Procedure).'],
@@ -173,7 +173,7 @@ export const directional = {
     ctx.text(`Gió X: ${low(NAMES[other][0])}. Gió Y: ${low(NAMES[first][0])}. Trục X dọc theo W, trục Y dọc theo D, như bảng tải SAP2000. M_{T} đổi dấu theo dấu của e; mỗi trường hợp xét cả hai chiều gió.`, `Wind X: ${low(NAMES[other][1])}. Wind Y: ${low(NAMES[first][1])}. X runs along W and Y along D, as in the SAP2000 loads. M_{T} takes the sign of e; reverse the wind in every case.`)
     ctx.table(['Lực đáy của các trường hợp tải', 'Base forces of the load cases'], [['Trường hợp', 'Case'], 'F_{X} (kN)', 'F_{Y} (kN)', 'M_{T} (kN·m)'], [
       ['1, X', Y.F, 0, 0], ['1, Y', 0, X.F, 0], ['2, X', 0.75 * Y.F, 0, 0.75 * Y.F * ey], ['2, Y', 0, 0.75 * X.F, 0.75 * X.F * ex], ['3', 0.75 * Y.F, 0.75 * X.F, 0], ['4', 0.563 * Y.F, 0.563 * X.F, 0.563 * (X.F * ex + Y.F * ey)]], 'Fig. 27.4-8', { 1: 1, 2: 1, 3: 1 })
-    ctx.note('Nhà thỏa mục D1.1 của Phụ lục D chỉ cần trường hợp 1 và 3.', 'Buildings that meet Section D1.1 of Appendix D need cases 1 and 3 only.')
+    { const d = i.edition === '7-22' ? 'D.1' : 'D1.1'; ctx.note(`Nhà thỏa mục ${d} của Phụ lục D chỉ cần trường hợp 1 và 3.`, `Buildings that meet Section ${d} of Appendix D need cases 1 and 3 only.`) }
     ctx.note(...SURFACE_NOTE)
     if (i.roof === 'hip') ctx.note('Mái bốn dốc, gió dọc đỉnh mái: áp lực mái lấy theo dòng "song song đỉnh mái"; lực ngang trên hai mặt dốc đầu hồi ngược chiều gió nên bỏ qua, thiên về an toàn.', 'Hip roof with wind along the ridge: roof pressures follow the "parallel to ridge" rows; the net horizontal force on the two hip ends acts against the wind and is neglected, which is conservative.')
     return { h: s.h, s, qh, qi, drawn, first, totals, e: { Y: ex, X: ey } }

@@ -1,4 +1,6 @@
 /** Optional patterns of the SAP2000 table for buildings, off by default: torsion (Fig. 28.4-1 note 5), Case 2 of Fig. 27.4-8 and the minimum loads of 27.4.7 and 28.4.4. */
+import { own as later } from './editions.mjs'
+import { torsional } from './low-rise.mjs'
 import { sapTotals } from './sap-models.mjs'
 import { endFace, more, patterns, roofFace, sideOf } from './sap-loads.mjs'
 
@@ -31,10 +33,11 @@ export function withOptions(id, i, g, form, loads, each) {
         names.push(p.name.replace('C', 'T')); report.push(null); const corner = p.axis === 'X' ? p.cy : p.cx
         for (const r of rows) {
           const from = source.get(`${r.part}${r.face}${r.strip ?? ''}${r.half ?? ''}`); const v = from.values[k]; const acts = p.axis === 'Y' || (r.face > 4 && r.face < 7)
-          const side = r.face > 6 ? sideOf(r.face) : sides(r); const far = acts && side !== corner; r.values.push(v === null ? null : far ? 0.25 * v : v); const z = from.zones[k][0]; r.zones.push(far && z && r.part !== 'parapet' ? [`${z}T`, `${z}T`] : from.zones[k])
+          const side = r.face > 6 ? sideOf(r.face) : sides(r); const far = acts && side !== corner; const z = from.zones[k][0]; r.values.push(v === null ? null : !far ? v : r.part === 'main' && z ? torsional(i, theta, z[0], g.q, v, p.k === 1 ? g.GCpi : -g.GCpi) : 0.25 * v); r.zones.push(far && z && r.part !== 'parapet' ? [`${z}T`, `${z}T`] : from.zones[k])
         }
       }
-      notes.push(['T1, T2 ở cuối tên tải: trường hợp xoắn của Hình 28.4-1, chú thích 5, với góc đón gió T1 hoặc T2 (như C1, C2). Nửa nhà xa góc đó lấy 25% áp lực thiết kế (vùng 1T đến 6T). Nhà một tầng h ≤ 9,1 m được miễn.', 'T1, T2 at the end of a pattern name: torsional cases of Fig. 28.4-1, note 5, for the windward corner T1 or T2 (as C1, C2). The half away from that corner takes 25% of the design pressure (zones 1T to 6T). One-storey buildings with h ≤ 9.1 m are exempt.'])
+      if (i.edition === '7-22') notes.push(later(['T1, T2 ở cuối tên tải: trường hợp xoắn 3 (gió Y) và 4 (gió X) của Hình 28.3-2, với góc đón gió T1 hoặc T2 (như C1, C2). Nửa nhà xa góc đó lấy hệ số vùng 1T đến 6T cùng toàn bộ GC_{pi}. Hình này không cho hệ số của parapet và mái đua; nửa xa của chúng lấy 25%. Nhà một tầng h ≤ 9,1 m được miễn (28.3.2).', 'T1, T2 at the end of a pattern name: torsional Load Cases 3 (wind Y) and 4 (wind X) of Fig. 28.3-2, for the windward corner T1 or T2 (as C1, C2). The half away from that corner takes the coefficients of zones 1T to 6T with the full GC_{pi}. The figure gives none for parapets and overhangs; their far half takes 25%. One-storey buildings with h ≤ 9.1 m are exempt (28.3.2).']))
+      else notes.push(['T1, T2 ở cuối tên tải: trường hợp xoắn của Hình 28.4-1, chú thích 5, với góc đón gió T1 hoặc T2 (như C1, C2). Nửa nhà xa góc đó lấy 25% áp lực thiết kế (vùng 1T đến 6T). Nhà một tầng h ≤ 9,1 m được miễn.', 'T1, T2 at the end of a pattern name: torsional cases of Fig. 28.4-1, note 5, for the windward corner T1 or T2 (as C1, C2). The half away from that corner takes 25% of the design pressure (zones 1T to 6T). One-storey buildings with h ≤ 9.1 m are exempt.'])
     } else {
       for (const heavy of [1, 2]) for (const [k, p] of list.entries()) {
         names.push(`${p.name}T${heavy}`); report.push(0.75 * force(p.axis, p.sign, 'F')); const shift = lever(rows, k, p)

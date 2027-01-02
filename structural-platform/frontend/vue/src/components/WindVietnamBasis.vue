@@ -7,8 +7,8 @@ import { placeOf, placesOf, provinces } from '../wind/vietnam-places.js'
 import { formats, say as pick } from '../wind/report.js'
 
 /** Optional first step of every wind calculation: V and exposure of ASCE 7 from QCVN 02:2022. The page applies what `apply` sends. */
-const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, number: { type: String, default: '' } })
-const emit = defineEmits(['apply'])
+const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, number: { type: String, default: '' }, edition: { type: String, default: undefined } })
+const emit = defineEmits(['apply', 'edition'])
 const vi = computed(() => props.locale === 'vi')
 const m = (a, b) => (vi.value ? a : b)
 const provinceId = ref(placeOf(props.form.place)?.province_id ?? '')
@@ -16,7 +16,7 @@ watch(() => props.form.place, id => { const p = placeOf(id); if (p) provinceId.v
 const places = computed(() => placesOf(provinceId.value))
 function changeProvince(id) { if (id === provinceId.value) return; provinceId.value = id; props.form.place = places.value.length === 1 ? places.value[0].id : '' }
 const place = computed(() => placeOf(props.form.place))
-const result = computed(() => vietnamBasis(props.form, place.value))
+const result = computed(() => vietnamBasis(props.form, place.value, props.edition))
 const done = computed(() => result.value.status === 'COMPUTED')
 const show = computed(() => formats(props.locale))
 const lines = computed(() => (done.value ? result.value.items.map(show.value.line) : []))
@@ -34,7 +34,7 @@ const n = v => show.value.n(v)
         <label>{{ m('Khu vực theo Bảng 5.1', 'Area in Table 5.1') }}<select v-model="form.place" data-vn-field="place" :disabled="!provinceId" :aria-invalid="!place"><option value="">{{ m('Chọn khu vực', 'Choose an area') }}</option><option v-for="p in places" :key="p.id" :value="p.id">{{ p.location }}</option></select></label></div>
       <p v-if="place" class="hint" data-vn-place><strong>{{ place.location }}, {{ place.province }}</strong><br>{{ m('Vùng gió', 'Wind zone') }} {{ place.zone }} · W<sub>0</sub> = {{ place.w0_daN_m2 }} daN/m² ({{ m('3 s, 20 năm', '3 s, 20 years') }}) · V<sub>3s,50</sub> = {{ place.v3s_50_m_s }} m/s · {{ m('Bảng 5.1, trang', 'Table 5.1, page') }} {{ place.source.printed_page }}</p>
       <div class="fields">
-        <label>{{ m('Tiêu chuẩn đích', 'Target standard') }}<select v-model="form.edition" data-vn-field="edition"><option v-for="(_, e) in RETURN_YEARS" :key="e" :value="e">ASCE {{ e }}</option></select></label>
+        <label>{{ m('Tiêu chuẩn đích', 'Target standard') }}<select v-model="form.edition" data-vn-field="edition" @change="emit('edition', form.edition)"><option v-for="(_, e) in RETURN_YEARS" :key="e" :value="e">ASCE {{ e }}</option></select></label>
         <label>{{ m('Cấp rủi ro (Bảng 1.5-1)', 'Risk Category (Table 1.5-1)') }}<select v-model="form.risk" data-vn-field="risk"><option v-for="(years, r) in RETURN_YEARS[form.edition]" :key="r" :value="r">{{ r }} · {{ years }} {{ m('năm', 'years') }}</option></select></label>
         <label>{{ m('Thời gian sử dụng (năm)', 'Service life (years)') }}<select v-model="form.life" data-vn-field="life"><option v-for="(k, y) in LIFE_FACTOR" :key="y" :value="Number(y)">{{ y }} · k = {{ n(k) }}</option></select></label>
         <label>{{ m('Dạng địa hình TCVN 2737:2023', 'Terrain, TCVN 2737:2023') }}<select v-model="form.terrain" data-vn-field="terrain"><option value="A">{{ m('A, trống trải', 'A, open') }}</option><option value="B">{{ m('B, tương đối trống trải', 'B, fairly open') }}</option><option value="C">{{ m('C, bị che chắn mạnh', 'C, heavily sheltered') }}</option></select></label>

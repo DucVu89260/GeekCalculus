@@ -34,7 +34,7 @@ test('projects: round trip, foreign and edited files', () => {
   const calculator = CALCULATORS['solid-sign']; const form = { ...defaults(calculator), B: 20, corner: true, exposure: 'D' }
   const file = JSON.stringify(makeProject({ calculator, name: ' A ', form, savedAt: '' }))
   assert.deepEqual(parseProject(calculator, file), { name: 'A', form, vietnam: vietnamDefaults(), sap: sapDefaults(calculator.id) }); assert.equal(parseProject(CALCULATORS['open-sign'], file), null); assert.equal(parseProject(calculator, '{'), null)
-  const p = JSON.parse(file); Object.assign(p.form, { edition: '7-22', exposure: '<b>', B: 'x' }); const q = openProject(calculator, p).form; assert.equal(q.edition, '7-10'); assert.equal(q.exposure, 'C'); assert.equal(q.B, defaults(calculator).B)
+  const p = JSON.parse(file); Object.assign(p.form, { edition: '7-05', exposure: '<b>', B: 'x' }); const q = openProject(calculator, p).form; assert.equal(q.edition, '7-10'); assert.equal(q.exposure, 'C'); assert.equal(q.B, defaults(calculator).B)
 })
 test('derived parameters, conditions of use and SAP2000 loads are in the report', () => {
   const calculator = CALCULATORS['low-rise-envelope']; const form = { ...defaults(calculator), roof: 'gable', slopeBy: 'ridge', hr: 9 }; const sap = { ...sapDefaults(calculator.id), on: true, edges: 'each' }
@@ -45,8 +45,9 @@ test('derived parameters, conditions of use and SAP2000 loads are in the report'
   assert.doesNotMatch(JSON.stringify(en), /[ăđơưạảấầẩậắếềểệỉịọỏốồổộớờởợụủứừửựỳỵỷ]/i)
 })
 test('input is kept per user while the page is open, and a converted speed reaches the calculators', () => {
-  const user = { id: 'a' }; keepForm(user, 'x', { V: 50, D: 12 }); assert.deepEqual(initialForm(user, 'x', { V: 1, D: 2 }), { V: 50, D: 12 }); assert.deepEqual(initialForm({ id: 'b' }, 'x', { V: 1, D: 2 }), { V: 1, D: 2 })
-  shareSpeed(user, 54.12345); assert.deepEqual(initialForm(user, 'x', { V: 1, D: 2 }), { V: 54.123, D: 12 }); assert.deepEqual(initialForm(user, 'y', { D: 2 }), { D: 2 })
+  const user = { id: 'a' }; const x = CALCULATORS['low-rise-envelope']; const y = CALCULATORS['solid-sign']
+  keepForm(user, x, { ...defaults(x), V: 50, D: 12 }); assert.deepEqual(initialForm(user, x), { ...defaults(x), V: 50, D: 12 }); assert.deepEqual(initialForm({ id: 'b' }, x), defaults(x))
+  shareSpeed(user, 54.12345); assert.deepEqual(initialForm(user, x), { ...defaults(x), V: 54.123, D: 12 }); assert.equal(initialForm(user, y).V, 54.123); shareSpeed(user, 60, '7-22'); assert.equal(initialForm(user, y).edition, '7-22')
 })
 
 test('QCVN 02:2022 step: speed, exposure, report and saved projects', () => {
@@ -57,7 +58,7 @@ test('QCVN 02:2022 step: speed, exposure, report and saved projects', () => {
   close(v({ risk: 'I' }).V, 58.62); close(v({ risk: 'IV' }).V, 67.25); close(v({ risk: 'IV', edition: '7-16' }).V, 70.07); close(v({ risk: 'IV', edition: '7-22' }).V, 70.07); close(v({ life: 20 }).V, 62.84 * Math.sqrt(0.83), 0.01); close(v({ life: 20, method: 'v50' }).V, 63.2 * Math.sqrt(0.83), 0.01)
   assert.deepEqual(['A', 'B', 'C'].map(terrain => v({ terrain }).exposure), ['D', 'C', 'B']); assert.equal(v({}).exposure, EXPOSURE_OF.B); assert.equal(RETURN_YEARS['7-10'].IV, 1700)
   assert.equal(vietnamBasis(vietnamDefaults(), hd).status, 'OFF'); assert.deepEqual(v({}, null).missing, ['place']); assert.deepEqual(v({ method: 'factor', factor: null }).missing, ['factor'])
-  assert.equal(v({}).notes.length, 2); assert.equal(v({ life: 20, edition: '7-22' }).notes.length, 4)
+  assert.equal(v({}).notes.length, 2); assert.equal(v({ life: 20, edition: '7-22' }).notes.length, 3); assert.equal(vietnamBasis({ ...form, edition: '7-16' }, hd, '7-10').notes.length, 3); assert.equal(vietnamBasis({ ...form, edition: '7-16' }, hd, '7-16').notes.length, 2)
   const calculator = CALCULATORS['solid-sign']; const r = v({}); const input = { ...defaults(calculator), V: r.V, exposure: r.exposure }
   for (const locale of ['vi', 'en']) { const report = buildWindReport({ calculator, form: input, vietnam: form, place: placeOf(form.place), locale }); const b = report.blocks.find(k => /QCVN 02:2022/.test(k.heading)); assert.ok(b.lines.filter(k => k.kind === 'calc').length >= 6); assert.doesNotMatch(JSON.stringify(b), /undefined|NaN/); assert.match(JSON.stringify(report.blocks.at(-1)), /TCVN 2737:2023/) }
   assert.doesNotMatch(JSON.stringify(buildWindReport({ calculator, form: input, vietnam: vietnamDefaults(), locale: 'vi' })), /QCVN/)

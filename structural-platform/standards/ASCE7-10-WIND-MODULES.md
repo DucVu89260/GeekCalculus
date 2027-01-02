@@ -2,7 +2,7 @@
 
 Code: `wind/` (pure ES modules), entry `wind/index.mjs`. Page: `WindModuleView.vue`, report: `src/wind/report.js`.
 Source: ASCE/SEI 7-10, SHA-256 `ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248`. PDF page = printed page + 47.
-Every result still needs an engineer's review. `compute()` accepts edition 7-10 only; 7-16 and 7-22 return OUTSIDE_SCOPE until they are built and checked.
+Every result still needs an engineer's review. Fifteen modules also calculate by 7-16 and 7-22, see the last section; an edition a module does not have returns OUTSIDE_SCOPE.
 
 ## Coverage
 
@@ -52,7 +52,7 @@ Judged from the same table's V² scaling and from the formulas. Check the publis
 - Table 27.6-1 is interpolated in V, h and L/B; below 110 mph the 110 mph column is scaled by V².
 - qi = qh for partially enclosed buildings too (permitted, conservative for positive internal pressure).
 - Overhang pressures of Part 1 combine GCp with GCpi as Eq. 30.10-1 is written; the tabulated pnet30 of Fig. 30.5-1 has no GCpi.
-- Hip roofs in the envelope method follow Fig. C28.4-2, except that load case B keeps the roof coefficients of case B.
+- Hip roofs in the envelope method follow Fig. C28.4-2, with the roof zones of load case B from the case A table (note 1).
 - A structure is rigid (G = 0.85) unless a frequency is entered; the user confirms n1 ≥ 1 Hz.
 - Kd for rooftop equipment defaults to 0.90.
 
@@ -80,3 +80,31 @@ Correction found while drawing Fig. 28.4-1 and 28.6-1: the end-wall edge zones 5
 ## Not covered
 
 Slopes from 9.5° to 14° in the simplified directional table (not tabulated); vertical uplift on rooftop equipment above h = 18.3 m (no rule in 29.5.1); ice on open structures; across-wind response, vortex shedding, galloping; irregular shapes and shielding; tower appurtenances other than an area times Cf.
+
+## ASCE 7-16 and 7-22
+
+Sources: ASCE/SEI 7-16 (PDF page = printed page + 55) and ASCE/SEI 7-22. The PDFs are not in the repository.
+
+`editions.mjs` holds the rules that differ and the table of clause numbers. The calculators are written with the 7-10 numbers; `translate` renumbers everything they print, and `own` marks text that already has the later numbers. `forEdition(calculator, edition)` gives the calculator as it reads in an edition. `unplaced` collects clause numbers without a counterpart; the tests keep it empty.
+
+| Subject | 7-16 | 7-22 |
+| --- | --- | --- |
+| Velocity pressure | Ke added (26.9) | Ke; Kd moves from q to the pressure equations; Kz = 2.41(z/zg)^(2/α) with new α and zg |
+| Kd | domes 1.0, octagonal chimneys 1.0 | same |
+| Enclosure | "partially open", GCpi = ±0.18 | same |
+| Low-rise frames | Fig. 28.3-1, torsion at 25 % | load cases 1 to 4; cases 3 and 4 have their own coefficients (Fig. 28.3-2) |
+| Exposure B at 30 ft | Chapter 28 only | Chapter 28 only |
+| Roof cladding, h ≤ 60 ft | new zones and GCp, Figs. 30.3-2A to 2I | new gable and hip figures, overhang by Eq. 30.7-1 (roof plus wall) |
+| Arched roof cladding | factor 1.2, zones A, B, C | same |
+| Signs | case B as 7-10 | case B only for B/s < 2 |
+| Rooftop equipment | 29.4.1 for every building height | same |
+
+Interpretations:
+
+- The 7-16 figures 30.3-2C and 2H, the commentary equations and the printed pnet30 tables give slightly different break points. The module takes the least favourable and prints a remark. Walls and roofs then agree with the pnet30 tables within 0.1 psf, or are above them.
+- 7-16 overhangs follow the GCp figures, which differ a little from the printed overhang table in zone 1 of 2D and 2F, and in 2G.
+- 7-22 Kz comes from the formula. It is up to 1 % above the printed column for Exposure D and gives 0.689 for the printed 0.70 (B, 30 ft).
+- h/B in the roof figures uses the least plan dimension. Above 27° the perimeter zones of an arch follow Fig. 30.3-2D.
+- "Open" in the classification rule of 7-16 and "partially open" in 7-22 are kept as each edition writes them.
+
+Not offered in 7-16 and 7-22: the four simplified methods (`low-rise-simplified`, `directional-simplified`, `cladding-low-rise-simplified`, `cladding-simplified`). Not built for any edition: provisions new in these editions such as longitudinal forces on open frames, attached canopies, circular bins and tanks, rooftop solar panels, elevated buildings, and tornado loads (7-22 Chapter 32).

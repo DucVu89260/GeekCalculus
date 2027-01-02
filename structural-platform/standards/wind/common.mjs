@@ -1,13 +1,11 @@
-/** Chapter 26 of ASCE 7-10: velocity pressure, topography, gust effect and enclosure, with their input fields. */
+/** Chapter 26: velocity pressure, topography, gust effect and enclosure, with their input fields. */
 import { FT, FT2, num, pick, require, tick, zero } from './core.mjs'
+import { EDITIONS, isLater, own, pureQ, rulesOf } from './editions.mjs'
 import { evaluate as evaluateQuiet } from './expression.mjs'
 
-/** Table 26.9-1, metric columns. zg and zmin in m. */
-export const TERRAIN = {
-  B: { alpha: 7, zg: 1200 * FT, b: 0.45, a: 1 / 4, c: 0.3, l: 97.54, e: 1 / 3, zmin: 9.14 },
-  C: { alpha: 9.5, zg: 900 * FT, b: 0.65, a: 1 / 6.5, c: 0.2, l: 152.4, e: 1 / 5, zmin: 4.57 },
-  D: { alpha: 11.5, zg: 700 * FT, b: 0.8, a: 1 / 9, c: 0.15, l: 198.12, e: 1 / 8, zmin: 2.13 },
-}
+/** Table 26.9-1 of ASCE 7-10, metric columns. zg and zmin in m. */
+export const TERRAIN = EDITIONS['7-10'].terrain
+export const terrainOf = i => rulesOf(i).terrain[i.exposure]
 /** Fig. 26.8-1: K1/(H/Lh) for B, C, D; γ; μ upwind and downwind of the crest. */
 export const TOPOGRAPHY = {
   ridge: { K1: { B: 1.3, C: 1.45, D: 1.55 }, gamma: 3, up: 1.5, down: 1.5 },
@@ -61,22 +59,38 @@ export function topographic(ctx, i, z) {
   if (i.topography === 'none') return 1
   if (i.topography === 'value') return i.Kzt
   const t = TOPOGRAPHY[i.topography]; const ratio = i.hillH / i.hillL; const lowest = i.exposure === 'B' ? 60 * FT : 15 * FT
-  if (ratio < 0.2 || i.hillH < lowest - 0.08) { ctx.note('Gờ địa hình không đạt điều kiện 4 hoặc 5 của mục 26.8.1 nên K_{zt} = 1.', 'The feature does not meet condition 4 or 5 of Section 26.8.1, so K_{zt} = 1.'); return 1 }
+  if (ratio < 0.2 || i.hillH < lowest - 0.08) { const no = i.edition === '7-22' ? [2, 3] : [4, 5]; ctx.note(`Gờ địa hình không đạt điều kiện ${no[0]} hoặc ${no[1]} của mục 26.8.1 nên K_{zt} = 1.`, `The feature does not meet condition ${no[0]} or ${no[1]} of Section 26.8.1, so K_{zt} = 1.`); return 1 }
   const L = ratio > 0.5 ? 2 * i.hillH : i.hillL; const mu = t[i.hillSide]
-  const K1 = ctx.calc('K_{1}', 'k·min(H/L_{h}; 0.5)', '[k] · min([H] / [L]; 0.5)', { k: t.K1[i.exposure], H: i.hillH, L: i.hillL }, '', 'Fig. 26.8-1')
+  // ASCE 7-22 keeps k by exposure, but note d of the figure uses the multipliers of Exposure C for any exposure: take the larger.
+  const k = i.edition === '7-22' && i.exposure === 'B' ? t.K1.C : t.K1[i.exposure]; if (i.edition === '7-22' && i.exposure === 'B') ctx.note('K_{1} lấy theo Exposure C: chú thích d của Hình 26.8-1 dùng bảng hệ số này cho mọi dạng địa hình, lớn hơn giá trị của Exposure B.', 'K_{1} is that of Exposure C: note d of Fig. 26.8-1 applies these multipliers to any exposure, and they exceed the value of Exposure B.')
+  const K1 = ctx.calc('K_{1}', 'k·min(H/L_{h}; 0.5)', '[k] · min([H] / [L]; 0.5)', { k, H: i.hillH, L: i.hillL }, '', 'Fig. 26.8-1')
   const K2 = ctx.calc('K_{2}', '1 − |x|/(μL_{h})', 'max(1 − [x] / ([m] · [L]); 0)', { x: i.hillX, m: mu, L }, '', 'Fig. 26.8-1')
   const K3 = ctx.calc(`K_{3}`, 'e^{−γz/L_{h}}', 'exp(−[g] · [z] / [L])', { g: t.gamma, z, L }, '', 'Fig. 26.8-1')
   return ctx.calc('K_{zt}', '(1 + K_{1}K_{2}K_{3})^{2}', '(1 + [a] · [b] · [c])^{2}', { a: K1, b: K2, c: K3 }, '', '26.8-1')
 }
-/** Kz, Kzt and q at z. `floor30`: Chapters 28 and 30 take z of at least 30 ft in Exposure B. */
+/** Table 26.9-1 of ASCE 7-16 and 7-22. */
+export const groundFactor = z => Math.exp(-0.000119 * z)
+/** Kz, Kzt and q at z. `floor30`: z of at least 30 ft in Exposure B, where the edition asks for it. In ASCE 7-22 the returned q includes Kd, and `pure` does not. */
 export function velocityAt(ctx, i, z, { name = 'z', floor30 = false, table = '27.3-1', equation = '27.3-1' } = {}) {
-  const t = TERRAIN[i.exposure]
+  const r = rulesOf(i); const t = r.terrain[i.exposure]
   require(z <= t.zg, 'Chiều cao vượt chiều cao gradient z_{g}.', 'The height exceeds the gradient height z_{g}.')
-  const floor = floor30 && i.exposure === 'B' ? 30 * FT : 15 * FT
-  const K = ctx.calc(`K_{${name}}`, `2.01(z/z_{g})^{2/α}, z ≥ ${floor === 15 * FT ? '4.57' : '9.14'} m`, '2.01 · (max([z]; [f]) / [g])^{2 / [a]}', { z, f: floor, g: t.zg, a: t.alpha }, '', `Table ${table}`)
+  const high = floor30 && i.exposure === 'B' && r.floor.includes(Number(table.slice(0, 2))); const floor = high ? 30 * FT : 15 * FT
+  // 7-22 prints 0.70 up to 30 ft; its formula gives 0.69 there.
+  const least = high && r.apart
+  const K = ctx.calc(`K_{${name}}`, `${least ? 'max(' : ''}${r.k}(z/z_{g})^{2/α}${least ? '; 0.70)' : ''}, z ≥ ${floor === 15 * FT ? '4.57' : '9.14'} m`, least ? `max(${r.k} · (max([z]; [f]) / [g])^{2 / [a]}; 0.7)` : `${r.k} · (max([z]; [f]) / [g])^{2 / [a]}`, { z, f: floor, g: t.zg, a: t.alpha }, '', `Table ${table}`)
   const Kzt = topographic(ctx, i, z)
-  const q = ctx.calc(`q_{${name}}`, `0.613K_{${name}}K_{zt}K_{d}V^{2}`, '[c] · [K] · [t] · [d] · [V]^{2} / 1000', { c: 0.613, K, t: Kzt, d: i.Kd, V: i.V }, 'kPa', `Eq. ${equation}`)
-  return { z, K, Kzt, q }
+  if (!r.ground) {
+    const q = ctx.calc(`q_{${name}}`, `0.613K_{${name}}K_{zt}K_{d}V^{2}`, '[c] · [K] · [t] · [d] · [V]^{2} / 1000', { c: 0.613, K, t: Kzt, d: i.Kd, V: i.V }, 'kPa', `Eq. ${equation}`)
+    return { z, K, Kzt, q, pure: q }
+  }
+  const e = i.ground ? ctx.calc('K_{e}', 'e^{−0.000119z_{e}}', 'exp(−0.000119 · [z])', { z: i.ground }, '', own('Table 26.9-1')) : ctx.given('K_{e}', 1, '', own('Table 26.9-1'), ['mặt đất lấy ngang mực nước biển', 'ground taken at sea level'])
+  if (!r.apart) {
+    const q = ctx.calc(`q_{${name}}`, `0.613K_{${name}}K_{zt}K_{d}K_{e}V^{2}`, `[c] · [K] · [t] · [d] · [e] · [V]^{2} / 1000`, { c: 0.613, K, t: Kzt, d: i.Kd, e, V: i.V }, 'kPa', `Eq. ${equation}`)
+    return { z, K, Kzt, q, pure: q }
+  }
+  const pure = ctx.calc(`${pureQ}_{${name}}`, `0.613K_{${name}}K_{zt}K_{e}V^{2}`, `[c] · [K] · [t] · [e] · [V]^{2} / 1000`, { c: 0.613, K, t: Kzt, e, V: i.V }, 'kPa', `Eq. ${equation}`)
+  const q = ctx.calc(`q_{${name}}`, '', '[q] · [d]', { q: pure, d: i.Kd }, 'kPa', own('Table 26.6-1'))
+  return { z, K, Kzt, q, pure }
 }
 export const gustQuiet = (i, size) => gust(quiet, i, size)
 export const velocityQuiet = (i, z, options) => velocityAt(quiet, i, z, options)
@@ -116,7 +130,7 @@ export function gust(ctx, i, { h, B, L }) {
     else if (n < 1) ctx.note('n_{1} < 1 Hz nhưng nhà thấp tầng được phép coi là cứng (26.9.2).', 'n_{1} < 1 Hz, but a low-rise building may be taken as rigid (26.9.2).')
     if (i.gust === 'rigid') return { G: ctx.given('G', 0.85, '', '26.9.1', ['công trình cứng', 'rigid structure']), flexible: false }
   }
-  const t = TERRAIN[i.exposure]
+  const t = terrainOf(i)
   const z = ctx.calc('z̄', 'max(0.6h; z_{min})', 'max(0.6 · [h]; [m])', { h, m: t.zmin }, 'm', '26.9.4')
   const I = ctx.calc('I_{z̄}', 'c(10/z̄)^{1/6}', '[c] · (10 / [z])^{1 / 6}', { c: t.c, z }, '', 'Eq. 26.9-7')
   const Lz = ctx.calc('L_{z̄}', 'ℓ(z̄/10)^{ε̄}', '[l] · ([z] / 10)^{[e]}', { l: t.l, z, e: t.e }, 'm', 'Eq. 26.9-9')
@@ -143,8 +157,8 @@ export const enclosureSection = (allowed = ['enclosed', 'partial', 'openings']) 
   ...(allowed.includes('openings') ? [
     zero('Ao', 'A_{o}, lỗ mở trên tường đón gió (m²)', 'A_{o}, openings in the wall under pressure (m²)', 20, { show: i => i.enclosure === 'openings' }), num('Ag', 'A_{g}, diện tích tường đó (m²)', 'A_{g}, gross area of that wall (m²)', 200, { show: i => i.enclosure === 'openings' }),
     zero('Aoi', 'A_{oi}, lỗ mở trên phần còn lại (m²)', 'A_{oi}, openings in the rest of the envelope (m²)', 5, { show: i => i.enclosure === 'openings' }), num('Agi', 'A_{gi}, diện tích phần còn lại (m²)', 'A_{gi}, gross area of the rest (m²)', 1500, { show: i => i.enclosure === 'openings' })] : []),
-  ...(allowed.includes('partial') ? [tick('large', 'Xét hệ số giảm R_{i} cho không gian lớn không vách ngăn', 'Apply R_{i} for a single unpartitioned large volume', false, { show: i => i.enclosure !== 'enclosed' }),
-    num('Vi', 'Thể tích trong V_{i} (m³)', 'Internal volume V_{i} (m³)', 10000, { show: i => i.enclosure !== 'enclosed' && i.large }), num('Aog', 'Tổng diện tích lỗ mở A_{og} (m²)', 'Total openings A_{og} (m²)', 25, { show: i => i.enclosure !== 'enclosed' && i.large })] : []),
+  ...(allowed.includes('partial') ? [tick('large', 'Xét hệ số giảm R_{i} cho không gian lớn không vách ngăn', 'Apply R_{i} for a single unpartitioned large volume', false, { show: i => !['enclosed', 'partly'].includes(i.enclosure) }),
+    num('Vi', 'Thể tích trong V_{i} (m³)', 'Internal volume V_{i} (m³)', 10000, { show: i => !['enclosed', 'partly'].includes(i.enclosure) && i.large }), num('Aog', 'Tổng diện tích lỗ mở A_{og} (m²)', 'Total openings A_{og} (m²)', 25, { show: i => !['enclosed', 'partly'].includes(i.enclosure) && i.large })] : []),
 ] })
 export function internalPressure(ctx, i) {
   let kind = i.enclosure
@@ -153,16 +167,20 @@ export function internalPressure(ctx, i) {
     const least = ctx.calc('min(0.37 m²; 0.01A_{g})', '', 'min(0.37; 0.01 · [g])', { g: i.Ag }, 'm²', '26.2')
     const ratio = ctx.calc('A_{oi}/A_{gi}', '', '[a] / [g]', { a: i.Aoi, g: i.Agi }, '', '26.2')
     kind = i.Ao > other && i.Ao > least && ratio <= 0.2 ? 'partial' : 'enclosed'
-    const vi = kind === 'partial' ? 'kín một phần' : 'kín'; const en = kind === 'partial' ? 'partially enclosed' : 'enclosed'
+    if (kind === 'enclosed' && isLater(i) && i.Ao > least) kind = 'partly'
+    const [vi, en] = { partial: ['kín một phần', 'partially enclosed'], partly: ['hở một phần (không thuộc loại kín, kín một phần hay hở)', 'partially open (neither enclosed, partially enclosed nor open)'], enclosed: ['kín', 'enclosed'] }[kind]
     ctx.text(`A_{o} so với các giới hạn trên: công trình ${vi} (26.2, 26.10.4).`, `A_{o} against these limits: the building is ${en} (26.2, 26.10.4).`)
     ctx.note('Nếu mỗi bức tường đều hở từ 80% trở lên thì công trình là hở (26.2) và phải dùng quy định cho công trình hở.', 'If every wall is at least 80% open the building is open (26.2) and the rules for open buildings apply.')
   }
-  if (kind === 'enclosed') return { kind, GCpi: ctx.given('GC_{pi}', 0.18, '', 'Table 26.11-1', '±') }
+  if (kind !== 'partial') return { kind, GCpi: ctx.given('GC_{pi}', 0.18, '', 'Table 26.11-1', '±') }
   if (!i.large) return { kind, GCpi: ctx.given('GC_{pi}', 0.55, '', 'Table 26.11-1', '±') }
   const Ri = ctx.calc('R_{i}', '0.5(1 + 1/√(1 + V_{i}/(22800A_{og}))) ≤ 1', 'min(0.5 · (1 + 1 / √(1 + ([V] / 0.3048^{3}) / (22800 · [A] / 0.3048^{2}))); 1)', { V: i.Vi, A: i.Aog }, '', 'Eq. 26.11-1')
   return { kind, GCpi: ctx.calc('GC_{pi}', '±0.55R_{i}', '0.55 · [R]', { R: Ri }, '', 'Table 26.11-1') }
 }
-/** Edge zone width a of Chapters 28 and 30. */
-export const edgeWidth = (ctx, least, h, clause) => ctx.calc('a', 'max(min(0.1b; 0.4h); 0.04b; 0.9 m)', 'max(min(0.1 · [b]; 0.4 · [h]); 0.04 · [b]; 0.9)', { b: least, h }, 'm', clause)
+/** Edge zone width a of Chapters 28 and 30. Later editions limit it to 0.8h for flat buildings more than 90 m wide; `theta` is the roof angle. */
+export function edgeWidth(ctx, i, least, h, clause, theta = 90) {
+  if (rulesOf(i).wide && theta <= 7 && least > 300 * FT) return ctx.calc('a', ['min(max(min(0.1b; 0.4h); 0.04b; 0.9 m); 0.8h), θ ≤ 7° và b > 90 m', 'min(max(min(0.1b; 0.4h); 0.04b; 0.9 m); 0.8h), θ ≤ 7° and b > 90 m'], 'min(max(min(0.1 · [b]; 0.4 · [h]); 0.04 · [b]; 0.9); 0.8 · [h])', { b: least, h }, 'm', clause)
+  return ctx.calc('a', 'max(min(0.1b; 0.4h); 0.04b; 0.9 m)', 'max(min(0.1 · [b]; 0.4 · [h]); 0.04 · [b]; 0.9)', { b: least, h }, 'm', clause)
+}
 export const SURFACE_NOTE = ['Dấu dương: áp lực đẩy vào bề mặt; dấu âm: hút ra khỏi bề mặt. Tải gió W ở mức tới hạn: hệ số 1,0W với LRFD và 0,6W với ASD (Chương 2).', 'Plus: pressure toward the surface; minus: away from it. W is a strength-level load: 1.0W in LRFD and 0.6W in ASD combinations (Chapter 2).']
 export { FT, FT2 }

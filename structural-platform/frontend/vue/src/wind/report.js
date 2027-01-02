@@ -4,7 +4,8 @@ import { vietnamBasis } from '../../../../standards/wind/vietnam-basis.mjs'
 import { sapModels, sapTotals } from '../../../../standards/wind/sap-models.mjs'
 import { MODELS } from '../../../../standards/wind/models.mjs'
 import { VIEW, render } from '../../../../standards/wind/scene.mjs'
-import { EDITIONS, compute, toInput, visible } from '../../../../standards/wind/core.mjs'
+import { translate } from '../../../../standards/wind/editions.mjs'
+import { EDITIONS, compute, forEdition, toInput, visible } from '../../../../standards/wind/core.mjs'
 
 /** Decimal comma in Vietnamese; clause numbers such as 27.4-1 and 27.4.7 keep their points. */
 const commas = text => text.replace(/(?<![\d.])(\d+)\.(\d+)(?![\d.]|-\d)/g, '$1,$2')
@@ -44,22 +45,24 @@ export function fieldValue(field, form, { free }, vi) {
 const SYMBOLS = [
   ['A_{f}', 'diện tích cản gió', 'area facing the wind'], ['A_{s}', 'diện tích bao của biển, tường', 'gross area of the sign or wall'], ['A_{r}', 'hình chiếu bằng của thiết bị', 'plan area of the equipment'], ['A_{w}', 'diện tích đón gió của tường', 'wall area facing the wind'], ['B', 'bề ngang vuông góc hướng gió', 'width normal to the wind'], ['C_{f}', 'hệ số lực', 'force coefficient'], ['C_{N}', 'hệ số áp lực thực của mái tự do', 'net pressure coefficient of a free roof'], ['C_{p}', 'hệ số áp lực ngoài', 'external pressure coefficient'],
   ['EAF', 'hệ số điều chỉnh dạng địa hình', 'exposure adjustment factor'], ['G', 'hệ số giật, công trình cứng', 'gust-effect factor, rigid structure'], ['G_{f}', 'hệ số giật, công trình mềm', 'gust-effect factor, flexible structure'], ['GC_{p}', 'hệ số áp lực ngoài đã gồm giật, bao che', 'external pressure coefficient with gust, cladding'], ['GC_{pf}', 'hệ số áp lực ngoài đã gồm giật, phương pháp đường bao', 'external pressure coefficient with gust, envelope procedure'], ['GC_{pi}', 'hệ số áp lực trong', 'internal pressure coefficient'], ['GC_{r}', 'hệ số lực của thiết bị trên mái', 'force coefficient of rooftop equipment'],
-  ['K_{d}', 'hệ số hướng gió', 'wind directionality factor'], ['K_{h}', 'hệ số áp lực vận tốc tại h', 'velocity pressure exposure coefficient at h'], ['K_{z}', 'hệ số áp lực vận tốc tại z', 'velocity pressure exposure coefficient at z'], ['K_{zt}', 'hệ số địa hình', 'topographic factor'], ['L', 'chiều sâu dọc hướng gió', 'depth along the wind'], ['Q', 'thành phần nền', 'background response'], ['R', 'thành phần cộng hưởng', 'resonant response'], ['RF', 'hệ số giảm theo diện tích gió hữu hiệu', 'reduction factor for the effective wind area'], ['V', 'vận tốc gió cơ bản, gió giật 3 giây', 'basic wind speed, 3-second gust'],
+  ['K_{d}', 'hệ số hướng gió', 'wind directionality factor'], ['K_{e}', 'hệ số cao độ mặt đất', 'ground elevation factor'], ['K_{h}', 'hệ số áp lực vận tốc tại h', 'velocity pressure exposure coefficient at h'], ['K_{z}', 'hệ số áp lực vận tốc tại z', 'velocity pressure exposure coefficient at z'], ['K_{zt}', 'hệ số địa hình', 'topographic factor'], ['L', 'chiều sâu dọc hướng gió', 'depth along the wind'], ['Q', 'thành phần nền', 'background response'], ['R', 'thành phần cộng hưởng', 'resonant response'], ['RF', 'hệ số giảm theo diện tích gió hữu hiệu', 'reduction factor for the effective wind area'], ['V', 'vận tốc gió cơ bản, gió giật 3 giây', 'basic wind speed, 3-second gust'],
   ['a', 'bề rộng vùng mép', 'width of the edge zone'], ['h', 'chiều cao trung bình của mái hoặc chiều cao kết cấu', 'mean roof height or height of the structure'], ['n_{1}', 'tần số riêng thấp nhất', 'fundamental natural frequency'], ['p', 'áp lực thiết kế', 'design pressure'], ['q_{h}', 'áp lực vận tốc tại h', 'velocity pressure at h'], ['q_{z}', 'áp lực vận tốc tại z', 'velocity pressure at z'], ['q_{p}', 'áp lực vận tốc tại đỉnh parapet', 'velocity pressure at the top of the parapet'],
-  ['z_{g}, α', 'thông số địa hình, Bảng 26.9-1', 'terrain constants, Table 26.9-1'], ['ε', 'tỉ lệ diện tích đặc', 'solidity ratio'], ['θ', 'góc dốc mái', 'roof angle'], ['λ', 'hệ số chiều cao và dạng địa hình', 'height and exposure adjustment factor'], ['β', 'tỉ số cản', 'damping ratio'],
+  ['z_{e}', 'cao độ mặt đất so với mực nước biển', 'ground elevation above sea level'], ['z_{g}, α', 'thông số địa hình, Bảng 26.9-1', 'terrain constants, Table 26.9-1'], ['ε', 'tỉ lệ diện tích đặc', 'solidity ratio'], ['θ', 'góc dốc mái', 'roof angle'], ['λ', 'hệ số chiều cao và dạng địa hình', 'height and exposure adjustment factor'], ['β', 'tỉ số cản', 'damping ratio'],
 ]
+/** K_{d} written after q in ASCE 7-22 does not hide the symbol q. */
+const apart = text => text.replace(/(?<![A-Za-zÀ-ỹ{_])(q(?:_\{[a-z]+\})?)K_\{d\}/g, '$1 K_{d}')
 const uses = (text, symbol) => { const i = text.split(symbol); return i.slice(1).some((rest, k) => !/^[A-Za-zÀ-ỹ_{']/.test(rest) && !/[A-Za-zÀ-ỹ_{]$/.test(i[k])) }
 
 /** Derived values worth reading before the detailed calculation, in reading order. */
-const PARAMETERS = ['θ', 'h', 'a', 'L/B', 'h/L', 'K_{zt}', 'K_{h}', 'q_{h}', 'q_{p}', 'G', 'G_{f}', 'GC_{pi}', 'q_{i}GC_{pi}', 'λ', 'EAF']
+const PARAMETERS = ['θ', 'h', 'a', 'L/B', 'h/L', 'K_{zt}', 'K_{e}', 'K_{h}', 'q_{h}', 'q_{p}', 'G', 'G_{f}', 'GC_{pi}', 'q_{i}GC_{pi}', 'λ', 'EAF']
 const MEANING = { 'L/B': ['tỉ số cạnh mặt bằng', 'plan aspect ratio'], 'h/L': ['tỉ số chiều cao trên chiều sâu', 'height to depth ratio'], 'q_{i}GC_{pi}': ['áp lực trong', 'internal pressure'] }
 export function parameterTable(result, locale) {
   const vi = locale === 'vi'; const f = formats(locale); const m = (a, b) => (vi ? a : b); const rows = []
   for (const symbol of PARAMETERS) {
     const found = []
-    for (const b of result.blocks) for (const k of b.items) if (k.kind === 'calc' && say(k.label, false) === symbol && !found.some(x => x.k.value === k.value)) found.push({ k, title: say(b.title, vi) })
+    for (const b of result.blocks) for (const k of b.items) if (k.kind === 'calc' && [symbol, translate(symbol, result.edition)].includes(say(k.label, false)) && !found.some(x => x.k.value === k.value)) found.push({ k, title: say(b.title, vi) })
     const meaning = MEANING[symbol] ?? SYMBOLS.find(s => s[0] === symbol)?.slice(1)
-    for (const { k, title } of found) rows.push([symbol, `${say(meaning, vi)}${found.length > 1 ? ` (${title})` : ''}`, `${say(k.formula, false).startsWith('±') ? '±' : ''}${f.value(k.value, k.unit)}`, f.clause(k.clause)])
+    for (const { k, title } of found) rows.push([say(k.label, false), `${say(meaning, vi)}${found.length > 1 ? ` (${title})` : ''}`, `${say(k.formula, false).startsWith('±') ? '±' : ''}${f.value(k.value, k.unit)}`, f.clause(k.clause)])
   }
   return rows.length ? { head: [m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning'), m('Giá trị', 'Value'), m('Điều khoản', 'Clause')], rows } : null
 }
@@ -87,13 +90,13 @@ export function sapLines(calculator, form, result, sap, locale) {
     { kind: 'heading', value: m('Kiểm tra tổng lực (kN)', 'Check of the total force (kN)') }, totalTable(sapTotals(calculator.id, input, result.geometry, loads), f, m), { kind: 'text', value: say(TOTALS_NOTE, vi) }]
 }
 
-export function buildWindReport({ calculator, form, view, vietnam = null, place = null, sap = null, locale = 'vi', title = '', author = '', date = '' }) {
-  const result = compute(calculator, form)
+export function buildWindReport({ calculator: base, form, view, vietnam = null, place = null, sap = null, locale = 'vi', title = '', author = '', date = '' }) {
+  const calculator = forEdition(base, form.edition); const result = compute(calculator, form)
   if (result.status !== 'COMPUTED') return null
   const vi = locale === 'vi'; const m = (a, b) => (vi ? a : b); const f = formats(locale)
   const text = value => ({ kind: 'text', value }); const table = (head, rows) => ({ kind: 'table', head, rows })
   const blocks = []; const add = (heading, ...lines) => blocks.push({ heading, lines: lines.flat().filter(Boolean) })
-  const edition = EDITIONS[result.edition].label; const basis = vietnam ? vietnamBasis(vietnam, place) : null
+  const edition = EDITIONS[result.edition].label; const basis = vietnam ? vietnamBasis(vietnam, place, result.edition) : null
   add(m('Kết quả chính', 'Main results'), table([m('Đại lượng', 'Quantity'), m('Giá trị', 'Value')], result.main.map(k => [f.words(k.label), f.value(k.value, k.unit)])))
   add(m('Cơ sở tính toán', 'Basis'), text(say(calculator.basis, vi)), text(say(calculator.scope, vi)), text(m('Đơn vị: m, m/s, kPa (kN/m²), kN, kN·m. Góc tính bằng độ.', 'Units: m, m/s, kPa (kN/m²), kN, kN·m. Angles in degrees.')), result.notes.map(k => text(say(k, vi))))
   if (basis?.status === 'COMPUTED') add(m(`Quy đổi vận tốc gió QCVN 02:2022 sang ${basis.label}`, `Wind speed from QCVN 02:2022 to ${basis.label}`), vietnamLines(basis, locale))
@@ -104,8 +107,8 @@ export function buildWindReport({ calculator, form, view, vietnam = null, place 
   for (const b of result.blocks) add(say(b.title, vi), b.items.flatMap(k => { if (k.kind === 'text') return [text(say(k.text, vi))]; if (k.kind === 'calc') return [f.line(k)]; const t = f.table(k); return [{ kind: 'heading', value: `${t.title}${t.clause ? ` (${t.clause})` : ''}` }, t] }))
   const areas = sapLines(calculator, form, result, sap, locale); if (areas.length) add(m('Tải nhập SAP2000', 'SAP2000 loads'), areas)
   const printed = result.blocks.flatMap(b => b.items).map(k => (k.kind === 'calc' ? `${say(k.label, false)} ; ${say(k.formula, false)}` : k.kind === 'table' ? k.head.map(h => say(h, false)).join(' ; ') + ' ; ' + say(k.title, false) : '')).join(' ; ')
-  const symbols = SYMBOLS.filter(([symbol]) => symbol.split(', ').some(k => uses(printed, k)))
+  const symbols = SYMBOLS.filter(([symbol]) => symbol.split(', ').some(k => uses(apart(printed), k))).map(s => translate(s, result.edition))
   add(m('Ký hiệu', 'Notation'), table([m('Ký hiệu', 'Symbol'), m('Ý nghĩa', 'Meaning')], symbols.map(([symbol, a, b]) => (symbol === 'A_{r}' && calculator.id !== 'rooftop-equipment' ? [symbol, m('hình chiếu của mái lên mặt phẳng đứng vuông góc hướng gió', 'roof area projected on a vertical plane normal to the wind')] : [symbol, m(a, b)]))))
-  add(m('Tài liệu viện dẫn', 'References'), text(`[1] ${edition}, Minimum Design Loads for Buildings and Other Structures, American Society of Civil Engineers.`), basis?.status === 'COMPUTED' && text(m('[2] QCVN 02:2022/BXD, Số liệu điều kiện tự nhiên dùng trong xây dựng.', '[2] QCVN 02:2022/BXD, National technical regulation on natural physical and climatic data for construction.')), basis?.status === 'COMPUTED' && text(m('[3] TCVN 2737:2023, Tải trọng và tác động.', '[3] TCVN 2737:2023, Loads and actions.')))
+  add(m('Tài liệu viện dẫn', 'References'), text(`[1] ${edition}, ${result.edition === '7-10' ? 'Minimum Design Loads' : 'Minimum Design Loads and Associated Criteria'} for Buildings and Other Structures, American Society of Civil Engineers.`), basis?.status === 'COMPUTED' && text(m('[2] QCVN 02:2022/BXD, Số liệu điều kiện tự nhiên dùng trong xây dựng.', '[2] QCVN 02:2022/BXD, National technical regulation on natural physical and climatic data for construction.')), basis?.status === 'COMPUTED' && text(m('[3] TCVN 2737:2023, Tải trọng và tác động.', '[3] TCVN 2737:2023, Loads and actions.')))
   return { title: title || `${m('Thuyết minh tải gió', 'Wind load calculation')}: ${say(calculator.title, vi).replace(/[_^]\{([^}]*)\}/g, '$1')}`, author, date, method: edition, blocks }
 }

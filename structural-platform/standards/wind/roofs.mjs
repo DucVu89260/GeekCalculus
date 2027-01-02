@@ -1,14 +1,15 @@
 /** Chapter 27 Part 1: domed roofs, arched roofs and open buildings with free roofs. */
 import { SURFACE_NOTE, bandPressure, enclosureSection, gust, gustSection, internalPressure, levels, siteSection, velocityAt } from './common.mjs'
 import { FT, FT2, linear, num, pick, require, tick, zero } from './core.mjs'
-import { GCp, LOW_ROOFS, slopeFigure } from './cladding-data.mjs'
+import { GCp, LOW_ROOFS, laterRoof, slopeFigure } from './cladding-data.mjs'
 import { flatRoof, leewardWall } from './directional.mjs'
+import { isLater, own } from './editions.mjs'
 import { canvas, local } from './figure.mjs'
 
 const BASIS = (vi, en) => [`ASCE/SEI 7-10, Chương 26 và Chương 27 Phần 1, ${vi}.`, `ASCE/SEI 7-10, Chapter 26 and Chapter 27 Part 1, ${en}.`]
 export const MIN_CLADDING = 0.77
-/** Chapter 30 takes z of at least 30 ft in Exposure B, so its velocity pressure can differ from that of Chapter 27. */
-const claddingPressure = (ctx, i, z, q, name) => (i.exposure === 'B' && z < 30 * FT ? velocityAt(ctx, i, z, { name, floor30: true, table: '30.3-1', equation: '30.3-1' }).q : q)
+/** Chapter 30 of ASCE 7-10 takes z of at least 30 ft in Exposure B, so its velocity pressure can differ from that of Chapter 27. */
+const claddingPressure = (ctx, i, z, q, name) => (!isLater(i) && i.exposure === 'B' && z < 30 * FT ? velocityAt(ctx, i, z, { name, floor30: true, table: '30.3-1', equation: '30.3-1' }).q : q)
 const least = p => Math.sign(p || 1) * Math.max(Math.abs(p), MIN_CLADDING)
 const claddingRow = (name, zone, q, gcp, gcpi) => { const p = gcp < 0 ? q * (gcp - gcpi) : q * (gcp + gcpi); return [name, zone, gcp, p, least(p)] }
 const CC_HEAD = [['Bề mặt', 'Surface'], ['Vùng', 'Zone'], 'GC_{p}', 'q(GC_{p} ∓ GC_{pi})', ['p thiết kế (kPa)', 'Design p (kPa)']]
@@ -38,7 +39,7 @@ export function domeForces(D, f, cp) {
   return { up, along }
 }
 export const dome = {
-  id: 'domed-roof', group: 'directional', ref: 'Fig. 27.4-2', shape: 'dome', editions: ['7-10'],
+  id: 'domed-roof', group: 'directional', ref: 'Fig. 27.4-2', shape: 'dome', editions: ['7-10', '7-16', '7-22'],
   title: ['Mái vòm tròn (dome)', 'Domed roofs'],
   scope: ['Mái chỏm cầu trên nền tròn, kín hoặc kín một phần, f/D từ 0,05 đến 0,5: MWFRS và áp lực cho tấm lợp.', 'Spherical domes on a circular base, enclosed or partially enclosed, f/D from 0.05 to 0.5: MWFRS and cladding pressures.'],
   basis: BASIS('Hình 27.4-2; C&C theo Hình 30.4-7', 'Fig. 27.4-2; C&C by Fig. 30.4-7'),
@@ -94,7 +95,7 @@ export function archCp(r, elevated) {
   return { windward: [...new Set(windward.map(v => Number(v.toFixed(6))))], centre: -0.7 - r, leeward: -0.5 }
 }
 export const arched = {
-  id: 'arched-roof', group: 'directional', ref: 'Fig. 27.4-3', shape: 'arch', editions: ['7-10'],
+  id: 'arched-roof', group: 'directional', ref: 'Fig. 27.4-3', shape: 'arch', editions: ['7-10', '7-16', '7-22'],
   title: ['Mái vòm trụ (arched)', 'Arched roofs'],
   scope: ['Mái cong hình trụ, kín hoặc kín một phần, đặt trên tường hoặc từ mặt đất, tỉ lệ vồng đến 0,6: hai hướng gió, MWFRS và tấm lợp.', 'Cylindrical roofs, enclosed or partially enclosed, on walls or springing from the ground, rise-to-span up to 0.6: both wind directions, MWFRS and cladding.'],
   basis: BASIS('Hình 27.4-3', 'Fig. 27.4-3'),
@@ -118,12 +119,16 @@ export const arched = {
     ctx.table(['Áp lực thiết kế (kPa)', 'Design pressures (kPa)'], head, [...walls(i.S, i.W, G2, i.he + i.f, elevated), ...zones.map((z, k) => row(k ? '' : ['Mái, cách mép đón gió', 'Roof, distance from the windward edge'], ['', z.from, '–', z.to, ' m'], z.Cp, q, G2)), row('', ['toàn mái, trường hợp 2', 'whole roof, case 2'], -0.18, q, G2)], ['Hình 27.4-3, chú thích 3', 'Fig. 27.4-3, note 3'], { 3: 2 })
     const U2 = ctx.given(['Lực nâng mái', 'Roof uplift'], zones.reduce((a, z) => a - (q * G2 * z.Cp - pi) * (z.to - z.from) * i.S, 0), 'kN', 'Eq. 27.4-1', ['tổng (−p) × diện tích bằng, áp lực trong dương', 'sum of (−p) × plan area, +GC_{pi}']); ctx.result(['Lực nâng mái, gió dọc trục', 'Roof uplift, wind along the axis'], U2, 'kN')
     ctx.block('Áp lực cho tấm lợp và kết cấu bao che (C&C)', 'Components and cladding')
-    const slope = ctx.calc('θ', ['2arctan(2f/S), góc dốc tại chân vòm tròn', '2arctan(2f/S), slope of a circular arch at the springline'], '2 · atan(2 · [f] / [S])', { f: i.f, S: i.S }, '°', ['Hình 27.4-3, chú thích 4', 'Fig. 27.4-3, note 4'])
-    const rows = []; const qc = claddingPressure(ctx, i, h, q, 'h')
-    if (slope <= 45) for (const [zone, z] of Object.entries(LOW_ROOFS[slopeFigure(slope)].zones)) { rows.push(claddingRow(zone === '1' ? ['Chu vi mái', 'Roof perimeter'] : '', zone, qc, GCp(z.minus, i.area / FT2), GCpi), claddingRow('', zone, qc, GCp(z.plus, i.area / FT2), GCpi)) }
+    const slope = ctx.calc('θ', ['2arctan(2f/S), góc dốc tại chân vòm tròn', '2arctan(2f/S), slope of a circular arch at the springline'], '2 · atan(2 · [f] / [S])', { f: i.f, S: i.S }, '°', i.edition === '7-22' ? own(['Hình 30.3-8, chú thích 1', 'Fig. 30.3-8, note 1']) : ['Hình 27.4-3, chú thích 4', 'Fig. 27.4-3, note 4'])
+    const rows = []; const qc = claddingPressure(ctx, i, h, q, 'h'); const later = isLater(i); const late = i.edition === '7-22'; const scale = later ? 1.2 : 0.87
+    const edge = slope > 45 ? null : later ? laterRoof(i.edition, 'gable', slope, 1) : LOW_ROOFS[slopeFigure(slope)]
+    if (edge) { const zones = Object.entries(edge.zones).filter(([zone]) => !late || !zone.startsWith('1')); zones.forEach(([zone, z], n) => rows.push(claddingRow(n ? '' : late ? ['Chu vi mái, vùng C', 'Roof perimeter, zone C'] : ['Chu vi mái', 'Roof perimeter'], zone, qc, GCp(z.minus, i.area / FT2), GCpi), claddingRow('', zone, qc, GCp(z.plus, i.area / FT2), GCpi))) }
     else ctx.note('Góc tại chân vòm lớn hơn 45° nên Hình 30.4-2 không có hệ số cho dải chu vi mái; dải này cần đánh giá riêng.', 'The springline slope exceeds 45°, so Fig. 30.4-2 gives no coefficient for the roof perimeter; assess that strip separately.')
-    for (const [k, v] of [...c.windward.map(v => [['Phần tư đón gió', 'Windward quarter'], v]), [['Nửa giữa', 'Centre half'], c.centre], [['Phần tư khuất gió', 'Leeward quarter'], c.leeward]]) rows.push(claddingRow(k, '0.87C_{p}', qc, 0.87 * v, GCpi))
-    ctx.table(['p = q_{h}(GC_{p} − GC_{pi}), tối thiểu 0.77 kPa', 'p = q_{h}(GC_{p} − GC_{pi}), at least 0.77 kPa'], CC_HEAD, rows, ['Hình 27.4-3, chú thích 4; 30.2.2', 'Fig. 27.4-3, note 4; 30.2.2'], { 2: 2 })
+    if (later) { if (edge) ctx.text(...own([`Dải chu vi mái lấy theo ${edge.ref.replace('Fig.', 'Hình')} với góc dốc tại chân vòm.`, `The roof perimeter follows ${edge.ref} with the slope at the springline.`])) }
+    if (i.edition === '7-16' && slope > 27 && edge) ctx.note(...own(['Hình 27.3-3, chú thích 4 chỉ nêu Hình 30.3-2A, B, C cho dải chu vi; góc tại chân vòm trên 27° nên module dùng Hình 30.3-2D.', 'Fig. 27.3-3, note 4 names only Figs. 30.3-2A, B and C for the perimeter; the springline slope is above 27°, so the module uses Fig. 30.3-2D.']))
+    const quarter = (n, vi, en) => (late ? [`${vi}, vùng ${n}`, `${en}, zone ${n}`] : [vi, en])
+    for (const [k, v] of [...c.windward.map(v => [quarter('A', 'Phần tư đón gió', 'Windward quarter'), v]), [quarter('B', 'Nửa giữa', 'Centre half'), c.centre], [quarter('A', 'Phần tư khuất gió', 'Leeward quarter'), c.leeward]]) rows.push(claddingRow(k, late ? '' : `${scale}C_{p}`, qc, scale * v, GCpi))
+    ctx.table(['p = q_{h}(GC_{p} − GC_{pi}), tối thiểu 0.77 kPa', 'p = q_{h}(GC_{p} − GC_{pi}), at least 0.77 kPa'], CC_HEAD, rows, late ? own(['Hình 30.3-8; 30.2.2', 'Fig. 30.3-8; 30.2.2']) : ['Hình 27.4-3, chú thích 4; 30.2.2', 'Fig. 27.4-3, note 4; 30.2.2'], { 2: 2 })
     ctx.note(...SURFACE_NOTE)
     return { q, G, c, h, pi }
   },
@@ -162,7 +167,7 @@ export function freeCN(roof, flow, load, theta) {
 }
 const FIG = { mono: 'Fig. 27.4-4', pitched: 'Fig. 27.4-5', trough: 'Fig. 27.4-6' }
 export const freeRoof = {
-  id: 'free-roof', group: 'directional', ref: 'Fig. 27.4-4…7', shape: 'mono', editions: ['7-10'],
+  id: 'free-roof', group: 'directional', ref: 'Fig. 27.4-4…7', shape: 'mono', editions: ['7-10', '7-16', '7-22'],
   title: ['Mái tự do, nhà hở (canopy)', 'Free roofs of open buildings (canopies)'],
   scope: ['Mái không tường bao dạng một dốc, hai dốc hoặc hình máng, θ ≤ 45°, 0,25 ≤ h/L ≤ 1: gió hai chiều vuông góc đỉnh mái và gió dọc đỉnh mái.', 'Roofs without walls, monoslope, pitched or troughed, θ ≤ 45°, 0.25 ≤ h/L ≤ 1: wind both ways across the ridge and wind along the ridge.'],
   basis: BASIS('Hình 27.4-4 đến 27.4-7', 'Figs. 27.4-4 to 27.4-7'),

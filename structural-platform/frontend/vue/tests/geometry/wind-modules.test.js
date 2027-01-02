@@ -128,7 +128,7 @@ test('every calculator computes from its defaults and from every option, draws i
 })
 const form2 = (c, form) => Object.fromEntries(fieldsOf(c).map(f => [f.key, f.kind === 'num' ? Number(form[f.key]) : form[f.key]]))
 test('missing input and cases outside the figures are reported, not computed', () => {
-  assert.equal(run('directional-building', { V: '' }).status, 'INPUT_REQUIRED'); assert.equal(compute(CALCULATORS['solid-sign'], { ...defaults(CALCULATORS['solid-sign']), edition: '7-16' }).status, 'OUTSIDE_SCOPE')
+  assert.equal(run('directional-building', { V: '' }).status, 'INPUT_REQUIRED'); assert.equal(compute(CALCULATORS['low-rise-simplified'], { ...defaults(CALCULATORS['low-rise-simplified']), edition: '7-16' }).status, 'OUTSIDE_SCOPE')
   for (const [id, form] of [['cladding-low-rise', { h: 19 }], ['cladding-high-rise', { h: 18 }], ['directional-simplified', { roof: 'gable', theta: 12 }], ['directional-simplified', { h: 49 }], ['directional-simplified', { n1: 0.5 }], ['solid-sign', { eps: 0.6 }], ['open-sign', { eps: 0.8 }], ['free-roof', { h: 20 }], ['domed-roof', { f: 1 }], ['low-rise-envelope', { D: 6 }], ['cladding-low-rise', { roof: 'hip', theta: 35 }], ['trussed-tower', { frequency: 'known', n1: 0.5 }], ['directional-simplified', { Kd: 0.9 }]]) assert.equal(run(id, form).status, 'OUTSIDE_SCOPE', `${id} ${JSON.stringify(form)}`)
 })
 test('roof plans place the zones of the figures', () => {

@@ -6,6 +6,7 @@
  */
 import { bandPressure, gustQuiet, velocityQuiet } from './common.mjs'
 import { areaReduction, flatRoof, leewardRoof, leewardWall, windwardRoof } from './directional.mjs'
+import { translate } from './editions.mjs'
 import { caseA, caseB } from './low-rise.mjs'
 import { ALONG } from './roofs.mjs'
 import { hasSapOptions, withOptions } from './sap-options.mjs'
@@ -75,7 +76,7 @@ function lowRise(i, { q, GCpi, theta, a }, form, corners = form.edges === 'each'
   const named = ({ face, strip, half }) => (half ? halfName({ face, half }) : strip ? more(PLACE[face], `dải mép tại ${face > 4 ? 'Y' : 'X'} = ${strip === 1 ? '0' : face > 4 ? 'D' : 'W'}`, `edge strip at ${face > 4 ? 'Y' : 'X'} = ${strip === 1 ? '0' : face > 4 ? 'D' : 'W'}`) : PLACE[face]); const tail = ({ face, strip, half }) => `${face}${strip ? `E${strip}` : half ? `-${half}` : ''}`; const label = k => (sampled(form) && !k.strip ? `${SAMPLE[k.face]}${k.half ? `-${k.half}` : ''}` : tail(k))
   const zone = (k, p) => { const z = on(k, p) ?? ''; return [z, z] }
   const rows = areas.map(k => ({ ...k, area: form.main + label(k), zones: list.map(p => zone(k, p)), part: 'main', roof: roofFace(k.face), name: named(k), values: list.map(p => { const c = C(k, p); return c === null ? null : q * (c + (p.k === 1 ? -GCpi : GCpi)) }) }))
-  if (i.hasParapet) rows.push(...parapets(form, list, velocityQuiet(i, i.hp, { floor30: true }).q))
+  if (i.hasParapet) rows.push(...parapets(form, list, velocityQuiet(i, i.hp, { floor30: true, table: '28.3-1' }).q))
   if (i.overhang) for (const k of areas.filter(r => roofFace(r.face))) rows.push({ ...k, area: form.overhang + tail(k), part: 'overhang', roof: true, name: more(named(k), 'mái đua', 'overhang'), zones: list.map(p => zone(k, p)), values: list.map(p => q * (C(k, p) - (faces(k.face, p) ? 0.7 : 0))) })
   const notes = [edged ? [`Dải mép rộng 2a = ${(2 * a).toFixed(2).replace('.', ',')} m trên tường dọc và mái, a = ${a.toFixed(2).replace('.', ',')} m trên tường hồi.`, `Edge strips are 2a = ${(2 * a).toFixed(2)} m wide on the long walls and the roof, a = ${a.toFixed(2)} m on the end walls.`] : ['Mô hình không có dải mép: các vùng E bị bỏ qua nên tải gần đầu hồi và góc nhà thấp hơn tiêu chuẩn. Khung biên phải kiểm tra riêng.', 'Model without edge strips: the E zones are left out, so loads near the ends and corners are below the standard. Check the end frames separately.']]
   if (form.edges === 'both') notes.push(['Dải mép đặt đồng thời ở hai góc của mặt đón gió: tổng lực lớn hơn tiêu chuẩn, nhưng không thể hiện độ lệch tâm của từng góc.', 'The edge strips act at both corners of the windward face at once: the total is above the standard, but the eccentricity of a single corner is not represented.'])
@@ -155,8 +156,9 @@ function openRoof(i, { q, drawn, key }, form) {
 
 const BUILD = { 'low-rise-envelope': lowRise, 'directional-building': allHeights, 'free-roof': openRoof, 'arched-roof': arched, 'domed-roof': domed, 'solid-sign': solid, 'open-sign': lattice, 'chimney-tank': stack, 'trussed-tower': mast, 'rooftop-equipment': equipment }
 export const hasSapLoads = id => Object.hasOwn(BUILD, id)
-/** { patterns, rows: [{ area, part, face, strip?, band?, roof?, name, values }], notes } or { error }. Input and geometry are those of a computed result. */
-export function sapLoads(id, input, geometry, form) {
+/** { patterns, rows: [{ area, part, face, strip?, band?, roof?, name, values }], notes } or { error }. Input and geometry are those of a computed result. Notes carry the clause numbers of the edition of the input. */
+export function sapLoads(id, input, geometry, form) { const loads = tableOf(id, input, geometry, form); return { ...loads, ...Object.fromEntries(['error', 'notes', 'numbers'].filter(k => loads[k]).map(k => [k, translate(loads[k], input.edition)])) } }
+function tableOf(id, input, geometry, form) {
   const used = [form.main, ...(input.hasParapet ? [form.parapet] : []), ...(input.overhang ? [form.overhang] : [])]
   if (!used.every((p, k) => PREFIX.test(p ?? '') || (k === 0 && p === '' && sampled(form) && hasSampleNames(id)))) return { error: ['Tiền tố bắt đầu bằng chữ cái, tối đa 8 ký tự, chỉ gồm chữ không dấu, số, - hoặc _.', 'A prefix starts with a letter and has at most 8 letters, digits, - or _.'] }
   if (new Set(used.map(p => p.toUpperCase())).size < used.length) return { error: ['Các tiền tố phải khác nhau.', 'The prefixes must differ.'] }

@@ -3,7 +3,7 @@
 Factors are matched as a whole set against ASCE 7-10, 7-16 and 7-22.
 7-10 (PDF SHA-256 ae2997f7a31975965b33065ba54acbf4da441f4f821b2a97372d67c2bd1ca248):
 2.3.2 and 2.4.1 (printed p. 7-8), 12.4.2.3 and 12.4.3.2 (p. 86-87), service CC-1..CC-3 (Appendix C).
-7-22 snow factors: ICC, Demystifying Loads (EC-85122) part 1, slides 62-64. Checked against the 7-22 original, pp. 7 to 9; the 7-16 original was not read.
+7-22 snow factors: ICC, Demystifying Loads (EC-85122) part 1, slides 62-64. Checked against the 7-16 and 7-22 originals, pp. 7 to 9.
 Without snow, or roof live load in the ASD seismic set, the three editions share one factor set and cannot be told apart.
 Recognition only: a match does not verify that the model covers every required combination.
 """

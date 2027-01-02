@@ -1,9 +1,8 @@
 /**
  * Load combinations of ASCE 7-10, 7-16 and 7-22, strength design (LRFD) and allowable stress design (ASD).
  *
- * ASCE 7-10: 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2, and ASCE 7-22: 2.3.1, 2.3.6, 2.4.1, 2.4.5, 12.4.2, 12.4.3 (printed pp. 7 to 9,
- * 121, 122), read in the originals; 7-22 changes the snow factors. ASCE 7-16 has the factors of 7-10 under the clauses of
- * 7-22; its original was not read.
+ * Read in the originals: ASCE 7-10 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2; ASCE 7-16 and 7-22 2.3.1, 2.3.6, 2.4.1, 2.4.5, 12.4.2,
+ * 12.4.3. 7-16 keeps the factors of 7-10; 7-22 changes the snow factors.
  * Crane loads are live loads (4.9). H, F, T, ice, flood and tornado loads are not generated.
  * ASCE 7-10 prints 0.10 S_DS in ASD combination 6 of 12.4.2.3 and 0.105 in 12.4.3.2; 0.105 = 0.75 x 0.14 is used.
  */

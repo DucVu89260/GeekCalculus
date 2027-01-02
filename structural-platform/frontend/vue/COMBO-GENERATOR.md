@@ -21,8 +21,8 @@ all together. SAP2000 has no crane pattern type in its API, so cranes are Live.
 | Edition | Sources |
 | --- | --- |
 | 7-10 | 2.3.2, 2.4.1, 12.4.2.3, 12.4.3.2, read in the original. 2.4.1 combination 6b with 0.105 S_DS in 12.4.2.3 (one place prints 0.10) |
-| 7-22 | 2.3.1 (1a to 5a), 2.3.6, 2.4.1 (1a to 7a), 2.4.5, 12.4.2, 12.4.3, read in the original |
-| 7-16 | 2.3.1, 2.3.6, 2.4.1, 2.4.5 from secondary sources. **Not checked against the original**; the page says so |
+| 7-16 | 2.3.1, 2.3.6, 2.4.1, 2.4.5, 12.4.2, 12.4.3, read in the original |
+| 7-22 | The same sections, read in the original; basic combinations are numbered 1a to 5a and 1a to 7a |
 
 Choices that the standard leaves to the engineer, with the default in brackets: factor of L (1.0), hanging loads in uplift (with and
 without), one or two cranes (both; two cranes: full vertical load, half of the lateral force each), CRH with CRLG (not together), cranes

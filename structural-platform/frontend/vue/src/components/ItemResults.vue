@@ -54,7 +54,7 @@ const build = ({ stored, locale, title, author, date }) => { const d = safeDocum
 <template>
   <section class="panel" data-item-wind><h3>{{ m('Tải gió của hạng mục', 'Wind loads of the item') }}</h3>
     <p class="hint">{{ m('Mỗi hạng mục có một phương án gió. Module gió lấy vận tốc, địa hình và kích thước từ hạng mục; lưu lại thì thành bản mới, bản cũ vẫn còn.', 'An item has one wind scheme. The wind calculators take the speed, the exposure and the sizes from the item. Storing again makes a new revision and keeps the old one.') }}</p>
-    <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="dirty" class="alert" role="status">{{ m('Hãy lưu hạng mục trước, vì module tính lấy số liệu đã lưu.', 'Save the item first: the calculators read the saved values.') }}</p>
+    <p v-if="problem" class="alert" role="alert">{{ problem }}</p><p v-if="dirty" class="alert" role="status">{{ m('Số liệu hạng mục chưa lưu xong. Các nút dưới đây mở lại khi đã lưu.', 'The item is not stored yet. The buttons below open again once it is.') }}</p>
     <div v-for="row in wind" :key="row.slot" class="result" :data-wind-slot="row.slot">
       <div class="title"><h4>{{ say(SLOTS[row.slot]) }}</h4><span class="state" :class="row.record ? (row.changed.length ? 'old' : 'done') : ''">{{ row.record ? (row.changed.length ? m('Cần tính lại', 'Calculate again') : m('Đã tính', 'Calculated')) : m('Chưa tính', 'Not calculated') }}</span></div>
       <template v-if="row.record"><p class="hint">{{ titleOf(row.record) }} · {{ m('bản', 'revision') }} {{ row.record.revision }} · {{ day(row.record.created_at) }}<template v-if="row.record.user_name"> · {{ row.record.user_name }}</template></p>

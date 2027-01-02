@@ -25,11 +25,19 @@ export function projectRequest({ storage, key, user, method, path, body, page, f
     return copy(data)
   }
   const log = (project, item, action, subject, changes = {}) => { project.log = [{ id: newId(), item_id: item, action, subject, changes: copy(changes), created_at: now, user_name: user.name || null }, ...project.log].slice(0, MAX_LOG) }
+  /** As in ProjectController.php: edits of one row in a row by one user within ten minutes are one entry. */
+  const logEdit = (project, item, subject, changes) => {
+    const [last] = project.log
+    if (!last || last.action !== 'updated' || last.item_id !== item || last.user_name !== (user.name || null) || Date.parse(now) - Date.parse(last.created_at) > 600000) return log(project, item, 'updated', subject, changes)
+    const all = { ...last.changes }; for (const [k, [old, value]] of Object.entries(changes)) all[k] = [k in all ? all[k][0] : old, value]
+    last.changes = copy(Object.fromEntries(Object.entries(all).filter(([, [a, b]]) => JSON.stringify(a) !== JSON.stringify(b)))); last.subject = subject
+    if (!Object.keys(last.changes).length) project.log.shift()
+  }
   const save = (project, row, item) => {
     if (body.version !== row.version) fail(409, 'The record was changed by another save. Load it again.')
     const after = { name: 'name' in body ? nameOf(body.name) : row.name, status: 'status' in body ? statusOf(body.status, row.status) : row.status, data: 'data' in body ? dataOf(body.data, row.kind) : row.data }
     const changes = changesOf({ $name: row.name, $status: row.status, ...row.data }, { $name: after.name, $status: after.status, ...after.data })
-    if (Object.keys(changes).length) { Object.assign(row, after, { version: row.version + 1, updated_at: now }); project.updated_at = now; log(project, item, 'updated', row.name, changes); write() }
+    if (Object.keys(changes).length) { Object.assign(row, after, { version: row.version + 1, updated_at: now }); project.updated_at = now; logEdit(project, item, row.name, changes); write() }
     return full(project)
   }
   const create = (name, status, data, items) => ({ id: newId(), user_id: user.id, name, status, data, version: 1, created_at: now, updated_at: now, items, log: [] })

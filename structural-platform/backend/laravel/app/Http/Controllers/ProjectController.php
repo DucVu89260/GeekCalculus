@@ -67,6 +67,25 @@ class ProjectController extends Controller
             'subject' => $subject, 'changes' => $changes ? self::encode($changes) : null, 'created_at' => now()]);
     }
 
+    /** The form saves while the user types, so edits of one row in a row by one user within ten minutes are one entry. */
+    private function logEdit(Request $request, int $project, ?int $item, string $subject, array $changes): void
+    {
+        $last = DB::table('project_changes')->where('project_id', $project)->orderByDesc('id')->first();
+        $same = $last && $last->action === 'updated' && $last->user_id === $request->user()->id && $last->project_item_id === $item && $last->created_at >= now()->subMinutes(10)->toDateTimeString();
+        if (! $same) {
+            $this->log($request, $project, $item, 'updated', $subject, $changes);
+
+            return;
+        }
+        $all = self::decode($last->changes);
+        foreach ($changes as $key => [$old, $new]) {
+            $all[$key] = [array_key_exists($key, $all) ? $all[$key][0] : $old, $new];
+        }
+        $all = array_filter($all, fn (array $pair) => self::encode([$pair[0]]) !== self::encode([$pair[1]]));
+        $row = DB::table('project_changes')->where('id', $last->id);
+        $all ? $row->update(['subject' => $subject, 'changes' => self::encode($all)]) : $row->delete();
+    }
+
     public function index(Request $request): JsonResponse
     {
         $rows = $this->projects($request)->orderByDesc('updated_at')->orderByDesc('id')->paginate(50);
@@ -122,7 +141,7 @@ class ProjectController extends Controller
         if ($table === 'project_items') {
             DB::table('projects')->where('id', $project)->update(['updated_at' => now()]);
         }
-        $this->log($request, $project, $kind === null ? null : $row->id, 'updated', $name, $changes);
+        $this->logEdit($request, $project, $kind === null ? null : $row->id, $name, $changes);
     }
 
     public function update(Request $request, int $id): JsonResponse

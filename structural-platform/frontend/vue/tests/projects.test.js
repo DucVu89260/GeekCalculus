@@ -45,3 +45,8 @@ test('the load report holds every case in both languages', () => {
     assert.ok(text.includes('4.8-1') && !text.includes('undefined') && !text.includes('NaN'))
   }
 })
+test('edits made one after the other are one log entry, and none when they cancel out', () => {
+  const c = client(); const { id } = c.call('POST', '', { name: 'P' }).data; const actions = () => c.call('GET', `/${id}/changes`).data
+  ;['A', 'AB', 'ABC'].forEach((code, i) => c.call('PATCH', `/${id}`, { version: i + 1, data: { code } })); assert.deepEqual(actions().map(r => r.action), ['updated', 'created']); assert.deepEqual(actions()[0].changes, { code: [null, 'ABC'] })
+  c.call('PATCH', `/${id}`, { version: 4, data: {} }); assert.deepEqual(actions().map(r => r.action), ['created'])
+})

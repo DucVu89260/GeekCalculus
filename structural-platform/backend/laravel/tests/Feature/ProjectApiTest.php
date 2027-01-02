@@ -45,6 +45,23 @@ class ProjectApiTest extends TestCase
         $this->getJson('/api/v1/projects')->assertJsonPath('data.0.item_count', 1);
     }
 
+    public function test_edits_made_one_after_the_other_are_one_log_entry(): void
+    {
+        $id = $this->postJson('/api/v1/projects', ['name' => 'P'])->json('data.id');
+        foreach (['A', 'AB', 'ABC'] as $i => $code) {
+            $this->patchJson("/api/v1/projects/$id", ['version' => $i + 1, 'data' => ['code' => $code]])->assertOk()->assertJsonPath('data.version', $i + 2);
+        }
+        $log = $this->getJson("/api/v1/projects/$id/changes")->json('data');
+        $this->assertSame(['updated', 'created'], array_column($log, 'action'));
+        $this->assertSame([null, 'ABC'], $log[0]['changes']['code']);
+        $this->patchJson("/api/v1/projects/$id", ['version' => 4, 'data' => []])->assertOk();
+        $this->assertSame(['created'], array_column($this->getJson("/api/v1/projects/$id/changes")->json('data'), 'action'));
+        $this->patchJson("/api/v1/projects/$id", ['version' => 5, 'name' => 'Q'])->assertOk();
+        $this->travel(11)->minutes();
+        $this->patchJson("/api/v1/projects/$id", ['version' => 6, 'name' => 'R'])->assertOk();
+        $this->assertSame(['updated', 'updated', 'created'], array_column($this->getJson("/api/v1/projects/$id/changes")->json('data'), 'action'));
+    }
+
     public function test_bad_data_is_refused_and_nothing_is_written(): void
     {
         $id = $this->project()['id'];

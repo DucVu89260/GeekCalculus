@@ -1,8 +1,9 @@
 <script setup>
 import { computed, defineAsyncComponent, reactive, ref } from 'vue'
 import { copy } from '../i18n'
-import { moduleGroups, groupTools, moduleHref, resolveModuleRoute, sap2000ApiHref } from '../modules'
+import { groupTools, moduleHref, resolveModuleRoute, sap2000ApiHref } from '../modules'
 import { demoMode } from '../api'
+import GroupNavigation from './GroupNavigation.vue'
 import SteelDesignView from './SteelDesignView.vue'
 const DeckSlabView = defineAsyncComponent(() => import('./DeckSlabView.vue'))
 import CfsDesignView from './CfsDesignView.vue'
@@ -55,9 +56,7 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
         <button type="button" class="quiet-button" @click="emit('sign-out')">{{ t(user.guest ? 'authSignIn' : 'signOut') }}</button>
       </div>
     </header>
-    <nav class="workspace-group-navigation" :aria-label="t('structureNavigation')">
-      <a v-for="group in moduleGroups" :key="group.code" :href="moduleHref(group.code)" :class="{ active: currentGroup.code === group.code }">{{ t(group.title) }}</a>
-    </nav>
+    <GroupNavigation :locale="locale" :active="currentGroup.code" />
     <nav class="module-navigation" :class="{ 'loading-navigation': currentGroup.code === 'loads', 'steel-navigation': currentGroup.code === 'steel' }" :aria-label="t('navigation')">
       <a v-for="tool in navigationTools" :key="tool.code" :href="tool.external ? sap2000ApiHref(locale) : moduleHref(tool.route)" @click="tool.external && showSapLaunchGuide($event)"  :rel="tool.external ? 'noopener noreferrer' : undefined" :aria-current="currentTool.code === tool.code || (['vietnam-location', 'personal-pdf-notes'].includes(currentTool.code) && tool.code === 'library') ? 'page' : undefined">{{ t(tool.title) }}</a>
     </nav>
@@ -131,10 +130,6 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
 .module-page { width: calc(100% - 32px); max-width: 1280px; min-height: calc(100vh - 40px); padding: 0 28px 40px; margin: 16px auto 24px; border: 1px solid var(--surface-border); border-radius: 16px; background: var(--workspace-bg); box-shadow: 0 8px 24px #243b570a; }
 .module-topbar { min-height: 84px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .module-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.workspace-group-navigation { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.workspace-group-navigation a { padding: 7px 14px; border: 1px solid var(--surface-border); border-radius: 7px; background: var(--workspace-bg); color: #4b6a88; font-size: 15px; font-weight: 700; text-decoration: none; transition: background .15s, color .15s; }
-.workspace-group-navigation a.active { border-color: #9cb0c6; background: var(--navigation-bg); color: #23395d; }
-.workspace-group-navigation a:hover, .workspace-group-navigation a:focus-visible { background: #23395d; color: #fff; }
 .module-navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 6px; border: 1px solid var(--surface-border); background: var(--surface-bg); border-radius: 10px; }
 .module-navigation.loading-navigation { grid-template-columns: repeat(7, minmax(0, 1fr)); } .module-navigation.steel-navigation { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .module-navigation a { text-align: center; display: flex; justify-content: center; align-items: center; padding: 13px 9px; border-radius: 6px; color: #547491; font-size: 16px; line-height: 1.5; text-decoration: none; transition: background .15s, color .15s; }
@@ -150,5 +145,5 @@ const tools = { concrete: ['beam', 'column', 'slab', 'foundation'], future: ['re
 .loading-pending-copy { min-width: 0; }.loading-pending-copy h2 { margin: 15px 0 8px; }.loading-pending-copy > p { font-size: 17px; color: var(--muted-ink); }
 .tool-pending-badge { display: inline-block; padding: 4px 10px; border: 1px solid #c7d3e0; border-radius: 20px; background: var(--navigation-bg); color: #365579; font-size: 14px; font-weight: 650; }
 @media (max-width: 900px) { .module-navigation.steel-navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); } .module-navigation.loading-navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .module-page { width: calc(100% - 16px); min-height: calc(100vh - 20px); padding: 0 16px 30px; margin: 8px auto 12px; border-radius: 12px; }.module-topbar { align-items: flex-start; flex-direction: column; padding: 20px 0; gap: 12px; }.module-actions { width: 100%; justify-content: space-between; gap: 4px; }.module-actions .quiet-button { padding: 7px 4px; font-size: 15px; }.workspace-group-navigation { gap: 5px; }.workspace-group-navigation a { padding: 7px 9px; font-size: 14px; }.module-navigation, .module-navigation.loading-navigation, .module-navigation.steel-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }.module-heading h1 { font-size: 26px; }.module-panel { padding: 16px 12px; }.concrete-module-panel { padding: 16px 12px; }.loading-pending-panel { flex-direction: column; align-items: stretch; gap: 18px; }.loading-pending-panel .structure-illustration { width: 100%; max-width: 280px; align-self: center; } }
+@media (max-width: 600px) { .module-page { width: calc(100% - 16px); min-height: calc(100vh - 20px); padding: 0 16px 30px; margin: 8px auto 12px; border-radius: 12px; }.module-topbar { align-items: flex-start; flex-direction: column; padding: 20px 0; gap: 12px; }.module-actions { width: 100%; justify-content: space-between; gap: 4px; }.module-actions .quiet-button { padding: 7px 4px; font-size: 15px; }.module-navigation, .module-navigation.loading-navigation, .module-navigation.steel-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }.module-heading h1 { font-size: 26px; }.module-panel { padding: 16px 12px; }.concrete-module-panel { padding: 16px 12px; }.loading-pending-panel { flex-direction: column; align-items: stretch; gap: 18px; }.loading-pending-panel .structure-illustration { width: 100%; max-width: 280px; align-self: center; } }
 </style>

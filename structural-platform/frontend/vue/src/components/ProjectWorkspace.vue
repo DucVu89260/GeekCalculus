@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import GroupNavigation from './GroupNavigation.vue'
 import ItemResults from './ItemResults.vue'
 import ProjectEditor from './ProjectEditor.vue'
 import { STATUSES, TYPES, fieldsOf, itemSections, projectSections } from '../../../../standards/project/fields.mjs'
@@ -73,6 +74,7 @@ const brief = v => (v === null ? '—' : Array.isArray(v) ? m(`${v.length} dòng
       <div class="module-actions"><button type="button" class="quiet-button" @click="emit('home')">{{ m('Trang chính', 'Home') }}</button>
         <div class="language-switch" role="group" :aria-label="t('language')"><button type="button" :aria-pressed="locale === 'vi'" @click="locale = 'vi'">VI</button><button type="button" :aria-pressed="locale === 'en'" @click="locale = 'en'">EN</button></div>
         <button type="button" class="quiet-button" @click="emit('sign-out')">{{ t(user.guest ? 'authSignIn' : 'signOut') }}</button></div></header>
+    <GroupNavigation :locale="locale" active="projects" />
     <nav class="crumbs" :aria-label="m('Đường dẫn', 'Path')"><a :href="projectHref()">{{ m('Dự án', 'Projects') }}</a><template v-if="project"> / <a :href="projectHref(project.id)">{{ project.name }}</a></template><template v-if="item"> / <span>{{ item.name }}</span></template></nav>
     <p v-if="problem" class="alert" role="alert">{{ problem }} <button v-if="conflict" type="button" @click="reload">{{ m('Tải lại', 'Reload') }}</button></p>
     <p v-if="message" class="done" role="status">{{ message }}</p>

@@ -48,7 +48,7 @@ test('snow factors change in ASCE 7-22', () => {
   const ten = generate(patterns, { ...all, edition: '7-10' }); const later = generate(patterns, { ...all, edition: '7-22' })
   for (const n of ['1.2D+0.5S', '1.2D+1.6S', '1.2D+0.2S+1E', '1D+1S', '1D+0.75S+0.45W', '1D+0.75S+0.525E']) assert.ok(has(ten, n), n)
   for (const n of ['1.2D+0.3S', '1.2D+1S', '1.2D+0.15S+1E', '1D+0.7S', '1D+0.525S+0.45W', '1D+0.1S+0.525E']) assert.ok(has(later, n), n)
-  assert.equal(later.combos.find(c => c.name === '0.9D+1W').clause, '2.3.1-5'); assert.equal(ten.combos.find(c => c.name === '0.9D+1W').clause, '2.3.2-6')
+  assert.equal(later.combos.find(c => c.name === '0.9D+1W').clause, '2.3.1-5a'); assert.equal(ten.combos.find(c => c.name === '0.9D+1W').clause, '2.3.2-6')
 })
 test('cranes: single at full lateral force, pairs at half, longitudinal apart or together', () => {
   const list = buildPatterns({ cranes: 2 }).filter(p => p.symbol === 'C').map(p => p.name); const s = DEFAULT_SETTINGS
@@ -65,4 +65,17 @@ test('roof live load in parts', () => {
 test('names stay unique, and a set that is too large is refused whole', () => {
   const big = buildPatterns({ COL: 1, LR: 3, wind: 4, cranes: 6 }); const r = generate(big, { methods: ['LRFD', 'ASD'] }); assert.ok(r.truncated); assert.equal(r.combos.length, 0)
   const both = generate(buildPatterns({ wind: 2, quake: true, cranes: 1 }), { SDS: 0, methods: ['LRFD', 'ASD'], naming: 'code' }); assert.equal(new Set(both.combos.map(c => c.name)).size, both.combos.length); assert.equal(both.combos[0].name, 'LRFD-001')
+})
+// Snow factors of each edition: LRFD 2 and 4, 3, 6; ASD 3, 4 and 6, 9.
+for (const [edition, a, s2, s3, s6, t3, t4, t9] of [['7-16', '', 0.5, 1.6, 0.2, 1, 0.75, 0.75], ['7-22', 'a', 0.3, 1, 0.15, 0.7, 0.525, 0.1]]) test(`ASCE ${edition} as printed in 2.3.1, 2.3.6, 2.4.1 and 2.4.5`, () => {
+  const P = [['D', 'Dead'], ['L', 'Live'], ['LR', 'Rooflive'], ['S', 'Snow'], ['R', 'Other', 'R'], ['W', 'Wind'], ['EQX+', 'Quake']].map(([name, csiPatternType, symbol]) => ({ name, csiPatternType, ...(symbol && { symbol }), loadCaseName: name, selfWtMult: 0 }))
+  const { combos } = generate(P, { edition, methods: ['LRFD', 'ASD'], SDS: 1, rho: 1.3, overstrength: true, omega0: 3 })
+  const got = {}; for (const c of combos) (got[c.clause] ??= []).push(c.terms.map(t => `${t.factor}${t.loadCaseName}`).join('+'))
+  const roof = (head, lr, s, r, tail = '') => [`${head}+${lr}LR${tail}`, `${head}+${s}S${tail}`, `${head}+${r}R${tail}`]
+  assert.deepEqual(got, {
+    [`2.3.1-1${a}`]: ['1.4D'], [`2.3.1-2${a}`]: roof('1.2D+1.6L', 0.5, s2, 0.5), [`2.3.1-3${a}`]: [['LR', 1.6], ['S', s3], ['R', 1.6]].flatMap(([n, f]) => [`1.2D+1L+${f}${n}`, `1.2D+${f}${n}+0.5W`]), [`2.3.1-4${a}`]: roof('1.2D+1L', 0.5, s2, 0.5, '+1W'), [`2.3.1-5${a}`]: ['0.9D+1W'],
+    '2.3.6-6': [`1.4D+1L+${s6}S+1.3EQX+`], '2.3.6-7': ['0.7D+1.3EQX+'], '2.3.6-6 (Ω₀)': [`1.4D+1L+${s6}S+3EQX+`], '2.3.6-7 (Ω₀)': ['0.7D+3EQX+'],
+    [`2.4.1-1${a}`]: ['1D'], [`2.4.1-2${a}`]: ['1D+1L'], [`2.4.1-3${a}`]: roof('1D', 1, t3, 1), [`2.4.1-4${a}`]: roof('1D+0.75L', 0.75, t4, 0.75), [`2.4.1-5${a}`]: ['1D+0.6W'], [`2.4.1-6${a}`]: roof('1D+0.75L', 0.75, t4, 0.75, '+0.45W'), [`2.4.1-7${a}`]: ['0.6D+0.6W'],
+    '2.4.5-8': ['1.14D+0.91EQX+'], '2.4.5-9': [`1.105D+0.75L+${t9}S+0.6825EQX+`], '2.4.5-10': ['0.46D+0.91EQX+'], '2.4.5-8 (Ω₀)': ['1.14D+2.1EQX+'], '2.4.5-9 (Ω₀)': [`1.105D+0.75L+${t9}S+1.575EQX+`], '2.4.5-10 (Ω₀)': ['0.46D+2.1EQX+'],
+  })
 })

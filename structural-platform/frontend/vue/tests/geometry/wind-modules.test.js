@@ -219,6 +219,15 @@ test('SAP2000 loads: every calculator has a table or a reason', () => {
     for (const [en, drawn] of [[false, sapModels(id, k.input, k.r.geometry, k.loads, false)], [true, sapModels(id, k.input, k.r.geometry, k.loads, true)]]) for (const d of drawn) assert.doesNotMatch(JSON.stringify(render(d.scene, { az: -55, el: 24, ...d.view }, d.size).shapes), /NaN|undefined|Infinity/, `${id} ${en}`) }
   assert.deepEqual(sapForm('solid-sign', { axis: 'X', panels: 7, bands: 2 }), { ...sapDefaults('solid-sign'), axis: 'X', bands: 2 })
 })
+test('SAP2000 loads: domes keep the uplift of the report', () => {
+  for (const f of [3, 7.5, 15]) for (const interpolation of ['angle', 'arc']) for (const panels of [8, 16]) {
+    const k = sapOf('domed-roof', { f, interpolation }, { panels }); const main = name => k.r.main.find(m => m.label[1].startsWith(name)).value; const sums = sapTotals('domed-roof', k.input, k.r.geometry, k.loads); const at = n => sums.find(t => t.name === n).F
+    assert.equal(k.loads.rows.length, 3 * panels); assert.equal(k.loads.patterns.length, 16)
+    near(at('WX1+')[2], main('Case A: uplift'), 1e-3); near(at('WY3-')[2], main('Case B: uplift'), 1e-3)
+    const H = main('Case B: horizontal'); assert.ok(Math.abs(at('WX3+')[0] - H) < 0.06 * Math.abs(H) + 0.1, `${at('WX3+')[0]} ${H}`)
+    near(at('WY3-')[1], -at('WX3+')[0], 1e-6); assert.ok(Math.abs(at('WX3+')[1]) < 1e-6)
+  }
+})
 test('SAP2000 loads: torsion, Case 2 and minimum loads', () => {
   const close = (a, b) => near(a, b, 1e-9); const all = (id, more, form) => { const k = sapOf(id, more, { torsion: true, least: true, ...form }); const list = sapTotals(id, k.input, k.r.geometry, k.loads); return { ...k, g: k.r.geometry, list, F: name => list.find(t => t.name === name).F, report: name => list.find(t => t.name === name).report } }
   /** Torsion of the walls about the centre of the building, from the side of each half. */

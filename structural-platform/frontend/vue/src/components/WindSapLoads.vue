@@ -54,6 +54,7 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
         <label v-if="sharesCases(id)">{{ m('Tên tải dùng chung với', 'Patterns shared with') }}<select v-model="form.cases" data-sap-field="cases"><option value="first">{{ m('Nhà thấp tầng, 8 trường hợp', 'Low-rise building, 8 patterns') }}</option><option value="both">{{ m('Nhà mọi chiều cao, 16 trường hợp', 'Building of any height, 16 patterns') }}</option></select></label>
         <template v-if="hasSapOptions(id)">
           <label class="check"><input v-model="form.torsion" type="checkbox" data-sap-field="torsion">{{ id === 'low-rise-envelope' ? m('Trường hợp xoắn, Hình 28.4-1', 'Torsional cases, Fig. 28.4-1') : m('Trường hợp 2 (xoắn), Hình 27.4-8', 'Case 2 (torsion), Fig. 27.4-8') }}</label>
+          <label v-if="id === 'directional-building'" class="check"><input v-model="form.both" type="checkbox" data-sap-field="both">{{ form.torsion ? m('Trường hợp 3 và 4 (gió hai hướng)', 'Cases 3 and 4 (both directions)') : m('Trường hợp 3 (gió hai hướng)', 'Case 3 (both directions)') }}</label>
           <label class="check"><input v-model="form.least" type="checkbox" data-sap-field="least">{{ id === 'low-rise-envelope' ? m('Tải tối thiểu 28.4.4', 'Minimum load 28.4.4') : m('Tải tối thiểu 27.4.7', 'Minimum load 27.4.7') }}</label></template>
       </div>
       <p v-if="!result" class="alert" role="alert">{{ m('Nhập đủ số liệu của phép tính trước.', 'Complete the input of the calculation first.') }}</p>

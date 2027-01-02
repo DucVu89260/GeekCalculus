@@ -13,6 +13,16 @@ const WALL_LEAST = 0.77; const ROOF_LEAST = 0.38
 export function withOptions(id, i, g, form, loads, each) {
   const low = id === 'low-rise-envelope'; let rows = loads.rows.map(r => ({ ...r, values: [...r.values], zones: [...r.zones] })); const names = [...loads.patterns]; const report = []; const notes = []; const global = []
   const theta = i.roof === 'flat' ? 0 : low ? g.theta : g.s.theta; const force = (axis, sign, key) => (low ? g[key][axis] : (axis === 'X' ? g.totals.parallel ?? g.totals.y : g.totals.normal ?? g.totals.x ?? (sign > 0 ? g.totals.low : g.totals.high))[key])
+  const list = low ? [] : patterns({ second: true }); const sums = low || !form.torsion ? null : sapTotals(id, i, g, loads)
+  // The eccentricity goes to the rectangular parts of the windward and leeward walls and parapets; gables and roof slopes stay even.
+  const across = (r, p) => r.part !== 'overhang' && !roofFace(r.face) && endFace(r.face) === (p.axis === 'X') && !(r.face > 4 && r.band?.[1] > i.he + 1e-6)
+  /** Change of the pressure of a half that gives the torsion Fe for pattern k. */
+  const lever = (rows, k, p) => {
+    const B = p.axis === 'X' ? i.D : i.W; const pair = list.findIndex(t => t.axis === p.axis && t.sign === p.sign && t.second === p.second && t.k !== p.k)
+    const outer = r => (r.part === 'parapet' ? r.values[k] : (r.values[k] + r.values[pair]) / 2); const held = rows.reduce((s, r) => s + (across(r, p) ? (sideOf(r.face) === 1 ? 1 : -1) * outer(r) * B / 2 * (r.part === 'parapet' ? i.hp - i.he : r.band[1] - r.band[0]) : 0), 0)
+    const shift = 4 * g.e[p.axis] / B * sums[k].F[p.axis === 'X' ? 0 : 1] / held
+    return (r, heavy) => (across(r, p) ? (r.side === heavy ? shift : -shift) * outer(r) : 0)
+  }
   if (form.torsion) {
     rows = halved(rows, form.scheme === 'sample'); const sides = r => r.side ?? r.strip
     if (low) {
@@ -26,20 +36,26 @@ export function withOptions(id, i, g, form, loads, each) {
       }
       notes.push(['T1, T2 ở cuối tên tải: trường hợp xoắn của Hình 28.4-1, chú thích 5, với góc đón gió T1 hoặc T2 (như C1, C2). Nửa nhà xa góc đó lấy 25% áp lực thiết kế (vùng 1T đến 6T). Nhà một tầng h ≤ 9,1 m được miễn.', 'T1, T2 at the end of a pattern name: torsional cases of Fig. 28.4-1, note 5, for the windward corner T1 or T2 (as C1, C2). The half away from that corner takes 25% of the design pressure (zones 1T to 6T). One-storey buildings with h ≤ 9.1 m are exempt.'])
     } else {
-      const list = patterns({ second: true }); const sums = sapTotals(id, i, g, loads)
-      // The eccentricity goes to the rectangular parts of the windward and leeward walls and parapets; gables and roof slopes keep 75%.
-      const across = (r, p) => r.part !== 'overhang' && !roofFace(r.face) && endFace(r.face) === (p.axis === 'X') && !(r.face > 4 && r.band?.[1] > i.he + 1e-6)
       for (const heavy of [1, 2]) for (const [k, p] of list.entries()) {
-        names.push(`${p.name}T${heavy}`); report.push(0.75 * force(p.axis, p.sign, 'F')); const B = p.axis === 'X' ? i.D : i.W; const pair = list.findIndex(t => t.axis === p.axis && t.sign === p.sign && t.second === p.second && t.k !== p.k)
-        const outer = r => (r.part === 'parapet' ? r.values[k] : (r.values[k] + r.values[pair]) / 2); const held = rows.reduce((s, r) => s + (across(r, p) ? (sideOf(r.face) === 1 ? 1 : -1) * outer(r) * B / 2 * (r.part === 'parapet' ? i.hp - i.he : r.band[1] - r.band[0]) : 0), 0)
-        const shift = 4 * g.e[p.axis] / B * sums[k].F[p.axis === 'X' ? 0 : 1] / held
-        for (const r of rows) {
-          const v = r.values[k]; r.zones.push(r.zones[k]); if (v === null) { r.values.push(null); continue }
-          r.values.push(0.75 * (v + (across(r, p) ? (r.side === heavy ? shift : -shift) * outer(r) : 0)))
-        }
+        names.push(`${p.name}T${heavy}`); report.push(0.75 * force(p.axis, p.sign, 'F')); const shift = lever(rows, k, p)
+        for (const r of rows) { const v = r.values[k]; r.zones.push(r.zones[k]); r.values.push(v === null ? null : 0.75 * (v + shift(r, heavy))) }
       }
       notes.push([`T1, T2 ở cuối tên tải: trường hợp 2 của Hình 27.4-8, 75% áp lực cùng mô men xoắn M_{T} = 0,75Fe. Lệch tâm e được thể hiện bằng cách tăng áp lực ngoài của tường đón gió, khuất gió và parapet trên một nửa bề ngang và giảm trên nửa kia, cho đúng M_{T} với F là tổng lực ngang của bảng; T1 là nửa phía gốc tọa độ nặng hơn. Mái và phần tường trên mép mái lấy đều 75%. e_{X} = ${g.e.X.toFixed(2).replace('.', ',')} m cho gió X, e_{Y} = ${g.e.Y.toFixed(2).replace('.', ',')} m cho gió Y.`, `T1, T2 at the end of a pattern name: Case 2 of Fig. 27.4-8, 75% of the pressure with the torsion M_{T} = 0.75Fe. The eccentricity e is represented by a higher external pressure on the windward and leeward walls and parapets over one half of the width and a lower one over the other, which gives M_{T} with F the horizontal sum of the table; T1 has the heavier half at the origin. The roof and the walls above the eave keep 75%. e_{X} = ${g.e.X.toFixed(2)} m for wind X, e_{Y} = ${g.e.Y.toFixed(2)} m for wind Y.`])
     }
+  }
+  if (form.both && !low) {
+    const signs = [1, -1].flatMap(x => [1, -1].map(y => ({ X: x, Y: y }))); const mark = v => (v > 0 ? '+' : '-')
+    // Case 4: both torsions turn the same way. T1 is counterclockwise seen from above.
+    for (const turn of form.torsion ? [0, 1, -1] : [0]) for (const n of [1, 2, 3, 4]) for (const sign of signs) {
+      const at = Object.fromEntries(['X', 'Y'].map(axis => [axis, list.findIndex(p => p.axis === axis && p.sign === sign[axis] && p.k + (p.second ? 2 : 0) === n)]))
+      const shift = turn ? { X: lever(rows, at.X, list[at.X]), Y: lever(rows, at.Y, list[at.Y]) } : null; const heavy = { X: turn * sign.X > 0 ? 1 : 2, Y: turn * sign.Y > 0 ? 2 : 1 }
+      names.push(`WD${n}${mark(sign.X)}${mark(sign.Y)}${turn ? `T${turn > 0 ? 1 : 2}` : ''}`); report.push(null)
+      for (const r of rows) {
+        const own = roofFace(r.face) ? ((n < 3 ? r.values[at.X] <= r.values[at.Y] : r.values[at.X] >= r.values[at.Y]) ? 'X' : 'Y') : endFace(r.face) ? 'X' : 'Y'; const v = r.values[at[own]]
+        r.zones.push(r.zones[at[own]]); r.values.push(v === null ? null : turn ? 0.563 * (v + shift[own](r, heavy[own])) : 0.75 * v)
+      }
+    }
+    notes.push(['WD: trường hợp 3 của Hình 27.4-8, gió X và Y đồng thời, mỗi hướng 75%; hai dấu là chiều gió X rồi chiều gió Y, số 1 đến 4 như trên.' + (form.torsion ? ' Có T1, T2 là trường hợp 4: 56,3% hai hướng cùng mô men xoắn của cả hai, T1 xoay ngược chiều kim đồng hồ khi nhìn từ trên xuống.' : ' Trường hợp 4 có thêm khi bật trường hợp 2.') + ' Mỗi tường lấy áp lực của hướng gió vuông góc với nó, không lấy hút mặt bên. Mỗi mặt mái lấy hướng có lực hút lớn hơn (số 1, 2) hoặc nhỏ hơn (số 3, 4), không cộng hai hướng. Áp lực trong nhân cùng hệ số.', 'WD: Case 3 of Fig. 27.4-8, wind X and Y together, 75% of each; the two signs are the direction of wind X, then of wind Y; numbers 1 to 4 as above.' + (form.torsion ? ' With T1, T2 it is Case 4: 56.3% of both directions with the torsion of both, T1 counterclockwise seen from above.' : ' Case 4 is added when Case 2 is on.') + ' Each wall takes the pressure of the wind normal to it, not the side suction. Each roof face takes the direction with the larger suction (numbers 1, 2) or the smaller one (3, 4), not the sum. The internal pressure has the same factor.'])
   }
   if (form.least) {
     const tilt = Math.sin(theta * Math.PI / 180)

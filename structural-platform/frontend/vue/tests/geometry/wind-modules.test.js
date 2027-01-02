@@ -219,6 +219,21 @@ test('SAP2000 loads: every calculator has a table or a reason', () => {
     for (const [en, drawn] of [[false, sapModels(id, k.input, k.r.geometry, k.loads, false)], [true, sapModels(id, k.input, k.r.geometry, k.loads, true)]]) for (const d of drawn) assert.doesNotMatch(JSON.stringify(render(d.scene, { az: -55, el: 24, ...d.view }, d.size).shapes), /NaN|undefined|Infinity/, `${id} ${en}`) }
   assert.deepEqual(sapForm('solid-sign', { axis: 'X', panels: 7, bands: 2 }), { ...sapDefaults('solid-sign'), axis: 'X', bands: 2 })
 })
+test('SAP2000 loads: Cases 3 and 4', () => {
+  for (const roof of ['flat', 'gable', 'hip', 'mono', 'mansard']) {
+    const k = sapOf('directional-building', { roof }, { bands: 2, torsion: true, both: true }); const g = k.r.geometry; const list = sapTotals('directional-building', k.input, g, k.loads); const F = name => list.find(t => t.name === name).F; const p = (area, name) => k.at(area, name)
+    assert.equal(k.loads.patterns.length, 96); assert.equal(new Set(k.loads.patterns).size, 96); assert.equal(sapOf('directional-building', { roof }, { both: true }).loads.patterns.length, 32)
+    for (const [d, x, y] of [['WD1++', 'WX1+', 'WY1+'], ['WD4-+', 'WX4-', 'WY4+'], ['WD2+-', 'WX2+', 'WY2-']]) {
+      near(p('H1-1A', d), 0.75 * p('H1-1A', y)); near(p('H6-2B', d), 0.75 * p('H6-2B', x)); near(p('H2A', d), 0.75 * Math[d[2] < '3' ? 'min' : 'max'](p('H2A', x), p('H2A', y)))
+      if (roof !== 'flat') continue
+      near(F(d)[0], 0.75 * F(x)[0]); near(F(d)[1], 0.75 * F(y)[1]); near(F(`${d}T1`)[0], 0.563 * F(x)[0]); near(F(`${d}T2`)[1], 0.563 * F(y)[1])
+      // Torsion about the centre, counterclockwise from above: x Fy − y Fx of the halves.
+      const turn = name => k.loads.rows.filter(r => r.part === 'main' && r.face !== 2 && r.face !== 3).reduce((s, r) => { const B = r.face > 4 ? k.input.D : k.input.W; const force = ([1, 5].includes(r.face) ? 1 : -1) * p(r.area, name) * (r.band[1] - r.band[0]) * B / 2; return s + (r.face > 4 ? -1 : 1) * force * (r.side === 1 ? -B / 4 : B / 4) }, 0)
+      const M = 0.563 * 0.15 * (Math.abs(F(x)[0]) * k.input.D + Math.abs(F(y)[1]) * k.input.W); near(turn(`${d}T1`), M); near(turn(`${d}T2`), -M)
+    }
+  }
+  assert.equal(sapForm('low-rise-envelope', { both: true }).both, false)
+})
 test('SAP2000 loads: domes keep the uplift of the report', () => {
   for (const f of [3, 7.5, 15]) for (const interpolation of ['angle', 'arc']) for (const panels of [8, 16]) {
     const k = sapOf('domed-roof', { f, interpolation }, { panels }); const main = name => k.r.main.find(m => m.label[1].startsWith(name)).value; const sums = sapTotals('domed-roof', k.input, k.r.geometry, k.loads); const at = n => sums.find(t => t.name === n).F

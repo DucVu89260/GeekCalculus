@@ -1,8 +1,9 @@
 /** 3D figures of the wind calculators, drawn to scale from the entered dimensions. MODELS[id](input, geometry, vi) lists { title, scene }. */
 import { add, centroid, clip, normalOf, scene } from './scene.mjs'
 import { MUTED, ROOF, WALL, local } from './figure.mjs'
-import { hipStrips, layoutOf, roofPlan } from './cladding.mjs'
+import { hipName, hipStrips, layoutOf, roofPlan } from './cladding.mjs'
 import { HIGH, LOW_ROOFS, slopeFigure } from './cladding-data.mjs'
+import { translate } from './editions.mjs'
 import { flatRoof, leewardWall } from './directional.mjs'
 import { caseA, caseB } from './low-rise.mjs'
 import { velocityQuiet } from './common.mjs'
@@ -163,7 +164,7 @@ function directionalTableModels(i, g, vi) {
 }
 
 // ---- Chapter 30 ----
-const CLAD = { 1: '#e4edf5', 2: '#a9c6e0', "2'": '#7fa8cf', 3: '#dba878', "3'": '#c98a52', 4: '#e6ebdf', 5: '#b5c29f' }
+const CLAD = { "1'": '#f3f7fb', '2e': '#c6d9ea', '2r': '#8fb3d3', '2n': '#a9c6e0', '3e': '#e6c39e', '3r': '#c98a52', 1: '#e4edf5', 2: '#a9c6e0', "2'": '#7fa8cf', 3: '#dba878', "3'": '#c98a52', 4: '#e6ebdf', 5: '#b5c29f' }
 function claddingModel({ b, a, plan, h, hp, title, single, names, extra = [] }, vi) {
   const s = scene(); const pieces = []; const far = b.top + 1
   for (const r of b.roofs) for (const [name, piece] of plan(r)) pieces.push({ on: r, name, piece })
@@ -176,11 +177,16 @@ function claddingModel({ b, a, plan, h, hp, title, single, names, extra = [] }, 
   return [{ title, scene: s, view: { el: 34, ...(b.high && { az: 125 }) } }]
 }
 /** Plan pieces of a roof layout, moved to its module. */
-function planPieces(layout, W, D, a, y = 0) {
-  const list = roofPlan(layout, W, D, a).map(([name, u, v, w, d]) => [name, rect(u, v, w, d)])
+function planPieces(layout, W, D, a, y = 0, more = {}) {
+  const list = roofPlan(layout, W, D, a, more).map(([name, u, v, w, d]) => [name, rect(u, v, w, d)])
   if (layout === 'rings') { const ring = (name, k) => [[name, rect(k, k, W - 2 * k, a)], [name, rect(k, D - k - a, W - 2 * k, a)], [name, rect(k, k + a, a, D - 2 * k - 2 * a)], [name, rect(W - k - a, k + a, a, D - 2 * k - 2 * a)]]; list.splice(0, 2, ...ring('3', 0), ...ring('2', a)) }
-  if (layout === 'hip') { const { strips, corners } = hipStrips(W, D, a); list.push(...strips.map(p => ['2', p]), ...corners.map(p => ['3', p])) }
+  if (layout.startsWith('hip')) { const { strips, corners } = hipStrips(W, D, a); list.push(...strips.map(p => [hipName(layout, more.names), p]), ...corners.map(p => ['3', p])) }
   return list.filter(([, p]) => p[1][0] - p[0][0] > 1e-9 || p.length > 4).map(([name, p]) => [name, p.map(([u, v]) => [u, v + y])])
+}
+/** Lower level of a stepped flat roof in ASCE 7-16 and 7-22: at the upper wall zone 3 is zone 2 and zone 2 is zone 1. */
+function lowerStep(W, B, s, t) {
+  const inner = (k, name) => (W - 2 * k > 0 && B - k > 0 ? [[name, rect(k, k, W - 2 * k, B - k)]] : []); const c = Math.min(s, W); const e = Math.min(t, B)
+  return [['2', rect(0, 0, W, B)], ...inner(s, '1'), ...inner(2 * s, "1'"), ...[0, W - c].map(x => ['3', rect(x, 0, c, e)]), ...[0, W - Math.min(t, W)].map(x => ['3', rect(x, 0, Math.min(t, W), Math.min(s, B))])]
 }
 function claddingLowModels(i, g, vi) {
   const ref = vi ? g.set.ref.replace('Fig.', 'Hình') : g.set.ref
@@ -190,22 +196,22 @@ function claddingLowModels(i, g, vi) {
     const walls = [...lower.walls.filter(w => w.name !== 'back'), ...upper.walls.map(move)]; const roofs = [...lower.roofs, ...upper.roofs.map(r => ({ ...r, points: r.points.map(p => add(p, [0, half, 0])), up: true }))]
     const b = { ...upper, D: i.D, walls: walls.map(w => (w.name.startsWith('end') ? { ...w, ends: true } : w)), roofs }
     const s = scene(); const pieces = []; const W = i.W
-    for (const r of roofs) pieces.push(...(r.up ? planPieces('edge', W, half, a, half) : [['1', rect(0, 0, W, half)], ['2', rect(0, 0, W, a)], ['2', rect(0, 0, a, half)], ['2', rect(W - a, 0, a, half)], ['3', rect(0, 0, a, a)], ['3', rect(W - a, 0, a, a)]]).map(([name, piece]) => ({ on: r, name, piece })))
+    for (const r of roofs) pieces.push(...(r.up ? g.set.layout ? planPieces('flat16', W, half, a, half, { h: i.h }) : planPieces('edge', W, half, a, half) : g.set.layout ? lowerStep(W, half, 0.6 * i.h, 0.2 * i.h) : [['1', rect(0, 0, W, half)], ['2', rect(0, 0, W, a)], ['2', rect(0, 0, a, half)], ['2', rect(W - a, 0, a, half)], ['3', rect(0, 0, a, a)], ['3', rect(W - a, 0, a, a)]]).map(([name, piece]) => ({ on: r, name, piece })))
     for (const w of b.walls) { const L = w.ends ? half : W; pieces.push({ on: w, name: '4', piece: rect(0, 0, L, 2 * i.h) }); if (!w.ends) pieces.push({ on: w, name: '5', piece: rect(0, 0, a, 2 * i.h) }, { on: w, name: '5', piece: rect(W - a, 0, a, 2 * i.h) }) }
     for (const w of b.walls.filter(k => k.ends)) { const upperPart = w.ring[2][1] > low + 1e-6; pieces.push({ on: w, name: '5', piece: upperPart ? rect(half - a, 0, a, 2 * i.h) : rect(0, 0, a, 2 * i.h) }) }
     drawBuilding(s, b, pieces, CLAD); dimension(s, b, { h: i.h }, vi); s.legend.push(`h_{1} = ${m(i.h1, vi)}`, `a = ${m(a, vi)}`); stripAlong(s, b, a, 'a')
-    s.dimsBy(({ sx, off }) => [{ p: [sx > 0 ? 0 : W, half, low], q: [sx > 0 ? 0 : W, half, i.h], out: [-sx * 0.7 * off, 0, 0], text: 'h1' }]); for (const z of ['1', '2', '3', '4', '5']) s.zone(`${vi ? 'Vùng' : 'Zone'} ${z}`, CLAD[z])
+    s.dimsBy(({ sx, off }) => [{ p: [sx > 0 ? 0 : W, half, low], q: [sx > 0 ? 0 : W, half, i.h], out: [-sx * 0.7 * off, 0, 0], text: 'h1' }]); for (const z of [...new Set(pieces.map(p => p.name))].sort()) s.zone(`${vi ? 'Vùng' : 'Zone'} ${z}`, CLAD[z])
     return [{ title: vi ? `Vùng bao che theo Hình 30.4-1, ${ref} và Hình 30.4-3; bề rộng phần mái cao chỉ minh họa` : `Cladding zones of Fig. 30.4-1, ${ref} and Fig. 30.4-3; the width of the upper part is indicative`, scene: s, view: { el: 34 } }]
   }
   const modules = ['multispan', 'sawtooth'].includes(i.roof) ? 3 : 1; const roof = i.roof === 'multispan' ? 'gable' : i.roof; const layout = layoutOf(i.roof, g.set)
   const rise = Math.tan(i.theta * RAD) * (['mono', 'sawtooth'].includes(roof) ? i.D : Math.min(i.D, roof === 'hip' ? i.W : i.D) / 2)
   const b = building({ W: i.W, D: i.D, roof, he: i.slopeBy === 'ridge' ? i.he : eaveOf(i.h, rise, i.theta), theta: i.theta, highFirst: true, modules })
-  return claddingModel({ b, a: g.a, plan: r => planPieces(layout, i.W, i.D, g.a, r.module * i.D), h: i.h, hp: i.hasParapet && i.hp, single: modules > 1 && i.D, title: vi ? `Vùng bao che trên tường (Hình 30.4-1) và mái (${ref})${modules > 1 ? '; vẽ ba nhịp để minh họa' : ''}` : `Cladding zones of the walls (Fig. 30.4-1) and the roof (${ref})${modules > 1 ? '; three spans are drawn' : ''}` }, vi)
+  return claddingModel({ b, a: g.a, plan: r => planPieces(layout, i.W, i.D, g.a, r.module * i.D, { h: i.h, names: g.set.names }), h: i.h, hp: i.hasParapet && i.hp, single: modules > 1 && i.D, title: vi ? `Vùng bao che trên tường (Hình 30.4-1) và mái (${ref})${modules > 1 ? '; vẽ ba nhịp để minh họa' : ''}` : `Cladding zones of the walls (Fig. 30.4-1) and the roof (${ref})${modules > 1 ? '; three spans are drawn' : ''}` }, vi)
 }
 const simpleCladding = (roof, layout, ref) => (i, g, vi) => {
   const type = roof(i); const theta = type === 'flat' ? 0 : i.theta ?? 14; const rise = Math.tan(theta * RAD) * (type === 'mono' ? i.D : Math.min(i.D, i.W) / 2); const b = building({ W: i.W, D: i.D, roof: type, he: i.slopeBy === 'ridge' ? i.he : eaveOf(i.h, rise, theta), theta, highFirst: true }); const name = ref(i, g)
   const drawn = i.theta === undefined && type !== 'flat'
-  const [out] = claddingModel({ b, a: g.a, plan: () => planPieces(layout(i, g), i.W, i.D, g.a), h: i.h, hp: i.hasParapet && i.hp, title: vi ? `Vùng bao che trên tường và mái theo ${name.replace('Fig.', 'Hình').replace('Table', 'Bảng')}${drawn ? '; góc dốc mái vẽ minh họa' : ''}` : `Cladding zones of the walls and the roof, ${name}${drawn ? '; the roof slope is indicative' : ''}` }, vi)
+  const [out] = claddingModel({ b, a: g.a, plan: () => planPieces(layout(i, g), i.W, i.D, g.a, 0, { h: i.h, names: g.set?.names }), h: i.h, hp: i.hasParapet && i.hp, title: vi ? `Vùng bao che trên tường và mái theo ${name.replace('Fig.', 'Hình').replace('Table', 'Bảng')}${drawn ? '; góc dốc mái vẽ minh họa' : ''}` : `Cladding zones of the walls and the roof, ${name}${drawn ? '; the roof slope is indicative' : ''}` }, vi)
   if (drawn) out.scene.legend = out.scene.legend.filter(t => !/^(θ|h_\{[er]\}) /.test(t))
   return [out]
 }
@@ -288,7 +294,7 @@ function prism(s, n, d0, d1, z0, z1, turn = 0, fill = WALL) {
   s.face(Array.from({ length: n }, (_, u) => at(u, d1, z1)), ROOF, { edge: false }); return { c, at }
 }
 function tankModel(i, g, vi) {
-  const s = scene(); const n = { round: 40, square: 4, polygon: 8 }[i.section]; const { c } = prism(s, n, i.D, i.top, i.z0, i.h, 0.5); const w = Math.max(i.D, i.top)
+  const s = scene(); const n = { round: 40, square: 4, octagon: 8, polygon: i.edition && i.edition !== '7-10' ? 6 : 8 }[i.section]; const { c } = prism(s, n, i.D, i.top, i.z0, i.h, 0.5); const w = Math.max(i.D, i.top)
   if (i.z0) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) s.line([c + a * 0.32 * i.D, c + b * 0.32 * i.D, 0], [c + a * 0.32 * i.D, c + b * 0.32 * i.D, i.z0], { ...steel, w: 3.5 })
   s.legend.push(`D = ${m(i.D, vi)}`, ...(i.top !== i.D ? [vi ? `D đỉnh = ${m(i.top, vi)}` : `D, top = ${m(i.top, vi)}`] : []), `h = ${m(i.h, vi)}`, ...(i.z0 ? [`z_{0} = ${m(i.z0, vi)}`] : []), `F = ${local(g.F, vi, 1)} kN`)
   s.dimsBy(({ sx, sy, off, near }) => [{ p: [near.x - (sx > 0 ? w - i.D : i.D - w) / 2, c - i.D / 2, 0], q: [near.x - (sx > 0 ? w - i.D : i.D - w) / 2, c + i.D / 2, 0], out: [sx * off, 0, 0], text: `D = ${m(i.D, vi)}` }, { p: [sx > 0 ? 0 : w, c, 0], q: [sx > 0 ? 0 : w, c, i.h], out: [-sx * off, 0, 0], text: 'h' }, ...(i.z0 ? [{ p: [near.x, sy > 0 ? 0 : w, 0], q: [near.x, sy > 0 ? 0 : w, i.z0], out: [0, -sy * off, 0], text: 'z0' }] : [])]); s.wind([0, 1], WIND_TEXT(vi))
@@ -323,7 +329,7 @@ function siteModel(i, g, vi) {
   return [{ title: vi ? 'Áp lực vận tốc q_{z} (kPa) theo chiều cao trên mặt đón gió' : 'Velocity pressure q_{z} (kPa) over the height of the windward face', scene: s }]
 }
 
-export const MODELS = {
+const FIGURES = {
   'low-rise-envelope': envelopeModels, 'low-rise-simplified': projectedModels, 'directional-building': directionalModels, 'directional-simplified': directionalTableModels,
   'domed-roof': domeModel, 'arched-roof': archModel, 'free-roof': freeRoofModels, 'solid-sign': signModel, 'attached-sign': attachedModel, 'chimney-tank': tankModel, 'open-sign': openSignModel, 'trussed-tower': towerModel, 'rooftop-equipment': rooftopModel, 'site-parameters': siteModel,
   'cladding-low-rise': claddingLowModels, 'cladding-open': openCladdingModels,
@@ -331,3 +337,12 @@ export const MODELS = {
   'cladding-high-rise': simpleCladding(() => 'gable', (i, g) => (g.set === HIGH.roof ? 'high' : layoutOf('gable', g.set)), (i, g) => g.set.ref),
   'cladding-simplified': simpleCladding(i => i.roof, i => (i.roof === 'flat' ? 'high' : i.roof), () => 'Table 30.7-2'),
 }
+/** Titles and tabs carry the clause numbers of the edition of the input. */
+/** ASCE 7-22 numbers the load cases of low-rise buildings 1 and 2 instead of A and B. */
+const numbered = (text, id, edition) => (id === 'low-rise-envelope' && edition === '7-22' ? text.replace(/(rường hợp |oad case )([AB])\b/g, (_, w, c) => w + (c === 'A' ? 1 : 2)) : text)
+/** The figures with the clause numbers of the edition that is calculated. */
+export const MODELS = Object.fromEntries(Object.entries(FIGURES).map(([id, draw]) => [id, (i, g, vi) => {
+  const list = draw(i, g, vi); if (!list || !i.edition || i.edition === '7-10') return list
+  const read = t => numbered(translate(t, i.edition), id, i.edition)
+  return list.map(f => ({ ...f, title: read(f.title), ...(f.tab && { tab: read(f.tab) }) }))
+}]))

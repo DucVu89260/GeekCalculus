@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import RichText from './RichText.vue'
 import WindFigure3d from './WindFigure3d.vue'
 import { MAX_BANDS, SAP_NONE, SAP_TABLES, TOTALS_NOTE, bandRange, bandTops, hasSapLoads, hasSampleNames, sapDefaults, sapLoads, sapPanels, sapShort, sapTable, sapText, sapZones, sharesCases } from '../../../../standards/wind/sap-loads.mjs'
+import { translate } from '../../../../standards/wind/editions.mjs'
 import { hasSapOptions } from '../../../../standards/wind/sap-options.mjs'
 import { sapModels, sapTotals } from '../../../../standards/wind/sap-models.mjs'
 import { formats, say as pick } from '../wind/report.js'
@@ -11,7 +12,7 @@ import { figurePng, sapWorkbook } from '../wind/sap-excel.js'
 
 /** Optional step of the calculators: area, joint or frame loads for SAP2000, as an Excel file or text to paste; the reason where a calculator has none. */
 const props = defineProps({ locale: { type: String, required: true }, form: { type: Object, required: true }, calculator: { type: Object, required: true }, input: { type: Object, default: null }, result: { type: Object, default: null }, name: { type: String, default: '' }, number: { type: String, default: '' } })
-const vi = computed(() => props.locale === 'vi'); const m = (a, b) => (vi.value ? a : b); const say = v => pick(v, vi.value)
+const vi = computed(() => props.locale === 'vi'); const m = (a, b) => (vi.value ? a : b); const say = v => pick(v, vi.value); const edition = computed(() => props.input?.edition ?? '7-10'); const cite = text => translate(text, edition.value)
 const id = props.calculator.id; const offered = hasSapLoads(id); const plane = id === 'solid-sign' || id === 'open-sign'
 const range = computed(() => (props.input ? bandRange(id, props.input) : null)); const table = computed(() => sapTable(loads.value ?? {})); const TITLE = SAP_TABLES[{ 'chimney-tank': 'frame', 'trussed-tower': 'joint', 'rooftop-equipment': 'joint' }[id] ?? 'area'].name
 const cell = v => (v === null ? '' : Array.isArray(v) ? v.map(t => show.value.n(t)).join(' / ') : show.value.n(v))
@@ -28,7 +29,7 @@ const toNumber = value => (value === '' ? null : Number(value)); const message =
 watch(() => [props.form, props.input], () => { message.value = '' }, { deep: true })
 async function download() {
   const k = models.value[0]; const picture = await figurePng(render(k.scene, { ...VIEW, ...k.view }, k.size)).catch(() => undefined)
-  const bytes = sapWorkbook(loads.value, { totals: totals.value, title: [say(props.calculator.title), 'ASCE 7-10', props.name].filter(Boolean).join(' · '), vi: vi.value, picture })
+  const bytes = sapWorkbook(loads.value, { totals: totals.value, title: [say(props.calculator.title), `ASCE ${edition.value}`, props.name].filter(Boolean).join(' · '), vi: vi.value, picture })
   const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); link.download = `SAP2000-${props.form.main ? `${props.form.main}-` : ''}${(props.name || id).replace(/[\\/:*?"<>|]+/g, '-')}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   message.value = m('Đã tải tệp Excel. Dữ liệu dán bắt đầu từ dòng 9.', 'Excel file downloaded. The data to paste starts on line 9.')
 }
@@ -38,7 +39,7 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
 <template>
   <section class="panel sap" :class="{ off: !offered || !form.on }" data-sap-loads><h3>{{ number ? `${number} · ` : '' }}{{ offered ? m('Tải nhập SAP2000 (tùy chọn)', 'SAP2000 loads (optional)') : m('Tải nhập SAP2000', 'SAP2000 loads') }}</h3>
     <label v-if="offered" class="check"><input v-model="form.on" type="checkbox" data-sap-field="on">{{ m('Lập bảng', 'Tabulate') }} {{ TITLE }}</label>
-    <p v-else class="hint" data-sap-none>{{ say(SAP_NONE[id]) }}</p>
+    <p v-else class="hint" data-sap-none>{{ cite(say(SAP_NONE[id])) }}</p>
     <template v-if="offered && form.on">
       <div class="fields">
         <label v-if="hasSampleNames(id)">{{ m('Cách đặt tên tấm', 'Area names') }}<select :value="form.scheme" data-sap-field="scheme" @change="rename($event.target.value)"><option value="zone">{{ id === 'low-rise-envelope' ? m('Tiền tố + số vùng: L1, L1E1', 'Prefix + zone: L1, L1E1') : m('Tiền tố + số mặt: H1-1, H2', 'Prefix + face: H1-1, H2') }}</option><option value="sample">{{ id === 'low-rise-envelope' ? 'A, B, C, D, M1, M2, 1E1' : 'A1, B1, C1, D1, M1, M2' }}</option></select></label>
@@ -53,9 +54,9 @@ async function copy() { try { await navigator.clipboard.writeText(sapText(loads.
           <label v-for="k in form.bands - 1" :key="k">{{ m(`Cao độ đỉnh đoạn ${k} (m)`, `Top of segment ${k} (m)`) }}<input :value="form.tops[k - 1]" type="number" step="any" :placeholder="evenTop(k - 1)" :data-sap-field="`top${k}`" @input="form.tops[k - 1] = toNumber($event.target.value)"></label></template>
         <label v-if="sharesCases(id)">{{ m('Tên tải dùng chung với', 'Patterns shared with') }}<select v-model="form.cases" data-sap-field="cases"><option value="first">{{ m('Nhà thấp tầng, 8 trường hợp', 'Low-rise building, 8 patterns') }}</option><option value="both">{{ m('Nhà mọi chiều cao, 16 trường hợp', 'Building of any height, 16 patterns') }}</option></select></label>
         <template v-if="hasSapOptions(id)">
-          <label class="check"><input v-model="form.torsion" type="checkbox" data-sap-field="torsion">{{ id === 'low-rise-envelope' ? m('Trường hợp xoắn, Hình 28.4-1', 'Torsional cases, Fig. 28.4-1') : m('Trường hợp 2 (xoắn), Hình 27.4-8', 'Case 2 (torsion), Fig. 27.4-8') }}</label>
+          <label class="check"><input v-model="form.torsion" type="checkbox" data-sap-field="torsion">{{ id === 'low-rise-envelope' ? (edition === '7-22' ? m('Trường hợp xoắn 3 và 4, Hình 28.3-2', 'Torsional cases 3 and 4, Fig. 28.3-2') : cite(m('Trường hợp xoắn, Hình 28.4-1', 'Torsional cases, Fig. 28.4-1'))) : cite(m('Trường hợp 2 (xoắn), Hình 27.4-8', 'Case 2 (torsion), Fig. 27.4-8')) }}</label>
           <label v-if="id === 'directional-building'" class="check"><input v-model="form.both" type="checkbox" data-sap-field="both">{{ form.torsion ? m('Trường hợp 3 và 4 (gió hai hướng)', 'Cases 3 and 4 (both directions)') : m('Trường hợp 3 (gió hai hướng)', 'Case 3 (both directions)') }}</label>
-          <label class="check"><input v-model="form.least" type="checkbox" data-sap-field="least">{{ id === 'low-rise-envelope' ? m('Tải tối thiểu 28.4.4', 'Minimum load 28.4.4') : m('Tải tối thiểu 27.4.7', 'Minimum load 27.4.7') }}</label></template>
+          <label class="check"><input v-model="form.least" type="checkbox" data-sap-field="least">{{ cite(id === 'low-rise-envelope' ? m('Tải tối thiểu 28.4.4', 'Minimum load 28.4.4') : m('Tải tối thiểu 27.4.7', 'Minimum load 27.4.7')) }}</label></template>
       </div>
       <p v-if="!result" class="alert" role="alert">{{ m('Nhập đủ số liệu của phép tính trước.', 'Complete the input of the calculation first.') }}</p>
       <p v-else-if="loads.error" class="alert" role="alert">{{ say(loads.error) }}</p>

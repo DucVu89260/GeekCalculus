@@ -2,6 +2,7 @@
 import { SURFACE_NOTE, deriveSlope, edgeWidth, enclosureSection, internalPressure, siteSection, slopeFields, slopeLines, topographic, velocityAt } from './common.mjs'
 import { FT, PSF, linear, num, pick, require, tick } from './core.mjs'
 import { canvas, local } from './figure.mjs'
+import { own } from './editions.mjs'
 import { LAMBDA, PS30_200 } from './tables.mjs'
 
 /** Fig. 28.4-1. Load case A by θ: zones 1, 2, 3, 4, 1E, 2E, 3E, 4E. */
@@ -12,6 +13,12 @@ export const caseA = theta => Object.fromEntries(NAMES_A.map((z, k) => [z, linea
 /** Load case B. Hip roofs take the roof zones from the case A table (Fig. C28.4-2, note 1). */
 export const caseB = (roof, A) => (roof === 'hip' ? { ...CASE_B, ...Object.fromEntries(['2', '3', '2E', '3E'].map(z => [z, A[z]])) } : CASE_B)
 
+/** ASCE 7-22 Fig. 28.3-2: coefficients of zones 1T to 6T in Load Cases 3 and 4. */
+const TORSION_22 = [[5, [0.1, -0.17, -0.09, -0.07]], [20, [0.13, -0.17, -0.12, -0.11]], [30, [0.14, 0.05, -0.11, -0.09]], [45, [0.14, 0.05, -0.11, -0.09]], [90, [0.14, 0.14, -0.09, -0.09]]]
+export const torsionOf = theta => ({ ...Object.fromEntries(['1', '2', '3', '4'].map((z, k) => [z, linear(TORSION_22.map(([t, v]) => [t, v[k]]), theta)])), 5: 0.1, 6: -0.07 })
+/** Pressure of a zone T with the internal pressure `gcpi` (signed, as in GCpf − GCpi): 25 % of the full pressure, or in ASCE 7-22 the coefficients of its own figure. */
+export const torsional = (i, theta, zone, q, full, gcpi) => (i.edition === '7-22' ? q * (torsionOf(theta)[zone] - gcpi) : 0.25 * full)
+
 const geometrySection = more => ({ title: ['Hình dạng nhà', 'Building geometry'], fields: [
   pick('roof', 'Dạng mái', 'Roof', 'gable', [['gable', 'Hai dốc', 'Gable'], ['hip', 'Bốn dốc', 'Hip'], ['flat', 'Bằng', 'Flat']]),
   num('D', 'Bề rộng D, vuông góc đỉnh mái (m)', 'Width D, normal to the ridge (m)', 24), num('W', 'Chiều dài W, dọc đỉnh mái (m)', 'Length W, along the ridge (m)', 48), num('he', 'Chiều cao mép mái h_{e} (m)', 'Eave height h_{e} (m)', 8), ...slopeFields(num('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 10, { max: 90 }), { show: i => i.roof !== 'flat' }), ...more] })
@@ -21,35 +28,43 @@ function geometry(ctx, i, clause, limit = 10) {
   if (i.roof !== 'flat') slopeLines(ctx, i)
   const h = eave ? ctx.given('h', i.he, 'm', '26.2', ['cao độ mép mái', 'eave height']) : ctx.calc('h', ['h_{e} + chiều cao mái/2', 'h_{e} + rise/2'], '[e] + [r] / 2', { e: i.he, r: rise }, 'm', '26.2')
   ctx.limit(['Chiều cao h', 'Height h'], h, '≤', 60 * FT, 'm', '26.2', 'h > 18,3 m: không phải nhà thấp tầng.', 'h > 18.3 m: not a low-rise building.'); ctx.limit(['Chiều cao h so với cạnh nhỏ nhất của mặt bằng', 'Height h against the least plan dimension'], h, '≤', Math.min(i.D, i.W), 'm', '26.2', 'h lớn hơn cạnh nhỏ nhất của mặt bằng: không phải nhà thấp tầng (26.2).', 'h exceeds the least plan dimension: not a low-rise building (26.2).')
-  const a = edgeWidth(ctx, Math.min(i.D, i.W), h, clause)
+  const a = edgeWidth(ctx, i, Math.min(i.D, i.W), h, clause, theta)
   return { theta, rise, h, a }
 }
 
 export const envelopeFull = {
-  id: 'low-rise-envelope', group: 'envelope', ref: 'Fig. 28.4-1', shape: 'gable', editions: ['7-10'],
+  id: 'low-rise-envelope', group: 'envelope', ref: 'Fig. 28.4-1', shape: 'gable', editions: ['7-10', '7-16', '7-22'],
   title: ['Nhà thấp tầng: đủ parapet, mái đua, địa hình', 'Low-rise buildings with parapets, overhangs and topography'],
   scope: ['MWFRS của nhà thấp tầng (h ≤ 18,3 m và không lớn hơn cạnh nhỏ nhất) kín hoặc kín một phần: trường hợp A, B, xoắn, parapet, mái đua, lực đáy và tải tối thiểu.', 'MWFRS of enclosed or partially enclosed low-rise buildings (h ≤ 18.3 m and not above the least plan dimension): load cases A and B, torsion, parapets, overhangs, base forces and the minimum load.'],
+  texts: { '7-22': { scope: ['MWFRS của nhà thấp tầng (h ≤ 18,3 m và không lớn hơn cạnh nhỏ nhất) kín hoặc kín một phần: trường hợp 1, 2, xoắn, parapet, mái đua, lực đáy và tải tối thiểu.', 'MWFRS of enclosed or partially enclosed low-rise buildings (h ≤ 18.3 m and not above the least plan dimension): load cases 1 and 2, torsion, parapets, overhangs, base forces and the minimum load.'] } },
   basis: ['ASCE/SEI 7-10, Chương 26 và Chương 28 Phần 1 (phương pháp đường bao).', 'ASCE/SEI 7-10, Chapter 26 and Chapter 28 Part 1 (Envelope Procedure).'],
   sections: [geometrySection([tick('hasParapet', 'Có tường chắn mái (parapet)', 'Parapet', false), num('hp', 'Cao độ đỉnh parapet h_{p} (m)', 'Height to the top of the parapet h_{p} (m)', 9, { show: i => i.hasParapet }), tick('overhang', 'Có mái đua phía đón gió', 'Windward roof overhang', false)]), siteSection(), enclosureSection()],
   derive: deriveSlope,
   run(ctx, i) {
+    const late = i.edition === '7-22'; const [nA, nB] = late ? ['1', '2'] : ['A', 'B']
     if (i.hasParapet) require(i.hp >= i.he, 'Đỉnh parapet phải cao hơn mép mái.', 'The top of the parapet must be above the eave.')
     ctx.block('Kích thước, áp lực vận tốc, áp lực trong', 'Geometry, velocity pressure, internal pressure')
     const { theta, rise, h, a } = geometry(ctx, i, 'Fig. 28.4-1'); const options = { floor30: true, table: '28.3-1', equation: '28.3-1' }
     const { q } = velocityAt(ctx, i, h, { ...options, name: 'h' }); const { GCpi } = internalPressure(ctx, i)
     const zone2 = (L, name) => ctx.calc(name, 'min(0.5L; 2.5h_{e})', 'min(0.5 · [L]; 2.5 · [e])', { L, e: i.he }, 'm', ['Hình 28.4-1, chú thích 8', 'Fig. 28.4-1, note 8'])
     const A = caseA(theta); const caseBs = caseB(i.roof, A); const row = (z, g) => [z, g, q * g, q * (g - GCpi), q * (g + GCpi)]; const head = [['Vùng', 'Zone'], 'GC_{pf}', 'q_{h}GC_{pf} (kPa)', ['p, trong dương', 'p, +GC_{pi}'], ['p, trong âm', 'p, −GC_{pi}']]
-    ctx.block('Trường hợp A, gió vuông góc đỉnh mái', 'Load case A, wind normal to the ridge')
+    ctx.block(`Trường hợp ${nA}, gió vuông góc đỉnh mái`, `Load case ${nA}, wind normal to the ridge`)
     ctx.calc(['p, vùng 1', 'p, zone 1'], 'q_{h}(GC_{pf} − GC_{pi})', '[q] · ([g] − (−[i]))', { q, g: A[1], i: GCpi }, 'kPa', 'Eq. 28.4-1'); ctx.table(['Áp lực thiết kế', 'Design pressures'], head, NAMES_A.map(z => row(z, A[z])), 'Fig. 28.4-1', { 1: 3 })
     { const k = CASE_A.findIndex(r => r[0] >= theta - 1e-9); if (k > 0 && CASE_A[k][0] - theta > 1e-9) ctx.text(`GC_{pf} nội suy tuyến tính giữa θ = ${CASE_A[k - 1][0]}° và ${CASE_A[k][0]}°.`, `GC_{pf} is interpolated between θ = ${CASE_A[k - 1][0]}° and ${CASE_A[k][0]}°.`) }
     if (rise > 0) zone2(i.D, ['Bề rộng vùng 2 tính từ mép mái', 'Zone 2 width from the eave'])
-    ctx.block('Trường hợp B, gió song song đỉnh mái', 'Load case B, wind parallel to the ridge')
-    ctx.table(['Áp lực thiết kế', 'Design pressures'], head, ['1', '2', '3', '4', '5', '6', '1E', '2E', '3E', '4E', '5E', '6E'].map(z => row(z, caseBs[z])), i.roof === 'hip' ? ['Hình 28.4-1; C28.4-2, chú thích 1', 'Fig. 28.4-1; C28.4-2, note 1'] : 'Fig. 28.4-1', { 1: i.roof === 'hip' ? 3 : 2 }); if (i.roof === 'hip') ctx.text('Mái bốn dốc: vùng mái 2, 3, 2E, 3E của trường hợp B lấy theo bảng của trường hợp A (Hình C28.4-2, chú thích 1).', 'Hip roof: the roof zones 2, 3, 2E and 3E of case B come from the case A table (Fig. C28.4-2, note 1).'); zone2(i.W, ['Bề rộng vùng 2 tính từ mép đón gió', 'Zone 2 width from the windward edge'])
+    ctx.block(`Trường hợp ${nB}, gió song song đỉnh mái`, `Load case ${nB}, wind parallel to the ridge`)
+    ctx.table(['Áp lực thiết kế', 'Design pressures'], head, ['1', '2', '3', '4', '5', '6', '1E', '2E', '3E', '4E', '5E', '6E'].map(z => row(z, caseBs[z])), i.roof === 'hip' ? ['Hình 28.4-1; C28.4-2, chú thích 1', 'Fig. 28.4-1; C28.4-2, note 1'] : 'Fig. 28.4-1', { 1: i.roof === 'hip' ? 3 : 2 }); if (i.roof === 'hip') ctx.text(`Mái bốn dốc: vùng mái 2, 3, 2E, 3E của trường hợp ${nB} lấy theo bảng của trường hợp ${nA} (Hình C28.4-2, chú thích 1).`, `Hip roof: the roof zones 2, 3, 2E and 3E of case ${nB} come from the case ${nA} table (Fig. C28.4-2, note 1).`); zone2(i.W, ['Bề rộng vùng 2 tính từ mép đón gió', 'Zone 2 width from the windward edge'])
     const torsion = h > 30 * FT
     ctx.block('Trường hợp xoắn', 'Torsional load cases')
-    ctx.text('Vùng 1T đến 6T lấy 25% áp lực thiết kế toàn phần của vùng 1 đến 6; tải khác giữ nguyên. Áp dụng lần lượt tại từng góc nhà.', 'Zones 1T to 6T take 25% of the full design pressure of zones 1 to 6; the other pressures are unchanged. Apply at each corner in turn.')
-    ctx.table(['25% áp lực thiết kế (kPa)', '25% of the design pressure (kPa)'], [['Vùng', 'Zone'], ['trong dương', '+GC_{pi}'], ['trong âm', '−GC_{pi}']], [...['1', '2', '3', '4'].map(z => [`${z}T`, 0.25 * q * (A[z] - GCpi), 0.25 * q * (A[z] + GCpi)]), ...['5', '6'].map(z => [`${z}T`, 0.25 * q * (CASE_B[z] - GCpi), 0.25 * q * (CASE_B[z] + GCpi)])], ['Hình 28.4-1, chú thích 5', 'Fig. 28.4-1, note 5'])
-    ctx.note(torsion ? 'Miễn trường hợp xoắn: nhà một tầng h ≤ 9,1 m; nhà khung nhẹ đến hai tầng; nhà đến hai tầng có sàn mềm (chú thích 5).' : 'Nhà một tầng h ≤ 9,1 m được miễn trường hợp xoắn (Hình 28.4-1, chú thích 5).', torsion ? 'Exempt from torsion: one-storey buildings with h ≤ 9.1 m; light-frame buildings up to two storeys; buildings up to two storeys with flexible diaphragms (note 5).' : 'One-storey buildings with h ≤ 9.1 m are exempt from the torsional cases (Fig. 28.4-1, note 5).')
+    if (late) {
+      const T = torsionOf(theta); ctx.text(...own(['Trường hợp 3 và 4: vùng 1T đến 6T lấy hệ số GC_{pf} riêng của Hình 28.3-2 cùng toàn bộ GC_{pi}; vùng không có chữ T giữ như trường hợp 1 và 2. Áp dụng lần lượt tại từng góc nhà.', 'Load cases 3 and 4: zones 1T to 6T take the GC_{pf} of Fig. 28.3-2 with the full GC_{pi}; zones without T keep cases 1 and 2. Apply at each corner in turn.']))
+      ctx.table(['Áp lực thiết kế', 'Design pressures'], head, ['1', '2', '3', '4', '5', '6'].map(z => [`${z}T`, ...row(z, T[z]).slice(1)]), own('Fig. 28.3-2'), { 1: 3 })
+    } else {
+      ctx.text('Vùng 1T đến 6T lấy 25% áp lực thiết kế toàn phần của vùng 1 đến 6; tải khác giữ nguyên. Áp dụng lần lượt tại từng góc nhà.', 'Zones 1T to 6T take 25% of the full design pressure of zones 1 to 6; the other pressures are unchanged. Apply at each corner in turn.')
+      ctx.table(['25% áp lực thiết kế (kPa)', '25% of the design pressure (kPa)'], [['Vùng', 'Zone'], ['trong dương', '+GC_{pi}'], ['trong âm', '−GC_{pi}']], [...['1', '2', '3', '4'].map(z => [`${z}T`, 0.25 * q * (A[z] - GCpi), 0.25 * q * (A[z] + GCpi)]), ...['5', '6'].map(z => [`${z}T`, 0.25 * q * (CASE_B[z] - GCpi), 0.25 * q * (CASE_B[z] + GCpi)])], ['Hình 28.4-1, chú thích 5', 'Fig. 28.4-1, note 5'])
+    }
+    if (late) ctx.note(...own(['Miễn trường hợp xoắn theo 28.3.2: nhà một tầng h ≤ 9,1 m; nhà khung nhẹ đến hai tầng; nhà đến hai tầng có sàn mềm.', 'Exempt from torsion by 28.3.2: one-storey buildings with h ≤ 9.1 m; light-frame buildings up to two storeys; buildings up to two storeys with flexible diaphragms.']))
+    else ctx.note(torsion ? 'Miễn trường hợp xoắn: nhà một tầng h ≤ 9,1 m; nhà khung nhẹ đến hai tầng; nhà đến hai tầng có sàn mềm (Hình 28.4-1, chú thích 5).' : 'Nhà một tầng h ≤ 9,1 m được miễn trường hợp xoắn (Hình 28.4-1, chú thích 5).', torsion ? 'Exempt from torsion: one-storey buildings with h ≤ 9.1 m; light-frame buildings up to two storeys; buildings up to two storeys with flexible diaphragms (Fig. 28.4-1, note 5).' : 'One-storey buildings with h ≤ 9.1 m are exempt from the torsional cases (Fig. 28.4-1, note 5).')
     let pw = 0
     if (i.hasParapet || i.overhang) {
       ctx.block('Parapet và mái đua', 'Parapets and overhangs')
@@ -72,7 +87,7 @@ export const envelopeFull = {
     ctx.result(['Áp lực lớn nhất, vùng 1E', 'Largest pressure, zone 1E'], q * (A['1E'] + GCpi), 'kPa'); { const [z, c] = ['2E', '3E', '4E', '6E'].flatMap(n => [A[n], caseBs[n]].filter(v => v !== undefined).map(v => [n, v])).reduce((a, b) => (b[1] < a[1] ? b : a)); ctx.result([`Hút lớn nhất, vùng ${z}`, `Largest suction, zone ${z}`], q * (c - GCpi), 'kPa') }; ctx.note(...SURFACE_NOTE)
     return { q, A, GCpi, theta, rise, h, a, F: { X: FX.F, Y: FY.F }, least: { X: FX.min, Y: FY.min } }
   },
-  figure(i, { geometry: g }, vi) { return section(i, g, [[g.q * g.A[1], g.q * g.A[2], g.q * g.A[3], g.q * g.A[4]], vi ? 'Trường hợp A, vùng 1 đến 4: áp lực ngoài q_{h}GC_{pf}' : 'Load case A, zones 1 to 4: external pressure q_{h}GC_{pf}'], vi) },
+  figure(i, { geometry: g }, vi) { return section(i, g, [[g.q * g.A[1], g.q * g.A[2], g.q * g.A[3], g.q * g.A[4]], vi ? `Trường hợp ${i.edition === '7-22' ? 1 : 'A'}, vùng 1 đến 4: áp lực ngoài q_{h}GC_{pf}` : `Load case ${i.edition === '7-22' ? 1 : 'A'}, zones 1 to 4: external pressure q_{h}GC_{pf}`], vi) },
 }
 function section(i, g, [p, title], vi) {
   const f = canvas(760, 310); const k = Math.min(320 / i.D, 150 / (i.he + g.rise)); const G = 265; const x0 = 380 - i.D * k / 2; const x1 = 380 + i.D * k / 2; const eave = G - i.he * k; const top = eave - g.rise * k; const n = v => `${local(v, vi)} kPa`

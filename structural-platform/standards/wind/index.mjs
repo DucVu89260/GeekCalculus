@@ -1,4 +1,4 @@
-/** Every ASCE 7-10 wind calculator, in menu order. A later edition is added to `editions` of a calculator once its clauses are written and checked. */
+/** Every wind calculator, in menu order. `editions` of a calculator lists the editions of ASCE 7 it covers. */
 import { claddingHigh, claddingLow, claddingLowSimplified, claddingOpen, claddingTable } from './cladding.mjs'
 import { directional } from './directional.mjs'
 import { directionalSimplified } from './directional-simplified.mjs'
@@ -14,8 +14,9 @@ export const GROUPS = [
   ['site', 'Thông số gió chung (Chương 26)', 'General wind parameters (Chapter 26)'],
 ]
 export const CALCULATORS = Object.fromEntries([envelopeFull, envelopeSimplified, directional, directionalSimplified, dome, arched, freeRoof, solidSign, attachedSign, chimney, openSign, tower, rooftop, claddingLow, claddingLowSimplified, claddingHigh, claddingTable, claddingOpen, siteParameters].map(c => [c.id, c]))
-export { compute, defaults, fieldsOf, missingFields, toInput, visible } from './core.mjs'
+export { EDITIONS, EXPOSED, compute, defaults, fieldsOf, forEdition, missingFields, switchEdition, toInput, visible } from './core.mjs'
 export { SAP_NONE, SAP_TABLE, hasSapLoads, sapDefaults, sapForm, sapLoads, sapRows, sapText, sapZones } from './sap-loads.mjs'
 export { sapModels, sapTotals } from './sap-models.mjs'
+export { translate } from './editions.mjs'
 export { MODELS } from './models.mjs'
 export { VIEW, render } from './scene.mjs'

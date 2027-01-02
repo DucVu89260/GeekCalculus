@@ -1,8 +1,9 @@
 /** Chapter 29: solid signs and walls, attached signs, chimneys and tanks, open signs, trussed towers, rooftop equipment. */
-import { gust, gustSection, levels, siteSection, velocityAt, velocityQuiet } from './common.mjs'
+import { edgeWidth, gust, gustSection, levels, siteSection, velocityAt, velocityQuiet } from './common.mjs'
 import { FT, FT2, linear, num, pick, require, tick, zero } from './core.mjs'
 import { AREA_NOTE, FLOOR, STRENGTH, limited, listed } from './cladding.mjs'
 import { GCp, HIGH, LOW_WALL } from './cladding-data.mjs'
+import { isLater, own, pureQ } from './editions.mjs'
 import { canvas, local } from './figure.mjs'
 
 const CH29 = { table: '29.3-1', equation: '29.3-1' }
@@ -31,7 +32,7 @@ export function obliqueRegions(ratio) {
 export const returnCorner = r => (r < 0.3 ? 1 : linear([[0.3, 0.9], [1, 0.75], [2, 0.6]], r))
 
 export const solidSign = {
-  id: 'solid-sign', group: 'other', ref: 'Fig. 29.4-1', shape: 'sign', editions: ['7-10'],
+  id: 'solid-sign', group: 'other', ref: 'Fig. 29.4-1', shape: 'sign', editions: ['7-10', '7-16', '7-22'],
   title: ['Tường đứng tự do, biển hiệu đặc', 'Solid freestanding walls and signs'],
   scope: ['Tường rào, biển quảng cáo tự đứng có lỗ rỗng dưới 30% diện tích; ba trường hợp gió A, B, C.', 'Freestanding walls and signs with openings below 30% of the gross area; wind cases A, B and C.'],
   basis: ['ASCE/SEI 7-10, 29.4.1 và Hình 29.4-1.', 'ASCE/SEI 7-10, 29.4.1 and Fig. 29.4-1.'],
@@ -42,8 +43,8 @@ export const solidSign = {
     ctx.block('Trường hợp A và B', 'Cases A and B'); const c = ctx.calc('s/h', '', '[s] / [h]', { s: i.s, h: i.h }, '', 'Fig. 29.4-1'); const r = ctx.calc('B/s', '', '[B] / [s]', { B: i.B, s: i.s }, '', 'Fig. 29.4-1'); const Cf = ctx.given('C_{f}', signCf(c, r), '', 'Fig. 29.4-1', ['nội suy theo s/h và B/s', 'interpolated in s/h and B/s'])
     const Re = i.eps < 1 ? ctx.calc(['Hệ số lỗ rỗng', 'Opening factor'], '1 − (1 − ε)^{1.5}', '1 − (1 − [e])^{1.5}', { e: i.eps }, '', ['Hình 29.4-1, chú thích 2', 'Fig. 29.4-1, note 2']) : 1
     const A = ctx.calc('A_{s}', 'Bs', '[B] · [s]', { B: i.B, s: i.s }, 'm²'); const F0 = ctx.calc('F', 'q_{h}GC_{f}A_{s}', '[q] · [G] · [C] · [R] · [A]', { q, G, C: Cf, R: Re, A }, 'kN', 'Eq. 29.4-1'); const min = ctx.calc(['F tối thiểu', 'F, minimum'], '0.77A_{f}', '0.77 · [A]', { A }, 'kN', '29.8'); const F = Math.max(F0, min)
-    const up = i.s / i.h > 0.999 ? 0.05 * i.h : 0; const z = ctx.calc('z_{F}', ['cao độ đặt lực', 'height of the force'], up ? '[h] − [s] / 2 + 0.05 · [h]' : '[h] − [s] / 2', { h: i.h, s: i.s }, 'm', ['Hình 29.4-1, chú thích 3', 'Fig. 29.4-1, note 3']); const M = ctx.calc(['M tại chân', 'M at the base'], 'Fz_{F}', '[F] · [z]', { F, z }, 'kN·m'); const T = ctx.calc(['T, trường hợp B', 'T, case B'], '0.2BF', '0.2 · [B] · [F]', { B: i.B, F }, 'kN·m', 'Fig. 29.4-1')
-    ctx.result(['F, trường hợp A và B', 'F, cases A and B'], F, 'kN'); ctx.result(['M tại chân', 'M at the base'], M, 'kN·m'); ctx.result(['T, trường hợp B', 'T, case B'], T, 'kN·m')
+    const up = i.s / i.h > 0.999 ? 0.05 * i.h : 0; const z = ctx.calc('z_{F}', ['cao độ đặt lực', 'height of the force'], up ? '[h] − [s] / 2 + 0.05 · [h]' : '[h] − [s] / 2', { h: i.h, s: i.s }, 'm', ['Hình 29.4-1, chú thích 3', 'Fig. 29.4-1, note 3']); const M = ctx.calc(['M tại chân', 'M at the base'], 'Fz_{F}', '[F] · [z]', { F, z }, 'kN·m'); const onlyA = i.edition === '7-22' && r >= 2 - 1e-9; const T = onlyA ? 0 : ctx.calc(['T, trường hợp B', 'T, case B'], '0.2BF', '0.2 · [B] · [F]', { B: i.B, F }, 'kN·m', 'Fig. 29.4-1'); if (onlyA) ctx.note('B/s ≥ 2: không cần xét trường hợp B (Hình 29.4-1).', 'B/s ≥ 2: case B need not be considered (Fig. 29.4-1).')
+    ctx.result(onlyA ? ['F, trường hợp A', 'F, case A'] : ['F, trường hợp A và B', 'F, cases A and B'], F, 'kN'); ctx.result(['M tại chân', 'M at the base'], M, 'kN·m'); if (!onlyA) ctx.result(['T, trường hợp B', 'T, case B'], T, 'kN·m')
     let regions = []
     if (r >= 2 - 1e-9) {
       ctx.block('Trường hợp C, gió xiên', 'Case C, oblique wind'); const top = c > 0.8 ? ctx.calc(['Hệ số giảm', 'Reduction'], '1.8 − s/h', '1.8 − [c]', { c }, '', ['Hình 29.4-1, chú thích 4', 'Fig. 29.4-1, note 4']) : 1; const back = i.corner && r >= 5 ? ctx.given(['Hệ số góc bẻ', 'Return corner factor'], returnCorner(i.Lr / i.s), '', 'Fig. 29.4-1', 'L_{r}/s') : 1
@@ -64,14 +65,14 @@ export const solidSign = {
 }
 
 export const attachedSign = {
-  id: 'attached-sign', group: 'other', ref: '29.4.2', shape: 'sign', editions: ['7-10'],
+  id: 'attached-sign', group: 'other', ref: '29.4.2', shape: 'sign', editions: ['7-10', '7-16', '7-22'],
   title: ['Biển hiệu đặc gắn vào tường nhà', 'Solid signs attached to a wall'],
   scope: ['Biển song song và áp sát tường, không vượt mép tường; hoặc cách tường không quá 0,9 m và cách mép tường ít nhất 0,9 m.', 'Signs parallel to and in contact with a wall, inside its edges; or with a gap of at most 0.9 m and at least 0.9 m from the free edges.'],
   basis: ['ASCE/SEI 7-10, 29.4.2 và Chương 30, GC_{pi} = 0.', 'ASCE/SEI 7-10, 29.4.2 and Chapter 30, GC_{pi} = 0.'],
   sections: [{ title: ['Nhà và biển hiệu', 'Building and sign'], fields: [num('h', 'Chiều cao trung bình mái của nhà h (m)', 'Mean roof height of the building h (m)', 12), zero('theta', 'Góc dốc mái θ (độ)', 'Roof angle θ (deg)', 5, { max: 90 }), num('D', 'Bề rộng nhỏ nhất của nhà (m)', 'Least building width (m)', 20), num('b', 'Bề ngang biển (m)', 'Sign width (m)', 6), num('s', 'Chiều cao biển (m)', 'Sign height (m)', 2), num('z', 'Cao độ đỉnh biển (m)', 'Height to the top of the sign (m)', 9), num('area', 'Diện tích gió hữu hiệu A của cấu kiện (m²)', 'Effective wind area A of the component (m²)', 2)] }, siteSection()],
   run(ctx, i) {
     require(i.z <= i.h + 1e-9 || i.theta > 0, 'Biển không được vượt đỉnh tường.', 'The sign must not extend above the wall.'); const low = i.h <= 60 * FT; ctx.block('Áp lực vận tốc', 'Velocity pressure'); const { q } = velocityAt(ctx, i, i.h, { ...FLOOR, name: 'h' }); const qz = low ? q : velocityAt(ctx, i, Math.min(i.z, i.h), { ...FLOOR, name: 'z' }).q
-    const a = low ? ctx.calc('a', 'max(min(0.1b; 0.4h); 0.04b; 0.9 m)', 'max(min(0.1 · [b]; 0.4 · [h]); 0.04 · [b]; 0.9)', { b: i.D, h: i.h }, 'm', 'Fig. 30.4-1') : ctx.calc('a', 'max(0.1b; 0.9 m)', 'max(0.1 · [b]; 0.9)', { b: i.D }, 'm', 'Fig. 30.6-1'); const zones = low ? listed(LOW_WALL.zones, i.theta <= 10 ? 0.9 : 1) : listed(HIGH.wall.zones); if (low && i.theta <= 10) ctx.note('θ ≤ 10°: GC_{p} của tường đã giảm 10% (Hình 30.4-1, chú thích 5).', 'θ ≤ 10°: wall GC_{p} is reduced by 10% (Fig. 30.4-1, note 5).')
+    const a = low ? edgeWidth(ctx, i, i.D, i.h, 'Fig. 30.4-1', i.theta) : ctx.calc('a', 'max(0.1b; 0.9 m)', 'max(0.1 · [b]; 0.9)', { b: i.D }, 'm', 'Fig. 30.6-1'); const zones = low ? listed(LOW_WALL.zones, i.theta <= 10 ? 0.9 : 1) : listed(HIGH.wall.zones); if (low && i.theta <= 10) ctx.note('θ ≤ 10°: GC_{p} của tường đã giảm 10% (Hình 30.4-1, chú thích 5).', 'θ ≤ 10°: wall GC_{p} is reduced by 10% (Fig. 30.4-1, note 5).')
     ctx.block('Áp lực lên biển', 'Pressure on the sign'); const at = area => zones.flatMap(([z, list]) => list.map(([s, p]) => { const g = GCp(p, area / FT2); const v = (s === '+' ? qz : q) * g; return [z, s, area, g, v, limited(v)] })); const rows = at(i.area); const w = rows.find(r => r[0] === '5' && r[1] === '−'); ctx.calc(['p, vùng 5', 'p, zone 5'], 'q_{h}GC_{p}', '[q] · [g]', { q, g: w[3] }, 'kPa', '29.4.2')
     ctx.table(['Cấu kiện của biển, GC_{pi} = 0', 'Sign components, GC_{pi} = 0'], [['Vùng', 'Zone'], 'A (m²)', 'GC_{p}', 'qGC_{p} (kPa)', ['p thiết kế (kPa)', 'Design p (kPa)']], rows.map(r => [r[0], r[2], r[3], r[4], r[5]]), low ? 'Fig. 30.4-1' : 'Fig. 30.6-1', { 1: 2, 2: 3 }); const A = ctx.calc('A', 'bs', '[b] · [s]', { b: i.b, s: i.s }, 'm²'); const all = at(A); for (const [n, s] of [[['Lực đẩy vào tường, cả biển', 'Force toward the wall, whole sign'], '+'], [['Lực kéo khỏi tường, cả biển (vùng 5)', 'Force away from the wall, whole sign (zone 5)'], '−']]) { const r = all.find(k => k[0] === '5' && k[1] === s); ctx.result(n, ctx.calc(n, 'pA', '[p] · [A]', { p: r[5], A }, 'kN', '29.4.2; 30.2.2'), 'kN') }
     ctx.note('Biển nằm trong vùng rộng a tính từ góc tường dùng vùng 5, còn lại dùng vùng 4.', 'Use zone 5 for a sign within a of the wall corner, zone 4 elsewhere.'); ctx.note(...AREA_NOTE); ctx.note(...STRENGTH); return { a }
@@ -80,21 +81,21 @@ export const attachedSign = {
 }
 
 // ---- Fig. 29.5-1 ----
-const SHAPES = { square: { Kd: 0.9, normal: [1.3, 1.4, 2], diagonal: [1, 1.1, 1.5] }, polygon: { Kd: 0.95, normal: [1, 1.2, 1.4] }, round: { Kd: 0.95, smooth: [0.5, 0.6, 0.7], rough: [0.7, 0.8, 0.9], very: [0.8, 1, 1.2], slow: [0.7, 0.8, 1.2] } }
+const SHAPES = { square: { Kd: 0.9, normal: [1.3, 1.4, 2], diagonal: [1, 1.1, 1.5] }, polygon: { Kd: 0.95, normal: [1, 1.2, 1.4] }, octagon: { Kd: 1, normal: [1, 1.2, 1.4] }, round: { Kd: 0.95, later: 1, smooth: [0.5, 0.6, 0.7], rough: [0.7, 0.8, 0.9], very: [0.8, 1, 1.2], slow: [0.7, 0.8, 1.2] } }
 export const slender = (values, ratio) => linear([1, 7, 25].map((x, n) => [x, values[n]]), ratio)
 export const chimney = {
-  id: 'chimney-tank', group: 'other', ref: 'Fig. 29.5-1', shape: 'tank', editions: ['7-10'],
+  id: 'chimney-tank', group: 'other', ref: 'Fig. 29.5-1', shape: 'tank', editions: ['7-10', '7-16', '7-22'],
   title: ['Ống khói, bồn, tháp và kết cấu tương tự', 'Chimneys, tanks and similar structures'],
   scope: ['Tiết diện vuông, lục giác, bát giác hoặc tròn, đặt trên đất hoặc trên chân đỡ, thẳng hoặc vát.', 'Square, hexagonal, octagonal or round structures, on the ground or elevated, straight or tapered.'],
   basis: ['ASCE/SEI 7-10, 29.5 và Hình 29.5-1.', 'ASCE/SEI 7-10, 29.5 and Fig. 29.5-1.'],
   sections: [{ title: ['Hình dạng', 'Geometry'], fields: [pick('section', 'Tiết diện', 'Cross-section', 'round', [['round', 'Tròn', 'Round'], ['square', 'Vuông', 'Square'], ['polygon', 'Lục giác hoặc bát giác', 'Hexagonal or octagonal']]), num('D', 'D tại chân (m)', 'D at the bottom (m)', 6), num('top', 'D tại đỉnh (m)', 'D at the top (m)', 6), num('h', 'Cao độ đỉnh h (m)', 'Height to the top h (m)', 20), zero('z0', 'Cao độ đáy, 0 nếu đặt trên đất (m)', 'Height of the bottom, 0 on the ground (m)', 0), pick('surface', 'Bề mặt', 'Surface', 'smooth', [['smooth', 'Tương đối nhẵn (kim loại, bê tông)', 'Moderately smooth (metal, concrete)'], ['rough', 'Nhám, D′/D = 0,02', 'Rough, D′/D = 0.02'], ['very', 'Rất nhám, D′/D = 0,08', 'Very rough, D′/D = 0.08']], { show: i => i.section === 'round' }), zero('extra', 'Diện tích cản gió phụ (thang, ống), đã nhân C_{f} (m²/m)', 'Added wind area (ladders, pipes) times C_{f} (m²/m)', 0)] }, { ...siteSection(), fields: siteSection().fields.filter(f => f.key !== 'Kd') }, gustSection({ building: false })],
   run(ctx, form) {
-    const s = SHAPES[form.section]; const i = { ...form, Kd: s.Kd }; require(i.z0 < i.h, 'Cao độ đáy phải nhỏ hơn đỉnh.', 'The bottom must be below the top.')
-    ctx.block('Áp lực vận tốc và hệ số giật', 'Velocity pressure and gust effect'); ctx.given('K_{d}', s.Kd, '', 'Table 26.6-1'); const { q } = velocityAt(ctx, i, i.h, { ...CH29, name: 'h' }); const mean = (i.D + i.top) / 2; const { G } = gust(ctx, i, { h: i.h, B: mean, L: mean })
+    const s = SHAPES[form.section]; const i = { ...form, Kd: isLater(form) ? s.later ?? s.Kd : s.Kd }; const Qz = form.edition === '7-22' ? pureQ : 'q'; require(i.z0 < i.h, 'Cao độ đáy phải nhỏ hơn đỉnh.', 'The bottom must be below the top.')
+    ctx.block('Áp lực vận tốc và hệ số giật', 'Velocity pressure and gust effect'); ctx.given('K_{d}', i.Kd, '', 'Table 26.6-1'); const { q, pure } = velocityAt(ctx, i, i.h, { ...CH29, name: 'h' }); const mean = (i.D + i.top) / 2; const { G } = gust(ctx, i, { h: i.h, B: mean, L: mean })
     ctx.block('Hệ số lực', 'Force coefficient'); const ratio = ctx.calc('h/D', ['D trung bình', 'mean D'], '[h] / (([a] + [b]) / 2)', { h: i.h, a: i.D, b: i.top }, '', 'Fig. 29.5-1'); const D = z => i.D + (i.top - i.D) * (z - i.z0) / (i.h - i.z0); let area = 1; let Cf; const both = {}
-    if (i.section === 'round') { ctx.calc('D√q_{z}', ['tại đỉnh, q_{z} tính bằng N/m^{2}', 'at the top, q_{z} in N/m^{2}'], '[D] · √([q] · 1000)', { D: i.top, q }, '', 'Fig. 29.5-1'); both.fast = ctx.given(['C_{f}, D√q_{z} > 5.3', 'C_{f}, D√q_{z} > 5.3'], slender(s[i.surface], ratio), '', 'Fig. 29.5-1', ['nội suy theo h/D', 'interpolated in h/D']); both.slow = ctx.given(['C_{f}, D√q_{z} ≤ 5.3', 'C_{f}, D√q_{z} ≤ 5.3'], slender(s.slow, ratio), '', 'Fig. 29.5-1', ['nội suy theo h/D', 'interpolated in h/D']) }
+    if (i.section === 'round') { ctx.calc(`D√${Qz}_{z}`, [`tại đỉnh, ${Qz}_{z} tính bằng N/m^{2}`, `at the top, ${Qz}_{z} in N/m^{2}`], '[D] · √([q] · 1000)', { D: i.top, q: pure }, '', 'Fig. 29.5-1'); both.fast = ctx.given(`C_{f}, D√${Qz}_{z} > 5.3`, slender(s[i.surface], ratio), '', 'Fig. 29.5-1', ['nội suy theo h/D', 'interpolated in h/D']); both.slow = ctx.given(`C_{f}, D√${Qz}_{z} ≤ 5.3`, slender(s.slow, ratio), '', 'Fig. 29.5-1', ['nội suy theo h/D', 'interpolated in h/D']) }
     else { Cf = ctx.given(i.section === 'square' ? ['C_{f}, gió vuông góc mặt', 'C_{f}, wind normal to a face'] : 'C_{f}', slender(s.normal, ratio), '', 'Fig. 29.5-1', ['nội suy theo h/D', 'interpolated in h/D']); if (i.section === 'square') { const C2 = ctx.given(['C_{f}, gió theo đường chéo', 'C_{f}, wind along the diagonal'], slender(s.diagonal, ratio), '', 'Fig. 29.5-1', ['nội suy theo h/D', 'interpolated in h/D']); const e = ctx.calc(['Tương đương theo đường chéo', 'Diagonal equivalent'], '√2C_{f}', '√(2) · [C]', { C: C2 }, '', ['A_{f} = √2Dh', 'A_{f} = √2Dh']); if (e > Cf) { Cf = C2; area = Math.SQRT2; ctx.text('Gió theo đường chéo khống chế.', 'Wind along the diagonal governs.') } } }
-    const zs = levels(i.h).filter(z => z > i.z0 + 0.05); const rows = zs.map((z, k) => { const a = k ? zs[k - 1] : i.z0; const m = (a + z) / 2; const v = velocityQuiet(i, m, CH29); const d = D(m); const slow = i.section === 'round' && d * Math.sqrt(v.q * 1000) <= 5.3; const C = i.section === 'round' ? (slow ? both.slow : both.fast) : Cf; const A = d * (z - a) * area; const F = Math.max(v.q * G * (C * A + i.extra * (z - a)), LEAST * A); return { a, z, m, q: v.q, d, C, A, F } })
+    const zs = levels(i.h).filter(z => z > i.z0 + 0.05); const rows = zs.map((z, k) => { const a = k ? zs[k - 1] : i.z0; const m = (a + z) / 2; const v = velocityQuiet(i, m, CH29); const d = D(m); const slow = i.section === 'round' && d * Math.sqrt(v.pure * 1000) <= 5.3; const C = i.section === 'round' ? (slow ? both.slow : both.fast) : Cf; const A = d * (z - a) * area; const F = Math.max(v.q * G * (C * A + i.extra * (z - a)), LEAST * A); return { a, z, m, q: v.q, d, C, A, F } })
     const last = rows.at(-1); ctx.block('Lực gió theo đoạn', 'Wind force by segment'); ctx.calc(['F, đoạn trên cùng', 'F, top segment'], 'max(q_{z}G(C_{f}A_{f} + a_{p}Δz); 0.77A_{f})', 'max([q] · [G] · ([C] · [A] + [e] · [d]); 0.77 · [A])', { q: last.q, G, C: last.C, A: last.A, e: i.extra, d: last.z - last.a }, 'kN', 'Eq. 29.5-1; 29.8'); ctx.table(['q_{z} lấy tại trọng tâm đoạn', 'q_{z} at the centroid of each segment'], [['Đoạn (m)', 'Segment (m)'], 'q_{z} (kPa)', 'D (m)', 'C_{f}', 'A_{f} (m²)', 'F (kN)'], rows.map(r => [['', r.a, '–', r.z, ''], r.q, r.d, r.C, r.A, r.F]), 'Eq. 29.5-1', { 2: 2, 4: 2, 5: 2 })
     const F = rows.reduce((v, r) => v + r.F, 0); const M = rows.reduce((v, r) => v + r.F * r.m, 0); ctx.result(['Tổng lực ngang F', 'Total horizontal force F'], F, 'kN'); ctx.result(['M tại mặt đất', 'M at ground level'], M, 'kN·m'); ctx.result(['Cao độ hợp lực', 'Height of the resultant'], M / F, 'm'); ctx.note(...SHAPE_NOTE); ctx.note(...FORCE_NOTE); return { rows, F }
   },
@@ -104,14 +105,14 @@ export const chimney = {
 // ---- Fig. 29.5-2 ----
 export const openCf = (eps, member) => ({ flat: [2, 1.8, 1.6], slow: [1.2, 1.3, 1.5], fast: [0.8, 0.9, 1.1] })[member][eps < 0.1 ? 0 : eps < 0.3 ? 1 : 2]
 export const openSign = {
-  id: 'open-sign', group: 'other', ref: 'Fig. 29.5-2', shape: 'lattice', editions: ['7-10'],
+  id: 'open-sign', group: 'other', ref: 'Fig. 29.5-2', shape: 'lattice', editions: ['7-10', '7-16', '7-22'],
   title: ['Biển hiệu hở, khung dàn hở', 'Open signs and lattice frameworks'],
   scope: ['Biển hoặc khung phẳng có lỗ rỗng từ 30% trở lên.', 'Plane signs or frameworks with openings of 30% or more of the gross area.'],
   basis: ['ASCE/SEI 7-10, 29.5 và Hình 29.5-2.', 'ASCE/SEI 7-10, 29.5 and Fig. 29.5-2.'],
   sections: [{ title: ['Kích thước', 'Dimensions'], fields: [num('B', 'Bề ngang B (m)', 'Width B (m)', 10), num('s', 'Chiều cao s (m)', 'Height s (m)', 4), num('h', 'Cao độ đỉnh h (m)', 'Height to the top h (m)', 12), num('eps', 'Tỉ lệ đặc ε', 'Solidity ratio ε', 0.25, { max: 1 }), pick('member', 'Loại thanh', 'Members', 'flat', [['flat', 'Mặt phẳng (thép góc, hộp)', 'Flat-sided'], ['round', 'Tròn', 'Rounded']]), num('d', 'Đường kính thanh tròn (m)', 'Diameter of round members (m)', 0.114, { show: i => i.member === 'round' })] }, siteSection(), gustSection({ building: false })],
   run(ctx, i) {
-    require(i.eps <= 0.7, 'ε > 0,7: dùng module biển hiệu đặc.', 'ε > 0.7: use the solid sign module.'); require(i.s <= i.h + 1e-9, 's phải nhỏ hơn hoặc bằng h.', 's must not exceed h.'); ctx.block('Áp lực vận tốc và hệ số giật', 'Velocity pressure and gust effect'); const z = ctx.calc('z', ['trọng tâm', 'centroid'], '[h] − [s] / 2', { h: i.h, s: i.s }, 'm', '29.5'); const { q } = velocityAt(ctx, i, z, { ...CH29, name: 'z' }); const { G } = gust(ctx, i, { h: i.h, B: i.B, L: Math.min(0.3, i.B) })
-    ctx.block('Lực gió', 'Wind force'); let m = 'flat'; if (i.member === 'round') m = ctx.calc('D√q_{z}', ['q_{z} tính bằng N/m^{2}, giới hạn 5.3', 'q_{z} in N/m^{2}, limit 5.3'], '[d] · √([q] · 1000)', { d: i.d, q }, '', 'Fig. 29.5-2') > 5.3 ? 'fast' : 'slow'
+    require(i.eps <= 0.7, 'ε > 0,7: dùng module biển hiệu đặc.', 'ε > 0.7: use the solid sign module.'); require(i.s <= i.h + 1e-9, 's phải nhỏ hơn hoặc bằng h.', 's must not exceed h.'); ctx.block('Áp lực vận tốc và hệ số giật', 'Velocity pressure and gust effect'); const z = ctx.calc('z', ['trọng tâm', 'centroid'], '[h] − [s] / 2', { h: i.h, s: i.s }, 'm', '29.5'); const { q, pure } = velocityAt(ctx, i, z, { ...CH29, name: 'z' }); const { G } = gust(ctx, i, { h: i.h, B: i.B, L: Math.min(0.3, i.B) }); const Qz = i.edition === '7-22' ? pureQ : 'q'
+    ctx.block('Lực gió', 'Wind force'); let m = 'flat'; if (i.member === 'round') m = ctx.calc(`D√${Qz}_{z}`, [`${Qz}_{z} tính bằng N/m^{2}, giới hạn 5.3`, `${Qz}_{z} in N/m^{2}, limit 5.3`], '[d] · √([q] · 1000)', { d: i.d, q: pure }, '', 'Fig. 29.5-2') > 5.3 ? 'fast' : 'slow'
     const Cf = ctx.given('C_{f}', openCf(i.eps, m), '', 'Fig. 29.5-2'); const A = ctx.calc('A_{f}', ['diện tích đặc εBs', 'solid area εBs'], '[e] · [B] · [s]', { e: i.eps, B: i.B, s: i.s }, 'm²', 'Fig. 29.5-2'); const F = ctx.calc('F', 'max(q_{z}GC_{f}A_{f}; 0.77A_{f})', 'max([q] · [G] · [C] · [A]; 0.77 · [A])', { q, G, C: Cf, A }, 'kN', 'Eq. 29.5-1; 29.8'); ctx.result(['Lực ngang F', 'Horizontal force F'], F, 'kN'); ctx.result(['Lực phân bố trên diện tích bao', 'Force over the gross area'], ctx.calc('F/(Bs)', '', '[F] / ([B] · [s])', { F, B: i.B, s: i.s }, 'kPa'), 'kPa'); ctx.result(['M tại chân', 'M at the base'], ctx.calc(['M tại chân', 'M at the base'], 'Fz', '[F] · [z]', { F, z }, 'kN·m'), 'kN·m')
     ctx.note('Các lớp khung phía sau không được giảm do che khuất (29.1.4); mỗi lớp tính riêng.', 'No shielding reduction for frames behind (29.1.4); treat each layer separately.'); ctx.note(...FORCE_NOTE); return { F, z }
   },
@@ -121,7 +122,7 @@ export const openSign = {
 // ---- Fig. 29.5-3 ----
 export const towerCf = (section, eps, round, diagonal) => (section === 'square' ? 4 * eps ** 2 - 5.9 * eps + 4 : 3.4 * eps ** 2 - 4.7 * eps + 3.4) * (round ? Math.min(0.51 * eps ** 2 + 0.57, 1) : 1) * (diagonal && section === 'square' ? Math.min(1 + 0.75 * eps, 1.2) : 1)
 export const tower = {
-  id: 'trussed-tower', group: 'other', ref: 'Fig. 29.5-3', shape: 'tower', editions: ['7-10'],
+  id: 'trussed-tower', group: 'other', ref: 'Fig. 29.5-3', shape: 'tower', editions: ['7-10', '7-16', '7-22'],
   title: ['Tháp dàn', 'Trussed towers'],
   scope: ['Tháp dàn hở tiết diện vuông hoặc tam giác, thẳng hoặc vát, thanh thép góc hoặc thanh tròn.', 'Open lattice towers of square or triangular plan, straight or tapered, with flat-sided or rounded members.'],
   basis: ['ASCE/SEI 7-10, 29.5 và Hình 29.5-3.', 'ASCE/SEI 7-10, 29.5 and Fig. 29.5-3.'],
@@ -142,13 +143,14 @@ export const tower = {
 // ---- 29.5.1 ----
 export const equipmentCr = (area, gross, most) => linear([[0.1, most], [1, 1]], area / gross)
 export const rooftop = {
-  id: 'rooftop-equipment', group: 'other', ref: '29.5.1', shape: 'equipment', editions: ['7-10'],
+  id: 'rooftop-equipment', group: 'other', ref: '29.5.1', shape: 'equipment', editions: ['7-10', '7-16', '7-22'],
   title: ['Thiết bị và kết cấu trên mái', 'Rooftop structures and equipment'],
   scope: ['Máy, bồn, tum trên mái nhà. h ≤ 18,3 m: lực ngang và lực nhổ theo 29.5.1; nhà cao hơn: Hình 29.5-1.', 'Equipment, tanks and penthouses on a roof. h ≤ 18.3 m: lateral and uplift forces by 29.5.1; taller buildings: Fig. 29.5-1.'],
   basis: ['ASCE/SEI 7-10, 29.5.1, 29.5 và 30.11.', 'ASCE/SEI 7-10, 29.5.1, 29.5 and 30.11.'],
+  texts: Object.fromEntries(['7-16', '7-22'].map(e => [e, { scope: ['Máy, bồn, tum trên mái nhà mọi chiều cao: lực ngang và lực nhổ theo 29.5.1.', 'Equipment, tanks and penthouses on the roof of buildings of any height: lateral and uplift forces by 29.5.1.'], basis: [`ASCE/SEI ${e}, 29.5.1 và 30.11.`, `ASCE/SEI ${e}, 29.5.1 and 30.11.`] }])),
   sections: [{ title: ['Nhà và thiết bị', 'Building and equipment'], fields: [num('h', 'Chiều cao trung bình mái h (m)', 'Mean roof height h (m)', 12), num('B', 'Bề ngang nhà vuông góc gió B (m)', 'Building width normal to the wind B (m)', 30), num('L', 'Chiều sâu nhà theo gió L (m)', 'Building depth along the wind L (m)', 20), num('b', 'Bề ngang thiết bị b (m)', 'Equipment width b (m)', 3), num('l', 'Chiều sâu thiết bị l (m)', 'Equipment depth l (m)', 2), num('t', 'Chiều cao thiết bị t (m)', 'Equipment height t (m)', 2), zero('gap', 'Khoảng hở dưới thiết bị (m)', 'Clearance below the equipment (m)', 0)] }, siteSection({ kd: 0.9, kdNote: ['thiết bị chữ nhật', 'rectangular equipment'] }), gustSection({ building: false })],
   run(ctx, i) {
-    const low = i.h <= 60 * FT; const Af = i.b * i.t; const Ar = i.b * i.l; ctx.block('Áp lực vận tốc', 'Velocity pressure')
+    const low = i.h <= 60 * FT || isLater(i); const Af = i.b * i.t; const Ar = i.b * i.l; ctx.block('Áp lực vận tốc', 'Velocity pressure')
     if (low) {
       const { q } = velocityAt(ctx, i, i.h, { ...CH29, name: 'h' }); ctx.block('Lực ngang', 'Lateral force'); ctx.calc('A_{f}', 'bt', '[b] · [t]', { b: i.b, t: i.t }, 'm²'); ctx.calc('0.1Bh', '', '0.1 · [B] · [h]', { B: i.B, h: i.h }, 'm²', '29.5.1'); const c1 = ctx.calc('GC_{r}', ['1.9 giảm tuyến tính về 1.0 khi A_{f} từ 0.1Bh đến Bh', '1.9 reduced linearly to 1.0 as A_{f} goes from 0.1Bh to Bh'], 'max(min(1.9 − 0.9 · ([A] / ([B] · [h]) − 0.1) / 0.9; 1.9); 1)', { A: Af, B: i.B, h: i.h }, '', '29.5.1'); const F = ctx.calc('F_{h}', 'max(q_{h}(GC_{r})A_{f}; 0.77A_{f})', 'max([q] · [C] · [A]; 0.77 · [A])', { q, C: c1, A: Af }, 'kN', 'Eq. 29.5-2; 29.8')
       ctx.block('Lực nhổ', 'Uplift'); ctx.calc('A_{r}', 'bl', '[b] · [l]', { b: i.b, l: i.l }, 'm²'); const c2 = ctx.calc('GC_{r}', ['1.5 giảm tuyến tính về 1.0 khi A_{r} từ 0.1BL đến BL', '1.5 reduced linearly to 1.0 as A_{r} goes from 0.1BL to BL'], 'max(min(1.5 − 0.5 · ([A] / ([B] · [L]) − 0.1) / 0.9; 1.5); 1)', { A: Ar, B: i.B, L: i.L }, '', '29.5.1'); const U = ctx.calc('F_{v}', 'q_{h}(GC_{r})A_{r}', '[q] · [C] · [A]', { q, C: c2, A: Ar }, 'kN', 'Eq. 29.5-3')

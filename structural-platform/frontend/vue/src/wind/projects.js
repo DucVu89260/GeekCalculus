@@ -1,5 +1,5 @@
 /** Saved projects of the wind calculators. Only fields the calculator declares are taken from a file. */
-import { defaults, fieldsOf } from '../../../../standards/wind/core.mjs'
+import { defaults, fieldsOf, forEdition } from '../../../../standards/wind/core.mjs'
 import { hasSapLoads, sapForm } from '../../../../standards/wind/sap-loads.mjs'
 import { vietnamForm } from '../../../../standards/wind/vietnam-basis.mjs'
 
@@ -11,8 +11,8 @@ export const readProjects = (storage, user, calculator) => readAll(storage, user
 export function writeProjects(storage, user, calculator, rows) { storage.setItem(key(user), JSON.stringify([...readAll(storage, user).filter(r => r.calculator !== calculator.id), ...rows])) }
 export function openProject(calculator, project) {
   if (project?.format !== FORMAT || project.version !== 1 || project.calculator !== calculator.id || typeof project.name !== 'string' || !project.form) return null
-  const form = defaults(calculator)
-  for (const f of fieldsOf(calculator)) {
+  const of = forEdition(calculator, project.form.edition); const form = defaults(of)
+  for (const f of fieldsOf(of)) {
     const v = project.form[f.key]
     if (f.kind === 'num' ? Number.isFinite(v) || v === null : f.kind === 'check' ? typeof v === 'boolean' : f.options.some(o => o[0] === v)) form[f.key] = v
   }

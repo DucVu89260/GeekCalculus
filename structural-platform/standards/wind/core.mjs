@@ -6,11 +6,12 @@
  * `run` writes printed blocks through `ctx`: ctx.block() opens a heading, ctx.calc() prints a line and returns its value,
  * ctx.table() prints a table, ctx.main() names a principal result. Texts are [vi, en]; table cells may also be numbers.
  */
+import { EDITIONS, forEdition, translate } from './editions.mjs'
 import { evaluate } from './expression.mjs'
 
-/** Editions known to the engine; only those in EXPOSED are offered. 7-16 and 7-22 get their own rule sets later. */
-export const EDITIONS = { '7-10': { label: 'ASCE/SEI 7-10', q: 0.613 } }
-export const EXPOSED = ['7-10']
+export { EDITIONS, forEdition }
+/** Editions offered on the pages. */
+export const EXPOSED = ['7-10', '7-16', '7-22']
 
 export const FT = 0.3048
 export const PSF = 0.04788026
@@ -24,7 +25,7 @@ export function context(input) {
   const blocks = []; const notes = []; const main = []; const checks = []
   const push = item => { if (!blocks.length) throw new Error('Open a block first'); blocks.at(-1).items.push(item) }
   const ctx = {
-    rules: EDITIONS[input.edition ?? '7-10'], blocks, notes, main, checks,
+    edition: input.edition ?? '7-10', blocks, notes, main, checks,
     /** Condition of use: stops with the given reason when it fails, otherwise is listed with its value. `op` is ≤, <, ≥ or >. */
     limit: (label, value, op, bound, unit, clause, vi, en) => { const e = 1e-9; require({ '≤': value <= bound + e, '<': value < bound, '≥': value >= bound - e, '>': value > bound }[op], vi, en); checks.push({ label, value, op, bound, unit, clause }) },
     block: (vi, en) => { blocks.push({ title: [vi, en], items: [] }) },
@@ -65,10 +66,18 @@ export const tick = (key, vi, en, value = false, more = {}) => ({ key, label: [v
 
 export const fieldsOf = calculator => calculator.sections.flatMap(s => s.fields)
 export const visible = (field, form) => !field.show || field.show(form)
-export const defaults = calculator => ({ edition: '7-10', ...Object.fromEntries(fieldsOf(calculator).map(f => [f.key, f.value])) })
-export function toInput(calculator, form) {
+export const defaults = calculator => ({ edition: calculator.edition ?? '7-10', ...Object.fromEntries(fieldsOf(calculator).map(f => [f.key, f.value])) })
+/** The same input under another edition: new fields and values still at their default take the default of that edition, choices it does not have go back to it. */
+export function switchEdition(base, form, edition) {
+  if (!base.editions.includes(edition)) return form
+  const to = forEdition(base, edition); const old = defaults(forEdition(base, form.edition)); const next = defaults(to); const out = { ...form, edition }
+  for (const f of fieldsOf(to)) { const v = form[f.key]; if (v === undefined || v === old[f.key] || (f.kind === 'select' && !f.options.some(o => o[0] === v))) out[f.key] = next[f.key] }
+  return out
+}
+export function toInput(base, form) {
+  const calculator = forEdition(base, form.edition)
   const input = { edition: form.edition ?? '7-10' }
-  for (const f of fieldsOf(calculator)) { const v = form[f.key]; input[f.key] = f.kind === 'num' ? (v === '' || v === null || v === undefined ? NaN : Number(v)) : v }
+  for (const f of fieldsOf(calculator)) { const v = form[f.key] === undefined && f.key === 'ground' ? f.value : form[f.key]; input[f.key] = f.kind === 'num' ? (v === '' || v === null || v === undefined ? NaN : Number(v)) : v }
   calculator.derive?.(input)
   return input
 }
@@ -81,7 +90,8 @@ export function missingFields(calculator, input) {
   }).map(f => f.key)
 }
 /** Returns INPUT_REQUIRED, OUTSIDE_SCOPE or COMPUTED. */
-export function compute(calculator, form) {
+export function compute(base, form) {
+  const calculator = forEdition(base, form.edition)
   const input = toInput(calculator, form)
   if (!calculator.editions.includes(input.edition)) return { status: 'OUTSIDE_SCOPE', reason: ['Phiên bản tiêu chuẩn này chưa có.', 'This edition is not available.'] }
   const missing = missingFields(calculator, input)
@@ -89,9 +99,10 @@ export function compute(calculator, form) {
   const ctx = context(input)
   try {
     const geometry = calculator.run(ctx, input) ?? {}
-    return { status: 'COMPUTED', edition: input.edition, blocks: ctx.blocks.filter(b => b.items.length), notes: ctx.notes, main: ctx.main, checks: ctx.checks, geometry }
+    const t = value => translate(value, input.edition)
+    return { status: 'COMPUTED', edition: input.edition, blocks: t(ctx.blocks.filter(b => b.items.length)), notes: t(ctx.notes), main: t(ctx.main.map(k => k.label)).map((label, k) => ({ ...ctx.main[k], label })), checks: t(ctx.checks), geometry }
   } catch (error) {
-    if (error instanceof OutsideScope) return { status: 'OUTSIDE_SCOPE', reason: error.text }
+    if (error instanceof OutsideScope) return { status: 'OUTSIDE_SCOPE', reason: translate(error.text, input.edition) }
     throw error
   }
 }
